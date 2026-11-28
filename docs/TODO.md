@@ -142,15 +142,23 @@ In the app: lightweight previews only, linking to the full-quality data.
   `drawMultiLegArcs(key, { includeBoundStays: true })` still draws loiters
   and held stays for it to reuse. The same goes for stays at small bodies
   with no system view (Dawn at Vesta).
-- [ ] **Mark missions still operating.** The Flights list shows a flight
-  as active until its timeline ends (2026-11-28), so craft still working
-  past their modelled data drop off: New Horizons (data ends at Pluto,
-  2015), Parker Solar Probe (2024-11), STEREO-A (2026-11-20), Aditya-L1
-  (arrival at L1, 2024-01), Hayabusa2 (2019-11; extended mission to
-  1998 KY26), OSIRIS-REx/APEX (2021-05; Apophis 2029), Hera (2026-10-29)
-  and Roman (L2 arrival, 2026-12). Each needs an `ongoing` timeline entry
-  (or end date) with a source, checked against current mission status.
-  Same review as the dead-craft pass.
+- [x] **Missions run until last contact** (2026-11-28,
+  `tools/mission_status_data.py`): 32 ended craft got their real last
+  contact (Pioneer 6 to 2000, Ulysses to 2009, Sakigake's beacon to 1999,
+  ...), mostly from Siddiqi; 10 craft still working got `operatingAsOf`
+  with a source (New Horizons, Parker Solar Probe, STEREO-A, Aditya-L1,
+  Hayabusa2, OSIRIS-APEX, Hera, Tianwen-2, Roman, Mars Odyssey).
+  - [ ] At each data pull, recheck every `operatingAsOf` and the
+    `ongoing` timeline bars; record a `lastContact` when a craft dies.
+    Watch: Mars Odyssey (late Nov 2026: second reaction wheel stopped,
+    1-2 months of thruster fuel), Perseverance (UHF radio fault, science
+    paused), New Horizons (instrument funding), Parker Solar Probe
+    (extension under review).
+  - [ ] Paths stop where the modelled data stops, even when the craft
+    worked for decades more (Pioneer 6-8, the Mariners in solar orbit,
+    Ulysses after 2007, ICE after 1985). They're listed as active but not
+    drawn. Extending their solar orbits (dashed where estimated) to last
+    contact would show them.
 - [ ] **Hayabusa's and Nozomi's resonant Earth-to-Earth legs solve onto
   Earth's own orbit** (Hayabusa legs 0-1, 2003-05-09 to 2004-05-19; Nozomi
   leg 19, 2002-12-21 to 2003-06-19): each leg's endpoints are at Earth, so

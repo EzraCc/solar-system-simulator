@@ -18,6 +18,12 @@ published package), so entries are dated instead.
   not just those in transit: orbiters, rovers on a surface, Voyager. It
   uses the span each flight holds its colour for (launch to the end of its
   timeline, or last contact).
+- **Missions run until last contact.** 32 craft that kept working long
+  after their planned missions now stay active until their real last
+  contact (Pioneer 6 until 2000, Ulysses until 2009, Sakigake's beacon until
+  1999), and 10 craft still working are marked "Still operating" with a
+  dated source (New Horizons, Parker Solar Probe, STEREO-A, Aditya-L1,
+  Hayabusa2, OSIRIS-APEX, Hera, Tianwen-2, Roman, Mars Odyssey).
 
 ## Unreleased (branch `textured-spheres`, local only)
 

@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-07-06",
+  "operatingSource": "Sky & Telescope, 'Tianwen 2 Arrives at Quasi-Moon Kamoʻoalewa, Returns Images' (https://skyandtelescope.org/astronomy-news/tianwen-2-arrives-at-quasi-moon-kamo%CA%BBoalewa-returns-images/): CNSA announced on 6 July 2026 it was within 20 km; departure planned April 2027",
   "key": "tianwen2",
   "name": "Tianwen-2",
   "rocket": "Long March 3B",

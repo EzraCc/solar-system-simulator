@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-11-25",
+  "operatingSource": "Technology.org, 'Perseverance and Mars Odyssey Pause Science as NASA Works on Radio and Reaction Wheel Faults' (https://www.technology.org/2026/11/25/perseverance-uhf-radio-mars-odyssey-reaction-wheel-science-paused/): in contact and out of safe mode, science paused after a second reaction wheel stopped; about 1-2 months of thruster fuel in that mode",
   "key": "mars_odyssey",
   "name": "Mars Odyssey",
   "launchBody": "Earth",

@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-07-07",
+  "operatingSource": "NASA Science, 'NASA's New Horizons Spacecraft Wakes from Hibernation in Good Health' (https://science.nasa.gov/missions/new-horizons/nasas-new-horizons-spacecraft-wakes-from-hibernation-in-good-health/): out of a 321-day hibernation in June 2026; extended mission in the Kuiper Belt",
   "key": "new_horizons",
   "name": "New Horizons",
   "rocket": "Atlas V 551 + Star 48B",

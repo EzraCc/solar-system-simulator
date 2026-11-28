@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-07-05",
+  "operatingSource": "Sci.News, 'Hayabusa-2 Snaps Stunning Close-Up Images of Asteroid Torifune during Flyby' (https://www.sci.news/space/hayabusa-2-close-up-images-asteroid-torifune-14902.html): flyby of (98943) Torifune (2001 CC21) on 5 July 2026; on to 1998 KY26 in 2031",
   "key": "hayabusa2",
   "name": "Hayabusa2",
   "rocket": "H-IIA",

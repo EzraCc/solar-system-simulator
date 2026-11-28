@@ -5039,13 +5039,25 @@
   ];
   const FLIGHT_COLOR_GAP_DAYS = 30; // a freed colour isn't handed straight to the next launch
   let _flightColorMap = null;
+  // A mission is active until its last contact, however long after the
+  // planned mission that was (maintainer, 2026-11-28: "NASA is known for
+  // turning 2 month missions into 10 year missions. As long as things keep
+  // running. If they go dead, we end mission, like in other loss of
+  // signal."). "operatingAsOf" (+ "operatingSource") marks a craft
+  // confirmed still working on that date: open-ended until a lastContact
+  // is recorded.
   function flightActiveSpan(key) {
     const raw = FLIGHTS_RAW[key];
     const d = getFlightDates(key);
+    const lcDays = lastContactDays(key);
+    // A dead craft frees its colour at its last contact, even when history
+    // (a silent flyby, an impact) is still on its timeline after that.
+    if (lcDays !== null) return [d.launchDays, Math.max(lcDays, d.launchDays)];
+    if (raw.operatingAsOf) return [d.launchDays, Infinity];
     let end = d.arrivalDays;
     try {
       for (const e of getFlightTimeline(key).entries) {
-        if (e.ongoing && lastContactDays(key) === null) return [d.launchDays, Infinity];
+        if (e.ongoing) return [d.launchDays, Infinity];
         end = Math.max(end, e.t1 !== null && e.t1 !== undefined ? e.t1 : e.t0);
       }
     } catch (err) { /* timeline unavailable: path dates only */ }
@@ -5053,10 +5065,6 @@
     if (hp && hp.points && hp.points.length) {
       end = Math.max(end, daysSinceJ2000(parseFlightDate(hp.points[hp.points.length - 1][0])));
     }
-    // A dead craft frees its colour at its last contact, even when history
-    // (a silent flyby, an impact) is still on its timeline after that.
-    const lc = lastContactDays(key);
-    if (lc !== null) end = Math.min(end, Math.max(lc, d.launchDays));
     return [d.launchDays, end];
   }
   function buildFlightColorMap() {
@@ -7569,7 +7577,10 @@
         : endsInSpace ? (raw.heliospherePath ? "Leaves the Solar System view" : "Path ends")
         : reached ? "Arrival"
         : raw.status === "En Route" ? "Arrival (planned)" : "Arrival (intended)", fmtDate(endsAtContact ? raw.lastContact : ep.arrival));
-      if (raw.lastContact && !endsAtContact) addRow("Last contact", fmtDate(raw.lastContact));
+      // lastContactApprox: the sources give only "early March 1966" or
+      // "mid-1971"; lastContact then holds a representative date.
+      if (raw.lastContact && !endsAtContact) addRow("Last contact", raw.lastContactApprox || fmtDate(raw.lastContact));
+      if (raw.operatingAsOf && !raw.lastContact) addRow("Still operating", `as of ${fmtDate(raw.operatingAsOf)}`);
       addRow("Rocket", raw.rocket);
       addRow("Payload", raw.payload);
       addRow("Status", raw.status);

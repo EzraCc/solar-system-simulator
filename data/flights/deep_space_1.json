@@ -1,4 +1,6 @@
 {
+  "lastContact": "2001-12-18",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 227 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=227): ion engine finally turned off on 18 December 2001 (mission retired)",
   "key": "deep_space_1",
   "name": "Deep Space 1",
   "rocket": "Delta II 7326",

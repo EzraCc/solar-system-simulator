@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-07-16",
+  "operatingSource": "ISRO, Aditya-L1 Announcement of Opportunity, third cycle (https://www.isro.gov.in/media_isro/pdf/AdityaL1_third_Cycle_AO_16072026.pdf): observations scheduled October-December 2026",
   "key": "aditya_l1",
   "name": "Aditya-L1",
   "rocket": "PSLV-XL (PSLV-C57)",

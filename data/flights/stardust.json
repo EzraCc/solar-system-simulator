@@ -1,4 +1,6 @@
 {
+  "lastContact": "2011-03-24",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 230 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=230): final engine burn on 24 March 2011 used the last propellant; last transmission the same day",
   "key": "stardust",
   "name": "Stardust",
   "rocket": "Delta II 7426",

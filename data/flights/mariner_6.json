@@ -1,4 +1,7 @@
 {
+  "lastContact": "1971-07-01",
+  "lastContactApprox": "mid-1971",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 106 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=106): NASA continued to receive data from the vehicle until mid-1971",
   "key": "mariner_6",
   "name": "Mariner 6",
   "launchBody": "Earth",

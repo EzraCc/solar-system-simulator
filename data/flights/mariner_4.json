@@ -1,4 +1,6 @@
 {
+  "lastContact": "1967-12-31",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 61 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=61): reactivated in October 1967 for tests supporting Mariner V; contact maintained until 31 December 1967",
   "key": "mariner_4",
   "name": "Mariner 4",
   "launchBody": "Earth",
