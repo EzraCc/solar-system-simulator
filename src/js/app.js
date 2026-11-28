@@ -5114,18 +5114,28 @@
     });
   }
 
-  // Lighten a flight's row while it's actually flying (in transit) right
-  // now, at the current simulated date -- independent of whether it's
-  // selected. Runs every frame (see frame()); only toggles a class on the
-  // rows buildFlightsLegend() already built, so it's cheap and doesn't
-  // touch the DOM otherwise.
+  // Lighten a flight's row while the mission is active at the current
+  // simulated date -- independent of whether it's selected -- and list it
+  // in the collapsed Flights section. "Active" is the whole working
+  // mission, not just transit (maintainer, 2026-11-28: "The ones around a
+  // planet can be listed as active even if they are hidden from the solar
+  // view. That way users can see ongoing science."): orbiting a planet,
+  // operating on a surface, or staying at a Lagrange point counts, from
+  // launch to the end of its timeline (flightActiveSpan, the span its
+  // colour is held for; dead craft end at last contact). Runs every frame
+  // (see frame()); the spans are computed once and it only toggles a
+  // class on the rows buildFlightsLegend() already built.
+  let _flightActiveSpans = null;
   function updateFlightsLegendActiveState(daysSinceEpoch) {
+    if (!_flightActiveSpans) {
+      _flightActiveSpans = {};
+      FLIGHTS_ORDER.forEach((key) => { _flightActiveSpans[key] = flightActiveSpan(key); });
+    }
     FLIGHTS_ORDER.forEach((key) => {
       const row = flightLegendRowEls[key];
       if (!row) return;
-      const { launchDays, arrivalDays } = getFlightDates(key);
-      const inTransit = daysSinceEpoch >= launchDays && daysSinceEpoch <= arrivalDays;
-      row.classList.toggle("in-transit", inTransit);
+      const [start, end] = _flightActiveSpans[key];
+      row.classList.toggle("in-transit", daysSinceEpoch >= start && daysSinceEpoch <= end);
     });
   }
   // NOTE: the initial call to buildFlightsLegend() happens in the async

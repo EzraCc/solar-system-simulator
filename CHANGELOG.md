@@ -13,6 +13,11 @@ published package), so entries are dated instead.
   on a leg that never leaves Earth's neighbourhood (to L1/L2, lunar
   phasing). Flybys stay visible. A selected flight keeps its solar-orbit
   path but has no marker while bound; its info panel points at the body.
+- **Active flights include ongoing science.** The collapsed Flights list
+  (and the highlighted rows) now shows every mission at work on the date,
+  not just those in transit: orbiters, rovers on a surface, Voyager. It
+  uses the span each flight holds its colour for (launch to the end of its
+  timeline, or last contact).
 
 ## Unreleased (branch `textured-spheres`, local only)
 

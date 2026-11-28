@@ -142,6 +142,15 @@ In the app: lightweight previews only, linking to the full-quality data.
   `drawMultiLegArcs(key, { includeBoundStays: true })` still draws loiters
   and held stays for it to reuse. The same goes for stays at small bodies
   with no system view (Dawn at Vesta).
+- [ ] **Mark missions still operating.** The Flights list shows a flight
+  as active until its timeline ends (2026-11-28), so craft still working
+  past their modelled data drop off: New Horizons (data ends at Pluto,
+  2015), Parker Solar Probe (2024-11), STEREO-A (2026-11-20), Aditya-L1
+  (arrival at L1, 2024-01), Hayabusa2 (2019-11; extended mission to
+  1998 KY26), OSIRIS-REx/APEX (2021-05; Apophis 2029), Hera (2026-10-29)
+  and Roman (L2 arrival, 2026-12). Each needs an `ongoing` timeline entry
+  (or end date) with a source, checked against current mission status.
+  Same review as the dead-craft pass.
 - [ ] **Hayabusa's and Nozomi's resonant Earth-to-Earth legs solve onto
   Earth's own orbit** (Hayabusa legs 0-1, 2003-05-09 to 2004-05-19; Nozomi
   leg 19, 2002-12-21 to 2003-06-19): each leg's endpoints are at Earth, so
