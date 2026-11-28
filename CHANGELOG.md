@@ -4,6 +4,16 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-11-28
+
+- **Solar System view shows craft only in solar orbit.** While a craft is
+  bound to a body, the Solar System view no longer draws it: orbiting a
+  planet (Juno, Cassini, Galileo tours), staying at an asteroid between
+  legs (Dawn at Vesta), in an Earth parking orbit, at a Lagrange point, or
+  on a leg that never leaves Earth's neighbourhood (to L1/L2, lunar
+  phasing). Flybys stay visible. A selected flight keeps its solar-orbit
+  path but has no marker while bound; its info panel points at the body.
+
 ## Unreleased (branch `textured-spheres`, local only)
 
 - **Lit, textured spheres.** Planets, moons and small bodies are drawn as

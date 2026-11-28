@@ -133,7 +133,21 @@ In the app: lightweight previews only, linking to the full-quality data.
   - [ ] ISEE-3/ICE (L1 pause, lunar flybys, comets) and Helios 1/2
     (SPDF trajectory data).
 - [ ] **Earth system view.** Deferred because of the Lagrange-point
-  missions.
+  missions. Now needed: since 2026-11-28 the Solar System view hides craft
+  while they're bound to a body (maintainer: "All missions around a
+  planet/body should disappear in the solar view... That is the same for
+  Earth and Lagrange missions."), so Earth parking orbits, lunar phasing
+  loops and L1/L2 stays (ISEE-3, Genesis, Aditya-L1, Roman, Chang'e 2,
+  ESCAPADE, STEREO's first weeks) show in no view until this exists.
+  `drawMultiLegArcs(key, { includeBoundStays: true })` still draws loiters
+  and held stays for it to reuse. The same goes for stays at small bodies
+  with no system view (Dawn at Vesta).
+- [ ] **Hayabusa's and Nozomi's resonant Earth-to-Earth legs solve onto
+  Earth's own orbit** (Hayabusa legs 0-1, 2003-05-09 to 2004-05-19; Nozomi
+  leg 19, 2002-12-21 to 2003-06-19): each leg's endpoints are at Earth, so
+  the zero-revolution Lambert arc is Earth's orbit and the craft is drawn
+  sitting on Earth for months. They need Horizons waypoints
+  (`split_leg_horizons.py`). Found 2026-11-28.
 - [ ] **System view polish:**
   - Mars' spacecraft labels crowd each other.
   - The velocity dashboard doesn't support planetocentric legs.
