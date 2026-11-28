@@ -45,6 +45,15 @@ To extend a fitted planet orbit past its last phase without refitting
 its history: `tools/build_orbit_phases.py <flight> --primary Mars --stop
 <date> --append`.
 
+## `build_mission_list.py` — the mission list
+
+Builds `data/catalog/missions.json` (shown by `sources.html`) from NSSDCA's
+lunar and planetary chronology, Siddiqi's *Beyond Earth*, the Horizons
+spacecraft list and Wikipedia's probe and Moon-mission lists. Sources are
+cached in `tools/.cache/missionlist/`. Run with `--report` to see what to
+review, and with `--refresh` at each data pull. Matching rules, scope and
+the reviewed overrides are in `docs/mission-list.md`.
+
 ## `audit_images.py` — gallery image credits
 
 Finds the original file, creator and licence of every info-panel gallery

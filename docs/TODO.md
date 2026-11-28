@@ -55,7 +55,7 @@ Still open:
   one about every 11 months.
 
 <!-- pulls:start -->
-**Last data pull: 2026-11-25** (2 days ago; log: `docs/data-pulls.md`).
+**Last data pull: 2026-11-25** (3 days ago; log: `docs/data-pulls.md`).
 Next pull due after 2026-12-05.
 <!-- pulls:end -->
 
@@ -88,15 +88,20 @@ In the app: lightweight previews only, linking to the full-quality data.
 
 ## 5. Catalog and views
 
-- [ ] **Missions since 1988: completeness check done 2026-11-28**
-  (`docs/post-1988-missions.md`). All 58 app flights confirmed in at least
-  two sources. Decisions needed: add the category A small probes
-  (IKAROS, MarCO, LICIACube, BioSentinel, ...)? Are Sun–Earth L1/L2 and
-  Earth-trailing observatories (SOHO, ACE, Webb, ...) in scope? The app
-  already has Genesis, Aditya-L1, Roman and STEREO. Lunar missions that
-  went to Earth–Moon Lagrange points? Dates and details: audit later.
-- [ ] **Missions before 1988.** 55 can be mapped (`docs/pre-1988-missions.md`),
-  added newest first in chunks (1978–1985 in progress, 2026-11-27).
+- [ ] **Mission list, all years: built 2026-11-28** (`docs/mission-list.md`,
+  `data/catalog/missions.json`, page `sources.html`). Scope: everything that
+  left Earth orbit or tried to, including the Moon and the Sun–Earth and
+  Earth–Moon Lagrange points; Earth orbit is out. 249 in scope, 113 mapped.
+  Still to map:
+  - [ ] 13 deep-space small probes (IKAROS, MarCO-A/B, BioSentinel, ...).
+  - [ ] 19 Sun–Earth L1/L2 and Earth-trailing missions (SOHO, Webb, ...).
+  - [ ] 104 lunar missions.
+  - The L1/L2 and lunar missions need the Earth–Moon system view (deferred).
+  - [ ] Dates and details: audit later.
+  - [ ] Refresh the list (`build_mission_list.py --refresh --report`) at
+    each data pull and review the report.
+- [ ] **Pre-1988 flights:** all 55 that reached interplanetary space are
+  in (finished 2026-11-27).
   - Dates checked 2026-11-27. NSSDCA (`tools/check_nssdca.py`) served
     5 records (Viking 1/2, Pioneer Venus 1/2, ISEE-3), all matching. Its
     catalog no longer has the other 17 (Helios, Venera 9–16, Vega,
