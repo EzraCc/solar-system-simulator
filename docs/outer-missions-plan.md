@@ -165,6 +165,21 @@ signal, they disappear."
   planet, a Lagrange point) are bound and hidden in the Solar System view,
   so they need no extension.
 
+**Silences and working craft (maintainer, 2026-11-28):** "Was the silent
+phase planned to conserve energy, or was it systems offline? If it was
+planned, leave it solid. If it was unplanned, make it dashed during that
+segment. ... all active craft are updated until they are marked as
+complete/finished."
+
+- `silentPeriods: [{from, to, planned, note, source}]` on a flight. The app
+  dashes the path (Sol view and heliosphere layer) during unplanned ones;
+  planned ones (hibernation, a mission ended on purpose) stay solid. The
+  panel lists them as "Out of contact" or "Planned silence".
+- A craft with no `lastContact` and an open-ended active span whose path
+  ends in open space keeps moving on its last leg's orbit, drawn dashed,
+  indefinitely (`coastAfterPath` in app.js). Replace it with real data at
+  each pull when Horizons publishes more.
+
 ## 4. Trajectory data sources, cited like images
 
 Every flight lists where its trajectory comes from, with links, so
