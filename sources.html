@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission Sources</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0f1a'/%3E%3Cellipse cx='16' cy='17' rx='12' ry='6' fill='none' stroke='%233a4a6b' stroke-width='1.2'/%3E%3Ccircle cx='16' cy='14' r='4.2' fill='%23ffd27a'/%3E%3Ccircle cx='26' cy='17' r='2.1' fill='%235ab0ff'/%3E%3C/svg%3E">
+<!-- The mission list (data/catalog/missions.json, built by
+     tools/build_mission_list.py) with a link to every source that lists
+     each mission, so a reader can check where a mission comes from. Same
+     colours as the app (src/css/style.css :root). -->
+<style>
+  :root {
+    --bg: #05070d;
+    --panel-bg: rgba(12, 16, 28, 0.88);
+    --panel-border: rgba(120, 150, 200, 0.25);
+    --row-alt: rgba(120, 150, 200, 0.05);
+    --row-hl: rgba(90, 176, 255, 0.16);
+    --text-primary: #e8edf7;
+    --text-dim: #8b96ad;
+    --accent: #5ab0ff;
+    --ok: #51cf66;
+    --warn: #fcc419;
+    --out: #868e96;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text-primary);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; }
+  p { margin: 6px 0; }
+  .dim { color: var(--text-dim); }
+  .back { font-size: 13px; }
+  .sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .card { background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 10px 12px; }
+  .card .kind { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); }
+  .card a { font-weight: 600; text-decoration: none; }
+  .card p { font-size: 13px; color: var(--text-dim); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .chip { background: transparent; color: var(--text-primary); border: 1px solid var(--panel-border);
+    border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #05070d; }
+  .chip .n { opacity: .7; margin-left: 3px; }
+  input[type=search], select { background: var(--panel-bg); color: var(--text-primary); border: 1px solid var(--panel-border);
+    border-radius: 6px; padding: 5px 9px; font: inherit; font-size: 13px; }
+  input[type=search] { flex: 1 1 200px; min-width: 0; }
+  .count { font-size: 13px; color: var(--text-dim); margin-left: auto; }
+  .wrap { overflow-x: auto; border: 1px solid var(--panel-border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 13px; }
+  th, td { padding: 6px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--panel-border); }
+  th { position: sticky; top: 0; background: #0c111c; font-weight: 600; white-space: nowrap; cursor: pointer; user-select: none; }
+  th[data-sort]::after { content: ""; }
+  th.sorted-asc::after { content: " ▲"; font-size: 10px; }
+  th.sorted-desc::after { content: " ▼"; font-size: 10px; }
+  th.nosort { cursor: default; }
+  tbody tr.m:nth-of-type(4n+1) { background: var(--row-alt); }
+  tr.m { cursor: pointer; }
+  tr.m:hover { background: rgba(120, 150, 200, 0.1); }
+  tr.m.hl { background: var(--row-hl) !important; }
+  td.launch { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.name strong { font-weight: 600; }
+  .aka { color: var(--text-dim); font-size: 12px; }
+  .badge { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 5px; margin-left: 4px; white-space: nowrap; }
+  .b-app { background: rgba(81, 207, 102, 0.18); color: var(--ok); }
+  .b-todo { background: rgba(252, 196, 25, 0.15); color: var(--warn); }
+  .b-out { background: rgba(134, 142, 150, 0.2); color: var(--out); }
+  td.src { white-space: nowrap; }
+  td.src a { text-decoration: none; margin-right: 6px; }
+  td.src .none { color: var(--text-dim); opacity: .5; }
+  tr.detail td { background: rgba(12, 16, 28, 0.6); padding: 8px 12px 12px; }
+  tr.detail ul { margin: 4px 0; padding-left: 18px; }
+  tr.detail li { margin: 2px 0; }
+  .disc li { margin: 4px 0; }
+  footer { margin-top: 28px; font-size: 12px; color: var(--text-dim); }
+  @media (max-width: 640px) {
+    h1 { font-size: 19px; }
+    .count { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="back"><a href="index.html">← Back to the simulator</a></p>
+  <h1>Mission list and sources</h1>
+  <p class="dim" id="intro">Loading…</p>
+
+  <h2>Where the list comes from</h2>
+  <div class="sources" id="sources"></div>
+
+  <h2>Missions</h2>
+  <div class="controls" id="scope-chips" role="group" aria-label="Filter by status"></div>
+  <div class="controls">
+    <input type="search" id="q" placeholder="Search name, agency, target, ID…" aria-label="Search missions">
+    <select id="target" aria-label="Filter by destination"></select>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr>
+        <th data-sort="launch">Launch</th>
+        <th data-sort="name">Mission</th>
+        <th data-sort="agency">Agency</th>
+        <th data-sort="target">Destination</th>
+        <th class="nosort" title="NASA NSSDCA Chronology of Lunar and Planetary Exploration">NSSDCA</th>
+        <th class="nosort" title="Siddiqi, Beyond Earth (NASA SP-2018-4041)">Siddiqi</th>
+        <th class="nosort" title="JPL Horizons spacecraft ID">Horizons</th>
+        <th class="nosort" title="Wikipedia article">Wikipedia</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="dim">Select a row for every name the sources use, the international designators, and the status reasoning. A dash means that source doesn't list the mission.</p>
+
+  <h2>Discrepancies between sources</h2>
+  <ul class="disc" id="disc"></ul>
+
+  <footer id="foot"></footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  const SCOPES = [
+    { key: "all-in", label: "All in scope", test: (m) => m.scope === "in" },
+    { key: "app", label: "In the simulator", test: (m) => m.flights.length > 0 },
+    { key: "todo", label: "Not mapped yet", test: (m) => m.scope === "in" && !m.flights.length },
+    { key: "no-escape", label: "Never left Earth orbit", test: (m) => m.scope === "no-escape" },
+    { key: "earth-orbit", label: "Earth orbit (out of scope)", test: (m) => m.scope === "earth-orbit" },
+    { key: "not-launched", label: "Not launched", test: (m) => m.scope === "not-launched" },
+    { key: "everything", label: "Everything", test: () => true },
+  ];
+  // Destination groups for the filter, from the sources' own target words.
+  const TARGETS = [
+    ["Moon", /moon|lunar/i],
+    ["Lagrange points and Earth-trailing", /lagrang|\bL[12]\b|halo orbit|lissajous|earth-trailing/i],
+    ["Sun and solar wind", /\bsun\b|solar|heliocentric orbit$/i],
+    ["Mercury", /mercury/i], ["Venus", /venus/i], ["Mars", /mars|phobos/i],
+    ["Jupiter", /jupiter|ganymede|europa/i], ["Saturn", /saturn|titan/i],
+    ["Uranus, Neptune, Pluto and beyond", /uranus|neptune|pluto|kuiper|leaving|outer solar/i],
+    ["Asteroids and comets", /asteroid|comet|ceres|vesta|eros|itokawa|ryugu|bennu|didymos|dimorphos|psyche|halley|tempel|wild|churyumov|encke|kopff|phaethon|kamo|geographos|dinkinesh|\d{3,}/i],
+  ];
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = (id) => document.getElementById(id);
+  let DATA = null, scope = "all-in", sortKey = "launch", sortDir = 1, open = new Set(), focusId = null;
+
+  function targetGroup(m) {
+    for (const [name, re] of TARGETS) if (re.test(m.target)) return name;
+    return "Other";
+  }
+
+  // One link per source in the table (the first entry); the row's details
+  // list them all.
+  function srcCell(list, fmt) {
+    if (!list.length) return `<span class="none">—</span>`;
+    return fmt(list[0]) + (list.length > 1 ? `<span class="dim" title="${list.length} entries: select the row to see them all">+${list.length - 1}</span>` : "");
+  }
+
+  function rowHtml(m) {
+    const s = m.sources;
+    const badge = m.flights.length ? `<span class="badge b-app">in simulator</span>`
+      : m.scope === "in" ? `<span class="badge b-todo">not mapped yet</span>`
+      : `<span class="badge b-out">${esc({ "no-escape": "never left Earth orbit", "earth-orbit": "Earth orbit", "not-launched": "not launched" }[m.scope] || m.scope)}</span>`;
+    const nss = srcCell(s.nssdca, (r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)} (NSSDCA status: ${esc(r.status)})">record</a>`);
+    const sid = srcCell(s.siddiqi, (r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="Entry ${r.num}: ${esc(r.entry)}">#${r.num}</a>`);
+    const hz = srcCell(s.horizons, (r) => `<a href="https://ssd.jpl.nasa.gov/horizons/app.html" target="_blank" rel="noopener" title="${esc(r.name)}: enter ${esc(r.id)} as the target body">${esc(r.id)}</a>`);
+    const seen = new Set();
+    const wp = srcCell(s.wikipedia.filter((r) => r.url && !seen.has(r.url) && seen.add(r.url)),
+      (r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)} (List of ${esc(r.list)}${r.section && r.section !== "Moon" ? ", " + esc(r.section) : ""})">article</a>`);
+    return `<tr class="m${m.id === focusId ? " hl" : ""}" data-id="${esc(m.id)}" id="m-${esc(m.id)}">` +
+      `<td class="launch">${esc(m.launch || "?")}</td>` +
+      `<td class="name"><strong>${esc(m.name)}</strong>${badge}${m.aka.length ? `<div class="aka">${esc(m.aka.slice(0, 3).join(" · "))}</div>` : ""}</td>` +
+      `<td>${esc(m.agency)}</td><td>${esc(m.target)}</td>` +
+      `<td class="src">${nss}</td><td class="src">${sid}</td><td class="src">${hz}</td><td class="src">${wp}</td></tr>` +
+      (open.has(m.id) ? detailHtml(m) : "");
+  }
+
+  function detailHtml(m) {
+    const s = m.sources, li = [];
+    if (m.flights.length) li.push(`<li>In the simulator as: ${m.flights.map((k) => `<a href="index.html">${esc(k)}</a>`).join(", ")}</li>`);
+    if (m.scopeNote) li.push(`<li>Status: ${esc(m.scopeNote)}</li>`);
+    if (m.cospar.length) li.push(`<li>International designators (COSPAR IDs): ${esc(m.cospar.join(", "))}</li>`);
+    s.nssdca.forEach((r) => li.push(`<li>NSSDCA: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a> <span class="dim">(target “${esc(r.target)}”, status “${esc(r.status)}”)</span></li>`));
+    s.siddiqi.forEach((r) => li.push(`<li>Siddiqi: <a href="${esc(r.url)}" target="_blank" rel="noopener">entry ${r.num}, “${esc(r.entry)}”</a> <span class="dim">(PDF page ${r.page})</span></li>`));
+    s.horizons.forEach((r) => li.push(`<li>Horizons: ${esc(r.id)}, “${esc(r.name)}”</li>`));
+    s.wikipedia.forEach((r) => li.push(`<li>Wikipedia, List of ${esc(r.list)}${r.section && r.section !== "Moon" ? ` (${esc(r.section)})` : ""}: ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}</li>`));
+    return `<tr class="detail"><td colspan="8"><ul>${li.join("")}</ul></td></tr>`;
+  }
+
+  function filtered() {
+    const sc = SCOPES.find((x) => x.key === scope);
+    const q = $("q").value.trim().toLowerCase();
+    const tg = $("target").value;
+    let out = DATA.missions.filter((m) => sc.test(m) && (!tg || targetGroup(m) === tg));
+    if (q) out = out.filter((m) => [m.name, m.agency, m.target, m.launch, ...m.aka, ...m.cospar, ...m.flights,
+      ...m.sources.horizons.map((r) => r.id)].join(" ").toLowerCase().includes(q));
+    const k = sortKey;
+    const key = (m) => String(m[k] || "").replace(/^[^A-Za-z0-9]+/, "");  // "[Luna, Ye-1 no. 1]" sorts under L
+    out.sort((a, b) => (key(a).localeCompare(key(b), undefined, { sensitivity: "base", numeric: true }) || a.launch.localeCompare(b.launch)) * sortDir);
+    return out;
+  }
+
+  function render() {
+    const list = filtered();
+    $("rows").innerHTML = list.map(rowHtml).join("") || `<tr><td colspan="8" class="dim">No missions match.</td></tr>`;
+    $("count").textContent = `${list.length} of ${DATA.missions.length} missions`;
+    document.querySelectorAll("th[data-sort]").forEach((th) => {
+      th.classList.toggle("sorted-asc", th.dataset.sort === sortKey && sortDir === 1);
+      th.classList.toggle("sorted-desc", th.dataset.sort === sortKey && sortDir === -1);
+    });
+    document.querySelectorAll("#scope-chips .chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === scope)));
+  }
+
+  function focusFromHash() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    let m = null;
+    if (h.startsWith("flight=")) m = DATA.missions.find((x) => x.flights.includes(h.slice(7)));
+    else if (h.startsWith("m-")) m = DATA.missions.find((x) => x.id === h.slice(2));
+    if (!m) return;
+    focusId = m.id; open.add(m.id);
+    if (!SCOPES.find((x) => x.key === scope).test(m)) scope = "everything";
+    $("q").value = ""; $("target").value = "";
+    render();
+    const el = document.getElementById("m-" + m.id);
+    if (el) el.scrollIntoView({ block: "center" });
+  }
+
+  function init(d) {
+    DATA = d;
+    const meta = d._meta, ms = d.missions;
+    const n = (f) => ms.filter(f).length;
+    $("intro").innerHTML = `${esc(meta.scope)} ${n((m) => m.scope === "in")} missions are in scope; ` +
+      `${n((m) => m.flights.length)} of them are in the simulator. Each row links to every source that lists the mission, so you can check it.`;
+    $("sources").innerHTML = Object.values(meta.sources).map((s) =>
+      `<div class="card"><div class="kind">${esc(s.kind)}</div><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><p>${esc(s.covers)}</p></div>`).join("");
+    $("scope-chips").innerHTML = SCOPES.map((x) => `<button type="button" class="chip" data-key="${x.key}" aria-pressed="false">${esc(x.label)}<span class="n">${n(x.test)}</span></button>`).join("");
+    const groups = [...new Set(ms.map(targetGroup))];
+    $("target").innerHTML = `<option value="">All destinations</option>` +
+      [...TARGETS.map((t) => t[0]), "Other"].filter((g) => groups.includes(g)).map((g) => `<option>${esc(g)}</option>`).join("");
+    $("disc").innerHTML = (d.discrepancies || []).map((x) => `<li><strong>${esc(x.mission)}</strong> (${esc(x.source)}): ${esc(x.note)}</li>`).join("");
+    $("foot").innerHTML = `List built ${esc(meta.built)} by <code>${esc(meta.builder)}</code>. ${esc(meta.matching)} ` +
+      `Data: <a href="data/catalog/missions.json">missions.json</a>.`;
+
+    $("scope-chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { scope = b.dataset.key; render(); } });
+    $("q").addEventListener("input", render);
+    $("target").addEventListener("change", render);
+    document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
+      if (sortKey === th.dataset.sort) sortDir = -sortDir; else { sortKey = th.dataset.sort; sortDir = 1; }
+      render();
+    }));
+    $("rows").addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const tr = e.target.closest("tr.m");
+      if (!tr) return;
+      const id = tr.dataset.id;
+      open.has(id) ? open.delete(id) : open.add(id);
+      render();
+    });
+    window.addEventListener("hashchange", focusFromHash);
+    render();
+    focusFromHash();
+  }
+
+  fetch("data/catalog/missions.json", { cache: "no-cache" })
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(init)
+    .catch((e) => { $("intro").textContent = `Couldn't load the mission list (${e.message}).`; });
+})();
+</script>
+</body>
+</html>

@@ -339,6 +339,18 @@ https://nssdc.gsfc.nasa.gov/nmc/), and Horizons for dates. The per-flight
 yet recorded in the flight files; new flights should note their main
 sources in the flight's `statusNote` or a `_sources` field.
 
+### Mission list (`sources.html`, `data/catalog/missions.json`)
+
+Which missions exist, and which sources list each one, from
+`tools/build_mission_list.py` (see `docs/mission-list.md`):
+
+| Source | Citation and terms |
+|---|---|
+| NASA NSSDCA, Chronology of Lunar and Planetary Exploration | https://nssdc.gsfc.nasa.gov/planetary/chrono.html (data file `chronology.xml`). NASA content, used for informational purposes with NASA credited (NASA Images and Media Usage Guidelines); names, dates and record links only |
+| A. A. Siddiqi, *Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016*, NASA SP-2018-4041 (2018) | Free NASA publication, https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf; entry names, numbers and PDF pages only |
+| JPL Horizons spacecraft list | https://ssd.jpl.nasa.gov/horizons/ (`COMMAND='MB'`); spacecraft IDs and COSPAR IDs |
+| Wikipedia, "List of Solar System probes" and "List of missions to the Moon" | https://en.wikipedia.org/wiki/List_of_Solar_System_probes and https://en.wikipedia.org/wiki/List_of_missions_to_the_Moon, read through the MediaWiki API. Text is CC BY-SA 4.0; the list keeps only facts (names, dates, COSPAR IDs, destinations) and links to each article, no prose |
+
 ## Software
 
 The app itself has no third-party runtime libraries. The developer tools
