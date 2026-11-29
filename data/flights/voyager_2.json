@@ -1,4 +1,5 @@
 {
+  "silentPeriods": [{"from": "2023-07-21", "to": "2023-08-04", "planned": false, "note": "commands sent on 21 July turned the antenna 2 degrees away from Earth; a high-power command from the Deep Space Network in Australia turned it back, full communications restored 4 August", "source": "NASA, Voyager 2 communications pause mission update (https://science.nasa.gov/blogs/the-sun-spot/2023/07/28/mission-update-voyager-2-communications-pause); NPR, 2023-08-02 (https://www.npr.org/2023/08/02/1191341035/nasa-voyager-2-spacecraft-contact)"}],
   "key": "voyager_2",
   "name": "Voyager 2",
   "rocket": "Titan IIIE-Centaur",
