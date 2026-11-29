@@ -114,6 +114,9 @@ SCOPE = {
     "1966-04-30 Luna 1966A": ("no-escape", "launch failure: NSSDCA gives it no international designator"),
     "1969-04-15 Luna 1969B": ("no-escape", "launch failure: NSSDCA gives it no international designator"),
     "1970-02-19 Luna 1970B": ("no-escape", "launch failure: NSSDCA gives it no international designator"),
+    "Ranger 3 (P-34)": ("in", "Ranger 3: a guidance fault sent it past the Moon (missed by 36,793 km) into solar orbit (Siddiqi p. 26); Wikipedia's 'launch failure' refers to that fault"),
+    "Explorer 33 (AIMP-D)": ("earth-orbit", "Explorer 33: couldn't enter lunar orbit and was put in a highly elliptical Earth orbit of 449,174 x 30,550 km (Siddiqi)"),
+    "Chimera-1": ("earth-orbit", "Chimera-1: a space tug riding IM-2's trans-lunar trajectory to test a lunar-flyby route to geosynchronous orbit (Wikipedia, List of missions to the Moon); communication failure"),
     "1959-004": ("earth-orbit", "Explorer 6: a highly elliptical Earth orbit (apogee about 42,000 km)"),
 }
 # app flight key -> COSPAR ID (or record id) of its main craft, for flights

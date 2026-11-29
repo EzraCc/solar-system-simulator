@@ -1,6 +1,6 @@
 {
  "_meta": {
-  "built": "2026-11-28",
+  "built": "2026-11-29",
   "builder": "tools/build_mission_list.py",
   "scope": "Every mission that left Earth orbit or tried to, 1958 on: planets, moons (our Moon included), small bodies, the Sun, and Sun-Earth / Earth-Moon Lagrange points. Earth-orbit missions are out of scope.",
   "scopes": {
@@ -1078,8 +1078,8 @@
    "cospar": [
     "1962-001A"
    ],
-   "scope": "no-escape",
-   "scopeNote": "“launch failure” (Wikipedia)",
+   "scope": "in",
+   "scopeNote": "Ranger 3: a guidance fault sent it past the Moon (missed by 36,793 km) into solar orbit (Siddiqi p. 26); Wikipedia's 'launch failure' refers to that fault",
    "flights": [],
    "sources": {
     "nssdca": [
@@ -3110,8 +3110,8 @@
    "cospar": [
     "1966-058A"
    ],
-   "scope": "in",
-   "scopeNote": "",
+   "scope": "earth-orbit",
+   "scopeNote": "Explorer 33: couldn't enter lunar orbit and was put in a highly elliptical Earth orbit of 449,174 x 30,550 km (Siddiqi)",
    "flights": [],
    "sources": {
     "nssdca": [
@@ -14374,8 +14374,8 @@
    "agency": "Epic Aerospace",
    "target": "Moon",
    "cospar": [],
-   "scope": "in",
-   "scopeNote": "",
+   "scope": "earth-orbit",
+   "scopeNote": "Chimera-1: a space tug riding IM-2's trans-lunar trajectory to test a lunar-flyby route to geosynchronous orbit (Wikipedia, List of missions to the Moon); communication failure",
    "flights": [],
    "sources": {
     "nssdca": [],
