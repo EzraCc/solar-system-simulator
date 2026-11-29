@@ -180,6 +180,23 @@ complete/finished."
   indefinitely (`coastAfterPath` in app.js). Replace it with real data at
   each pull when Horizons publishes more.
 
+**Near-Earth craft are listed apart (maintainer, 2026-11-29):** "I want to
+shift solar orbit missions alongside lagrange mission, though in a different
+category. Parker solar probe and the like, which aren't on an Earth
+'parallel' orbit can stay separate. If it's basically moving along Earth's
+orbit within .1AU, let's not display them unless the user asks to see them.
+It adds too much noise to things."
+
+- `"category": "lagrange"` (Sun-Earth L1/L2 missions) or `"near-earth"`
+  (a solar orbit within 0.1 AU of Earth's orbit for its working life, with
+  no other destination) on the flight; set in `tools/flight_categories.py`,
+  whose `--check` measures every flight's drawn path to find candidates.
+- Each category has its own legend section with a "Show" switch, off by
+  default; a selected flight always shows.
+- Missions with a destination of their own stay ordinary flights even when
+  the trip stays near 1 AU (DART, ISEE-3, Chang'e 2), as do craft whose
+  orbits stray farther (Pioneer 6, 7, 9; Parker Solar Probe).
+
 ## 4. Trajectory data sources, cited like images
 
 Every flight lists where its trajectory comes from, with links, so

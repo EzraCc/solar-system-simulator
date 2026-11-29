@@ -1,5 +1,6 @@
 {
   "silentPeriods": [{"from": "2014-10-01", "to": "2016-08-21T22:27Z", "planned": false, "note": "contact lost during a test of the command-loss timer (a hard reset); the Deep Space Network locked on again on 2016-08-21", "source": "NASA, 'NASA Establishes Contact With STEREO Mission' (https://www.nasa.gov/feature/goddard/2016/nasa-establishes-contact-with-stereo-mission)"}],
+  "category": "near-earth",
   "lastContact": "2016-09-23",
   "lastContactSource": "Wikipedia, STEREO (https://en.wikipedia.org/wiki/STEREO): contact lost 1 October 2014, regained 21 August 2016 (Siddiqi p. 266), last contact 23 September 2016; NASA ended recovery attempts 17 October 2018",
   "key": "stereo_b",

@@ -5066,6 +5066,43 @@
   wireLayerGroupToggle("planets-layer-header", "planets-layer-group");
   wireLayerGroupToggle("flights-layer-header", "flights-layer-group");
   wireLayerGroupToggle("smallbodies-layer-header", "smallbodies-layer-group");
+  wireLayerGroupToggle("lagrange-layer-header", "lagrange-layer-group");
+  wireLayerGroupToggle("nearearth-layer-header", "nearearth-layer-group");
+
+  // Flight categories (maintainer, 2026-11-28): craft that stay near Earth
+  // are listed apart from the rest and hidden from the map unless asked for
+  // ("If it's basically moving along Earth's orbit within .1AU, let's not
+  // display them unless the user asks to see them. It adds too much noise").
+  //   "lagrange"   -- missions at a Sun-Earth Lagrange point
+  //   "near-earth" -- solar orbits within 0.1 AU of Earth's orbit, with no
+  //                   other destination (STEREO, Pioneer 8)
+  // Set per flight as raw.category (tools/flight_categories.py); anything
+  // else is an ordinary flight. A selected flight always shows.
+  const FLIGHT_CATEGORIES = ["lagrange", "near-earth"];
+  const showFlightCategory = { "lagrange": false, "near-earth": false };
+  function flightCategory(key) {
+    const c = FLIGHTS_RAW[key] && FLIGHTS_RAW[key].category;
+    return FLIGHT_CATEGORIES.includes(c) ? c : "main";
+  }
+  function isFlightCategoryShown(key) {
+    const c = flightCategory(key);
+    return c === "main" || showFlightCategory[c];
+  }
+  function setFlightCategoryShown(cat, on) {
+    showFlightCategory[cat] = on;
+    document.querySelectorAll(`.cat-show[data-cat="${cat}"]`).forEach((el) => {
+      el.classList.toggle("on", on);
+      el.querySelector(".switch").classList.toggle("on", on);
+    });
+    const shown = FLIGHT_CATEGORIES.filter((c) => showFlightCategory[c]);
+    updateURLParams({ show: shown.length ? shown.join(",") : null });
+  }
+  document.querySelectorAll(".cat-show").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation(); // don't collapse/expand the section
+      setFlightCategoryShown(el.dataset.cat, !showFlightCategory[el.dataset.cat]);
+    });
+  });
 
   // Flights legend: empty for now (no missions added yet). Built the same
   // way buildLegend() builds the planets list, so adding real flight rows
@@ -5170,6 +5207,8 @@
     // its visibility in sync without hunting down each call site.
     orbitViewToggleLabel.classList.toggle("visible", !!selectedFlightKey);
     flightsRows.innerHTML = "";
+    const catRows = {};
+    document.querySelectorAll(".flight-cat-rows").forEach((el) => { el.innerHTML = ""; catRows[el.dataset.cat] = el; });
     flightLegendRowEls = {};
     if (FLIGHTS_ORDER.length === 0) {
       const note = document.createElement("div");
@@ -5195,7 +5234,7 @@
       if (selectedFlightKey === key) row.style.color = "var(--text-primary)";
       row.innerHTML = `<span class="dot" style="background:${flightColor(key)}"></span><span>${raw.name}</span>`;
       row.addEventListener("click", () => selectFlight(key));
-      flightsRows.appendChild(row);
+      (catRows[flightCategory(key)] || flightsRows).appendChild(row);
       flightLegendRowEls[key] = row;
     });
   }
@@ -5436,6 +5475,8 @@
       sceneVisibilityMode = "focused";
       focusSwitch.classList.toggle("on", true);
     }
+    const show = params.get("show");
+    if (show) show.split(",").forEach((c) => { if (FLIGHT_CATEGORIES.includes(c)) setFlightCategoryShown(c, true); });
     const info = params.get("info");
     if (info === "manual") {
       infoBoxMode = "manual";
@@ -5727,6 +5768,8 @@
   // it was doing two different, not-obviously-related things at once.
   function isFlightVisible(key, daysSinceEpoch) {
     if (selectedFlightKey === key) return true;
+    // Near-Earth and Lagrange craft only when their "Show" switch is on.
+    if (!isFlightCategoryShown(key)) return false;
     // Focused mode: nothing else gets a "merely in transit" pass -- an
     // explicit selection is the only way in.
     if (sceneVisibilityMode === "focused") return false;
@@ -10841,7 +10884,7 @@
     // has side effects or is reachable without deliberately scripting
     // against the page.
     window.__VERIFY__ = {
-      flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, coastAfterPath, unplannedSilences,
+      flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, coastAfterPath, unplannedSilences, flightCategory, showFlightCategory,
       FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents,
       daysSinceJ2000, parseFlightDate, computeFlightPosition,
       getBodyPositionAtDays, getLegBoundaries, computeMultiLegPosition,

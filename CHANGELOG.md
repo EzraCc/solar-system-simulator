@@ -4,6 +4,16 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-11-29
+
+- **Near-Earth craft listed apart and hidden by default.** Two new sections
+  under Flights: "Lagrange points" (Aditya-L1, Roman, Genesis) and "Near
+  Earth's orbit" (solar orbits within 0.1 AU of Earth's with no other
+  destination: STEREO-A, STEREO-B, Pioneer 8). Their craft stay off the map
+  unless the section's "Show" switch is on (saved in the URL as
+  `show=lagrange,near-earth`) or the flight is selected. Set per flight by
+  `tools/flight_categories.py`.
+
 ## 2026-11-28
 
 - **Solar System view shows craft only in solar orbit.** While a craft is

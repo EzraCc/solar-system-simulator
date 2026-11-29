@@ -23,7 +23,7 @@
      source itself checks out fine (verified content missing on some
      panels but not others, exactly the kind of partial staleness a
      cached JS file mid-series-of-edits would produce). -->
-<link rel="stylesheet" href="src/css/style.css?v=63">
+<link rel="stylesheet" href="src/css/style.css?v=64">
 </head>
 <body>
 
@@ -67,6 +67,24 @@
       <div id="flights-rows"></div>
       <a id="mission-list-link" href="sources.html" target="_blank" rel="noopener">Mission list and sources</a>
     </div>
+  </div>
+  <!-- Craft that stay near Earth (maintainer, 2026-11-28): Lagrange-point
+       missions, and solar orbits within 0.1 AU of Earth's with no other
+       destination. Listed separately and hidden from the map unless the
+       "Show" switch is on (or the flight is selected). -->
+  <div class="layer-group collapsed flight-cat-group" id="lagrange-layer-group">
+    <div class="layer-header" id="lagrange-layer-header">
+      <span class="chevron"></span><span>Lagrange points</span>
+      <span class="cat-show" data-cat="lagrange" title="Show these craft on the map"><span class="switch mini"></span><span class="cat-show-label">Show</span></span>
+    </div>
+    <div class="layer-body"><div class="flight-cat-rows" data-cat="lagrange"></div></div>
+  </div>
+  <div class="layer-group collapsed flight-cat-group" id="nearearth-layer-group">
+    <div class="layer-header" id="nearearth-layer-header">
+      <span class="chevron"></span><span>Near Earth's orbit</span>
+      <span class="cat-show" data-cat="near-earth" title="Solar orbits within 0.1 AU of Earth's. Show these craft on the map"><span class="switch mini"></span><span class="cat-show-label">Show</span></span>
+    </div>
+    <div class="layer-body"><div class="flight-cat-rows" data-cat="near-earth"></div></div>
   </div>
   <div class="layer-group collapsed" id="smallbodies-layer-group">
     <div class="layer-header" id="smallbodies-layer-header">
@@ -359,6 +377,6 @@
   <button type="button" id="demo-exit-btn">Exit demo</button>
 </div>
 
-<script src="src/js/app.js?v=117"></script>
+<script src="src/js/app.js?v=119"></script>
 </body>
 </html>
