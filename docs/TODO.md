@@ -211,6 +211,10 @@ In the app: lightweight previews only, linking to the full-quality data.
   there. Open: `lastContact` for the remaining dead craft whose paths end
   before contact did (no effect on the map, but it frees their colours at the
   right date), and Venera 2's last session before its flyby (unsourced).
+- [x] **Near-Earth craft listed apart** (2026-11-29): "Lagrange points" and
+  "Near Earth's orbit" legend sections, hidden from the map unless switched
+  on (`tools/flight_categories.py`). New Kepler/Spitzer flights go in
+  near-earth, the L1/L2 missions in lagrange.
 - [ ] **Flight list: search, filtering and ordering.** At 78 flights and
   growing, the left-hand list needs a search box and filters (agency,
   destination, decade, status) plus other orderings. Alphabetical stays

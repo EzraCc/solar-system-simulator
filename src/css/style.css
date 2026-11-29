@@ -298,14 +298,26 @@
      plain full-hide behavior (the generic rule above) since it has no
      equivalent "active right now" subset to peek at. */
   #legend-panel #flights-layer-group.collapsed .layer-body,
+  #legend-panel .flight-cat-group.collapsed .layer-body,
   #legend-panel #smallbodies-layer-group.collapsed .layer-body {
     max-height: 2000px;
     opacity: 1;
   }
   #legend-panel #flights-layer-group.collapsed .row:not(.in-transit),
+  #legend-panel .flight-cat-group.collapsed .row:not(.in-transit),
   #legend-panel #smallbodies-layer-group.collapsed .row:not(.in-transit) {
     display: none;
   }
+  /* "Show" switch in the Lagrange / Near Earth's orbit headers: these craft
+     are hidden from the map unless it's on. */
+  #legend-panel .cat-show {
+    margin-left: auto; display: flex; align-items: center; gap: 4px;
+    font-weight: 400; font-size: 11px; color: var(--text-dim); cursor: pointer;
+  }
+  #legend-panel .cat-show.on { color: var(--text-primary); }
+  .switch.mini { width: 24px; height: 14px; border-radius: 7px; }
+  .switch.mini::after { width: 10px; height: 10px; top: 2px; left: 2px; }
+  .switch.mini.on::after { left: 12px; }
   #legend-panel .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 
   #scale-toggle-panel {

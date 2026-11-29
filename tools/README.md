@@ -156,6 +156,15 @@ flight's statusNote records what was added and from where; the commands
 used for the 2026-11-28 pass are listed in its PR. Responses are cached in
 `tools/.cache/extend/`.
 
+## `flight_categories.py` — near-Earth and Lagrange craft
+
+Writes `"category"` on the flights listed in its table: `lagrange` for
+Sun-Earth L1/L2 missions, `near-earth` for solar orbits within 0.1 AU of
+Earth's with no other destination. The app lists these in their own legend
+sections and hides them from the map unless switched on. `--check` measures
+every flight's drawn path in headless Chromium (share of time at a Lagrange
+point, within 0.1 AU of Earth's orbit, farther away) to review candidates.
+
 ## Planet-system views (Mercury, Venus, Mars, Jupiter, Saturn, Pluto)
 
 Two ways to model a spacecraft in a planet's system:
