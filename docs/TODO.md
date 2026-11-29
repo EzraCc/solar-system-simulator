@@ -56,7 +56,7 @@ Still open:
   2029-12) with `tools/extend_path.py`.
 
 <!-- pulls:start -->
-**Last data pull: 2026-11-25** (3 days ago; log: `docs/data-pulls.md`).
+**Last data pull: 2026-11-25** (4 days ago; log: `docs/data-pulls.md`).
 Next pull due after 2026-12-05.
 <!-- pulls:end -->
 
@@ -92,12 +92,18 @@ In the app: lightweight previews only, linking to the full-quality data.
 - [ ] **Mission list, all years: built 2026-11-28** (`docs/mission-list.md`,
   `data/catalog/missions.json`, page `sources.html`). Scope: everything that
   left Earth orbit or tried to, including the Moon and the Sun–Earth and
-  Earth–Moon Lagrange points; Earth orbit is out. 249 in scope, 113 mapped.
-  Still to map:
-  - [ ] 13 deep-space small probes (IKAROS, MarCO-A/B, BioSentinel, ...).
-  - [ ] 19 Sun–Earth L1/L2 and Earth-trailing missions (SOHO, Webb, ...).
-  - [ ] 104 lunar missions.
-  - The L1/L2 and lunar missions need the Earth–Moon system view (deferred).
+  Earth–Moon Lagrange points; Earth orbit is out. 248 in scope, 113 mapped
+  (2026-11-29: Ranger 3 in; Explorer 33 and Chimera-1 out). Still to map,
+  with data and effort per mission in `docs/missing-flights.md`:
+  - [ ] 13 solar-orbit craft, drawable now: Kepler, Spitzer, MarCO-A/B,
+    BioSentinel, Lunar Flashlight (Horizons); IKAROS, PROCYON, Shin'en 2,
+    DESPATCH, Luna 1, Pioneer 4, Ranger 3 (calculated). Plus LICIACube
+    (listed under DART; Horizons -210).
+  - [ ] 15 Sun–Earth L1/L2 missions (SOHO, ACE, Wind, Webb, Gaia, ...):
+    list entries now; full display needs the Earth–Moon system view.
+  - [ ] 100 lunar missions: need the Earth–Moon system view (deferred).
+  - 7 lost before leaving Earth's neighbourhood (CONTOUR, NEA Scout, ...):
+    nothing to draw; mission list only.
   - [ ] Dates and details: audit later.
   - [ ] Refresh the list (`build_mission_list.py --refresh --report`) at
     each data pull and review the report.
