@@ -3,16 +3,12 @@
   "lastContactSource": "NASA Science, Mariner 2 mission page (https://science.nasa.gov/mission/mariner-2): contact maintained until 07:00 UT on 3 January 1963",
   "key": "mariner_2",
   "name": "Mariner 2",
-  "launchBody": "Earth",
-  "destinationBody": "Venus",
-  "launchDate": "1962-08-27T06:53:14Z",
-  "arrival": "1962-12-14T19:59:28Z",
-  "estimate": true,
+  "destinationLabel": "Venus (flyby), then solar orbit",
   "rocket": "Atlas-Agena B",
   "payload": "Venus flyby spacecraft (203.6 kg)",
   "status": "Success",
   "significance": "Mariner 2 made the first successful visit to another planet. Flying past Venus in December 1962, its microwave radiometer found that the surface was searingly hot, hundreds of degrees, ending hopes that Earth's 'twin' might be a mild, swampy world under its clouds. It detected no magnetic field, and on the way it showed that the solar wind blows continuously from the Sun, confirming a prediction made only a few years earlier.",
-  "statusNote": "Launched 1962-08-27 06:53:14 UT on an Atlas-Agena B from Cape Canaveral, 36 days after Mariner 1 was destroyed at launch. One mid-course correction on 09-04. Flew past Venus at 19:59:28 UT on 1962-12-14, at 34,854 km per Siddiqi or 34,773 km per NSSDCA, then continued into solar orbit; last contact 1963-01-03 07:00 UT at 86.68 million km (Siddiqi, Beyond Earth; NASA NSSDCA, which gives the same encounter time). Path calculated: a two-body transfer between the real launch and arrival dates; no measured trajectory exists, so it is drawn dashed. For comparison, arcs drawn this way for modern direct flights fall within ~0.002 AU of their real JPL Horizons trajectories.",
+  "statusNote": "Launched 1962-08-27 06:53:14 UT on an Atlas-Agena B from Cape Canaveral, 36 days after Mariner 1 was destroyed at launch. One mid-course correction on 09-04. Flew past Venus at 19:59:28 UT on 1962-12-14, at 34,854 km per Siddiqi or 34,773 km per NSSDCA, then continued into solar orbit; last contact 1963-01-03 07:00 UT at 86.68 million km (Siddiqi, Beyond Earth; NASA NSSDCA, which gives the same encounter time). Path calculated: a two-body transfer between the real launch and arrival dates; no measured trajectory exists, so it is drawn dashed. For comparison, arcs drawn this way for modern direct flights fall within ~0.002 AU of their real JPL Horizons trajectories. Extended 1962-12-14T19:59:28Z to 1963-01-03T07:00:00Z (tools/extend_path.py): 1962-12-14T19:59:28Z to 1963-01-03T07:00:00Z calculated from published orbital elements (1 set; tools/orbit_elements.json, from https://www.projectpluto.com/probes.htm). Post-flyby elements from Tim Wilson (Aug 2001), which put the craft within 0.4-0.9 million km of the planet at the flyby.",
   "assets": {
     "rocket": {
       "title": "Atlas-Agena B on the pad (Ranger 5 launch, 1962)",
@@ -34,6 +30,11 @@
     }
   ],
   "dataSources": [
-    {"title": "NASA NSSDCA Master Catalog: Mariner 2 (1962-041A)", "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1962-041A", "note": "launch date, vehicle and mission events checked against this record"}
+    {"title": "NASA NSSDCA Master Catalog: Mariner 2 (1962-041A)", "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1962-041A", "note": "launch date, vehicle and mission events checked against this record"},
+    {"title": "Bill Gray, Orbital elements for assorted interplanetary probes", "url": "https://www.projectpluto.com/probes.htm", "note": "heliocentric elements (JPL, S. Matousek; Mariners: T. Wilson) used for the extension; transcribed in tools/orbit_elements.json"}
+  ],
+  "legs": [
+    {"type": "lambert", "fromBody": "Earth", "toBody": "Venus", "departDate": "1962-08-27T06:53:14Z", "arrivalDate": "1962-12-14T19:59:28Z", "estimate": true},
+    {"type": "lambert", "fromBody": "Venus", "toBody": {"fixedPos": [-0.529445761, 0.469030577, 0.020522496]}, "departDate": "1962-12-14T19:59:28Z", "arrivalDate": "1963-01-03T07:00:00Z", "estimate": true, "_comment": "Added by tools/extend_path.py (2026-11-28): 1962-12-14T19:59:28Z to 1963-01-03T07:00:00Z calculated from published orbital elements (1 set; tools/orbit_elements.json, from https://www.projectpluto.com/probes.htm). Calculated legs are estimate (dashed). Post-flyby elements from Tim Wilson (Aug 2001), which put the craft within 0.4-0.9 million km of the planet at the flyby."}
   ]
 }

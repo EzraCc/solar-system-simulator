@@ -122,6 +122,31 @@ always re-run `check_horizons.py` on the whole flight afterwards. The
 flight-profile timeline in the app merges each waypoint chain back into a
 single coast entry, so splitting doesn't clutter the UI.
 
+## `extend_path.py` — paths to last contact
+
+Appends legs to a flight whose drawn path stops before the craft did: to
+its `lastContact`, or for a working craft to the end of Horizons' published
+trajectory. Horizons positions become solid fixedPos waypoints (every 60
+degrees of sweep or 120 days, plus 5 days either side of each close
+planetary pass); calculated stretches are `"estimate": true` (dashed).
+Appends a sentence to the flight's statusNote saying what was added.
+
+```sh
+python3 tools/extend_path.py stereo_a --hz -234                # Horizons to its end
+python3 tools/extend_path.py hayabusa2 --hz -37 --loiter ryugu --depart 2019-11-13T01:05Z
+python3 tools/extend_path.py vega_1 --from-app                 # two-body from the drawn state
+python3 tools/extend_path.py pioneer_8 --from-app --via hz:-20@1997-07-02   # pinned to a later Horizons point
+python3 tools/extend_path.py sakigake --from-app --via Earth@1992-01-08@88790 \
+    --near Earth@1993-06-15 --near Earth@1994-07-15            # through a dated swing-by
+python3 tools/extend_path.py zond_3 --from-app --fit-dist 1965-07-29:2.2e6 ...  # fit to reported distances
+```
+
+`--dry-run` prints the plan. `--backprop-to` fills a gap before Horizons'
+coverage by running its first state backwards (Hayabusa 2007-2009). Each
+flight's statusNote records what was added and from where; the commands
+used for the 2026-11-28 pass are listed in its PR. Responses are cached in
+`tools/.cache/extend/`.
+
 ## Planet-system views (Mercury, Venus, Mars, Jupiter, Saturn, Pluto)
 
 Two ways to model a spacecraft in a planet's system:

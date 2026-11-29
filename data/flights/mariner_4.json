@@ -3,16 +3,12 @@
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 61 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=61): reactivated in October 1967 for tests supporting Mariner V; contact maintained until 31 December 1967",
   "key": "mariner_4",
   "name": "Mariner 4",
-  "launchBody": "Earth",
-  "destinationBody": "Mars",
-  "launchDate": "1964-11-28T14:22:01Z",
-  "arrival": "1965-07-15T01:00:57Z",
-  "estimate": true,
+  "destinationLabel": "Mars (flyby), then solar orbit",
   "rocket": "Atlas-Agena D",
   "payload": "Mars flyby spacecraft with TV camera (Mariner C, 260.8 kg)",
   "status": "Success",
   "significance": "Mariner 4 took the first close-up pictures of another planet. Its 21 grainy images of Mars, returned in July 1965, showed a cratered, Moon-like surface instead of the canals and vegetation people had long imagined. As it passed behind the planet, its radio signal revealed an atmosphere far thinner than expected, about 1% of Earth's, and it found no magnetic field. Together these results ended the idea of Mars as a living, Earth-like world and set the agenda for every Mars mission since.",
-  "statusNote": "Launched 1964-11-28 14:22:01 UT on an Atlas-Agena D from Cape Kennedy, with a new all-metal shroud. One mid-course correction on 1964-12-05. Closest approach 9,846 km at 01:00:57 UT on 1965-07-15; 21 images plus part of a 22nd were taken, and a radio occultation measured a surface pressure of about 4-7 mb. Contact until 1965-10-01 at 309 million km; reactivated in 1967 for engineering tests; final contact 1967-12-21 per NSSDCA, 1967-12-31 per Siddiqi (Siddiqi, Beyond Earth; NASA NSSDCA). Path calculated: a two-body transfer between the real launch and arrival dates; no measured trajectory exists, so it is drawn dashed. For comparison, arcs drawn this way for modern direct flights fall within ~0.002 AU of their real JPL Horizons trajectories.",
+  "statusNote": "Launched 1964-11-28 14:22:01 UT on an Atlas-Agena D from Cape Kennedy, with a new all-metal shroud. One mid-course correction on 1964-12-05. Closest approach 9,846 km at 01:00:57 UT on 1965-07-15; 21 images plus part of a 22nd were taken, and a radio occultation measured a surface pressure of about 4-7 mb. Contact until 1965-10-01 at 309 million km; reactivated in 1967 for engineering tests; final contact 1967-12-21 per NSSDCA, 1967-12-31 per Siddiqi (Siddiqi, Beyond Earth; NASA NSSDCA). Path calculated: a two-body transfer between the real launch and arrival dates; no measured trajectory exists, so it is drawn dashed. For comparison, arcs drawn this way for modern direct flights fall within ~0.002 AU of their real JPL Horizons trajectories. Extended 1965-07-15T01:00:57Z to 1967-12-31 (tools/extend_path.py): 1965-07-15T01:00:57Z to 1967-12-31 calculated from published orbital elements (1 set; tools/orbit_elements.json, from https://www.projectpluto.com/probes.htm). Post-flyby elements from Tim Wilson (Aug 2001), which put the craft within 0.4-0.9 million km of the planet at the flyby.",
   "assets": {
     "rocket": {
       "title": "Atlas-Agena D launching Mariner 4, 28 November 1964",
@@ -39,6 +35,25 @@
     }
   ],
   "dataSources": [
-    {"title": "NASA NSSDCA Master Catalog: Mariner 4 (1964-077A)", "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1964-077A", "note": "launch date, vehicle and mission events checked against this record"}
+    {"title": "NASA NSSDCA Master Catalog: Mariner 4 (1964-077A)", "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1964-077A", "note": "launch date, vehicle and mission events checked against this record"},
+    {"title": "Bill Gray, Orbital elements for assorted interplanetary probes", "url": "https://www.projectpluto.com/probes.htm", "note": "heliocentric elements (JPL, S. Matousek; Mariners: T. Wilson) used for the extension; transcribed in tools/orbit_elements.json"}
+  ],
+  "legs": [
+    {"type": "lambert", "fromBody": "Earth", "toBody": "Mars", "departDate": "1964-11-28T14:22:01Z", "arrivalDate": "1965-07-15T01:00:57Z", "estimate": true},
+    {"type": "lambert", "fromBody": "Mars", "toBody": {"fixedPos": [-0.382684263, -1.522253024, 0.032974462]}, "departDate": "1965-07-15T01:00:57Z", "arrivalDate": "1965-09-12T23:20:53Z", "estimate": true, "_comment": "Added by tools/extend_path.py (2026-11-28): 1965-07-15T01:00:57Z to 1967-12-31 calculated from published orbital elements (1 set; tools/orbit_elements.json, from https://www.projectpluto.com/probes.htm). Calculated legs are estimate (dashed). Post-flyby elements from Tim Wilson (Aug 2001), which put the craft within 0.4-0.9 million km of the planet at the flyby."},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.382684263, -1.522253024, 0.032974462]}, "toBody": {"fixedPos": [0.366676368, -1.46652133, 0.055808782]}, "departDate": "1965-09-12T23:20:53Z", "arrivalDate": "1965-11-11T21:40:49Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.366676368, -1.46652133, 0.055808782]}, "toBody": {"fixedPos": [0.99800352, -0.968430831, 0.06156613]}, "departDate": "1965-11-11T21:40:49Z", "arrivalDate": "1966-01-10T20:00:45Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.99800352, -0.968430831, 0.06156613]}, "toBody": {"fixedPos": [1.23326544, -0.10943669, 0.043590463]}, "departDate": "1966-01-10T20:00:45Z", "arrivalDate": "1966-03-11T18:20:41Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.23326544, -0.10943669, 0.043590463]}, "toBody": {"fixedPos": [0.809488084, 0.779096324, 0.003185503]}, "departDate": "1966-03-11T18:20:41Z", "arrivalDate": "1966-05-10T16:40:38Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.809488084, 0.779096324, 0.003185503]}, "toBody": {"fixedPos": [-0.158096233, 1.119467521, -0.038619253]}, "departDate": "1966-05-10T16:40:38Z", "arrivalDate": "1966-07-09T15:00:34Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.158096233, 1.119467521, -0.038619253]}, "toBody": {"fixedPos": [-1.03995044, 0.700923225, -0.054944236]}, "departDate": "1966-07-09T15:00:34Z", "arrivalDate": "1966-09-07T13:20:30Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-1.03995044, 0.700923225, -0.054944236]}, "toBody": {"fixedPos": [-1.403219812, -0.100799645, -0.042864953]}, "departDate": "1966-09-07T13:20:30Z", "arrivalDate": "1966-11-06T11:40:26Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-1.403219812, -0.100799645, -0.042864953]}, "toBody": {"fixedPos": [-1.241794144, -0.880381, -0.014292877]}, "departDate": "1966-11-06T11:40:26Z", "arrivalDate": "1967-01-05T10:00:22Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-1.241794144, -0.880381, -0.014292877]}, "toBody": {"fixedPos": [-0.707472459, -1.40349261, 0.018807184]}, "departDate": "1967-01-05T10:00:22Z", "arrivalDate": "1967-03-06T08:20:19Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.707472459, -1.40349261, 0.018807184]}, "toBody": {"fixedPos": [0.019036899, -1.547250256, 0.046855281]}, "departDate": "1967-03-06T08:20:19Z", "arrivalDate": "1967-05-05T06:40:15Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.019036899, -1.547250256, 0.046855281]}, "toBody": {"fixedPos": [0.735937717, -1.253222996, 0.061507926]}, "departDate": "1967-05-05T06:40:15Z", "arrivalDate": "1967-07-04T05:00:11Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.735937717, -1.253222996, 0.061507926]}, "toBody": {"fixedPos": [1.192983116, -0.539821951, 0.055133675]}, "departDate": "1967-07-04T05:00:11Z", "arrivalDate": "1967-09-02T03:20:07Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.192983116, -0.539821951, 0.055133675]}, "toBody": {"fixedPos": [1.095820477, 0.398288209, 0.023925669]}, "departDate": "1967-09-02T03:20:07Z", "arrivalDate": "1967-11-01T01:40:03Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.095820477, 0.398288209, 0.023925669]}, "toBody": {"fixedPos": [0.323959422, 1.060987301, -0.021111481]}, "departDate": "1967-11-01T01:40:03Z", "arrivalDate": "1967-12-31", "estimate": true}
   ]
 }

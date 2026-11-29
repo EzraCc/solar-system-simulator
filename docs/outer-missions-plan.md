@@ -149,6 +149,22 @@ of signal."
 - The data lives in `tools/mission_status_data.py`; recheck the operating
   craft at each data pull.
 
+**Tracks run to last contact (maintainer, 2026-11-28):** "Fix the undrawn
+tracks. Dashed is for operational but position calculated. If they lose
+signal, they disappear."
+
+- Every active craft has a drawn path for its whole active span: to its
+  `lastContact`, or for a craft still working, to the end of its published
+  trajectory (Horizons' predict).
+- Solid where the position comes from tracking (JPL Horizons); dashed
+  (`"estimate": true`) where it is calculated (two-body motion from a known
+  state, a transfer fitted between dated points). After `lastContact`
+  nothing is drawn.
+- `tools/extend_path.py` appends the legs and says in each flight's notes
+  what was added and from where. Craft staying at a body (an asteroid, a
+  planet, a Lagrange point) are bound and hidden in the Solar System view,
+  so they need no extension.
+
 ## 4. Trajectory data sources, cited like images
 
 Every flight lists where its trajectory comes from, with links, so

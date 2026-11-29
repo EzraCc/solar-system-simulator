@@ -1,18 +1,14 @@
 {
   "lastContact": "1980-02-01",
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 170 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=170): bus: last contact 1 February 1980",
-  "estimate": true,
   "key": "venera_11",
   "name": "Venera 11",
-  "launchBody": "Earth",
-  "destinationBody": "Venus",
-  "launchDate": "1978-09-09",
-  "arrival": "1978-12-25",
+  "destinationLabel": "Venus (lander); the bus flew by into solar orbit",
   "rocket": "Proton-K / Blok D-1",
   "payload": "Flyby bus (flight platform) and descent lander",
   "status": "Success",
   "significance": "Venera 11 and its twin Venera 12 were the Soviet Union's 1978 return to the surface of Venus, each pairing a lander with a flyby bus that relayed the lander's signal to Earth. Venera 11's lander came down on Christmas Day 1978 and kept working for 95 minutes in heat around 450 C and pressure roughly 90 times Earth's. It measured the composition of the lower atmosphere and saw what may have been lightning in its radio data, but its cameras returned nothing because their lens covers never came off. The flyby bus carried gamma-ray burst detectors that, with Venera 12 and other spacecraft, built the first catalog of these mysterious cosmic explosions by timing each burst at widely separated points in space.",
-  "statusNote": "Direct Earth->Venus transfer, no gravity assists; the arc ends at the lander's touchdown. The lander separated 1978-12-23 and touched down 1978-12-25 03:24 UT (Siddiqi, Beyond Earth, misprints the landing as 15 December, after its own 23 December separation) (14 S, 299 E), returning data via the bus for 95 min until the bus flew out of range. The bus passed Venus at ~35,000 km and continued into solar orbit (its post-flyby heliocentric path isn't drawn); its last reported gamma-ray burst was 1980-01-27. No JPL Horizons ephemeris. Sources: NASA NSSDCA Venus chronology (its Venera 11 catalog records, 1978-084A and -084D, returned a database error on 2026-11-26) and the standard mission record (Wikipedia, citing NSSDCA). Path calculated, not measured (drawn dashed): no tracking data for this spacecraft is publicly archived (JPL Horizons has no ephemeris for it), so the path is a two-body transfer calculated between the published launch, flyby and arrival times. Arcs calculated this way for modern direct flights fall within about 0.002 AU of their real Horizons trajectories.",
+  "statusNote": "Direct Earth->Venus transfer, no gravity assists; the arc ends at the lander's touchdown. The lander separated 1978-12-23 and touched down 1978-12-25 03:24 UT (Siddiqi, Beyond Earth, misprints the landing as 15 December, after its own 23 December separation) (14 S, 299 E), returning data via the bus for 95 min until the bus flew out of range. The bus passed Venus at ~35,000 km and continued into solar orbit (its post-flyby heliocentric path isn't drawn); its last reported gamma-ray burst was 1980-01-27. No JPL Horizons ephemeris. Sources: NASA NSSDCA Venus chronology (its Venera 11 catalog records, 1978-084A and -084D, returned a database error on 2026-11-26) and the standard mission record (Wikipedia, citing NSSDCA). Path calculated, not measured (drawn dashed): no tracking data for this spacecraft is publicly archived (JPL Horizons has no ephemeris for it), so the path is a two-body transfer calculated between the published launch, flyby and arrival times. Arcs calculated this way for modern direct flights fall within about 0.002 AU of their real Horizons trajectories. Extended 1978-12-25 to 1980-02-01 (tools/extend_path.py): 1978-12-25 to 1980-02-01 calculated: two-body motion from the craft's drawn position at 1978-12-25, bent by the 35,000 km flyby in the plane that best gives the published 0.715 x 1.116 AU solar orbit. This is the flyby bus; the lander stayed on Venus. Flyby range and orbit from Siddiqi, Beyond Earth, p. 170, which prints the orbit as '1.715 x 1.116 AU'; a perihelion beyond Venus' orbit is impossible after a Venus flyby, so 0.715 AU is used (Venera 12's twin orbit is printed 0.715 x 1.156).",
   "assets": {
     "lander": {
       "title": "Venera 11/12 lander (identical design; cut-away model)",
@@ -48,5 +44,16 @@
   ],
   "dataSources": [
     {"title": "A. A. Siddiqi, Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016 (NASA SP-2018-4041), entry “Venera 11”", "url": "https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=170", "note": "launch date and mission events checked against this entry (NSSDCA's catalog record is unavailable)"}
+  ],
+  "legs": [
+    {"type": "lambert", "fromBody": "Earth", "toBody": "Venus", "departDate": "1978-09-09", "arrivalDate": "1978-12-25", "estimate": true},
+    {"type": "lambert", "fromBody": "Venus", "toBody": {"fixedPos": [-0.804884433, -0.290875573, -0.019706901]}, "departDate": "1978-12-25", "arrivalDate": "1979-02-13T09:00:00Z", "estimate": true, "_comment": "Added by tools/extend_path.py (2026-11-28): 1978-12-25 to 1980-02-01 calculated: two-body motion from the craft's drawn position at 1978-12-25, bent by the 35,000 km flyby in the plane that best gives the published 0.715 x 1.116 AU solar orbit. Calculated legs are estimate (dashed). This is the flyby bus; the lander stayed on Venus. Flyby range and orbit from Siddiqi, Beyond Earth, p. 170, which prints the orbit as '1.715 x 1.116 AU'; a perihelion beyond Venus' orbit is impossible after a Venus flyby, so 0.715 AU is used (Venera 12's twin orbit is printed 0.715 x 1.156)."},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.804884433, -0.290875573, -0.019706901]}, "toBody": {"fixedPos": [-0.32646457, -0.982139227, -0.053201018]}, "departDate": "1979-02-13T09:00:00Z", "arrivalDate": "1979-04-04T18:00:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.32646457, -0.982139227, -0.053201018]}, "toBody": {"fixedPos": [0.400213523, -1.039505294, -0.052148381]}, "departDate": "1979-04-04T18:00:00Z", "arrivalDate": "1979-05-25T03:00:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.400213523, -1.039505294, -0.052148381]}, "toBody": {"fixedPos": [0.916502449, -0.542815443, -0.023284363]}, "departDate": "1979-05-25T03:00:00Z", "arrivalDate": "1979-07-14T12:00:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.916502449, -0.542815443, -0.023284363]}, "toBody": {"fixedPos": [0.863449505, 0.261656703, 0.018505037]}, "departDate": "1979-07-14T12:00:00Z", "arrivalDate": "1979-09-02T21:00:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.863449505, 0.261656703, 0.018505037]}, "toBody": {"fixedPos": [0.015263999, 0.730364228, 0.038293599]}, "departDate": "1979-09-02T21:00:00Z", "arrivalDate": "1979-10-23T06:00:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.015263999, 0.730364228, 0.038293599]}, "toBody": {"fixedPos": [-0.78302746, 0.073530504, -0.000521346]}, "departDate": "1979-10-23T06:00:00Z", "arrivalDate": "1979-12-12T15:00:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.78302746, 0.073530504, -0.000521346]}, "toBody": {"fixedPos": [-0.562184513, -0.799747087, -0.044974251]}, "departDate": "1979-12-12T15:00:00Z", "arrivalDate": "1980-02-01", "estimate": true}
   ]
 }

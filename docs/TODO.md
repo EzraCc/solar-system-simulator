@@ -51,8 +51,9 @@ Still open:
   the last pull is more than 10 days old. Each pull: positions and
   status of in-flight missions, new launches, placeholders, end-of-
   mission events. Extend the Mars orbiters' fits again before 2027-01-15.
-  STEREO-A's path ends at its last Horizons waypoint (2026-11-20): add
-  one about every 11 months.
+  At each pull, extend working craft whose paths end at Horizons' published
+  trajectory (STEREO-A 2027-02-26, Hayabusa2 2027-02-19; PSP, OSIRIS-APEX
+  2029-12) with `tools/extend_path.py`.
 
 <!-- pulls:start -->
 **Last data pull: 2026-11-25** (2 days ago; log: `docs/data-pulls.md`).
@@ -123,9 +124,8 @@ In the app: lightweight previews only, linking to the full-quality data.
     shock and heliopause crossings. Solid to the last tracking (Voyagers:
     2026-11-27, still in contact; Pioneer 10: last signal 2003-01-22;
     Pioneer 11: all dashed, contact ended before the cutoff).
-  - [ ] New Horizons: end its Sol-view path where it passes 54.514 AU, then
-    run `tools/build_heliosphere_path.py new_horizons --id -98 ...` (still in
-    contact).
+  - [x] New Horizons: Sol-view path past Arrokoth to 54.514 AU
+    (2022-11-06), heliosphere path from there (done 2026-11-28).
   - [ ] Per-flyby image galleries, with discoveries as understood at
     the time.
   - [ ] A "coast" leg for craft that continue after their encounter
@@ -154,11 +154,15 @@ In the app: lightweight previews only, linking to the full-quality data.
     1-2 months of thruster fuel), Perseverance (UHF radio fault, science
     paused), New Horizons (instrument funding), Parker Solar Probe
     (extension under review).
-  - [ ] Paths stop where the modelled data stops, even when the craft
-    worked for decades more (Pioneer 6-8, the Mariners in solar orbit,
-    Ulysses after 2007, ICE after 1985). They're listed as active but not
-    drawn. Extending their solar orbits (dashed where estimated) to last
-    contact would show them.
+  - [x] Tracks drawn to last contact (2026-11-28, `tools/extend_path.py`):
+    30 craft, solid from Horizons, dashed where calculated.
+  - [ ] Venera 13 and 14 buses: no published post-flyby orbit, so their
+    paths still stop at Venus although they worked to April 1983.
+  - [ ] Craft silent for years and then heard again (ISEE-3 1999-2014,
+    STEREO-B 2014-2016, Mariner 4 1965-1967, Mariner 5 1967-1968) are drawn
+    through the silence. Decide whether to hide them while silent.
+  - [ ] Sakigake after 1992 and ISEE-3 1986-2014 are rough (the fits miss
+    their dated checks by 18-32 million km and 1-2 km/s).
 - [ ] **Hayabusa's and Nozomi's resonant Earth-to-Earth legs solve onto
   Earth's own orbit** (Hayabusa legs 0-1, 2003-05-09 to 2004-05-19; Nozomi
   leg 19, 2002-12-21 to 2003-06-19): each leg's endpoints are at Earth, so
