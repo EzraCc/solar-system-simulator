@@ -1,4 +1,5 @@
 {
+  "silentPeriods": [{"from": "1965-10-01", "to": "1967-10-01", "toLabel": "October 1967", "planned": true, "note": "contact ended after the Mars mission, 309 million km from Earth; reactivated in October 1967 for attitude-control tests for Mariner 5", "source": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 61 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=61): NASA maintained contact with the spacecraft until 1 October 1965 ... in October 1967, the spacecraft was reactivated"}],
   "lastContact": "1967-12-31",
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 61 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=61): reactivated in October 1967 for tests supporting Mariner V; contact maintained until 31 December 1967",
   "key": "mariner_4",

@@ -38,6 +38,16 @@ published package), so entries are dated instead.
   Earth distances; Sakigake through its 1992 Earth swing-by; Vega 1 and 2,
   Suisei, Giotto, Mariner 10, Chang'e 2. New tool: `tools/extend_path.py`.
 
+- **Silences drawn honestly.** A stretch when a craft was unexpectedly out
+  of contact is dashed (STEREO-B 2014-2016, Voyager 2 in July-August 2023,
+  Mariner 5, Hayabusa, Nozomi); planned silences stay solid. The info panel
+  lists them.
+- **Working craft keep going.** STEREO-A, Hayabusa2, Parker Solar Probe and
+  OSIRIS-APEX continue on a dashed calculated orbit after their published
+  trajectories end, until they are marked finished.
+- **Fix:** selecting Hayabusa, Hayabusa2 or OSIRIS-REx during its asteroid
+  stay threw an error.
+
 ## Unreleased (branch `textured-spheres`, local only)
 
 - **Lit, textured spheres.** Planets, moons and small bodies are drawn as

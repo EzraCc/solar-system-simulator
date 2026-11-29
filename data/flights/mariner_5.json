@@ -1,4 +1,5 @@
 {
+  "silentPeriods": [{"from": "1967-12-04", "to": "1968-10-14", "planned": false, "note": "NASA lost contact; regained it briefly on 14 October 1968", "source": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 90 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=90): On 4 December 1967, NASA lost contact with the spacecraft although controllers briefly regained contact on 14 October 1968"}],
   "lastContact": "1968-10-14",
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 90 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=90): contact lost 4 December 1967, briefly regained 14 October 1968, no further telemetry; attempts stopped 5 November 1968",
   "key": "mariner_5",

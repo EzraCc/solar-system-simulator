@@ -168,11 +168,24 @@ In the app: lightweight previews only, linking to the full-quality data.
     (extension under review).
   - [x] Tracks drawn to last contact (2026-11-28, `tools/extend_path.py`):
     30 craft, solid from Horizons, dashed where calculated.
-  - [ ] Venera 13 and 14 buses: no published post-flyby orbit, so their
-    paths still stop at Venus although they worked to April 1983.
-  - [ ] Craft silent for years and then heard again (ISEE-3 1999-2014,
-    STEREO-B 2014-2016, Mariner 4 1965-1967, Mariner 5 1967-1968) are drawn
-    through the silence. Decide whether to hide them while silent.
+  - [ ] Venera 13 and 14 buses: their paths still stop at Venus (worked to
+    April 1983). Not in Horizons; NSSDCA's records for Venera 9-16 are gone
+    from its live catalog; Siddiqi gives only the flyby range (36,000 km).
+    Wikipedia's uncited infobox orbits (0.70/0.71 x 0.99 AU) match our
+    Earth-to-Venus cruise arc (0.708 x 0.994 AU), so they likely describe
+    the cruise, not the bus after the flyby, and aren't used. Leads: the
+    archived NSSDCA trajectory pages (Wayback snapshots of
+    displayTrajectory.action?id=1981-106A / 1981-110A, 2025), IKI or
+    Lavochkin publications, Ulivi & Harland, *Robotic Exploration of the
+    Solar System* Part I, p. 289 (bus burns 1982-06-10 and 1982-11-14).
+  - [x] Silences (2026-11-28): `silentPeriods` in `tools/mission_status_data.py`.
+    Unplanned ones dashed (STEREO-B 2014-2016, Voyager 2 July-Aug 2023,
+    Mariner 5 1967-1968, Hayabusa 2005-2006, Nozomi 2002), planned ones solid
+    (Mariner 4 1965-1967, ISEE-3 1997-2014).
+  - [x] Working craft past their published trajectory continue on their
+    last orbit, dashed, until marked finished (`coastAfterPath`: STEREO-A,
+    Hayabusa2, PSP, OSIRIS-APEX). Hayabusa2's 2027-2028 Earth swing-bys
+    aren't in it; replace with Horizons when it publishes them.
   - [ ] Sakigake after 1992 and ISEE-3 1986-2014 are rough (the fits miss
     their dated checks by 18-32 million km and 1-2 km/s).
 - [ ] **Hayabusa's and Nozomi's resonant Earth-to-Earth legs solve onto

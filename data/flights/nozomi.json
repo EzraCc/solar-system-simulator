@@ -1,4 +1,5 @@
 {
+  "silentPeriods": [{"from": "2002-05-15", "to": "2002-07-15", "toLabel": "about two months later", "planned": false, "note": "solar flares on 21 April 2002 damaged its communications and power systems; contact was lost on 15 May and its beacon found about two months later (15 July used)", "source": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 225 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=225): Contact was lost with the spacecraft on 15 May but two months later, controllers found the spacecraft's beacon"}],
   "key": "nozomi",
   "name": "Nozomi (Planet-B)",
   "rocket": "M-V",
