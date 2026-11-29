@@ -13,7 +13,7 @@
   // wasn't landing (rows/Destinations/Notes rendering correctly off
   // whatever fields an old JSON snapshot happened to have, while newer
   // fields like "significance"/"assets" silently no-op'd as absent).
-  const BUILD_VERSION = "58";
+  const BUILD_VERSION = "59";
 
   /* =========================================================================
      PHYSICAL / ORBITAL CONSTANTS
@@ -6440,13 +6440,16 @@
   function trajectorySourcesHtml(raw) {
     const src = raw.dataSources || [];
     const hasEstimate = !!raw.estimate || (raw.legs || []).some((l) => l.estimate);
-    if (!src.length && !hasEstimate) return "";
+    // Every flight is in the mission list (sources.html), which links each
+    // mission to all the reference lists that include it.
+    const listLink = raw.key
+      ? `<p class="lp-dim"><a class="lp-list-link" href="sources.html#flight=${encodeURIComponent(raw.key)}" target="_blank" rel="noopener">This mission in the mission list</a>, with links to NSSDCA, Siddiqi's <i>Beyond Earth</i>, JPL Horizons and Wikipedia.</p>` : "";
     const items = src.map((d) =>
       `<li><a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.title)}</a>` +
       (d.note ? ` <span class="lp-dim">${escapeHtml(d.note)}</span>` : "") + `</li>`).join("");
     const dashed = hasEstimate
       ? `<p class="lp-dim">Dashed parts of the path are calculated, not measured: no tracking data is available for them, so they're two-body paths between published times and positions. Arcs calculated this way for flights that can be checked fall within about 0.002 AU of the measured path.</p>` : "";
-    return lpSectionHtml("Trajectory data", (items ? `<ul class="lp-sources">${items}</ul>` : "") + dashed);
+    return lpSectionHtml("Trajectory data", (items ? `<ul class="lp-sources">${items}</ul>` : "") + dashed + listLink);
   }
 
   function lpSectionHtml(heading, bodyHtml) {

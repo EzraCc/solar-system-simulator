@@ -1391,6 +1391,9 @@
   .lp-sources li { margin: 2px 0; }
   .lp-sources a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   .lp-sources a:hover { color: var(--text-primary); }
+  .lp-list-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  #mission-list-link { display: block; margin: 8px 4px 2px; font-size: 12px; color: var(--accent); text-decoration: none; }
+  #mission-list-link:hover { text-decoration: underline; }
   .lp-gallery-links { margin: 6px 0 2px; padding: 0; font-size: 11px; color: var(--text-dim); }
   .lp-dim { color: var(--text-dim); font-size: 11px; }
 
