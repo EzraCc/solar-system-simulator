@@ -1,4 +1,7 @@
 {
+  "lastContact": "1966-03-01",
+  "lastContactApprox": "early March 1966",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 68 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=68): last contact sometime in early March 1966, 153.5 million km away",
   "key": "zond_3",
   "name": "Zond 3",
   "rocket": "Molniya (8K78)",

@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-11-25",
+  "operatingSource": "Royal Observatory of Belgium, 'Hera arrival: first high-res Didymos images revealed' (https://www.astro.oma.be/en/hera-arrival-first-high-res-didymos-images-revealed/): images taken 7 November 2026, released 25 November; ESA Hera operations (https://www.esa.int/Enabling_Support/Operations/Hera_operations)",
   "key": "hera",
   "name": "Hera",
   "rocket": "Falcon 9",

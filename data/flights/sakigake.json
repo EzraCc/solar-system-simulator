@@ -1,4 +1,6 @@
 {
+  "lastContact": "1999-01-07",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 185 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=185): telemetry lost 15 November 1995; a beacon signal was received until 7 January 1999",
   "key": "sakigake",
   "name": "Sakigake",
   "rocket": "M-3SII",

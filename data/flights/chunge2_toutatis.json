@@ -1,4 +1,7 @@
 {
+  "lastContact": "2014-07-01",
+  "lastContactApprox": "2014 (last reported contact, about 100 million km out)",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 292 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=292): Chinese controllers maintained contact in 2014 at 100 million km; declared to have fulfilled its mission 23 October 2016, with no word on further contact",
   "key": "chunge2_toutatis",
   "name": "Chang'e 2 (extended mission asteroid flyby)",
   "rocket": "Long March 3C (original 2010 lunar launch; not part of the modeled trajectory below)",

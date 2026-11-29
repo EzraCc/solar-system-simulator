@@ -3038,6 +3038,9 @@
     const segments = [];
 
     lambertEntries.forEach(({ leg, i }, seqIndex) => {
+      // Legs that stay near Earth belong to the Earth system, not this view
+      // (see boundBodyAt).
+      if (isEarthSystemLeg(flightKey, i)) return;
       let legStart, legEnd, drawFn;
       const prevLeg = raw.legs[i - 1];
       const followsGA = !!(prevLeg && prevLeg.type === 'gravity_assist');
@@ -3113,7 +3116,10 @@
     // uncertainty here: the Lagrange point's position is exactly
     // computable at every moment (same getBodyPositionAtDays lookup the
     // marker/position code already uses), so there's no reason to hide it.
-    getLegBoundaries(flightKey).forEach((b) => {
+    // Since 2026-11-28 the Solar System view doesn't draw time spent at a
+    // body (boundBodyAt), so loiters and held stays below are skipped; the
+    // code stays for the Earth-system view to reuse.
+    if (opts.includeBoundStays) getLegBoundaries(flightKey).forEach((b) => {
       if (b.type !== 'loiter' || b.dDays === null) return;
       let drawStart = b.dDays, drawEnd = b.aDays;
       if (windowStart !== undefined) {
@@ -3153,7 +3159,7 @@
     // catalog too.
     const posBoundaries = getLegBoundaries(flightKey)
       .filter((b) => b.type === 'lambert' || b.type === 'geocentric_orbit');
-    for (let k = 0; k < posBoundaries.length - 1; k++) {
+    for (let k = 0; opts.includeBoundStays && k < posBoundaries.length - 1; k++) {
       const prevB = posBoundaries[k], nextB = posBoundaries[k + 1];
       if (nextB.dDays <= prevB.aDays) continue; // legs are back-to-back, no gap to fill
       const heldBodyKey = raw.legs[prevB.index].toBody;
@@ -5033,13 +5039,25 @@
   ];
   const FLIGHT_COLOR_GAP_DAYS = 30; // a freed colour isn't handed straight to the next launch
   let _flightColorMap = null;
+  // A mission is active until its last contact, however long after the
+  // planned mission that was (maintainer, 2026-11-28: "NASA is known for
+  // turning 2 month missions into 10 year missions. As long as things keep
+  // running. If they go dead, we end mission, like in other loss of
+  // signal."). "operatingAsOf" (+ "operatingSource") marks a craft
+  // confirmed still working on that date: open-ended until a lastContact
+  // is recorded.
   function flightActiveSpan(key) {
     const raw = FLIGHTS_RAW[key];
     const d = getFlightDates(key);
+    const lcDays = lastContactDays(key);
+    // A dead craft frees its colour at its last contact, even when history
+    // (a silent flyby, an impact) is still on its timeline after that.
+    if (lcDays !== null) return [d.launchDays, Math.max(lcDays, d.launchDays)];
+    if (raw.operatingAsOf) return [d.launchDays, Infinity];
     let end = d.arrivalDays;
     try {
       for (const e of getFlightTimeline(key).entries) {
-        if (e.ongoing && lastContactDays(key) === null) return [d.launchDays, Infinity];
+        if (e.ongoing) return [d.launchDays, Infinity];
         end = Math.max(end, e.t1 !== null && e.t1 !== undefined ? e.t1 : e.t0);
       }
     } catch (err) { /* timeline unavailable: path dates only */ }
@@ -5047,10 +5065,6 @@
     if (hp && hp.points && hp.points.length) {
       end = Math.max(end, daysSinceJ2000(parseFlightDate(hp.points[hp.points.length - 1][0])));
     }
-    // A dead craft frees its colour at its last contact, even when history
-    // (a silent flyby, an impact) is still on its timeline after that.
-    const lc = lastContactDays(key);
-    if (lc !== null) end = Math.min(end, Math.max(lc, d.launchDays));
     return [d.launchDays, end];
   }
   function buildFlightColorMap() {
@@ -5108,18 +5122,28 @@
     });
   }
 
-  // Lighten a flight's row while it's actually flying (in transit) right
-  // now, at the current simulated date -- independent of whether it's
-  // selected. Runs every frame (see frame()); only toggles a class on the
-  // rows buildFlightsLegend() already built, so it's cheap and doesn't
-  // touch the DOM otherwise.
+  // Lighten a flight's row while the mission is active at the current
+  // simulated date -- independent of whether it's selected -- and list it
+  // in the collapsed Flights section. "Active" is the whole working
+  // mission, not just transit (maintainer, 2026-11-28: "The ones around a
+  // planet can be listed as active even if they are hidden from the solar
+  // view. That way users can see ongoing science."): orbiting a planet,
+  // operating on a surface, or staying at a Lagrange point counts, from
+  // launch to the end of its timeline (flightActiveSpan, the span its
+  // colour is held for; dead craft end at last contact). Runs every frame
+  // (see frame()); the spans are computed once and it only toggles a
+  // class on the rows buildFlightsLegend() already built.
+  let _flightActiveSpans = null;
   function updateFlightsLegendActiveState(daysSinceEpoch) {
+    if (!_flightActiveSpans) {
+      _flightActiveSpans = {};
+      FLIGHTS_ORDER.forEach((key) => { _flightActiveSpans[key] = flightActiveSpan(key); });
+    }
     FLIGHTS_ORDER.forEach((key) => {
       const row = flightLegendRowEls[key];
       if (!row) return;
-      const { launchDays, arrivalDays } = getFlightDates(key);
-      const inTransit = daysSinceEpoch >= launchDays && daysSinceEpoch <= arrivalDays;
-      row.classList.toggle("in-transit", inTransit);
+      const [start, end] = _flightActiveSpans[key];
+      row.classList.toggle("in-transit", daysSinceEpoch >= start && daysSinceEpoch <= end);
     });
   }
   // NOTE: the initial call to buildFlightsLegend() happens in the async
@@ -5239,7 +5263,7 @@
     // specific target when it overlaps a planet, so it gets first claim.
     let hit = null;
     for (const b of renderedBodies) {
-      if (!b.isFlight) continue;
+      if (!b.isFlight || b.ghost) continue;
       const dx = mx - b.sx, dy = my - b.sy;
       const hitR = Math.max(b.screenR, minHitR);
       if (dx * dx + dy * dy <= hitR * hitR) { hit = b; break; }
@@ -5630,7 +5654,75 @@
     if (sceneVisibilityMode === "focused") return false;
     const { launchDays, arrivalDays } = getFlightDates(key);
     const lc = lastContactDays(key);
-    return daysSinceEpoch >= launchDays && daysSinceEpoch <= (lc !== null ? Math.min(arrivalDays, lc) : arrivalDays);
+    if (daysSinceEpoch < launchDays || daysSinceEpoch > (lc !== null ? Math.min(arrivalDays, lc) : arrivalDays)) return false;
+    return !boundBodyAt(key, daysSinceEpoch);
+  }
+
+  // The Solar System view shows craft only while they're in solar orbit
+  // (maintainer, 2026-11-28): "All missions around a planet/body should
+  // disappear in the solar view. Even Mars orbiters should shift to planet
+  // only view once they arrive. That is the same for Earth and Lagrange
+  // missions." So while a craft is bound to a body -- orbiting a planet
+  // (a captured planetocentric tour, a parking or orbit-raising phase),
+  // staying at an asteroid or comet between legs (Dawn at Vesta), at a
+  // Lagrange point, or on a leg that never leaves Earth's neighbourhood
+  // (to L1/L2, lunar phasing loops) -- an unselected flight isn't drawn at
+  // all, and a selected one keeps its solar-orbit legs but loses its
+  // marker. Flybys stay: a hyperbolic pass (Voyager at Jupiter) isn't bound.
+  //
+  // boundBodyAt returns the body the craft is bound to at t, or null.
+  const EARTH_SYSTEM_AU = 0.011;         // just past L1/L2 (0.0100 AU); Earth's Hill radius is ~0.010 AU
+  // The longest real Earth-system leg here is ~100 days (Roman to L2,
+  // ISEE-3 to L1). Longer Earth-to-Earth legs are solar loops; Hayabusa's
+  // and Nozomi's resonant years currently solve onto Earth's own orbit
+  // (docs/TODO.md), so geometry alone would wrongly call them Earth-bound.
+  const EARTH_SYSTEM_MAX_DAYS = 120;
+  const _earthSystemLegCache = {};
+  function isEarthSystemLeg(flightKey, legIndex) {
+    const ck = flightKey + ":" + legIndex;
+    if (ck in _earthSystemLegCache) return _earthSystemLegCache[ck];
+    const leg = FLIGHTS_RAW[flightKey].legs[legIndex];
+    const t0 = daysSinceJ2000(parseFlightDate(leg.departDate));
+    const t1 = daysSinceJ2000(parseFlightDate(leg.arrivalDate));
+    const near = (body, t) => {
+      const p = getBodyPositionAtDays(body, t);
+      const e = computeStateVector(PLANET_ELEMENTS.Earth, t).pos;
+      return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]) < EARTH_SYSTEM_AU;
+    };
+    // Endpoints and three points along the solved leg: a resonant loop
+    // (Hayabusa's Earth-to-Earth year) starts and ends near Earth but isn't.
+    let inside = t1 - t0 < EARTH_SYSTEM_MAX_DAYS && near(leg.fromBody, t0) && near(leg.toBody, t1);
+    if (inside) {
+      const solved = getSolvedLeg(flightKey, legIndex);
+      for (const f of [0.25, 0.5, 0.75]) {
+        const t = t0 + f * (t1 - t0);
+        if (!near({ fixedPos: computeFlightPosition(solved, t) }, t)) { inside = false; break; }
+      }
+    }
+    return (_earthSystemLegCache[ck] = inside);
+  }
+  function boundBodyAt(key, t) {
+    const raw = FLIGHTS_RAW[key];
+    if (!raw || !isMultiLeg(raw)) return null;  // flat flights: launch to arrival is all solar orbit
+    const boundaries = getLegBoundaries(key);
+    for (const b of boundaries) {
+      if (b.dDays === null || t < b.dDays || t > b.aDays) continue;
+      const leg = raw.legs[b.index];
+      if (b.type === "geocentric_orbit") return leg.primaryBody || "Earth";
+      if (b.type === "loiter") return b.location;
+      if (b.type === "planetocentric") {
+        if (getSolvedPlanetocentricLeg(key, b.index).elements.e < 1) return leg.primaryBody;
+        return null;  // a flyby
+      }
+      if (b.type === "lambert") return isEarthSystemLeg(key, b.index) ? "Earth" : null;
+    }
+    // In no leg: before launch, after the end, or staying at the body the
+    // last leg reached (computeMultiLegPosition's "held" case).
+    const lam = boundaries.filter((b) => b.type === "lambert");
+    if (!lam.length || t < lam[0].dDays || t > lam[lam.length - 1].aDays) return null;
+    let held = null;
+    for (const b of lam) if (b.aDays <= t) held = raw.legs[b.index].toBody;
+    return typeof held === "string" ? held : null;
   }
 
   function handleHover(e) {
@@ -5658,6 +5750,7 @@
     const my = e.clientY - rect.top;
     let hit = null;
     for (const b of renderedBodies) {
+      if (b.ghost) continue;
       const dx = mx - b.sx, dy = my - b.sy;
       const hitR = Math.max(b.screenR, 6);
       if (dx * dx + dy * dy <= hitR * hitR) { hit = b; break; }
@@ -7487,7 +7580,10 @@
         : endsInSpace ? (raw.heliospherePath ? "Leaves the Solar System view" : "Path ends")
         : reached ? "Arrival"
         : raw.status === "En Route" ? "Arrival (planned)" : "Arrival (intended)", fmtDate(endsAtContact ? raw.lastContact : ep.arrival));
-      if (raw.lastContact && !endsAtContact) addRow("Last contact", fmtDate(raw.lastContact));
+      // lastContactApprox: the sources give only "early March 1966" or
+      // "mid-1971"; lastContact then holds a representative date.
+      if (raw.lastContact && !endsAtContact) addRow("Last contact", raw.lastContactApprox || fmtDate(raw.lastContact));
+      if (raw.operatingAsOf && !raw.lastContact) addRow("Still operating", `as of ${fmtDate(raw.operatingAsOf)}`);
       addRow("Rocket", raw.rocket);
       addRow("Payload", raw.payload);
       addRow("Status", raw.status);
@@ -10172,7 +10268,7 @@
         // the spacecraft actually is right now (see getCurrentOrbitElements/
         // drawCurrentOrbitEllipse), REPLACING the full/windowed path
         // rather than drawing both -- the toggle is an either/or choice.
-        const orbitInfo = getCurrentOrbitElements(key, daysSinceEpoch);
+        const orbitInfo = !boundBodyAt(key, daysSinceEpoch) && getCurrentOrbitElements(key, daysSinceEpoch);
         const pts = orbitInfo && drawCurrentOrbitEllipse(orbitInfo.elements, orbitInfo.centerAU, orbitInfo.gmAU3Day2, daysSinceEpoch);
         segments = pts ? [pts] : [];
       } else if (isMultiLeg(FLIGHTS_RAW[key])) {
@@ -10344,6 +10440,21 @@
       const { launchDays, arrivalDays } = getFlightDates(key);
       if (daysSinceEpoch < launchDays || daysSinceEpoch > arrivalDays) return;
       const raw = FLIGHTS_RAW[key];
+      // Bound to a body: no marker in this view (boundBodyAt). A selected
+      // flight gets an undrawn "ghost" at the body so its info panel's
+      // connector still has somewhere to point.
+      const boundTo = boundBodyAt(key, daysSinceEpoch);
+      if (boundTo) {
+        if (key !== selectedFlightKey) return;
+        const anchorPos = getBodyPositionAtDays(boundTo, daysSinceEpoch);
+        const [sx, sy, rz] = worldToScreen(anchorPos[0], anchorPos[1], anchorPos[2]);
+        bodies.push({
+          name: raw.name, flightKey: key, sx, sy, rz, ghost: true,
+          screenR: 3, color: flightColor(key), isSun: false, isFlight: true, primary: null,
+          pos: anchorPos, vel: [0, 0, 0], r: Math.hypot(...anchorPos), e: 0, i: 0, a: Math.hypot(...anchorPos)
+        });
+        return;
+      }
       let pos, e, i, a;
       if (isMultiLeg(raw)) {
         pos = computeMultiLegPosition(key, daysSinceEpoch);
@@ -10385,8 +10496,10 @@
           e = sf.elements.e; i = sf.elements.i; a = sf.elements.a;
         }
         const [sx, sy, rz] = worldToScreen(anchorPos[0], anchorPos[1], anchorPos[2]);
+        // Undrawn (ghost): before launch and after arrival the craft is at
+        // a body, so this view doesn't show it (see boundBodyAt).
         bodies.push({
-          name: sfRaw.name, flightKey: selectedFlightKey, sx, sy, rz,
+          name: sfRaw.name, flightKey: selectedFlightKey, sx, sy, rz, ghost: true,
           screenR: 3, color: flightColor(selectedFlightKey), isSun: false, isFlight: true, primary: null,
           pos: anchorPos, vel: [0, 0, 0], r: Math.hypot(...anchorPos), e, i, a
         });
@@ -10425,6 +10538,7 @@
       // Lit sphere for planets, moons and small bodies big enough to show
       // it; a planet with a known orientation also gets its map. Sol,
       // spacecraft markers and tiny dots keep the flat 2D drawing.
+      if (b.ghost) { renderedBodies.push(b); return; }
       let drawn = false;
       const toSol = distFromSol > 1e-9 ? [-b.pos[0] / distFromSol, -b.pos[1] / distFromSol, -b.pos[2] / distFromSol] : null;
       // Saturn's rings: far half under the planet, near half over it.
@@ -10633,7 +10747,7 @@
     // has side effects or is reachable without deliberately scripting
     // against the page.
     window.__VERIFY__ = {
-      flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays,
+      flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg,
       FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents,
       daysSinceJ2000, parseFlightDate, computeFlightPosition,
       getBodyPositionAtDays, getLegBoundaries, computeMultiLegPosition,

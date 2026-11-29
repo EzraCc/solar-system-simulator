@@ -1,4 +1,6 @@
 {
+  "lastContact": "1975-03-24T12:21Z",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 141 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=141): last contact at 12:21 UT on 24 March 1975, attitude-control gas exhausted",
   "key": "mariner_10",
   "name": "Mariner 10",
   "rocket": "Atlas-Centaur (AC-34)",

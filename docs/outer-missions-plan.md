@@ -133,6 +133,22 @@ it's off the map."
 - A craft that comes back is extended when it happens; a craft still in
   contact has no `lastContact`.
 
+**Missions run as long as the craft does (maintainer, 2026-11-28):** "NASA
+is known for turning 2 month missions into 10 year missions. As long as
+things keep running. If they go dead, we end mission, like in other loss
+of signal."
+
+- A flight is active (listed in the Flights section, colour held) from
+  launch to its `lastContact`, even decades past its planned mission.
+- A craft confirmed still working carries `"operatingAsOf"` and
+  `"operatingSource"`; it stays active, open-ended, until a `lastContact`
+  is recorded. The panel shows "Still operating, as of <date>".
+- When a source gives only a period ("mid-1971"), `lastContact` holds a
+  representative date and `"lastContactApprox"` the source's wording, which
+  the panel shows.
+- The data lives in `tools/mission_status_data.py`; recheck the operating
+  craft at each data pull.
+
 ## 4. Trajectory data sources, cited like images
 
 Every flight lists where its trajectory comes from, with links, so

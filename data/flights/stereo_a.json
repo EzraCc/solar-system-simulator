@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-11-28",
+  "operatingSource": "NASA Science, STEREO A & B (https://science.nasa.gov/mission/stereo/): STEREO-A remains active (checked 2026-11-28)",
   "key": "stereo_a",
   "name": "STEREO-A",
   "rocket": "Delta II 7925-10L",

@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-09-04",
+  "operatingSource": "JHU APL, Parker Solar Probe mission page (https://parkersolarprobe.jhuapl.edu/The-Mission/index.php): perihelion 29 on 4 September 2026; further extension under NASA review",
   "key": "psp",
   "name": "Parker Solar Probe",
   "rocket": "Delta IV Heavy",

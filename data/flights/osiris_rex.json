@@ -1,4 +1,6 @@
 {
+  "operatingAsOf": "2026-01-04",
+  "operatingSource": "Technology.org, 'OSIRIS-APEX spacecraft takes selfie with Earth during flyby' (https://www.technology.org/2026/01/04/osiris-apex-spacecraft-takes-selfie-with-earth-during-flyby/); University of Arizona: cruising to Apophis, arrival 2029 (https://news.arizona.edu/news/three-years-its-second-mission-nasas-osiris-apex-sets-its-sights-2029)",
   "key": "osiris_rex",
   "name": "OSIRIS-REx",
   "rocket": "Atlas V 411",

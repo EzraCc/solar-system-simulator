@@ -1,4 +1,6 @@
 {
+  "lastContact": "1963-01-03T07:00Z",
+  "lastContactSource": "NASA Science, Mariner 2 mission page (https://science.nasa.gov/mission/mariner-2): contact maintained until 07:00 UT on 3 January 1963",
   "key": "mariner_2",
   "name": "Mariner 2",
   "launchBody": "Earth",

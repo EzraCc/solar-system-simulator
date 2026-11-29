@@ -1,4 +1,6 @@
 {
+  "lastContact": "1985-06-13",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 180 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=180): a recovery command meant for Vega 1 on 13 June 1985 used up Venera 16's propellant; contact lost",
   "estimate": true,
   "key": "venera_16",
   "name": "Venera 16",
