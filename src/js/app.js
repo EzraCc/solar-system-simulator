@@ -1396,6 +1396,62 @@
     const lc = FLIGHTS_RAW[key] && FLIGHTS_RAW[key].lastContact;
     return (_lastContactCache[key] = lc ? daysSinceJ2000(parseFlightDate(lc)) : null);
   }
+
+  // Silences: stretches when a craft was out of contact
+  // (raw.silentPeriods: [{ from, to, planned, note, source }]). Maintainer,
+  // 2026-11-28: a planned silence (hibernation, a mission ended on purpose)
+  // stays solid; an unplanned one (a fault, a lost signal) is drawn dashed
+  // for its length, because nobody was tracking the craft then.
+  const _silenceCache = {};
+  function unplannedSilences(key) {
+    if (_silenceCache[key]) return _silenceCache[key];
+    const list = (FLIGHTS_RAW[key].silentPeriods || []).filter((x) => !x.planned)
+      .map((x) => [daysSinceJ2000(parseFlightDate(x.from)), daysSinceJ2000(parseFlightDate(x.to))]);
+    return (_silenceCache[key] = list);
+  }
+  function isSilentAt(key, t) { return unplannedSilences(key).some(([a, b]) => t > a && t < b); }
+  // [t0, t1] cut at silence boundaries: [[a, b, silent], ...].
+  function splitBySilence(key, t0, t1) {
+    const cuts = [t0, t1];
+    unplannedSilences(key).forEach(([a, b]) => [a, b].forEach((x) => { if (x > t0 && x < t1) cuts.push(x); }));
+    cuts.sort((x, y) => x - y);
+    const out = [];
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      if (cuts[i + 1] > cuts[i]) out.push([cuts[i], cuts[i + 1], isSilentAt(key, (cuts[i] + cuts[i + 1]) / 2)]);
+    }
+    return out;
+  }
+
+  // A craft still at work whose drawn data runs out (its published
+  // trajectory ends, as Horizons' predicts do) keeps going on the orbit of
+  // its last leg, drawn dashed as calculated, until a lastContact is
+  // recorded. Maintainer, 2026-11-28: "all active craft are updated until
+  // they are marked as complete/finished." Only for a path that ends in
+  // open space (a fixedPos waypoint), not at a body or in the heliosphere
+  // layer (which has its own path).
+  const _coastCache = {};
+  function coastAfterPath(key) {
+    if (key in _coastCache) return _coastCache[key];
+    let res = null;
+    const raw = FLIGHTS_RAW[key];
+    if (isMultiLeg(raw) && !raw.lastContact && !raw.heliospherePath && flightActiveSpan(key)[1] === Infinity) {
+      const bounds = getLegBoundaries(key);
+      const last = bounds[bounds.length - 1];
+      const leg = last && raw.legs[last.index];
+      if (last && last.type === 'lambert' && leg.toBody && typeof leg.toBody === 'object' && leg.toBody.fixedPos) {
+        let elements = null;
+        if (raw.legs.some((l) => l.type === 'gravity_assist')) {
+          const seg = getGAChain(key).find((x) => x.legIndex === last.index);
+          if (seg) elements = seg.elements;
+        }
+        if (!elements) elements = getSolvedLeg(key, last.index).elements;
+        if (elements && elements.e < 1) {
+          res = { tStart: last.aDays, elements, period: 2 * Math.PI * Math.sqrt(Math.pow(elements.a, 3) / GM_SUN_AU3_DAY2) };
+        }
+      }
+    }
+    return (_coastCache[key] = res);
+  }
   function getFlightDates(key) {
     if (_flightDatesCache[key]) return _flightDatesCache[key];
     const raw = FLIGHTS_RAW[key];
@@ -2919,6 +2975,8 @@
   function computeMultiLegPosition(flightKey, t) {
     const lc = lastContactDays(flightKey);
     if (lc !== null && t > lc + 1e-6) return null; // dead: off the map
+    const coast = coastAfterPath(flightKey);
+    if (coast && t > coast.tStart) return computeFlightPosition({ elements: coast.elements }, t);
     const boundaries = getLegBoundaries(flightKey);
     const rawLegs    = FLIGHTS_RAW[flightKey].legs;
     const hasGA      = rawLegs.some(l => l.type === 'gravity_assist');
@@ -2957,9 +3015,9 @@
         }
       } else if (b.type === 'loiter') {
         if (b.dDays !== null && t >= b.dDays && t <= b.aDays) {
-          const parts     = b.location.split('_');   // "Earth_L2" → ["Earth","L2"]
-          const planetPos = computeStateVector(PLANET_ELEMENTS[parts[0]], t).pos;
-          return getCachedLagrange(parts[0], planetPos, t)[parts[1]];
+          // A Lagrange point ("Earth_L2") or a small body the craft stays
+          // at ("ryugu", "bennu", "itokawa"): getBodyPositionAtDays knows both.
+          return getBodyPositionAtDays(b.location, t);
         }
       }
       // gravity_assist / deepspace_maneuver: boundary tracking only, no position
@@ -3095,14 +3153,18 @@
       // A leg flagged "estimate" is a projection with no data behind it
       // (see docs/outer-missions-plan.md §3): drawn dashed so it reads as
       // a guess. Legs pinned by known endpoints and physics stay solid.
-      if (leg.estimate) ctx.setLineDash(ESTIMATE_DASH);
-      const pts = drawFn(drawStart, drawEnd);
-      if (leg.estimate) ctx.setLineDash([]);
+      // Unplanned silences are dashed too (unplannedSilences).
+      splitBySilence(flightKey, drawStart, drawEnd).forEach(([a, b, silent]) => {
+        const dashed = leg.estimate || silent;
+        if (dashed) ctx.setLineDash(ESTIMATE_DASH);
+        const pts = drawFn(a, b);
+        if (dashed) ctx.setLineDash([]);
+        if (pts && pts.length) {
+          if (dashed) pts.estimate = true; // the hover glow dashes it too
+          segments.push(pts);
+        }
+      });
       ctx.globalAlpha = 1.0;
-      if (pts && pts.length) {
-        if (leg.estimate) pts.estimate = true; // the hover glow dashes it too
-        segments.push(pts);
-      }
     });
 
     // Loiter legs (a stay at a moving Lagrange point) aren't in
@@ -3189,6 +3251,22 @@
       if (pts.length) segments.push(pts);
     }
 
+    // After the data: the calculated orbit of a craft still at work
+    // (coastAfterPath), dashed, up to the current date (one lap at most).
+    const coast = coastAfterPath(flightKey);
+    if (coast) {
+      let a = coast.tStart, b = Math.max(daysSinceJ2000(simDate), coast.tStart);
+      if (windowStart !== undefined) { a = Math.max(a, windowStart); b = Math.min(b, windowEnd); }
+      a = Math.max(a, b - coast.period);
+      if (b > a) {
+        ctx.globalAlpha = 0.6 * alphaScale;
+        ctx.setLineDash(ESTIMATE_DASH);
+        const pts = drawFlightArcByTime(coast.elements, a, b);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1.0;
+        if (pts && pts.length) { pts.estimate = true; segments.push(pts); }
+      }
+    }
     return segments;
   }
 
@@ -5697,7 +5775,8 @@
     if (sceneVisibilityMode === "focused") return false;
     const { launchDays, arrivalDays } = getFlightDates(key);
     const lc = lastContactDays(key);
-    if (daysSinceEpoch < launchDays || daysSinceEpoch > (lc !== null ? Math.min(arrivalDays, lc) : arrivalDays)) return false;
+    const endDays = isMultiLeg(FLIGHTS_RAW[key]) && coastAfterPath(key) ? Infinity : arrivalDays;
+    if (daysSinceEpoch < launchDays || daysSinceEpoch > (lc !== null ? Math.min(endDays, lc) : endDays)) return false;
     return !boundBodyAt(key, daysSinceEpoch);
   }
 
@@ -6482,7 +6561,9 @@
   // explains dashed stretches when the flight has estimated legs.
   function trajectorySourcesHtml(raw) {
     const src = raw.dataSources || [];
-    const hasEstimate = !!raw.estimate || (raw.legs || []).some((l) => l.estimate);
+    const hasSilence = (raw.silentPeriods || []).some((x) => !x.planned);
+    const hasCoast = !!(raw.key && isMultiLeg(raw) && coastAfterPath(raw.key));
+    const hasEstimate = !!raw.estimate || (raw.legs || []).some((l) => l.estimate) || hasSilence || hasCoast;
     // Every flight is in the mission list (sources.html), which links each
     // mission to all the reference lists that include it.
     const listLink = raw.key
@@ -6491,7 +6572,9 @@
       `<li><a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.title)}</a>` +
       (d.note ? ` <span class="lp-dim">${escapeHtml(d.note)}</span>` : "") + `</li>`).join("");
     const dashed = hasEstimate
-      ? `<p class="lp-dim">Dashed parts of the path are calculated, not measured: no tracking data is available for them, so they're two-body paths between published times and positions. Arcs calculated this way for flights that can be checked fall within about 0.002 AU of the measured path.</p>` : "";
+      ? `<p class="lp-dim">Dashed parts of the path are calculated, not measured: no tracking data is available for them, so they're two-body paths between published times and positions. Arcs calculated this way for flights that can be checked fall within about 0.002 AU of the measured path.` +
+        (hasSilence ? ` Stretches when contact was unexpectedly lost are dashed too; planned silences such as hibernation stay solid.` : "") +
+        (hasCoast ? ` After its published trajectory ends, a craft still at work is drawn on its last calculated orbit, dashed, until it is marked finished.` : "") + `</p>` : "";
     return lpSectionHtml("Trajectory data", (items ? `<ul class="lp-sources">${items}</ul>` : "") + dashed + listLink);
   }
 
@@ -7620,13 +7703,15 @@
       // A path cut at the craft's last contact ends there: say so plainly.
       const endsAtContact = !!raw.lastContact && endsInSpace && String(ep.arrival).slice(0, 10) === raw.lastContact.slice(0, 10);
       addRow(endsAtContact ? "Contact lost"
-        : endsInSpace ? (raw.heliospherePath ? "Leaves the Solar System view" : "Path ends")
+        : endsInSpace ? (raw.heliospherePath ? "Leaves the Solar System view" : isMultiLeg(raw) && coastAfterPath(b.flightKey) ? "Tracked path ends" : "Path ends")
         : reached ? "Arrival"
         : raw.status === "En Route" ? "Arrival (planned)" : "Arrival (intended)", fmtDate(endsAtContact ? raw.lastContact : ep.arrival));
       // lastContactApprox: the sources give only "early March 1966" or
       // "mid-1971"; lastContact then holds a representative date.
       if (raw.lastContact && !endsAtContact) addRow("Last contact", raw.lastContactApprox || fmtDate(raw.lastContact));
       if (raw.operatingAsOf && !raw.lastContact) addRow("Still operating", `as of ${fmtDate(raw.operatingAsOf)}`);
+      (raw.silentPeriods || []).forEach((x) => addRow(x.planned ? "Planned silence" : "Out of contact",
+        `${x.fromLabel || fmtDate(x.from)} – ${x.toLabel || fmtDate(x.to)}`));
       addRow("Rocket", raw.rocket);
       addRow("Payload", raw.payload);
       addRow("Status", raw.status);
@@ -9188,15 +9273,24 @@
       const inner = helioInnerPath(key).map((x) => x[1]);
       helioStroke(inner, color, 0.35, 1);
       const tm = daysSinceJ2000(parseFlightDate(hp.measuredUntil));
-      const solid = [], dashed = [];
-      hp.points.forEach((p, i) => {
-        const q = [p[1], p[2], p[3]];
-        if (hp._t[i] <= tm) solid.push(q);
-        else { if (!dashed.length && solid.length) dashed.push(solid[solid.length - 1]); dashed.push(q); }
-      });
-      if (inner.length && solid.length) solid.unshift(inner[inner.length - 1]);
-      helioStroke(solid, color, 0.95, 1.6);
-      helioStroke(dashed, color, 0.75, 1.4, ESTIMATE_DASH);
+      // Solid where tracked; dashed after measuredUntil and during
+      // unplanned silences (cut exactly at their edges).
+      const t0 = hp._t[0], t1 = hp._t[hp._t.length - 1];
+      const samples = hp.points.map((p, i) => [hp._t[i], [p[1], p[2], p[3]]]);
+      unplannedSilences(key).concat([[tm, tm]]).forEach(([a, b]) => [a, b].forEach((x) => {
+        if (x > t0 && x < t1) { const q = helioPositionAt(key, x); if (q) samples.push([x, q]); }
+      }));
+      samples.sort((u, v) => u[0] - v[0]);
+      const runs = [];
+      for (let i = 1; i < samples.length; i++) {
+        const mid = (samples[i - 1][0] + samples[i][0]) / 2;
+        const dash = mid > tm || isSilentAt(key, mid);
+        const cur = runs[runs.length - 1];
+        if (!cur || cur.dash !== dash) runs.push({ dash, pts: [samples[i - 1][1], samples[i][1]] });
+        else cur.pts.push(samples[i][1]);
+      }
+      if (inner.length && runs.length) runs[0].pts.unshift(inner[inner.length - 1]);
+      runs.forEach((r) => (r.dash ? helioStroke(r.pts, color, 0.75, 1.4, ESTIMATE_DASH) : helioStroke(r.pts, color, 0.95, 1.6)));
       let p = helioPositionAt(key, t);
       if (!p && t <= hp._t[0]) {
         const { launchDays } = getFlightDates(key);
@@ -10790,7 +10884,7 @@
     // has side effects or is reachable without deliberately scripting
     // against the page.
     window.__VERIFY__ = {
-      flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, flightCategory, showFlightCategory,
+      flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, coastAfterPath, unplannedSilences, flightCategory, showFlightCategory,
       FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents,
       daysSinceJ2000, parseFlightDate, computeFlightPosition,
       getBodyPositionAtDays, getLegBoundaries, computeMultiLegPosition,

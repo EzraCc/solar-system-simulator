@@ -1,4 +1,5 @@
 {
+  "silentPeriods": [{"from": "2005-12-09", "to": "2006-01-23", "planned": false, "note": "out of contact after a thruster leak set it tumbling; controllers re-established contact on 23 January 2006", "source": "JAXA ISAS, 2005-12-14 (https://www.isas.jaxa.jp/e/snews/2005/1214.shtml): out of ground contact since 9 December; A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 239 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=239): controllers re-established contact on 23 January 2006"}],
   "lastContact": "2010-06-13T13:51Z",
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 239 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=239): released its capsule on 13 June 2010 and burned up entering the atmosphere at 13:51 UT",
   "key": "hayabusa",

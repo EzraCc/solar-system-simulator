@@ -56,7 +56,7 @@ Still open:
   2029-12) with `tools/extend_path.py`.
 
 <!-- pulls:start -->
-**Last data pull: 2026-11-25** (3 days ago; log: `docs/data-pulls.md`).
+**Last data pull: 2026-11-25** (4 days ago; log: `docs/data-pulls.md`).
 Next pull due after 2026-12-05.
 <!-- pulls:end -->
 
@@ -92,12 +92,18 @@ In the app: lightweight previews only, linking to the full-quality data.
 - [ ] **Mission list, all years: built 2026-11-28** (`docs/mission-list.md`,
   `data/catalog/missions.json`, page `sources.html`). Scope: everything that
   left Earth orbit or tried to, including the Moon and the Sun–Earth and
-  Earth–Moon Lagrange points; Earth orbit is out. 249 in scope, 113 mapped.
-  Still to map:
-  - [ ] 13 deep-space small probes (IKAROS, MarCO-A/B, BioSentinel, ...).
-  - [ ] 19 Sun–Earth L1/L2 and Earth-trailing missions (SOHO, Webb, ...).
-  - [ ] 104 lunar missions.
-  - The L1/L2 and lunar missions need the Earth–Moon system view (deferred).
+  Earth–Moon Lagrange points; Earth orbit is out. 248 in scope, 113 mapped
+  (2026-11-29: Ranger 3 in; Explorer 33 and Chimera-1 out). Still to map,
+  with data and effort per mission in `docs/missing-flights.md`:
+  - [ ] 13 solar-orbit craft, drawable now: Kepler, Spitzer, MarCO-A/B,
+    BioSentinel, Lunar Flashlight (Horizons); IKAROS, PROCYON, Shin'en 2,
+    DESPATCH, Luna 1, Pioneer 4, Ranger 3 (calculated). Plus LICIACube
+    (listed under DART; Horizons -210).
+  - [ ] 15 Sun–Earth L1/L2 missions (SOHO, ACE, Wind, Webb, Gaia, ...):
+    list entries now; full display needs the Earth–Moon system view.
+  - [ ] 100 lunar missions: need the Earth–Moon system view (deferred).
+  - 7 lost before leaving Earth's neighbourhood (CONTOUR, NEA Scout, ...):
+    nothing to draw; mission list only.
   - [ ] Dates and details: audit later.
   - [ ] Refresh the list (`build_mission_list.py --refresh --report`) at
     each data pull and review the report.
@@ -168,11 +174,24 @@ In the app: lightweight previews only, linking to the full-quality data.
     (extension under review).
   - [x] Tracks drawn to last contact (2026-11-28, `tools/extend_path.py`):
     30 craft, solid from Horizons, dashed where calculated.
-  - [ ] Venera 13 and 14 buses: no published post-flyby orbit, so their
-    paths still stop at Venus although they worked to April 1983.
-  - [ ] Craft silent for years and then heard again (ISEE-3 1999-2014,
-    STEREO-B 2014-2016, Mariner 4 1965-1967, Mariner 5 1967-1968) are drawn
-    through the silence. Decide whether to hide them while silent.
+  - [ ] Venera 13 and 14 buses: their paths still stop at Venus (worked to
+    April 1983). Not in Horizons; NSSDCA's records for Venera 9-16 are gone
+    from its live catalog; Siddiqi gives only the flyby range (36,000 km).
+    Wikipedia's uncited infobox orbits (0.70/0.71 x 0.99 AU) match our
+    Earth-to-Venus cruise arc (0.708 x 0.994 AU), so they likely describe
+    the cruise, not the bus after the flyby, and aren't used. Leads: the
+    archived NSSDCA trajectory pages (Wayback snapshots of
+    displayTrajectory.action?id=1981-106A / 1981-110A, 2025), IKI or
+    Lavochkin publications, Ulivi & Harland, *Robotic Exploration of the
+    Solar System* Part I, p. 289 (bus burns 1982-06-10 and 1982-11-14).
+  - [x] Silences (2026-11-28): `silentPeriods` in `tools/mission_status_data.py`.
+    Unplanned ones dashed (STEREO-B 2014-2016, Voyager 2 July-Aug 2023,
+    Mariner 5 1967-1968, Hayabusa 2005-2006, Nozomi 2002), planned ones solid
+    (Mariner 4 1965-1967, ISEE-3 1997-2014).
+  - [x] Working craft past their published trajectory continue on their
+    last orbit, dashed, until marked finished (`coastAfterPath`: STEREO-A,
+    Hayabusa2, PSP, OSIRIS-APEX). Hayabusa2's 2027-2028 Earth swing-bys
+    aren't in it; replace with Horizons when it publishes them.
   - [ ] Sakigake after 1992 and ISEE-3 1986-2014 are rough (the fits miss
     their dated checks by 18-32 million km and 1-2 km/s).
 - [ ] **Hayabusa's and Nozomi's resonant Earth-to-Earth legs solve onto

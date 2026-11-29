@@ -11,6 +11,10 @@ recorded.
   lastContactSource  citation
   operatingAsOf      ISO date a source confirms the craft working
   operatingSource    citation
+  silentPeriods      [{from, to, planned, note, source}]: stretches out of
+                     contact. Unplanned ones are drawn dashed, planned ones
+                     (hibernation, a mission ended on purpose) stay solid
+                     (maintainer, 2026-11-28)
 
 Re-run after editing the tables; fields are written at the top of each
 flight file by text insertion (formatting kept). Recheck operatingAsOf at
@@ -77,14 +81,41 @@ OPERATING = {
   "mars_odyssey": ("2026-11-25", "Technology.org, 'Perseverance and Mars Odyssey Pause Science as NASA Works on Radio and Reaction Wheel Faults' (https://www.technology.org/2026/11/25/perseverance-uhf-radio-mars-odyssey-reaction-wheel-science-paused/): in contact and out of safe mode, science paused after a second reaction wheel stopped; about 1-2 months of thruster fuel in that mode"),
 }
 
+# key -> silences. "toLabel"/"fromLabel" carry the source's wording when it
+# gives no exact day.
+SILENT = {
+  "stereo_b": [{"from": "2014-10-01", "to": "2016-08-21T22:27Z", "planned": False,
+                "note": "contact lost during a test of the command-loss timer (a hard reset); the Deep Space Network locked on again on 2016-08-21",
+                "source": "NASA, 'NASA Establishes Contact With STEREO Mission' (https://www.nasa.gov/feature/goddard/2016/nasa-establishes-contact-with-stereo-mission)"}],
+  "voyager_2": [{"from": "2023-07-21", "to": "2023-08-04", "planned": False,
+                 "note": "commands sent on 21 July turned the antenna 2 degrees away from Earth; a high-power command from the Deep Space Network in Australia turned it back, full communications restored 4 August",
+                 "source": "NASA, Voyager 2 communications pause mission update (https://science.nasa.gov/blogs/the-sun-spot/2023/07/28/mission-update-voyager-2-communications-pause); NPR, 2023-08-02 (https://www.npr.org/2023/08/02/1191341035/nasa-voyager-2-spacecraft-contact)"}],
+  "mariner_5": [{"from": "1967-12-04", "to": "1968-10-14", "planned": False,
+                 "note": "NASA lost contact; regained it briefly on 14 October 1968",
+                 "source": sid(90, "On 4 December 1967, NASA lost contact with the spacecraft although controllers briefly regained contact on 14 October 1968")}],
+  "hayabusa": [{"from": "2005-12-09", "to": "2006-01-23", "planned": False,
+                "note": "out of contact after a thruster leak set it tumbling; controllers re-established contact on 23 January 2006",
+                "source": "JAXA ISAS, 2005-12-14 (https://www.isas.jaxa.jp/e/snews/2005/1214.shtml): out of ground contact since 9 December; " + sid(239, "controllers re-established contact on 23 January 2006")}],
+  "nozomi": [{"from": "2002-05-15", "to": "2002-07-15", "toLabel": "about two months later", "planned": False,
+              "note": "solar flares on 21 April 2002 damaged its communications and power systems; contact was lost on 15 May and its beacon found about two months later (15 July used)",
+              "source": sid(225, "Contact was lost with the spacecraft on 15 May but two months later, controllers found the spacecraft's beacon")}],
+  "mariner_4": [{"from": "1965-10-01", "to": "1967-10-01", "toLabel": "October 1967", "planned": True,
+                 "note": "contact ended after the Mars mission, 309 million km from Earth; reactivated in October 1967 for attitude-control tests for Mariner 5",
+                 "source": sid(61, "NASA maintained contact with the spacecraft until 1 October 1965 ... in October 1967, the spacecraft was reactivated")}],
+  "isee3": [{"from": "1997-05-05", "to": "2014-05-29", "planned": True,
+             "note": "NASA ended the mission on 5 May 1997, leaving only a carrier signal on (brief checks in 1999 and 2008); the ISEE-3 Reboot Project re-established two-way contact on 29 May 2014",
+             "source": "Wikipedia, International Cometary Explorer (https://en.wikipedia.org/wiki/International_Cometary_Explorer), citing Ars Technica, 2014-05-29 (https://arstechnica.com/science/2014/05/isee-3-spacecraft-makes-first-earth-contact-in-16-years/)"}],
+}
+
 FIELDS = ("lastContact", "lastContactApprox", "lastContactSource", "operatingAsOf", "operatingSource")
 
 def write(key, fields):
     path = os.path.join(ROOT, "data", "flights", key + ".json")
     text = open(path, encoding="utf-8").read()
-    for f in FIELDS:  # drop old copies of these top-level fields
+    for f in fields:  # drop old copies of the fields being written
         text = re.sub(r'\n  "%s": (?:"(?:[^"\\]|\\.)*"|null),' % f, "", text)
     lines = "".join(f'\n  "{k}": {json.dumps(v, ensure_ascii=False)},' for k, v in fields.items() if v is not None)
+    text = re.sub(r'\n  "silentPeriods": \[.*\],', "", text) if "silentPeriods" in fields else text
     text = text.replace("{", "{" + lines, 1)
     json.loads(text)
     open(path, "w", encoding="utf-8").write(text)
@@ -93,4 +124,6 @@ for k, (lc, approx, src) in ENDED.items():
     write(k, {"lastContact": lc, "lastContactApprox": approx, "lastContactSource": src})
 for k, (asof, src) in OPERATING.items():
     write(k, {"operatingAsOf": asof, "operatingSource": src})
+for k, periods in SILENT.items():
+    write(k, {"silentPeriods": periods})
 print(f"{len(ENDED)} ended, {len(OPERATING)} operating")

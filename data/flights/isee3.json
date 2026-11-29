@@ -1,4 +1,5 @@
 {
+  "silentPeriods": [{"from": "1997-05-05", "to": "2014-05-29", "planned": true, "note": "NASA ended the mission on 5 May 1997, leaving only a carrier signal on (brief checks in 1999 and 2008); the ISEE-3 Reboot Project re-established two-way contact on 29 May 2014", "source": "Wikipedia, International Cometary Explorer (https://en.wikipedia.org/wiki/International_Cometary_Explorer), citing Ars Technica, 2014-05-29 (https://arstechnica.com/science/2014/05/isee-3-spacecraft-makes-first-earth-contact-in-16-years/)"}],
   "lastContact": "2014-09-16",
   "lastContactSource": "Wikipedia, International Cometary Explorer (https://en.wikipedia.org/wiki/International_Cometary_Explorer): ISEE-3 Reboot Project's last contact 16 September 2014; its thrusters had failed in July 2014 (Siddiqi p. 169)",
   "key": "isee3",
