@@ -3,16 +3,12 @@
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 90 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=90): contact lost 4 December 1967, briefly regained 14 October 1968, no further telemetry; attempts stopped 5 November 1968",
   "key": "mariner_5",
   "name": "Mariner 5",
-  "launchBody": "Earth",
-  "destinationBody": "Venus",
-  "launchDate": "1967-06-14T06:01:00Z",
-  "arrival": "1967-10-19T17:34:56Z",
-  "estimate": true,
+  "destinationLabel": "Venus (flyby), then solar orbit",
   "rocket": "Atlas-Agena D",
   "payload": "Mariner Venus 67 flyby spacecraft (245 kg), rebuilt from the Mariner 4 backup; no camera",
   "status": "Success",
   "significance": "Mariner 5 flew past Venus the day after Venera 4 arrived, and its radio signal, bent and dimmed as it passed behind the planet, measured the atmosphere. The results put the surface at about 527 C and 75-100 times Earth's pressure, far denser than Venera 4's last readings, which showed the Soviet capsule had not reached the ground. It also found that Venus has no detectable magnetic field yet still deflects the solar wind with a bow shock, and saw a hydrogen glow around the planet. In March 1968 American and Soviet scientists compared the two missions' data at one of the first international planetary conferences.",
-  "statusNote": "PATH IS CALCULATED, NOT MEASURED (drawn dashed): there is no ephemeris for this flight, so the arc is a two-body transfer solved between the real launch and arrival dates and the planets' positions on those dates. For modern direct flights checked against JPL Horizons, such date-to-date arcs fall within about 0.002 AU (300,000 km) of the real trajectory, so the shape is close; course corrections aren't modelled. Launched 1967-06-14 06:01:00 UT from Cape Kennedy; mid-course correction 1967-06-19. Closest approach 17:34:56 UT on 1967-10-19 at 4,094 km (Siddiqi; NSSDCA), closer than planned because of the course correction; the arc ends there. Venus's gravity bent it into a solar orbit of 0.579 x 0.735 AU (not drawn); contact was lost on 1967-12-04, briefly regained on 1968-10-14, and attempts ended on 1968-11-05.",
+  "statusNote": "PATH IS CALCULATED, NOT MEASURED (drawn dashed): there is no ephemeris for this flight, so the arc is a two-body transfer solved between the real launch and arrival dates and the planets' positions on those dates. For modern direct flights checked against JPL Horizons, such date-to-date arcs fall within about 0.002 AU (300,000 km) of the real trajectory, so the shape is close; course corrections aren't modelled. Launched 1967-06-14 06:01:00 UT from Cape Kennedy; mid-course correction 1967-06-19. Closest approach 17:34:56 UT on 1967-10-19 at 4,094 km (Siddiqi; NSSDCA), closer than planned because of the course correction; the arc ends there. Venus's gravity bent it into a solar orbit of 0.579 x 0.735 AU (not drawn); contact was lost on 1967-12-04, briefly regained on 1968-10-14, and attempts ended on 1968-11-05. Extended 1967-10-19T17:34:56Z to 1968-10-14 (tools/extend_path.py): 1967-10-19T17:34:56Z to 1968-10-14 calculated from published orbital elements (1 set; tools/orbit_elements.json, from https://www.projectpluto.com/probes.htm). Post-flyby elements from Tim Wilson (Aug 2001), which put the craft within 0.4-0.9 million km of the planet at the flyby.",
   "assets": {
     "spacecraft": {
       "title": "Mariner 5 (NASA/JPL diagram, Mariner Venus 1967 final report)",
@@ -27,7 +23,8 @@
   },
   "dataSources": [
     {"title": "NASA NSSDCA Master Catalog: Mariner 5 (1967-060A)", "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1967-060A", "note": "launch date, vehicle and mission events checked against this record"},
-    {"title": "A. A. Siddiqi, Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016 (NASA SP-2018-4041), entry “Mariner V”", "url": "https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=90", "note": "launch date and time and mission events checked against this entry"}
+    {"title": "A. A. Siddiqi, Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016 (NASA SP-2018-4041), entry “Mariner V”", "url": "https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=90", "note": "launch date and time and mission events checked against this entry"},
+    {"title": "Bill Gray, Orbital elements for assorted interplanetary probes", "url": "https://www.projectpluto.com/probes.htm", "note": "heliocentric elements (JPL, S. Matousek; Mariners: T. Wilson) used for the extension; transcribed in tools/orbit_elements.json"}
   ],
   "timeline": [
     {
@@ -36,5 +33,20 @@
       "start": "1967-10-19T17:34:56Z",
       "label": "Flyby at 4,094 km; radio occultation measured the atmosphere"
     }
+  ],
+  "legs": [
+    {"type": "lambert", "fromBody": "Earth", "toBody": "Venus", "departDate": "1967-06-14T06:01:00Z", "arrivalDate": "1967-10-19T17:34:56Z", "estimate": true},
+    {"type": "lambert", "fromBody": "Venus", "toBody": {"fixedPos": [-0.194338895, 0.632321856, -0.002088597]}, "departDate": "1967-10-19T17:34:56Z", "arrivalDate": "1967-11-18T18:07:01Z", "estimate": true, "_comment": "Added by tools/extend_path.py (2026-11-28): 1967-10-19T17:34:56Z to 1968-10-14 calculated from published orbital elements (1 set; tools/orbit_elements.json, from https://www.projectpluto.com/probes.htm). Calculated legs are estimate (dashed). Post-flyby elements from Tim Wilson (Aug 2001), which put the craft within 0.4-0.9 million km of the planet at the flyby."},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.194338895, 0.632321856, -0.002088597]}, "toBody": {"fixedPos": [-0.580987496, 0.12165127, 0.01158216]}, "departDate": "1967-11-18T18:07:01Z", "arrivalDate": "1967-12-18T18:39:06Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.580987496, 0.12165127, 0.01158216]}, "toBody": {"fixedPos": [-0.311279862, -0.4997101, 0.011898739]}, "departDate": "1967-12-18T18:39:06Z", "arrivalDate": "1968-01-17T19:11:12Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.311279862, -0.4997101, 0.011898739]}, "toBody": {"fixedPos": [0.332765901, -0.561977637, -0.001672085]}, "departDate": "1968-01-17T19:11:12Z", "arrivalDate": "1968-02-16T19:43:17Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.332765901, -0.561977637, -0.001672085]}, "toBody": {"fixedPos": [0.707865885, -0.110366663, -0.014493007]}, "departDate": "1968-02-16T19:43:17Z", "arrivalDate": "1968-03-17T20:15:22Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.707865885, -0.110366663, -0.014493007]}, "toBody": {"fixedPos": [0.593963645, 0.42992132, -0.017427308]}, "departDate": "1968-03-17T20:15:22Z", "arrivalDate": "1968-04-16T20:47:28Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.593963645, 0.42992132, -0.017427308]}, "toBody": {"fixedPos": [0.095557792, 0.688258539, -0.009043315]}, "departDate": "1968-04-16T20:47:28Z", "arrivalDate": "1968-05-16T21:19:33Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.095557792, 0.688258539, -0.009043315]}, "toBody": {"fixedPos": [-0.455445128, 0.425141997, 0.005755738]}, "departDate": "1968-05-16T21:19:33Z", "arrivalDate": "1968-06-15T21:51:38Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.455445128, 0.425141997, 0.005755738]}, "toBody": {"fixedPos": [-0.528955823, -0.237502557, 0.014054857]}, "departDate": "1968-06-15T21:51:38Z", "arrivalDate": "1968-07-15T22:23:44Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.528955823, -0.237502557, 0.014054857]}, "toBody": {"fixedPos": [0.022492209, -0.617172993, 0.005724386]}, "departDate": "1968-07-15T22:23:44Z", "arrivalDate": "1968-08-14T22:55:49Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.022492209, -0.617172993, 0.005724386]}, "toBody": {"fixedPos": [0.584551759, -0.366423314, -0.009193777]}, "departDate": "1968-08-14T22:55:49Z", "arrivalDate": "1968-09-13T23:27:54Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.584551759, -0.366423314, -0.009193777]}, "toBody": {"fixedPos": [0.7087043, 0.183734971, -0.017475623]}, "departDate": "1968-09-13T23:27:54Z", "arrivalDate": "1968-10-14", "estimate": true}
   ]
 }

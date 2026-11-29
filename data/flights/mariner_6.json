@@ -4,16 +4,12 @@
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 106 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=106): NASA continued to receive data from the vehicle until mid-1971",
   "key": "mariner_6",
   "name": "Mariner 6",
-  "launchBody": "Earth",
-  "destinationBody": "Mars",
-  "launchDate": "1969-02-25T01:29:02Z",
-  "arrival": "1969-07-31T05:19:07Z",
-  "estimate": true,
+  "destinationLabel": "Mars (flyby), then solar orbit",
   "rocket": "Atlas-Centaur (AC-20)",
   "payload": "Mars flyby spacecraft, two TV cameras and spectrometers (381 kg)",
   "status": "Success",
   "significance": "Mariner 6 and its twin Mariner 7 were NASA's second look at Mars, four years after Mariner 4's first close-up pictures. Flying past at 3,429 km on 31 July 1969, eleven days after the Apollo 11 Moon landing, Mariner 6 sent back 24 close-up and 50 approach images showing heavily cratered and jumbled terrain much like the Moon, and the irregular edge of the south polar cap. Its instruments found the cap's infrared glow consistent with frozen carbon dioxide and an atmosphere about 98% carbon dioxide with a very low surface pressure. The picture of Mars as a cold, cratered, nearly airless world, with no sign of the canals or vegetation once imagined, set expectations until Mariner 9.",
-  "statusNote": "Launched 1969-02-25 01:29:02 UT on an Atlas-Centaur from Cape Kennedy (Siddiqi; NSSDCA). Mid-course correction 1969-02-28. Closest approach 05:19:07 UT on 1969-07-31 at 3,429 km. It then continued in solar orbit (1.14 x 1.75 AU), returning data until mid-1971; that coast isn't drawn. TRAJECTORY (calculated, drawn dashed): no measured trajectory for this spacecraft is publicly archived (JPL Horizons has no ephemeris for it), so the path is a two-body transfer orbit calculated between Earth at the published launch time and Mars at the published arrival time. For modern direct flights checked against Horizons, arcs calculated this way fall within about 0.002 AU (300,000 km) of the real trajectory, but this one can't be checked against data, so it's drawn dashed.",
+  "statusNote": "Launched 1969-02-25 01:29:02 UT on an Atlas-Centaur from Cape Kennedy (Siddiqi; NSSDCA). Mid-course correction 1969-02-28. Closest approach 05:19:07 UT on 1969-07-31 at 3,429 km. It then continued in solar orbit (1.14 x 1.75 AU), returning data until mid-1971; that coast isn't drawn. TRAJECTORY (calculated, drawn dashed): no measured trajectory for this spacecraft is publicly archived (JPL Horizons has no ephemeris for it), so the path is a two-body transfer orbit calculated between Earth at the published launch time and Mars at the published arrival time. For modern direct flights checked against Horizons, arcs calculated this way fall within about 0.002 AU (300,000 km) of the real trajectory, but this one can't be checked against data, so it's drawn dashed. Extended 1969-07-31T05:19:07Z to 1971-07-01 (tools/extend_path.py): 1969-07-31T05:19:07Z to 1971-07-01 calculated: two-body motion from the craft's drawn position at 1969-07-31T05:19:07Z, bent by the 3,429 km flyby in the plane that best gives the published 1.14 x 1.75 AU solar orbit. Flyby distance and orbit from Siddiqi, Beyond Earth, pp. 106-107 (distance taken as altitude); the flyby turns the path 12.4 deg.",
   "dataSources": [
     {
       "title": "A. A. Siddiqi, Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016 (NASA SP-2018-4041), entry “Mariner VI”",
@@ -41,5 +37,20 @@
       "start": "1969-07-31T05:19:07Z",
       "label": "Flyby at 3,429 km; 24 close-up images"
     }
+  ],
+  "legs": [
+    {"type": "lambert", "fromBody": "Earth", "toBody": "Mars", "departDate": "1969-02-25T01:29:02Z", "arrivalDate": "1969-07-31T05:19:07Z", "estimate": true},
+    {"type": "lambert", "fromBody": "Mars", "toBody": {"fixedPos": [1.113095781, -1.135562578, -0.030167537]}, "departDate": "1969-07-31T05:19:07Z", "arrivalDate": "1969-09-27T12:52:31Z", "estimate": true, "_comment": "Added by tools/extend_path.py (2026-11-28): 1969-07-31T05:19:07Z to 1971-07-01 calculated: two-body motion from the craft's drawn position at 1969-07-31T05:19:07Z, bent by the 3,429 km flyby in the plane that best gives the published 1.14 x 1.75 AU solar orbit. Calculated legs are estimate (dashed). Flyby distance and orbit from Siddiqi, Beyond Earth, pp. 106-107 (distance taken as altitude); the flyby turns the path 12.4 deg."},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.113095781, -1.135562578, -0.030167537]}, "toBody": {"fixedPos": [1.592092394, -0.604993007, -0.014839308]}, "departDate": "1969-09-27T12:52:31Z", "arrivalDate": "1969-11-24T20:25:55Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.592092394, -0.604993007, -0.014839308]}, "toBody": {"fixedPos": [1.750159771, 0.051160228, 0.003581038]}, "departDate": "1969-11-24T20:25:55Z", "arrivalDate": "1970-01-22T03:59:20Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.750159771, 0.051160228, 0.003581038]}, "toBody": {"fixedPos": [1.58203666, 0.698259614, 0.021347327]}, "departDate": "1970-01-22T03:59:20Z", "arrivalDate": "1970-03-21T11:32:44Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.58203666, 0.698259614, 0.021347327]}, "toBody": {"fixedPos": [1.108887417, 1.208367064, 0.03493208]}, "departDate": "1970-03-21T11:32:44Z", "arrivalDate": "1970-05-18T19:06:09Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [1.108887417, 1.208367064, 0.03493208]}, "toBody": {"fixedPos": [0.389390997, 1.441090432, 0.040508197]}, "departDate": "1970-05-18T19:06:09Z", "arrivalDate": "1970-07-16T02:39:33Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.389390997, 1.441090432, 0.040508197]}, "toBody": {"fixedPos": [-0.433173192, 1.241163817, 0.033939857]}, "departDate": "1970-07-16T02:39:33Z", "arrivalDate": "1970-09-12T10:12:57Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.433173192, 1.241163817, 0.033939857]}, "toBody": {"fixedPos": [-1.047555119, 0.519606713, 0.013139683]}, "departDate": "1970-09-12T10:12:57Z", "arrivalDate": "1970-11-09T17:46:22Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-1.047555119, 0.519606713, 0.013139683]}, "toBody": {"fixedPos": [-1.041036925, -0.485923026, -0.01478179]}, "departDate": "1970-11-09T17:46:22Z", "arrivalDate": "1971-01-07T01:19:46Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-1.041036925, -0.485923026, -0.01478179]}, "toBody": {"fixedPos": [-0.392966818, -1.207549293, -0.034025789]}, "departDate": "1971-01-07T01:19:46Z", "arrivalDate": "1971-03-06T08:53:11Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.392966818, -1.207549293, -0.034025789]}, "toBody": {"fixedPos": [0.464897796, -1.37104844, -0.037508368]}, "departDate": "1971-03-06T08:53:11Z", "arrivalDate": "1971-05-03T16:26:35Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.464897796, -1.37104844, -0.037508368]}, "toBody": {"fixedPos": [1.186758245, -1.083337153, -0.028626014]}, "departDate": "1971-05-03T16:26:35Z", "arrivalDate": "1971-07-01", "estimate": true}
   ]
 }

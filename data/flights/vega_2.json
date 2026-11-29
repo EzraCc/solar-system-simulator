@@ -3,11 +3,12 @@
   "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 182 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=182): continued investigations until last contact on 24 March 1987",
   "key": "vega_2",
   "name": "Vega 2",
+  "destinationLabel": "Venus and Halley's Comet, then solar orbit",
   "rocket": "Proton-K / Blok D",
   "payload": "Halley flyby bus + Venus descent module (lander and balloon), ~4,900 kg",
   "status": "Success",
   "significance": "Vega 2 repeated its twin's double mission a few days behind it. Its Venus lander reached the surface and analysed a soil sample, and its balloon added a second track through the clouds, so the two together gave the first measurements of wind across a large stretch of the Venusian atmosphere. At Halley it passed even closer than Vega 1, refining the comet's position for Giotto and confirming that the nucleus was a single dark, irregular body rather than the double object the first blurry images had suggested.",
-  "statusNote": "Twin of Vega 1, launched 1984-12-21. Descent module entered Venus's atmosphere on 1985-06-15 (lander ~57 min of surface data at Rusalka Planitia; balloon floated ~46 h). The bus flew past Venus at ~24,500 km and passed Halley's nucleus at 8,030 km on 1986-03-09 07:20 UT. Contact ended 1987-03-24. Modeled as Lambert legs between the real launch, Venus flyby and Halley encounter dates; no JPL Horizons ephemeris exists. Sources: NASA NSSDCA (COSPAR 1984-128A; nssdc.gsfc.nasa.gov/planetary/planets/cometpage.html), the mission's Wikipedia article and its cited references (Siddiqi 2018, Beyond Earth, NASA SP-2018-4041), and agency pages. Path calculated, not measured (drawn dashed): no tracking data for this spacecraft is publicly archived (JPL Horizons has no ephemeris for it), so the path is a two-body transfer calculated between the published launch, flyby and arrival times. Arcs calculated this way for modern direct flights fall within about 0.002 AU of their real Horizons trajectories.",
+  "statusNote": "Twin of Vega 1, launched 1984-12-21. Descent module entered Venus's atmosphere on 1985-06-15 (lander ~57 min of surface data at Rusalka Planitia; balloon floated ~46 h). The bus flew past Venus at ~24,500 km and passed Halley's nucleus at 8,030 km on 1986-03-09 07:20 UT. Contact ended 1987-03-24. Modeled as Lambert legs between the real launch, Venus flyby and Halley encounter dates; no JPL Horizons ephemeris exists. Sources: NASA NSSDCA (COSPAR 1984-128A; nssdc.gsfc.nasa.gov/planetary/planets/cometpage.html), the mission's Wikipedia article and its cited references (Siddiqi 2018, Beyond Earth, NASA SP-2018-4041), and agency pages. Path calculated, not measured (drawn dashed): no tracking data for this spacecraft is publicly archived (JPL Horizons has no ephemeris for it), so the path is a two-body transfer calculated between the published launch, flyby and arrival times. Arcs calculated this way for modern direct flights fall within about 0.002 AU of their real Horizons trajectories. Extended 1986-03-09T07:20:00Z to 1987-03-24 (tools/extend_path.py): 1986-03-09T07:20:00Z to 1987-03-24 calculated: two-body motion from the craft's drawn position at 1986-03-09T07:20:00Z.",
   "legs": [
     {
       "type": "lambert",
@@ -31,7 +32,15 @@
       "toBody": "halley",
       "departDate": "1985-06-15",
       "arrivalDate": "1986-03-09T07:20:00Z"
-    }
+    },
+    {"type": "lambert", "fromBody": "halley", "toBody": {"fixedPos": [0.50983178, -0.516825996, -0.035845497]}, "departDate": "1986-03-09T07:20:00Z", "arrivalDate": "1986-04-25T18:25:00Z", "estimate": true, "_comment": "Added by tools/extend_path.py (2026-11-28): 1986-03-09T07:20:00Z to 1987-03-24 calculated: two-body motion from the craft's drawn position at 1986-03-09T07:20:00Z. Calculated legs are estimate (dashed)."},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.50983178, -0.516825996, -0.035845497]}, "toBody": {"fixedPos": [0.701543677, 0.419142755, -0.027539671]}, "departDate": "1986-04-25T18:25:00Z", "arrivalDate": "1986-06-12T05:30:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.701543677, 0.419142755, -0.027539671]}, "toBody": {"fixedPos": [0.084908529, 0.973433012, 0.014450377]}, "departDate": "1986-06-12T05:30:00Z", "arrivalDate": "1986-07-29T16:35:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [0.084908529, 0.973433012, 0.014450377]}, "toBody": {"fixedPos": [-0.627737218, 0.860381205, 0.048453087]}, "departDate": "1986-07-29T16:35:00Z", "arrivalDate": "1986-09-15T03:40:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.627737218, 0.860381205, 0.048453087]}, "toBody": {"fixedPos": [-1.007970238, 0.280109047, 0.056574068]}, "departDate": "1986-09-15T03:40:00Z", "arrivalDate": "1986-11-01T14:45:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-1.007970238, 0.280109047, 0.056574068]}, "toBody": {"fixedPos": [-0.813615841, -0.444552458, 0.032739935]}, "departDate": "1986-11-01T14:45:00Z", "arrivalDate": "1986-12-19T01:50:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.813615841, -0.444552458, 0.032739935]}, "toBody": {"fixedPos": [-0.000162744, -0.768678826, -0.014806702]}, "departDate": "1986-12-19T01:50:00Z", "arrivalDate": "1987-02-04T12:55:00Z", "estimate": true},
+    {"type": "lambert", "fromBody": {"fixedPos": [-0.000162744, -0.768678826, -0.014806702]}, "toBody": {"fixedPos": [0.731790745, -0.128054883, -0.039621634]}, "departDate": "1987-02-04T12:55:00Z", "arrivalDate": "1987-03-24", "estimate": true}
   ],
   "assets": {
     "spacecraft": {

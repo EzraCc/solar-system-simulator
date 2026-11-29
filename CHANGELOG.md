@@ -24,6 +24,19 @@ published package), so entries are dated instead.
   1999), and 10 craft still working are marked "Still operating" with a
   dated source (New Horizons, Parker Solar Probe, STEREO-A, Aditya-L1,
   Hayabusa2, OSIRIS-APEX, Hera, Tianwen-2, Roman, Mars Odyssey).
+- **Tracks drawn to last contact.** 30 craft listed as active but drawn
+  only part of the way now have paths for their whole active span; after
+  last contact they disappear. From JPL Horizons (solid): New Horizons past
+  Arrokoth to the heliosphere layer, Hayabusa2 and OSIRIS-REx back to Earth
+  and on to their extended missions, Parker Solar Probe to 2029, STEREO-A
+  and -B, Ulysses, Stardust, Deep Impact/EPOXI, Deep Space 1, Hayabusa's
+  2009-2010 return (JAXA's dates for the cruise before it). Calculated
+  (dashed): Pioneer 6, 7 and 8 to 1995-2000 and Mariner 2, 4 and 5 after
+  their flybys from published JPL orbital elements; Mariner 6 and 7 and the
+  Venera 11 and 12 buses bent by their flybys onto their published solar
+  orbits; ISEE-3/ICE 1986-2014; Zond 3's solar orbit fitted to its reported
+  Earth distances; Sakigake through its 1992 Earth swing-by; Vega 1 and 2,
+  Suisei, Giotto, Mariner 10, Chang'e 2. New tool: `tools/extend_path.py`.
 
 ## Unreleased (branch `textured-spheres`, local only)
 
