@@ -13,6 +13,11 @@ published package), so entries are dated instead.
   unless the section's "Show" switch is on (saved in the URL as
   `show=lagrange,near-earth`) or the flight is selected. Set per flight by
   `tools/flight_categories.py`.
+- **Fix (mobile):** the legend drawer was sized to the full screen height
+  with the browser bars hidden, so while they showed, its bottom (the Small
+  Bodies list, pushed down by the new sections) sat behind the toolbar and
+  couldn't be scrolled to. It now follows the visible height (`100dvh`) and
+  has bottom padding.
 
 ## 2026-11-28
 

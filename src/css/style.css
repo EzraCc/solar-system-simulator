@@ -160,7 +160,11 @@
        margin) and let IT scroll, rather than letting content run off the
        bottom of the screen. */
     max-height: calc(100vh - 32px);
+    /* dvh follows the visible viewport (mobile browser bars shown or not);
+       plain vh above is the fallback for browsers without it. */
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(120, 150, 200, 0.35) transparent;
   }
@@ -201,7 +205,15 @@
   body.mobile #legend-panel {
     left: 0; top: 0;
     width: 82vw; max-width: 320px;
+    /* 100vh on a phone is the viewport with the browser's bars hidden, so
+       while they show, the drawer's bottom (the Small Bodies list, once the
+       Lagrange and Near Earth's orbit sections pushed it down) sat behind
+       the toolbar and couldn't be scrolled into view. 100dvh tracks the
+       visible height; the bottom padding keeps the last rows clear of the
+       home indicator. */
     height: 100vh; max-height: 100vh;
+    height: 100dvh; max-height: 100dvh;
+    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
     border-radius: 0; border-left: none; border-top: none; border-bottom: none;
     z-index: 60;
     transform: translateX(-100%);
@@ -1287,7 +1299,11 @@
     left: 16px; top: 16px;
     width: 250px;
     max-height: calc(100vh - 32px);
+    /* dvh follows the visible viewport (mobile browser bars shown or not);
+       plain vh above is the fallback for browsers without it. */
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
   }
   body.system-view #system-panel { display: block; }
@@ -1415,7 +1431,11 @@
     left: 16px; top: 16px;
     width: 260px;
     max-height: calc(100vh - 32px);
+    /* dvh follows the visible viewport (mobile browser bars shown or not);
+       plain vh above is the fallback for browsers without it. */
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
   }
   body.helio-view #helio-panel { display: block; }
