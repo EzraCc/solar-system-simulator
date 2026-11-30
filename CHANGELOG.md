@@ -18,6 +18,15 @@ published package), so entries are dated instead.
   Bodies list, pushed down by the new sections) sat behind the toolbar and
   couldn't be scrolled to. It now follows the visible height (`100dvh`) and
   has bottom padding.
+- **Mobile panels collapse.** The time and date controls fold into a small
+  bar (play/pause, the date, "Time" to open them); the planet-view and
+  heliosphere panels start collapsed to their header row (tap the title or
+  the arrow). The flight scrubber sits just above whatever is open, and the
+  size comparisons stay on screen with a reachable close button (the
+  settings menu closes when one opens).
+- **Desktop panel stacking.** Info panels sit above the flight scrubber and
+  the dashboard, and whichever floating panel you click comes to the front
+  (the scrubber's playhead used to draw over an info panel).
 
 ## 2026-11-28
 

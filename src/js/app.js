@@ -4426,7 +4426,12 @@
     sizeSwitch.classList.toggle("on", showTrueSizes);
     sizeComparePanel.classList.toggle("visible", showTrueSizes);
   }
-  sizeToggleLabel.addEventListener("click", () => setShowTrueSizes(!showTrueSizes));
+  sizeToggleLabel.addEventListener("click", () => {
+    setShowTrueSizes(!showTrueSizes);
+    // Mobile: the settings dropdown would sit on top of the size panel and
+    // its close button, so put the dropdown away once the panel opens.
+    if (isMobileLayout && showTrueSizes) document.body.classList.remove("settings-open");
+  });
   // The panel's own x does the same as switching the toggle off.
   document.getElementById("size-compare-close").addEventListener("click", () => setShowTrueSizes(false));
 
@@ -10836,6 +10841,48 @@
   // selected or in transit. Both must wait for loadFlightsRaw() to
   // actually populate that data from data/flights/manifest.json and the
   // per-flight JSON files before either runs.
+  /* ---- Panel layout helpers (maintainer, 2026-11-29) ----
+     Desktop: floating panels overlap (info panel, timeline, dashboard,
+     flight scrubber); whichever one is touched comes to the front.
+     Mobile: every overlay collapses -- the time/date controls into a small
+     bar, the planet-view and heliosphere panels to their header row. */
+  const FLOATING_PANEL_IDS = ["locked-panel", "system-info-panel", "timeline-panel", "dashboard-panel", "flight-scrubber-panel"];
+  function bringPanelToFront(el) {
+    FLOATING_PANEL_IDS.forEach((id) => { const p = document.getElementById(id); if (p && p !== el) p.style.zIndex = ""; });
+    el.style.zIndex = "49"; // above the others (45-47), below the hover tip (50)
+  }
+  FLOATING_PANEL_IDS.forEach((id) => {
+    const p = document.getElementById(id);
+    if (p) p.addEventListener("pointerdown", () => { if (!isMobileLayout) bringPanelToFront(p); }, true);
+  });
+
+  document.querySelectorAll(".m-collapse").forEach((btn) => {
+    const panel = document.getElementById(btn.dataset.target);
+    const toggle = (e) => { if (e) e.stopPropagation(); panel.classList.toggle("m-collapsed"); };
+    btn.addEventListener("click", toggle);
+    // Tapping the title does the same on mobile.
+    const title = panel.querySelector('[id$="-panel-title"]');
+    if (title) title.addEventListener("click", (e) => { if (isMobileLayout) toggle(e); });
+    if (isMobileLayout) panel.classList.add("m-collapsed"); // start collapsed on a phone
+  });
+
+  const mtbPlay = document.getElementById("mtb-play");
+  const mtbDate = document.getElementById("mtb-date");
+  const mtbExpand = document.getElementById("mtb-expand");
+  mtbPlay.addEventListener("click", () => document.getElementById("playpause").click());
+  mtbExpand.addEventListener("click", () => {
+    const open = document.body.classList.toggle("controls-open");
+    mtbExpand.innerHTML = open ? "Time &#9660;" : "Time &#9650;";
+    mtbExpand.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  setInterval(() => {
+    if (!isMobileLayout) return;
+    const playing = /pause/i.test(document.getElementById("playpause").textContent);
+    mtbPlay.innerHTML = playing ? "&#10074;&#10074;" : "&#9654;";
+    const d = simDate.toISOString();
+    mtbDate.textContent = `${d.slice(0, 10)} ${d.slice(11, 16)} UTC`;
+  }, 250);
+
   async function bootstrap() {
     try {
       await loadFlightsRaw();
