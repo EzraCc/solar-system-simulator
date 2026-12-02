@@ -241,6 +241,16 @@ In the app: lightweight previews only, linking to the full-quality data.
 - [ ] **`#bottom-right-controls`:** this wrapper blocks canvas clicks
   behind it.
 
+## 5b. Sources
+
+- [ ] **Wikipedia errors to report** (`docs/wikipedia-errors.md`): four
+  found 2026-12-02 (Europa Clipper flyby time, ISEE-3's COSPAR ID, Luna 11's
+  launch date, Venera 14's flyby distance), with evidence, the edits that
+  introduced them and drafted messages. Not sent yet. Before sending the
+  Luna 11 note, check what Siddiqi's 2002 *Deep Space Chronicle* says.
+- How conflicting sources are settled, and the register of decisions:
+  `docs/source-conflicts.md`. Add to it whenever sources disagree.
+
 ## 6. Story view (plan only)
 
 The app reads like an encyclopedia of facts so far. Keep that, and add a
