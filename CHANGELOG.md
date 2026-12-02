@@ -6,6 +6,16 @@ published package), so entries are dated instead.
 
 ## 2026-12-02
 
+- **Data pull.** Voyager 1 passed one light-day from Earth on 2026-11-18
+  (10:16 UTC; NASA, EarthSky, JPL Horizons): added as a milestone in its
+  flight profile, and its heliosphere path is solid to 2026-12-02 (still in
+  contact). Europa Clipper's Earth flyby (2026-12-03) updated to Horizons'
+  2026-12-01 revision: 20:15 TDB, 3,228 km. Lucy, Europa Clipper and Juno
+  trajectory revisions checked against our paths (within 0.06 AU; tours
+  within 2%): no refit needed. No new in-scope launches (Chang'e 7 and Blue
+  Ghost Mission 2 slipped to 2027). Milestones after a flight's drawn path
+  no longer pile up at the end of its scrubber.
+
 - **Current orbit for escaping craft.** "Current orbit only" drew nothing
   once a craft was on an open (hyperbolic) path, such as Voyager 1 after
   Jupiter and again after Saturn. It now draws that path forward from the

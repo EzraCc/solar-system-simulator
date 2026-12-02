@@ -16,7 +16,7 @@ Done in the 2026-11-25 pass:
 - [x] New launches since 2026-11-17: none in scope (MMX, launched
   2026-10-19, is the latest and already in the catalog).
 - [x] Europa Clipper Earth flyby: Horizons (revised 2026-11-20) gives
-  2026-12-03 20:15 UTC at 3,231 km.
+  2026-12-03 20:15 TDB at 3,228 km (2026-12-01 revision; was 3,231 km).
 - [x] Solar Orbiter Venus flyby: Horizons gives 2026-12-24 22:59 UTC at
   945 km.
 - [x] Roman: the newer Horizons trajectory still puts the innermost halo
@@ -56,8 +56,8 @@ Still open:
   2029-12) with `tools/extend_path.py`.
 
 <!-- pulls:start -->
-**Last data pull: 2026-11-25** (4 days ago; log: `docs/data-pulls.md`).
-Next pull due after 2026-12-05.
+**Last data pull: 2026-12-02** (0 days ago; log: `docs/data-pulls.md`).
+Next pull due after 2026-12-12.
 <!-- pulls:end -->
 
 ## 2. Image attribution audit
@@ -240,6 +240,16 @@ In the app: lightweight previews only, linking to the full-quality data.
   the default (maintainer, 2026-11-27).
 - [ ] **`#bottom-right-controls`:** this wrapper blocks canvas clicks
   behind it.
+
+## 5b. Sources
+
+- [ ] **Wikipedia errors to report** (`docs/wikipedia-errors.md`): four
+  found 2026-12-02 (Europa Clipper flyby time, ISEE-3's COSPAR ID, Luna 11's
+  launch date, Venera 14's flyby distance), with evidence, the edits that
+  introduced them and drafted messages. Not sent yet. Before sending the
+  Luna 11 note, check what Siddiqi's 2002 *Deep Space Chronicle* says.
+- How conflicting sources are settled, and the register of decisions:
+  `docs/source-conflicts.md`. Add to it whenever sources disagree.
 
 ## 6. Story view (plan only)
 

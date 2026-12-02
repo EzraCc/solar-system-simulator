@@ -1,6 +1,6 @@
 {
  "_comment": "Horizons object headers at the last refresh pass. Written by tools/refresh_check.py --update-baseline; compared on the next run.",
- "date": "2026-11-25",
+ "date": "2026-12-02",
  "targets": {
   "psp": {
    "revised": "2026-11-03",
@@ -73,9 +73,9 @@
    "name": "Hayabusa 2 Spacecraft / (Sun)"
   },
   "lucy": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-01",
    "kernels": [],
-   "dataFit": "2026-10-20",
+   "dataFit": "2026-11-22",
    "name": "Lucy Spacecraft / Sun"
   },
   "messenger": {
@@ -151,7 +151,7 @@
    "name": "OSIRIS-REx/APEX Spacecraft / (Sun)"
   },
   "europa_clipper": {
-   "revised": "2026-11-20",
+   "revised": "2026-12-01",
    "kernels": [],
    "dataFit": null,
    "name": "Europa Clipper (Spacecraft) / (Sun, Jupiter)"
@@ -234,21 +234,21 @@
    "name": "EscaPADE-Blue Spacecraft / (E-S L2, Mars)"
   },
   "juno": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-01",
    "kernels": [
     {
-     "name": "spk_rec_110805_*_260824",
+     "name": "spk_rec_110805_*_260926",
      "start": "2011-Aug-05 17:19",
-     "stop": "2026-Sep-26 15:04"
+     "stop": "2026-Oct-29 07:04"
     },
     {
      "name": "juno_pred_orbit",
-     "start": "2026-Sep-26 15:04",
-     "stop": "2027-Jan-20 23:15"
+     "start": "2026-Oct-20 07:04",
+     "stop": "2027-Feb-22 15:15"
     },
     {
      "name": "spk_ref_260808_280902_260926",
-     "start": "2027-Jan-20 23:15",
+     "start": "2027-Feb-22 15:15",
      "stop": "2028-Sep-02 01:37"
     }
    ],
@@ -530,6 +530,268 @@
    ],
    "dataFit": null,
    "name": "New Horizons Spacecraft"
+  },
+  "isee3": {
+   "revised": "2014-08-19",
+   "kernels": [],
+   "dataFit": null,
+   "name": "ISEE-3/ICE Spacecraft"
+  },
+  "mars_pathfinder": {
+   "revised": "2021-02-13",
+   "kernels": [
+    {
+     "name": "mpf_crus",
+     "start": "1997-Feb-04 02:30",
+     "stop": "1997-Jul-04 16:52"
+    },
+    {
+     "name": "mpf_surf",
+     "start": "1997-Jul-04 16:52",
+     "stop": "1999-Jan-01 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Mars Pathfinder Spacecraft / (Sun)"
+  },
+  "curiosity": {
+   "revised": "2021-01-22",
+   "kernels": [
+    {
+     "name": "msl_cruise_v1",
+     "start": "2011-Nov-26 15:52",
+     "stop": "2012-Aug-06 05:03"
+    },
+    {
+     "name": "msl_edl_v01",
+     "start": "2012-Aug-06 05:03",
+     "stop": "2012-Aug-06 05:19"
+    },
+    {
+     "name": "msl_atls_gc120806_v3",
+     "start": "2012-Aug-06 05:19",
+     "stop": "2100-Jan-01 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "MSL Spacecraft / (Sun)"
+  },
+  "perseverance": {
+   "revised": "2021-02-18",
+   "kernels": [
+    {
+     "name": "m2020_traj_ops_od002v1.V0.1",
+     "start": "2020-Jul-30 12:53",
+     "stop": "2020-Jul-31 19:01"
+    },
+    {
+     "name": "m2020_traj_ops_od018v1.V0.1",
+     "start": "2020-Jul-31 19:01",
+     "stop": "2020-Aug-15 17:00"
+    },
+    {
+     "name": "m2020_traj_ops_od038v1.V0.1",
+     "start": "2020-Aug-15 17:00",
+     "stop": "2020-Sep-30 22:01"
+    },
+    {
+     "name": "m2020_traj_ops_od071v1.V0.1",
+     "start": "2020-Sep-30 22:01",
+     "stop": "2020-Dec-18 21:01"
+    },
+    {
+     "name": "m2020_traj_ops_od089v1.V0.1",
+     "start": "2020-Dec-18 21:01",
+     "stop": "2021-Feb-17 20:37"
+    },
+    {
+     "name": "edl-landed.v0.1",
+     "start": "2021-Feb-17 20:37",
+     "stop": "2026-Feb-19 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Mars 2020 (Perseverance & Ingenuity)"
+  },
+  "insight": {
+   "revised": "2021-01-22",
+   "kernels": [
+    {
+     "name": "insight_cru_ops_v1",
+     "start": "2018-May-05 12:39",
+     "stop": "2018-Nov-26 19:40"
+    },
+    {
+     "name": "insight_edl_rec_v1",
+     "start": "2018-Nov-26 19:40",
+     "stop": "2018-Nov-26 19:46"
+    },
+    {
+     "name": "insight_atls_ops181206_v1",
+     "start": "2018-Nov-26 19:46",
+     "stop": "2100-Jan-01 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "InSight (spacecraft)"
+  },
+  "phoenix": {
+   "revised": "2021-01-22",
+   "kernels": [
+    {
+     "name": "phx_cruise",
+     "start": "2007-Aug-04 10:48",
+     "stop": "2008-May-25 23:32"
+    },
+    {
+     "name": "phx_edl_rec_traj",
+     "start": "2008-May-25 23:32",
+     "stop": "2008-May-25 23:39"
+    },
+    {
+     "name": "phx_spk-land_080525_090101_080526",
+     "start": "2008-May-25 23:39",
+     "stop": "2009-Jan-01 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Phoenix Spacecraft / (Sun)"
+  },
+  "near_shoemaker": {
+   "revised": null,
+   "kernels": [
+    {
+     "name": "p_tcm2_n0a",
+     "start": "1996-Feb-19 02:00",
+     "stop": "1996-Apr-02 00:00"
+    },
+    {
+     "name": "p_tcm2_n1d",
+     "start": "1996-Apr-02 00:00",
+     "stop": "1996-May-31 00:00"
+    },
+    {
+     "name": "near_cruise_nav_v1",
+     "start": "1996-May-31 00:00",
+     "stop": "2000-Jan-01 01:00"
+    },
+    {
+     "name": "near_erosorbit_nav_v1",
+     "start": "2000-Jan-01 00:00",
+     "stop": "2001-Feb-12 19:45"
+    }
+   ],
+   "dataFit": null,
+   "name": null
+  },
+  "deep_space_1": {
+   "revised": "2002-01-14",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Deep Space 1 / (Sun)"
+  },
+  "tianwen1": {
+   "revised": "2020-11-05",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Tianwen-1"
+  },
+  "aditya_l1": {
+   "revised": "2026-11-03",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Aditya-L1 / (Earth-Sun Lagrange)"
+  },
+  "genesis": {
+   "revised": "2019-08-07",
+   "kernels": [
+    {
+     "name": "gns_010811_041125_101231",
+     "start": "2001-Aug-11 16:00",
+     "stop": "2010-Dec-31 12:00"
+    },
+    {
+     "name": "Genesis_bus_OD166_2020",
+     "start": "2010-Dec-31 12:00",
+     "stop": "2020-Jan-02 16:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Genesis (bus) Spacecraft / (Sun)"
+  },
+  "spirit_mer_a": {
+   "revised": "2021-01-23",
+   "kernels": [
+    {
+     "name": "mer2_cruise",
+     "start": "2003-Jun-10 18:31",
+     "stop": "2004-Jan-04 04:20"
+    },
+    {
+     "name": "mer2_edl_rcb_v1",
+     "start": "2004-Jan-04 04:20",
+     "stop": "2004-Jan-04 04:26"
+    },
+    {
+     "name": "mer2_still_at_ls_v1",
+     "start": "2004-Jan-04 04:26",
+     "stop": "2100-Jan-01 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Spirit (Mars Exploration Rover) / (Sun,Mars)"
+  },
+  "opportunity_mer_b": {
+   "revised": "2021-01-23",
+   "kernels": [
+    {
+     "name": "mer1_cruise",
+     "start": "2003-Jul-08 04:38",
+     "stop": "2004-Jan-25 04:49"
+    },
+    {
+     "name": "mer1_edl_rcb_v1",
+     "start": "2004-Jan-25 04:49",
+     "stop": "2004-Jan-25 04:55"
+    },
+    {
+     "name": "mer1_still_at_ls_v1",
+     "start": "2004-Jan-04 04:55",
+     "stop": "2100-Jan-01 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Opportunity (Mars Exploration Rover) / (Sun,Mars) -253"
+  },
+  "deep_impact": {
+   "revised": "2012-10-11",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Deep Impact Flyby/EPOXI Spacecraft (DI)"
+  },
+  "voyager_1": {
+   "revised": "2022-08-19",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Voyager 1 Spacecraft (interplanetary) / (Sun)"
+  },
+  "voyager_2": {
+   "revised": "2022-08-19",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Voyager 2 Spacecraft (interplanetary) / (Sun)"
+  },
+  "pioneer_10": {
+   "revised": "2005-07-27",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Pioneer 10 Spacecraft (interplanetary) / (Sun)"
+  },
+  "pioneer_11": {
+   "revised": "2007-06-15",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Pioneer 11 Spacecraft / (Sun)"
   }
  }
 }

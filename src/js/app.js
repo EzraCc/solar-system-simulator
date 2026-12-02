@@ -7595,6 +7595,11 @@
     flightScrubberDates.textContent = `${ep.launchDate.slice(0, 10)} → ${scrubEnd}`;
 
     buildScrubberEvents(key).forEach((ev) => {
+      // An event outside the scrubber's span (a milestone in the heliosphere
+      // years, after the Solar System path ends -- Voyager 1's light-day)
+      // would be clamped to an end and read as the wrong date: leave it off
+      // the scrubber; it's still in the flight profile.
+      if (tof > 0 && (ev.aDays < launchDays - 1 || ev.dDays > launchDays + tof + 1)) return;
       const span = ev.aDays - ev.dDays;
       if (tof > 0 && span > 0.5) {
         // Span event (orbit-raising sequence, loiter): a shaded range
