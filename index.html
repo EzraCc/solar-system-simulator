@@ -23,7 +23,7 @@
      source itself checks out fine (verified content missing on some
      panels but not others, exactly the kind of partial staleness a
      cached JS file mid-series-of-edits would produce). -->
-<link rel="stylesheet" href="src/css/style.css?v=64">
+<link rel="stylesheet" href="src/css/style.css?v=66">
 </head>
 <body>
 
@@ -187,6 +187,14 @@
   </div>
 </div>
 
+<!-- Mobile: the time and date controls collapse into this bar (play/pause,
+     the date, and a button to open the full controls). -->
+<div class="panel" id="mobile-time-bar">
+  <button type="button" id="mtb-play" aria-label="Play or pause">&#9654;</button>
+  <span id="mtb-date"></span>
+  <button type="button" id="mtb-expand" aria-label="Show the time controls" aria-expanded="false">Time &#9650;</button>
+</div>
+
 <div class="panel" id="locked-panel">
   <div id="locked-panel-header" class="drag-header">
     <div id="locked-panel-header-top">
@@ -300,6 +308,7 @@
   <div id="system-panel-header">
     <button id="system-exit-btn" title="Back to the Solar System view">&larr; Solar System</button>
     <span id="system-panel-title">Jupiter system</span>
+    <button type="button" class="m-collapse" data-target="system-panel" aria-label="Show or hide this panel">&#9662;</button>
   </div>
   <div class="system-section-label" id="system-moons-label">Moons</div>
   <div id="system-moon-rows"></div>
@@ -315,6 +324,7 @@
   <div id="helio-panel-header">
     <button id="helio-exit-btn" title="Back to the Solar System view">&larr; Solar System</button>
     <span id="helio-panel-title">Heliosphere</span>
+    <button type="button" class="m-collapse" data-target="helio-panel" aria-label="Show or hide this panel">&#9662;</button>
   </div>
   <div class="system-section-label">Spacecraft</div>
   <div id="helio-craft-rows"></div>
@@ -377,6 +387,6 @@
   <button type="button" id="demo-exit-btn">Exit demo</button>
 </div>
 
-<script src="src/js/app.js?v=119"></script>
+<script src="src/js/app.js?v=120"></script>
 </body>
 </html>

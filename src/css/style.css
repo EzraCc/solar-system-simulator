@@ -160,7 +160,11 @@
        margin) and let IT scroll, rather than letting content run off the
        bottom of the screen. */
     max-height: calc(100vh - 32px);
+    /* dvh follows the visible viewport (mobile browser bars shown or not);
+       plain vh above is the fallback for browsers without it. */
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(120, 150, 200, 0.35) transparent;
   }
@@ -201,7 +205,15 @@
   body.mobile #legend-panel {
     left: 0; top: 0;
     width: 82vw; max-width: 320px;
+    /* 100vh on a phone is the viewport with the browser's bars hidden, so
+       while they show, the drawer's bottom (the Small Bodies list, once the
+       Lagrange and Near Earth's orbit sections pushed it down) sat behind
+       the toolbar and couldn't be scrolled into view. 100dvh tracks the
+       visible height; the bottom padding keeps the last rows clear of the
+       home indicator. */
     height: 100vh; max-height: 100vh;
+    height: 100dvh; max-height: 100dvh;
+    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
     border-radius: 0; border-left: none; border-top: none; border-bottom: none;
     z-index: 60;
     transform: translateX(-100%);
@@ -646,7 +658,7 @@
        body below scrolls -- see #locked-panel-body.
        calc() matches the legend panel's convention (16px top/bottom margins). */
     max-height: calc(100vh - 32px);
-    z-index: 40;
+    z-index: 47; /* above #flight-scrubber-panel (45) and #dashboard-panel (46); a touched panel comes to the front (bringPanelToFront) */
     /* User-resizable: long "Why it matters"/"Notes" text or the asset
        gallery can make the default width/height cramped. resize needs its
        own overflow value (not the default visible) to render the drag
@@ -1287,7 +1299,11 @@
     left: 16px; top: 16px;
     width: 250px;
     max-height: calc(100vh - 32px);
+    /* dvh follows the visible viewport (mobile browser bars shown or not);
+       plain vh above is the fallback for browsers without it. */
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
   }
   body.system-view #system-panel { display: block; }
@@ -1378,7 +1394,7 @@
     width: 320px;
     max-height: calc(100vh - 220px);
     flex-direction: column;
-    z-index: 40;
+    z-index: 47; /* above #flight-scrubber-panel (45) and #dashboard-panel (46); a touched panel comes to the front (bringPanelToFront) */
   }
   body.system-view #system-info-panel.visible { display: flex; }
   #system-info-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
@@ -1415,7 +1431,11 @@
     left: 16px; top: 16px;
     width: 260px;
     max-height: calc(100vh - 32px);
+    /* dvh follows the visible viewport (mobile browser bars shown or not);
+       plain vh above is the fallback for browsers without it. */
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
   }
   body.helio-view #helio-panel { display: block; }
@@ -1443,3 +1463,47 @@
     font-family: inherit; font-size: 12px; cursor: pointer; padding: 4px 8px;
   }
   #helio-open-btn:hover { background: rgba(90,176,255,0.1); color: var(--text-primary); }
+
+  /* ---- Mobile: every overlay collapses (maintainer, 2026-11-29: "The
+     panels all need to collapse on mobile.") ---- */
+  #mobile-time-bar { display: none; }
+  .m-collapse { display: none; }
+  body.mobile #mobile-time-bar {
+    display: flex; align-items: center; gap: 8px;
+    position: fixed; right: 12px; bottom: 12px; left: auto; top: auto;
+    padding: 6px 8px; z-index: 44;
+  }
+  body.mobile #mobile-time-bar button {
+    background: #16203a; color: var(--text-primary); border: 1px solid var(--panel-border);
+    border-radius: 6px; padding: 7px 10px; font-size: 13px; font-family: inherit; cursor: pointer;
+  }
+  body.mobile #mtb-play { min-width: 40px; }
+  body.mobile #mtb-date { font-size: 12px; color: var(--text-primary); white-space: nowrap; }
+  /* The full time/date controls only while opened from the bar. */
+  body.mobile:not(.controls-open) #bottom-right-controls { display: none; }
+  body.mobile.controls-open #bottom-right-controls { bottom: 64px; }
+  /* The flight scrubber sits just above whatever is open at the bottom. */
+  body.mobile #flight-scrubber-panel { bottom: 64px; }
+  body.mobile.controls-open #flight-scrubber-panel { bottom: 300px; }
+  @media (max-height: 500px) {
+    body.mobile.landscape #flight-scrubber-panel { bottom: 12px; right: 305px; }
+    body.mobile.landscape.controls-open #flight-scrubber-panel { display: none; }
+  }
+  /* Planet-view and heliosphere panels: collapse to their header row. */
+  body.mobile .m-collapse {
+    display: inline-block; margin-left: auto; background: transparent; border: none;
+    color: var(--text-primary); font-size: 18px; padding: 2px 8px; cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  body.mobile .m-collapsed .m-collapse { transform: rotate(-90deg); }
+  body.mobile #system-panel.m-collapsed > :not(#system-panel-header),
+  body.mobile #helio-panel.m-collapsed > :not(#helio-panel-header) { display: none; }
+  body.mobile #system-panel.m-collapsed #system-panel-header,
+  body.mobile #helio-panel.m-collapsed #helio-panel-header { margin-bottom: 0; }
+  body.mobile #helio-panel { left: 0; top: 0; width: 82vw; max-width: 300px; border-radius: 0; max-height: 60vh; }
+  /* Size comparisons: always fully on screen. */
+  body.mobile #size-compare-panel,
+  body.mobile #system-size-panel {
+    left: 8px; right: 8px; width: auto; max-width: none; top: 68px;
+  }
+
