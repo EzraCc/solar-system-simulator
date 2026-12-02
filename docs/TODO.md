@@ -16,7 +16,7 @@ Done in the 2026-11-25 pass:
 - [x] New launches since 2026-11-17: none in scope (MMX, launched
   2026-10-19, is the latest and already in the catalog).
 - [x] Europa Clipper Earth flyby: Horizons (revised 2026-11-20) gives
-  2026-12-03 20:15 UTC at 3,231 km.
+  2026-12-03 20:15 TDB at 3,228 km (2026-12-01 revision; was 3,231 km).
 - [x] Solar Orbiter Venus flyby: Horizons gives 2026-12-24 22:59 UTC at
   945 km.
 - [x] Roman: the newer Horizons trajectory still puts the innermost halo
