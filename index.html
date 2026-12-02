@@ -23,7 +23,7 @@
      source itself checks out fine (verified content missing on some
      panels but not others, exactly the kind of partial staleness a
      cached JS file mid-series-of-edits would produce). -->
-<link rel="stylesheet" href="src/css/style.css?v=67">
+<link rel="stylesheet" href="src/css/style.css?v=68">
 </head>
 <body>
 
@@ -226,7 +226,52 @@
 <div class="panel" id="dashboard-panel">
   <div id="dashboard-panel-header">
     <span id="dashboard-panel-title"></span>
-    <button id="dashboard-panel-close" title="Close">&times;</button>
+    <span id="dashboard-panel-actions">
+      <button type="button" id="dashboard-help-btn" title="What do these mean?" aria-label="Help: what the dashboard shows" aria-expanded="false">?</button>
+      <button id="dashboard-panel-close" title="Close">&times;</button>
+    </span>
+  </div>
+  <!-- Help (maintainer, 2026-12-02: "a help button that pops up what each of
+       the items are and mean and why they are important"). Replaces the
+       widgets while open; the ? button (shown as "Back") returns. -->
+  <div id="dashboard-help" hidden>
+    <h3>Velocity hodograph</h3>
+    <p>A picture of the craft's <b>velocity</b>, not its position. Each point is a velocity: its direction from <b>v = 0</b> is the way the craft is moving, its distance from v = 0 is its speed. Under gravity alone, every orbit's velocities fall on a <b>circle</b>, so the shape of this plot tells you the kind of orbit at a glance, and a sudden jump to a new circle shows the moment a flyby or an engine burn changed the orbit.</p>
+    <dl>
+      <dt>orbiting / escaping / flying past</dt>
+      <dd>Whose gravity the velocity is measured against: the Sun for a craft in solar orbit, a planet during a flyby or while orbiting it. "Escaping" means the craft is moving fast enough to leave for good; "flying past" is a planet flyby seen from the planet.</dd>
+      <dt>Yellow line and dot</dt>
+      <dd>The craft's velocity right now. The line's length is its current speed.</dd>
+      <dt>Grey rings</dt>
+      <dd>A speed scale centred on v = 0 ("rings every 10 km/s"), so you can read the speed off the picture.</dd>
+      <dt>Blue circle or arc</dt>
+      <dd>All the velocities this orbit goes through. If <b>v = 0 is inside</b> the circle, the orbit is closed: the craft keeps coming back round. If <b>v = 0 is outside</b>, the orbit is open: the craft only sweeps the arc between its incoming and outgoing directions and never returns, so only that arc is drawn.</dd>
+      <dt>Axes</dt>
+      <dd>Drawn in the orbit's own plane, the usual convention in orbital mechanics: one axis points to the closest point of the orbit, the other 90&deg; ahead along it. A tilt of that plane relative to the planets' plane (Voyager 1 after Saturn) isn't shown here.</dd>
+    </dl>
+    <h3>The numbers</h3>
+    <dl>
+      <dt>speed now</dt>
+      <dd>How fast the craft is moving relative to the body it's orbiting or passing, in km/s.</dd>
+      <dt>e (eccentricity)</dt>
+      <dd>The orbit's shape. <b>0</b> is a circle; <b>between 0 and 1</b> an ellipse, more stretched the higher it is; <b>1</b> is the borderline of escape; <b>above 1</b> an open curve (a hyperbola) that leaves and never comes back. It's the quickest way to tell whether a craft is captured or on its way out: Voyager 1 went from 0.80 before Jupiter to 2.26 after it, and 3.74 after Saturn.</dd>
+      <dt>peri</dt>
+      <dd>The speed at the orbit's closest point to the body (perihelion around the Sun, periapsis in general). That's where a craft moves fastest.</dd>
+      <dt>apo</dt>
+      <dd>The speed at the farthest point (aphelion / apoapsis), where it moves slowest. Only closed orbits have one. Together, peri and apo give the range of speeds the craft swings through on each lap (Kepler's second law: faster when close, slower when far).</dd>
+      <dt>far-away limit v&infin;</dt>
+      <dd>On an open orbit, the speed the craft keeps once it's far away, after gravity has stopped slowing it down (v-infinity). It's what a flyby really changes and what sets how long the trip to the next target takes. Voyager 1 leaves the Sun at about 16.6 km/s.</dd>
+      <dt>Last line</dt>
+      <dd>Which part of the mission the craft is in (a cruise between flybys, a parking orbit...).</dd>
+    </dl>
+    <h3>Two cards and the frame switch</h3>
+    <p>During a planet flyby a second card appears with the same plot measured from the planet: there, the flyby is a simple open arc and the speed in and out is the same. In the Sun's frame the craft's speed changes; that difference is the gravity assist. While a craft is in a parking orbit around a planet before heading out, a switch lets you view its velocity relative to the planet or to the Sun.</p>
+    <h3>Messages</h3>
+    <dl>
+      <dt>Not currently in transit</dt><dd>The craft hasn't launched yet, or its trip has ended, on this date.</dd>
+      <dt>No reliable orbit shape</dt><dd>For this stretch the app can't fit a trustworthy single orbit (for example a leg drawn through a flyby), so it shows nothing rather than a misleading shape.</dd>
+      <dt>No meaningful orbital hodograph</dt><dd>The craft is staying at a fixed point such as a Lagrange point, so there's no orbit of its own to plot.</dd>
+    </dl>
   </div>
   <div id="dashboard-widgets">
     <div class="dashboard-widget" id="hodograph-widget">
@@ -393,6 +438,6 @@
   <button type="button" id="demo-exit-btn">Exit demo</button>
 </div>
 
-<script src="src/js/app.js?v=122"></script>
+<script src="src/js/app.js?v=123"></script>
 </body>
 </html>

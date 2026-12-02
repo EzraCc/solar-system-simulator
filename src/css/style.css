@@ -760,6 +760,26 @@
     cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px;
   }
   #dashboard-panel-close:hover { color: var(--text-primary); }
+  #dashboard-panel-actions { display: flex; align-items: center; gap: 4px; margin-left: 12px; }
+  #dashboard-help-btn {
+    background: transparent; border: 1px solid var(--panel-border); color: var(--text-dim);
+    border-radius: 10px; min-width: 22px; height: 20px; padding: 0 6px;
+    font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; font-family: inherit;
+  }
+  #dashboard-help-btn:hover, #dashboard-help-btn[aria-expanded="true"] { color: var(--text-primary); border-color: var(--accent); }
+  #dashboard-help {
+    width: min(460px, calc(100vw - 64px)); max-height: 300px; overflow-y: auto;
+    font-size: 12px; line-height: 1.45; color: var(--text-primary); padding-right: 6px;
+    scrollbar-width: thin;
+  }
+  #dashboard-help[hidden] { display: none; }
+  #dashboard-help h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); margin: 10px 0 4px; }
+  #dashboard-help h3:first-child { margin-top: 0; }
+  #dashboard-help p { margin: 0 0 6px; }
+  #dashboard-help dl { margin: 0; }
+  #dashboard-help dt { font-weight: 700; margin-top: 6px; }
+  #dashboard-help dd { margin: 1px 0 0 0; color: var(--text-dim); }
+  #dashboard-panel.help-open #dashboard-widgets { display: none; }
 
   /* Row of widget cards -- currently just #hodograph-widget, but built to
      hold more (a "gravigram" net-force view is planned) without needing

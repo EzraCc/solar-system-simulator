@@ -22,6 +22,10 @@ published package), so entries are dated instead.
   YYYY-MM-DD (a typed date must be valid, or the box turns red), with a
   calendar button for the native picker. Timeline month ticks read
   YYYY-MM.
+- **Dashboard help.** A "?" button on the dashboard opens a short guide to
+  everything on it: what the hodograph is and how to read it (v = 0, the
+  speed line, rings, closed circle vs open arc, axes), and the numbers
+  (speed now, e, peri, apo, far-away limit v∞), with why each matters.
 
 ## 2026-11-29
 
