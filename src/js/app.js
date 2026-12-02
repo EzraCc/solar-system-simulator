@@ -4009,11 +4009,35 @@
   const applyDateBtn = document.getElementById("apply-date");
   const cancelEditDateBtn = document.getElementById("cancel-edit-date-btn");
 
+  // A typed date must be a real YYYY-MM-DD date; otherwise the field turns
+  // red and nothing moves.
+  function isValidIsoDate(v) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (!m) return false;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+  }
   applyDateBtn.addEventListener("click", () => {
-    if (dateInput.value) {
-      setSimDateFromInputValue(dateInput.value);
-      updateURLParams({ date: dateInput.value });
-    }
+    const v = dateInput.value.trim();
+    if (!isValidIsoDate(v)) { dateInput.classList.add("invalid"); dateInput.focus(); return; }
+    dateInput.classList.remove("invalid");
+    dateInput.value = v;
+    setSimDateFromInputValue(v);
+    updateURLParams({ date: v });
+  });
+  dateInput.addEventListener("input", () => dateInput.classList.remove("invalid"));
+  // Calendar: the native picker, used only to choose; the field keeps
+  // showing YYYY-MM-DD.
+  const datePicker = document.getElementById("date-picker");
+  document.getElementById("date-picker-btn").addEventListener("click", () => {
+    setPaused(true);
+    datePicker.value = isValidIsoDate(dateInput.value) ? dateInput.value : dateInputValue(simDate);
+    try { datePicker.showPicker(); } catch (err) { datePicker.focus(); datePicker.click(); }
+  });
+  datePicker.addEventListener("change", () => {
+    if (!datePicker.value) return;
+    dateInput.value = datePicker.value; // the picker's value is always YYYY-MM-DD
+    applyDateBtn.click();
   });
   // Enter in the date field does what "Go to date" does: confirm the typed
   // date and jump to it.
@@ -6282,9 +6306,9 @@
     // v-infinity of an open orbit = n * |a| (= sqrt(GM / |a|)).
     const peakLine = h.e < 1
       ? `peri ${periapsisKmS.toFixed(1)} / apo ${hodographSpeedKmS(Math.abs(Math.abs(circ.cy) - circ.R), h.unitsAreKm).toFixed(1)} km/s`
-      : `peri ${periapsisKmS.toFixed(1)} · v\u221e ${hodographSpeedKmS(h.n * Math.abs(h.a), h.unitsAreKm).toFixed(1)} km/s`;
+      : `peri ${periapsisKmS.toFixed(1)} km/s · far-away limit v\u221e ${hodographSpeedKmS(h.n * Math.abs(h.a), h.unitsAreKm).toFixed(1)} km/s`;
     const lines = [
-      `${speedKmS.toFixed(2)} km/s`,
+      `speed now ${speedKmS.toFixed(2)} km/s`,
       `e = ${h.e.toFixed(3)} · ${peakLine}`,
       `rings every ${tickStepKmS.toFixed(tickStepKmS < 1 ? 1 : 0)} km/s`,
     ];
@@ -6922,7 +6946,8 @@
       for (;;) {
         const t = daysSinceJ2000(new Date(Date.UTC(y + Math.floor(m / 12), m % 12, 1)));
         if (t > t1) break;
-        if (t >= t0) ticks.push({ t, label: m % 12 === 0 ? `${y + Math.floor(m / 12)}` : new Date(Date.UTC(2000, m % 12, 1)).toLocaleString("en", { month: "short", timeZone: "UTC" }) });
+        // Month ticks as YYYY-MM (dates are always ISO, maintainer 2026-12-02).
+        if (t >= t0) ticks.push({ t, label: m % 12 === 0 ? `${y + Math.floor(m / 12)}` : `${y + Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, "0")}` });
         m += months;
       }
     } else {

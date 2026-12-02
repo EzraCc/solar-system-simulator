@@ -15,7 +15,13 @@ published package), so entries are dated instead.
   the craft really travels on an open orbit, marks v-infinity (the speed it
   settles to far away; Voyager 1: 16.6 km/s after Saturn), and the
   subtitle says "escaping Sol" (or "flying past" a planet) instead of
-  "orbiting".
+  "orbiting". The readout labels the two speeds ("speed now", "far-away
+  limit v∞") so they can't be mixed up.
+- **Dates are always YYYY-MM-DD.** The date box showed the device's locale
+  format (11/28/2026 in the US); it's now a text field that always shows
+  YYYY-MM-DD (a typed date must be valid, or the box turns red), with a
+  calendar button for the native picker. Timeline month ticks read
+  YYYY-MM.
 
 ## 2026-11-29
 
