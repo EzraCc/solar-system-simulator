@@ -4,6 +4,25 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-02
+
+- **Current orbit for escaping craft.** "Current orbit only" drew nothing
+  once a craft was on an open (hyperbolic) path, such as Voyager 1 after
+  Jupiter and again after Saturn. It now draws that path forward from the
+  craft, as if nothing else intervened, out to the edge of the Solar System
+  view (54.5 AU). Closed orbits keep the full ellipse.
+- **Hodograph for open orbits.** The velocity hodograph draws only the arc
+  the craft really travels on an open orbit, marks v-infinity (the speed it
+  settles to far away; Voyager 1: 16.6 km/s after Saturn), and the
+  subtitle says "escaping Sol" (or "flying past" a planet) instead of
+  "orbiting". The readout labels the two speeds ("speed now", "far-away
+  limit v∞") so they can't be mixed up.
+- **Dates are always YYYY-MM-DD.** The date box showed the device's locale
+  format (11/28/2026 in the US); it's now a text field that always shows
+  YYYY-MM-DD (a typed date must be valid, or the box turns red), with a
+  calendar button for the native picker. Timeline month ticks read
+  YYYY-MM.
+
 ## 2026-11-29
 
 - **Near-Earth craft listed apart and hidden by default.** Two new sections

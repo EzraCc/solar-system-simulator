@@ -72,7 +72,8 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  #date-panel input[type="date"] {
+  #date-panel #date-input {
+    box-sizing: content-box; width: 10.5ch; text-align: center; font-variant-numeric: tabular-nums;
     background: #0e1320;
     color: var(--text-primary);
     border: 1px solid var(--panel-border);
@@ -83,7 +84,11 @@
     opacity: 0.6;
     cursor: default;
   }
-  #date-panel input[type="date"].editable {
+  #date-panel #date-input.invalid { border-color: #e5484d; }
+  /* The native picker stays out of sight; #date-picker-btn opens it. */
+  #date-picker-btn { display: inline-flex; align-items: center; justify-content: center; }
+  #date-picker { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+  #date-panel #date-input.editable {
     opacity: 1;
     border-color: #4a6fd4;
     cursor: text;
@@ -1207,7 +1212,7 @@
   body.mobile .speed-field { font-size: 11px; }
   body.mobile .speed-edit-input { width: 44px; padding: 3px 6px; }
   body.mobile #date-panel { gap: 6px; }
-  body.mobile #date-panel input[type="date"] { font-size: 11px; padding: 3px 6px; }
+  body.mobile #date-panel #date-input { font-size: 12px; padding: 3px 6px; }
   /* More specific than the general "bigger tap target" rule from phase 2
      (adds #bottom-right-controls to the selector) so it wins regardless
      of source order -- this footer needs to be visibly compact, not just

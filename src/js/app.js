@@ -4009,11 +4009,35 @@
   const applyDateBtn = document.getElementById("apply-date");
   const cancelEditDateBtn = document.getElementById("cancel-edit-date-btn");
 
+  // A typed date must be a real YYYY-MM-DD date; otherwise the field turns
+  // red and nothing moves.
+  function isValidIsoDate(v) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (!m) return false;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+  }
   applyDateBtn.addEventListener("click", () => {
-    if (dateInput.value) {
-      setSimDateFromInputValue(dateInput.value);
-      updateURLParams({ date: dateInput.value });
-    }
+    const v = dateInput.value.trim();
+    if (!isValidIsoDate(v)) { dateInput.classList.add("invalid"); dateInput.focus(); return; }
+    dateInput.classList.remove("invalid");
+    dateInput.value = v;
+    setSimDateFromInputValue(v);
+    updateURLParams({ date: v });
+  });
+  dateInput.addEventListener("input", () => dateInput.classList.remove("invalid"));
+  // Calendar: the native picker, used only to choose; the field keeps
+  // showing YYYY-MM-DD.
+  const datePicker = document.getElementById("date-picker");
+  document.getElementById("date-picker-btn").addEventListener("click", () => {
+    setPaused(true);
+    datePicker.value = isValidIsoDate(dateInput.value) ? dateInput.value : dateInputValue(simDate);
+    try { datePicker.showPicker(); } catch (err) { datePicker.focus(); datePicker.click(); }
+  });
+  datePicker.addEventListener("change", () => {
+    if (!datePicker.value) return;
+    dateInput.value = datePicker.value; // the picker's value is always YYYY-MM-DD
+    applyDateBtn.click();
   });
   // Enter in the date field does what "Go to date" does: confirm the typed
   // date and jump to it.
@@ -6130,6 +6154,10 @@
     hodographCanvas.style.display = "block";
     hodographReadout.style.display = "block";
     hodographInfluenceBody.textContent = h.influenceBody;
+    const relEl = hodographInfluenceBody.previousElementSibling;
+    if (relEl && relEl.classList.contains("hodo-rel")) {
+      relEl.textContent = h.e < 1 ? "orbiting" : (h.influenceBody === "Sol" ? "escaping" : "flying past");
+    }
     resizeHodographCanvas(widget); // see its own comment -- must run AFTER display is set to "block" and the readout populated on a prior call, so clientHeight reflects final layout
 
     const circ = hodographCircle(h);
@@ -6153,8 +6181,19 @@
     // misleading (Mercury and Saturn rendered as literally the same
     // diameter); the tick rings below are the actual fix for that, but
     // a bit of visible empty margin also just reads as "not maxed out."
-    const minX = Math.min(-circ.R, 0), maxX = Math.max(circ.R, 0);
-    const minY = Math.min(circ.cy - circ.R, 0), maxY = Math.max(circ.cy + circ.R, 0);
+    // Open orbit: only an arc of the circle is real (see below), so fit
+    // the view to that arc (its asymptote ends, the live point, v = 0).
+    let minX = Math.min(-circ.R, 0), maxX = Math.max(circ.R, 0);
+    let minY = Math.min(circ.cy - circ.R, 0), maxY = Math.max(circ.cy + circ.R, 0);
+    if (h.e >= 1) {
+      const d = (H) => h.e * Math.cosh(H) - 1;
+      const xs = [0, pt.vx], ys = [0, pt.vy];
+      for (let k = 0; k <= 48; k++) {
+        const H = -12 + k / 2;
+        xs.push(h.a * Math.sinh(H) * h.n / d(H)); ys.push(h.a * Math.sqrt(h.e * h.e - 1) * Math.cosh(H) * h.n / d(H));
+      }
+      minX = Math.min(...xs); maxX = Math.max(...xs); minY = Math.min(...ys); maxY = Math.max(...ys);
+    }
     const margin = Math.max(4, Math.min(46, w / 4, viewH / 4));
     const scale = Math.min((w - margin * 2) / (maxX - minX || 1), (viewH - margin * 2) / (maxY - minY || 1));
     const originX = w / 2 - ((minX + maxX) / 2) * scale;
@@ -6194,13 +6233,42 @@
       hodographCtx.fillText(`${tick.toFixed(tickStepKmS < 1 ? 1 : 0)}`, lx + 3, ly - 3);
     }
 
-    // The circle itself.
+    // The circle itself. On a closed orbit the velocity goes all the way
+    // round it. On an open (hyperbolic) one -- an escape from the Sun, or a
+    // flyby seen from the planet -- it only sweeps the arc between the two
+    // asymptotes and never comes back, with v = 0 outside the circle: draw
+    // just that arc, ending at v-infinity (maintainer, 2026-12-02: don't show
+    // what doesn't apply).
     const [ccx, ccy] = toScreen(circ.cx, circ.cy);
     hodographCtx.strokeStyle = "#6ba3ff";
     hodographCtx.lineWidth = 1.5;
     hodographCtx.beginPath();
-    hodographCtx.arc(ccx, ccy, circ.R * scale, 0, 2 * Math.PI);
+    let vInfPt = null;
+    if (h.e < 1) {
+      hodographCtx.arc(ccx, ccy, circ.R * scale, 0, 2 * Math.PI);
+    } else {
+      const velAtH = (H) => {
+        const d = h.e * Math.cosh(H) - 1;
+        return [h.a * Math.sinh(H) * h.n / d, h.a * Math.sqrt(h.e * h.e - 1) * Math.cosh(H) * h.n / d];
+      };
+      const HMAX = 12; // tanh(12) = 1 - 8e-11: the asymptotes, to plotting precision
+      for (let k = 0; k <= 240; k++) {
+        const [vx, vy] = velAtH(-HMAX + (2 * HMAX * k) / 240);
+        const [sx, sy] = toScreen(vx, vy);
+        if (k === 0) hodographCtx.moveTo(sx, sy); else hodographCtx.lineTo(sx, sy);
+      }
+      vInfPt = toScreen(...velAtH(h.n > 0 ? HMAX : -HMAX));
+    }
     hodographCtx.stroke();
+    if (vInfPt) {
+      // Where the speed settles far away: v-infinity, the outbound end.
+      hodographCtx.fillStyle = "#6ba3ff";
+      hodographCtx.beginPath();
+      hodographCtx.arc(vInfPt[0], vInfPt[1], 3, 0, 2 * Math.PI);
+      hodographCtx.fill();
+      hodographCtx.font = "10px sans-serif";
+      hodographCtx.fillText("v\u221e", vInfPt[0] + 5, vInfPt[1] + 4);
+    }
 
     // Origin marker ("v=0").
     hodographCtx.fillStyle = "rgba(255,255,255,0.5)";
@@ -6235,11 +6303,12 @@
     // the circle got large enough to matter.
     const speedKmS = hodographSpeedKmS(Math.hypot(pt.vx, pt.vy), h.unitsAreKm);
     const periapsisKmS = hodographSpeedKmS(Math.abs(circ.cy) + circ.R, h.unitsAreKm);
+    // v-infinity of an open orbit = n * |a| (= sqrt(GM / |a|)).
     const peakLine = h.e < 1
       ? `peri ${periapsisKmS.toFixed(1)} / apo ${hodographSpeedKmS(Math.abs(Math.abs(circ.cy) - circ.R), h.unitsAreKm).toFixed(1)} km/s`
-      : `peri ${periapsisKmS.toFixed(1)} km/s`;
+      : `peri ${periapsisKmS.toFixed(1)} km/s · far-away limit v\u221e ${hodographSpeedKmS(h.n * Math.abs(h.a), h.unitsAreKm).toFixed(1)} km/s`;
     const lines = [
-      `${speedKmS.toFixed(2)} km/s`,
+      `speed now ${speedKmS.toFixed(2)} km/s`,
       `e = ${h.e.toFixed(3)} · ${peakLine}`,
       `rings every ${tickStepKmS.toFixed(tickStepKmS < 1 ? 1 : 0)} km/s`,
     ];
@@ -6877,7 +6946,8 @@
       for (;;) {
         const t = daysSinceJ2000(new Date(Date.UTC(y + Math.floor(m / 12), m % 12, 1)));
         if (t > t1) break;
-        if (t >= t0) ticks.push({ t, label: m % 12 === 0 ? `${y + Math.floor(m / 12)}` : new Date(Date.UTC(2000, m % 12, 1)).toLocaleString("en", { month: "short", timeZone: "UTC" }) });
+        // Month ticks as YYYY-MM (dates are always ISO, maintainer 2026-12-02).
+        if (t >= t0) ticks.push({ t, label: m % 12 === 0 ? `${y + Math.floor(m / 12)}` : `${y + Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, "0")}` });
         m += months;
       }
     } else {
@@ -8124,7 +8194,45 @@
   // Returns null (draws nothing) for e>=1 -- a hyperbolic/parabolic path
   // never closes into a bounded loop, so there's no ellipse to show.
   function drawCurrentOrbitEllipse(el, centerAU, gmAU3Day2, daysSinceEpoch) {
-    if (el.e >= 1) return null;
+    // An open (hyperbolic) orbit: the craft is escaping the Sun (Voyager 1
+    // after Jupiter, and again after Saturn), so there's no closed loop.
+    // Draw where this orbit would take it if nothing else intervened -- the
+    // same "as if no further flyby" view the ellipse gives a bound craft
+    // (maintainer, 2026-12-02) -- forward only, from the craft out to the
+    // edge of the Solar System view (HELIO_CUTOFF_AU), sampled by true
+    // anomaly so the bend near perihelion stays smooth.
+    if (el.e >= 1) {
+      const heliocentric = gmAU3Day2 === GM_SUN_AU3_DAY2 && (!centerAU || centerAU.every((c) => c === 0));
+      if (!heliocentric) return null;
+      const n = Math.sqrt(GM_SUN_AU3_DAY2 / Math.pow(-el.a, 3));
+      const H = solveKeplerHyperbolic(el.M0 + n * (daysSinceEpoch - el.epochDays), el.e);
+      const nuNow = 2 * Math.atan(Math.sqrt((el.e + 1) / (el.e - 1)) * Math.tanh(H / 2));
+      const p = el.a * (1 - el.e * el.e); // semi-latus rectum (a < 0, e > 1, so p > 0)
+      const cosEdge = (p / HELIO_CUTOFF_AU - 1) / el.e;
+      // Outbound true anomaly where the path reaches the view's edge; the
+      // asymptote (minus a hair) if it never gets that far out.
+      const nuMax = Math.acos(-1 / el.e) - 1e-3;
+      const nuEdge = cosEdge >= -1 && cosEdge <= 1 ? Math.min(Math.acos(cosEdge), nuMax) : nuMax;
+      if (nuEdge <= nuNow) return null;
+      const cosOm = Math.cos(el.Om), sinOm = Math.sin(el.Om);
+      const cosW = Math.cos(el.w), sinW = Math.sin(el.w);
+      const cosI = Math.cos(el.i), sinI = Math.sin(el.i);
+      const STEPS = 240;
+      const pts = [];
+      ctx.beginPath();
+      for (let k = 0; k <= STEPS; k++) {
+        const nu = nuNow + (nuEdge - nuNow) * (k / STEPS);
+        const r = p / (1 + el.e * Math.cos(nu));
+        const xo = r * Math.cos(nu), yo = r * Math.sin(nu);
+        const xw = xo * cosW - yo * sinW, yw = xo * sinW + yo * cosW;
+        const xi = xw, yi = yw * cosI, zi = yw * sinI;
+        const [sx, sy] = worldToScreen(xi * cosOm - yi * sinOm, xi * sinOm + yi * cosOm, zi);
+        pts.push([sx, sy]);
+        if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+      return pts;
+    }
     centerAU = centerAU || [0, 0, 0];
     const cosOm = Math.cos(el.Om), sinOm = Math.sin(el.Om);
     const cosW = Math.cos(el.w), sinW = Math.sin(el.w);
@@ -10931,7 +11039,7 @@
     // has side effects or is reachable without deliberately scripting
     // against the page.
     window.__VERIFY__ = {
-      flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, coastAfterPath, unplannedSilences, flightCategory, showFlightCategory,
+      getCurrentOrbitElements, flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, coastAfterPath, unplannedSilences, flightCategory, showFlightCategory,
       FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents,
       daysSinceJ2000, parseFlightDate, computeFlightPosition,
       getBodyPositionAtDays, getLegBoundaries, computeMultiLegPosition,
