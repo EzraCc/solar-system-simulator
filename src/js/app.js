@@ -6037,6 +6037,17 @@
   }
   dashboardToggleBtn.addEventListener("click", () => { dashboardVisible ? closeDashboard() : openDashboard(); });
   dashboardPanelClose.addEventListener("click", closeDashboard);
+  // Help: swaps the widgets for an explanation of each item, and back.
+  const dashboardHelpBtn = document.getElementById("dashboard-help-btn");
+  const dashboardHelp = document.getElementById("dashboard-help");
+  dashboardHelpBtn.addEventListener("click", () => {
+    const open = dashboardHelp.hidden;
+    dashboardHelp.hidden = !open;
+    document.getElementById("dashboard-panel").classList.toggle("help-open", open);
+    dashboardHelpBtn.textContent = open ? "Back" : "?";
+    dashboardHelpBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) dashboardHelp.scrollTop = 0;
+  });
   window.addEventListener("resize", () => {
     if (dashboardVisible) resizeHodographCanvas(hodographWidget1);
     // Dashboard is desktop/laptop only (see openDashboard's own comment).
