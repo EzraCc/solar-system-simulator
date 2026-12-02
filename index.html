@@ -232,7 +232,7 @@
              is relative to Earth (or whichever planet), so this is a
              real per-object field, not a hardcoded "Sol" label, even
              though Sol is what it'll show most of the time right now. -->
-        <span class="dashboard-widget-subtitle">orbiting <span id="hodograph-influence-body"></span></span>
+        <span class="dashboard-widget-subtitle"><span class="hodo-rel">orbiting</span> <span id="hodograph-influence-body"></span></span>
         <!-- Body-orbit legs only (e.g. a geocentric parking-orbit phase):
              lets the primary widget switch between planet-relative and
              Sol-relative. Empty/hidden otherwise -- populated per-frame
@@ -255,7 +255,7 @@
     <div class="dashboard-widget" id="hodograph-widget-2">
       <div class="dashboard-widget-header">
         <span class="dashboard-widget-title">Velocity Hodograph</span>
-        <span class="dashboard-widget-subtitle">orbiting <span id="hodograph-influence-body-2"></span></span>
+        <span class="dashboard-widget-subtitle"><span class="hodo-rel">orbiting</span> <span id="hodograph-influence-body-2"></span></span>
       </div>
       <canvas id="hodograph-canvas-2" class="hodograph-canvas"></canvas>
       <div id="hodograph-readout-2" class="hodograph-readout"></div>
@@ -387,6 +387,6 @@
   <button type="button" id="demo-exit-btn">Exit demo</button>
 </div>
 
-<script src="src/js/app.js?v=120"></script>
+<script src="src/js/app.js?v=121"></script>
 </body>
 </html>

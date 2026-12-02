@@ -4,6 +4,19 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-02
+
+- **Current orbit for escaping craft.** "Current orbit only" drew nothing
+  once a craft was on an open (hyperbolic) path, such as Voyager 1 after
+  Jupiter and again after Saturn. It now draws that path forward from the
+  craft, as if nothing else intervened, out to the edge of the Solar System
+  view (54.5 AU). Closed orbits keep the full ellipse.
+- **Hodograph for open orbits.** The velocity hodograph draws only the arc
+  the craft really travels on an open orbit, marks v-infinity (the speed it
+  settles to far away; Voyager 1: 16.6 km/s after Saturn), and the
+  subtitle says "escaping Sol" (or "flying past" a planet) instead of
+  "orbiting".
+
 ## 2026-11-29
 
 - **Near-Earth craft listed apart and hidden by default.** Two new sections
