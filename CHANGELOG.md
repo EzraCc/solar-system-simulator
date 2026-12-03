@@ -6,6 +6,14 @@ published package), so entries are dated instead.
 
 ## 2026-12-02
 
+- **Date field works like a date field.** The date box is now masked: it
+  always reads YYYY-MM-DD, with separate year, month and day parts. Click
+  or tap a part to select it; digits fill it and move on; Up/Down step it;
+  Left/Right, Tab, "-" and "/" move between parts; Backspace blanks it.
+  Months stay 01-12 and days within the month. Pasting a date sets the
+  whole field. (A native date field can't be given a format: browsers show
+  it in the device's locale.)
+
 - **Data pull.** Voyager 1 passed one light-day from Earth on 2026-11-18
   (10:16 UTC; NASA, EarthSky, JPL Horizons): added as a milestone in its
   flight profile, and its heliosphere path is solid to 2026-12-02 (still in

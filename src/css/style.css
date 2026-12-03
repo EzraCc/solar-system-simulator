@@ -93,6 +93,8 @@
     border-color: #4a6fd4;
     cursor: text;
   }
+  /* The selected year/month/day part of the masked date field. */
+  #date-panel #date-input.editable::selection { background: #4a6fd4; color: #fff; }
   #date-panel button {
     background: #16203a;
     color: var(--text-primary);
