@@ -23,7 +23,7 @@
      source itself checks out fine (verified content missing on some
      panels but not others, exactly the kind of partial staleness a
      cached JS file mid-series-of-edits would produce). -->
-<link rel="stylesheet" href="src/css/style.css?v=68">
+<link rel="stylesheet" href="src/css/style.css?v=69">
 </head>
 <body>
 
@@ -180,9 +180,11 @@
     <span class="label">Date</span>
     <!-- Dates are always shown as YYYY-MM-DD (maintainer, 2026-12-02). A
          native type="date" box displays in the device's locale (11/28/2026
-         in the US), so the visible field is text; the calendar button opens
-         the native picker (#date-picker, kept out of sight) to choose one. -->
-    <input type="text" id="date-input" readonly inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" spellcheck="false" autocomplete="off" aria-label="Date (YYYY-MM-DD)">
+         in the US) and its format can't be set, so this is a masked text
+         field that behaves like a date field (year/month/day parts; see
+         attachDateMask in app.js); the calendar button opens the native
+         picker (#date-picker, kept out of sight) to choose one. -->
+    <input type="text" id="date-input" readonly inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" spellcheck="false" autocomplete="off" aria-label="Date, year-month-day; arrow keys change the selected part">
     <button type="button" id="date-picker-btn" title="Pick a date from a calendar" aria-label="Pick a date from a calendar"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="3" width="13" height="11.5" rx="1.5"/><path d="M1.5 6.5h13M5 1.5v3M11 1.5v3"/></svg></button>
     <input type="date" id="date-picker" tabindex="-1" aria-hidden="true">
     <span id="date-time-utc" title="Simulation time of day (UTC)"></span>
@@ -438,6 +440,6 @@
   <button type="button" id="demo-exit-btn">Exit demo</button>
 </div>
 
-<script src="src/js/app.js?v=124"></script>
+<script src="src/js/app.js?v=125"></script>
 </body>
 </html>

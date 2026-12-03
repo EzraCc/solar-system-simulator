@@ -4026,6 +4026,163 @@
     updateURLParams({ date: v });
   });
   dateInput.addEventListener("input", () => dateInput.classList.remove("invalid"));
+
+  /* Masked date field (maintainer, 2026-12-02: "I want the entry to be a
+     date field"). A native type="date" box can't be given a format -- the
+     browser shows it in the device's locale (11/28/2026 in the US) -- so
+     this text field behaves like one but always reads YYYY-MM-DD:
+     - three parts (year, month, day); clicking or focusing selects one;
+     - digits fill the selected part and move on when it's complete; the
+       dashes are fixed;
+     - Up/Down step the part (wrapping), Left/Right, "-", "/" and Tab move
+       between parts; Backspace/Delete blank the part (YYYY/MM/DD shown);
+     - the month stays 01-12 and the day within that month's length;
+     - pasting any YYYY-MM-DD (or YYYYMMDD) date sets the whole field.
+     Typing goes through beforeinput as well as keydown, since phone
+     keyboards often send no usable key codes. Values set from code
+     (dateInput.value = ...) still work: the mask reads the field each time. */
+  (function attachDateMask(input) {
+    const SEG = [
+      { start: 0, len: 4, ph: "YYYY" },
+      { start: 5, len: 2, ph: "MM" },
+      { start: 8, len: 2, ph: "DD" },
+    ];
+    let seg = 0;       // selected part
+    let typed = "";    // digits typed into it since it was selected
+
+    function parts() {
+      const v = input.value;
+      return SEG.map((s) => {
+        const p = v.substr(s.start, s.len);
+        return /^\d+$/.test(p) && p.length === s.len ? +p : null;
+      });
+    }
+    function daysIn(y, m) {
+      if (m == null) return 31;
+      return new Date(Date.UTC(y == null ? 2000 : y, m, 0)).getUTCDate(); // leap-year default
+    }
+    function render(p, partial) {
+      // A day past the month's end is pulled back to its last day.
+      if (p[2] != null && p[1] != null) p[2] = Math.min(p[2], daysIn(p[0], p[1]));
+      input.value = p.map((n, i) => {
+        if (partial != null && i === seg) return partial;
+        return n == null ? SEG[i].ph : String(n).padStart(SEG[i].len, "0");
+      }).join("-");
+      input.classList.remove("invalid");
+      select(seg);
+    }
+    function select(i) {
+      seg = Math.max(0, Math.min(2, i));
+      if (document.activeElement === input) {
+        try { input.setSelectionRange(SEG[seg].start, SEG[seg].start + SEG[seg].len); } catch (err) { /* not focused */ }
+      }
+    }
+    function moveTo(i) { typed = ""; select(i); }
+    function segAt(pos) { return pos <= 4 ? 0 : pos <= 7 ? 1 : 2; }
+
+    function typeDigit(d) {
+      const p = parts();
+      if (seg === 0) {
+        typed += d;
+        p[0] = +typed;
+        render(p, typed.padStart(4, "0"));
+        if (typed.length === 4) moveTo(1);
+        return;
+      }
+      const max = seg === 1 ? 12 : daysIn(p[0], p[1]);
+      if (typed.length === 1) {
+        const pair = +(typed + d);
+        if (pair >= 1 && pair <= max) {
+          p[seg] = pair;
+          typed = "";
+          render(p);
+          if (seg === 1) moveTo(2);
+          return;
+        }
+        typed = ""; // impossible pair (e.g. month 13): start again from this digit
+      }
+      // First digit. If no second digit could follow it (e.g. 4 in the
+      // month can only be April), it's complete; otherwise wait.
+      if (+d * 10 > max) {
+        p[seg] = +d;
+        render(p);
+        if (seg === 1) moveTo(2);
+        return;
+      }
+      typed = d;
+      if (+d === 0) { p[seg] = null; render(p, "0" + SEG[seg].ph[0]); } // shows 0M / 0D
+      else { p[seg] = +d; render(p); }
+    }
+    function step(dir) {
+      const p = parts();
+      if (seg === 0) {
+        p[0] = p[0] == null ? (dir > 0 ? 1 : 9999) : ((p[0] - 1 + dir + 9999) % 9999) + 1;
+      } else {
+        const max = seg === 1 ? 12 : daysIn(p[0], p[1]);
+        p[seg] = p[seg] == null ? (dir > 0 ? 1 : max) : ((p[seg] - 1 + dir + max) % max) + 1;
+      }
+      typed = "";
+      render(p);
+    }
+    function clearSeg() {
+      const p = parts();
+      p[seg] = null;
+      typed = "";
+      render(p);
+    }
+    function pasteText(text) {
+      const m = /(\d{4})-?(\d{2})-?(\d{2})/.exec(String(text || "").trim());
+      if (!m || !isValidIsoDate(`${m[1]}-${m[2]}-${m[3]}`)) return;
+      typed = "";
+      render([+m[1], +m[2], +m[3]]);
+    }
+
+    input.addEventListener("keydown", (e) => {
+      if (input.readOnly || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key;
+      if (/^\d$/.test(k)) { e.preventDefault(); typeDigit(k); }
+      else if (k === "ArrowUp") { e.preventDefault(); step(1); }
+      else if (k === "ArrowDown") { e.preventDefault(); step(-1); }
+      else if (k === "ArrowLeft") { e.preventDefault(); moveTo(seg - 1); }
+      else if (k === "ArrowRight" || k === "-" || k === "/" || k === ".") { e.preventDefault(); moveTo(seg + 1); }
+      else if (k === "Home") { e.preventDefault(); moveTo(0); }
+      else if (k === "End") { e.preventDefault(); moveTo(2); }
+      else if (k === "Tab") {
+        const next = seg + (e.shiftKey ? -1 : 1);
+        if (next >= 0 && next <= 2) { e.preventDefault(); moveTo(next); } // otherwise leave the field as usual
+      }
+      else if (k === "Backspace" || k === "Delete") { e.preventDefault(); clearSeg(); }
+      else if (k.length === 1) e.preventDefault(); // no letters or stray characters
+    });
+    // Phone keyboards: typing arrives here with the digit in e.data.
+    input.addEventListener("beforeinput", (e) => {
+      if (input.readOnly) return;
+      e.preventDefault();
+      if (e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop") return; // handled by paste
+      if (e.inputType.startsWith("delete")) { clearSeg(); return; }
+      const s = String(e.data || "");
+      if (s.length > 1) { pasteText(s); return; } // autofill or a suggestion
+      if (/^\d$/.test(s)) typeDigit(s);
+      else if (/^[-/.]$/.test(s)) moveTo(seg + 1);
+    });
+    input.addEventListener("paste", (e) => {
+      if (input.readOnly) return;
+      e.preventDefault();
+      pasteText((e.clipboardData || window.clipboardData).getData("text"));
+    });
+    // Clicking or tapping picks the part under the caret.
+    input.addEventListener("mouseup", () => { if (!input.readOnly) moveTo(segAt(input.selectionStart || 0)); });
+    input.addEventListener("focus", () => {
+      // After the browser places its caret (focus by click/tap or Tab).
+      setTimeout(() => { if (document.activeElement === input && !input.readOnly) moveTo(segAt(input.selectionStart || 0)); }, 0);
+    });
+    input.addEventListener("select", () => {
+      // Keep whole-part selection if the browser widens it (double-click, select-all).
+      if (input.readOnly || document.activeElement !== input) return;
+      const s = SEG[seg];
+      if (input.selectionStart !== s.start || input.selectionEnd !== s.start + s.len) select(segAt(input.selectionStart || 0));
+    });
+  })(dateInput);
   // Calendar: the native picker, used only to choose; the field keeps
   // showing YYYY-MM-DD.
   const datePicker = document.getElementById("date-picker");
