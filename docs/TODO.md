@@ -242,8 +242,19 @@ In the app: lightweight previews only, linking to the full-quality data.
   growing, the left-hand list needs a search box and filters (agency,
   destination, decade, status) plus other orderings. Alphabetical stays
   the default (maintainer, 2026-11-27).
+  Planned for v2 (Missions tab: search + filter chips; `docs/ux-plan.md` §3.5).
 - [ ] **`#bottom-right-controls`:** this wrapper blocks canvas clicks
   behind it.
+
+## 5a. v2: mobile-first rebuild (in progress)
+
+Separate app in `v2/`; v1 stays untouched. Personas, feature mapping,
+design, data tiers and phases: **`docs/ux-plan.md`**. Local-only `v2/*`
+branches until tried on a phone (CLAUDE.md push policy).
+- [x] Phase 0: plan doc (2026-12-10).
+- [ ] Phase 1: ported physics core + `tools/build_v2_data.py` (data tiers).
+- [ ] Phases 2–8: shell, mission mode, story, browse, learn,
+  rockets/agencies, onboarding.
 
 ## 5b. Sources
 
@@ -256,6 +267,9 @@ In the app: lightweight previews only, linking to the full-quality data.
   `docs/source-conflicts.md`. Add to it whenever sources disagree.
 
 ## 6. Story view (plan only)
+
+First piece planned in v2 as mission chapters + flyby narrative, Voyager 1
+first (`docs/ux-plan.md` §3.3).
 
 The app reads like an encyclopedia of facts so far. Keep that, and add a
 **story view**: what would this look like with a master storyteller

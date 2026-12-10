@@ -2,11 +2,14 @@
 
 ## Push policy — check this before every `git push`
 
-**Current mode: PUSH FREELY (feature branches only).** Switched
-2026-11-25 at the user's request ("Let's start pushing on these
-changes. Make branches for the parallel tasks and push them"). Push
-verified work to its topic branch and open a PR; never push straight to
-`main` -- merging is done through PRs after review. (Earlier history:
+**Current mode: LOCAL ONLY (v2 rebuild).** Switched 2026-12-10 at the
+user's request: the mobile-first v2 app (`v2/`, plan in
+`docs/ux-plan.md`) stays on local `v2/*` branches until the user has
+tried it on a phone. Don't push any `v2/*` branch or open PRs for it
+until they say so. (Before this: PUSH FREELY on feature branches from
+2026-11-25, "Let's start pushing on these changes. Make branches for
+the parallel tasks and push them"; push verified work to its topic
+branch and open a PR, never straight to `main`. Earlier history:
 LOCAL ONLY from 2026-11-17 for the system-view prototype, pushed to main
 2026-11-25; the textured-sphere branch was local-only until this switch.)
 
