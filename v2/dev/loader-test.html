@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>v2 loader test</title>
+<!-- Uses the real core registry if present; ?stub=1 maps it to the test stub. -->
+<script>
+  if (new URLSearchParams(location.search).has('stub')) {
+    const s = document.createElement('script');
+    s.type = 'importmap';
+    s.textContent = JSON.stringify({ imports: {
+      [new URL('../src/core/registry.js', location.href).href]: new URL('./registry-stub.js', location.href).href } });
+    document.head.appendChild(s);
+  }
+  // Count network fetches per URL (for the dedupe check).
+  window.fetchCount = {};
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (u, o) => { const k = String(u); fetchCount[k] = (fetchCount[k] || 0) + 1; return realFetch(u, o); };
+</script>
+<pre id="out">running…</pre>
+<script type="module">
+const results = [];
+const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail });
+try {
+  const L = await import('../src/data/loader.js');
+  const { getRaw } = await import('../src/core/registry.js');
+
+  const [a, b] = await Promise.all([L.init(), L.init()]);
+  const manifestFetches = Object.entries(fetchCount).filter(([u]) => u.endsWith('/manifest.json'));
+  check('init deduped (one manifest fetch, same index)',
+    a === b && manifestFetches.length === 1 && manifestFetches[0][1] === 1, JSON.stringify(manifestFetches));
+  check('registered all flights in order', a.order.every((k) => getRaw(k)), a.order.length + ' flights');
+  check('records have no legs', !('legs' in getRaw('voyager_2')));
+
+  const round = (o) => Array.isArray(o) ? o.map(round)
+    : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) =>
+        [k, k === 'fixedPos' && Array.isArray(v) ? v.map((x) => +x.toFixed(9)) : round(v)])) : o;
+  const v1 = await (await fetch('../../data/flights/voyager_2.json')).json();
+  const want = JSON.stringify(round(v1.legs));
+
+  await L.loadPath('voyager_2');
+  const stays = getRaw('voyager_2').legs.filter((l) => l.type === 'planet_stay');
+  check('path has 4 planet_stay placeholders', stays.length === 4, stays.map((s) => s.primaryBody).join(','));
+  let threw = false;
+  try { await L.loadSystem('voyager_2', 'Mars'); } catch { threw = true; }
+  check('loadSystem with a non-sys primary throws', threw);
+  await Promise.all([L.loadSystem('voyager_2', 'Jupiter'), L.loadSystem('voyager_2', 'Neptune')]);
+  const got = JSON.stringify(getRaw('voyager_2').legs);
+  check('after loadSystem(Jupiter): voyager_2 legs identical to v1 (fixedPos rounded 9 dp)', got === want, `${got.length} vs ${want.length} chars`);
+
+  // Flat-schema no-op.
+  const flat = a.order.find((k) => !a.flights[k].files.path);
+  await L.loadPath(flat);
+  check('loadPath no-op for flat flight', !('legs' in getRaw(flat)), flat);
+
+  // Orbit years.
+  const ody = (await (await fetch('../../data/flights/mars_odyssey.json')).json()).planetOrbit.phases;
+  const lo = Date.parse('2001-01-01T00:00:00Z'), hi = Date.parse('2003-01-01T00:00:00Z');
+  const expect = ody.filter((p) => Date.parse(p.start) < hi && Date.parse(p.end) > lo);
+  await L.loadOrbitYears('mars_odyssey', 'Mars', [2001]);
+  const n1 = getRaw('mars_odyssey').planetOrbit.phases.length;
+  await L.loadOrbitYears('mars_odyssey', 'Mars', [2001, 2002]);
+  const po = getRaw('mars_odyssey').planetOrbit;
+  check('odyssey 2001+2002 phase count matches v1', po.phases.length === expect.length,
+    `${po.phases.length} vs ${expect.length} (2001 alone: ${n1})`);
+  check('odyssey phases identical + sorted', JSON.stringify(po.phases) === JSON.stringify(expect));
+  check('odyssey meta kept', po.primaryBody === 'Mars' && 'timeScale' in po);
+
+  const info = await L.loadInfo('voyager_2');
+  check('loadInfo', info.significance === v1.significance);
+  const [h, bo, cr] = await Promise.all([L.loadHelio(), L.loadBodies(), L.loadCredits()]);
+  check('helio/bodies/credits', h.voyager_2 && bo && cr);
+  check("hasPart(key, 'sys')", (await import('../src/core/registry.js')).hasPart('voyager_2', 'sys'));
+  const dupes = Object.entries(fetchCount).filter(([, n]) => n > 1);
+  check('no URL fetched twice', !Object.values(fetchCount).some((n) => n > 1), JSON.stringify(dupes));
+} catch (e) {
+  check('exception', false, e.stack || String(e));
+}
+window.testResults = results;
+document.getElementById('out').textContent = results.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.name} ${r.detail}`).join('\n');
+</script>

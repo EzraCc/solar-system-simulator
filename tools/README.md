@@ -271,9 +271,13 @@ precomputed `derived` fields (later: from the headless JS core).
 `check_v2_budget.py` checks gzip sizes against the plan's budgets. A
 breach is a warning; with `--strict` it fails.
 
+`check_v2_loader.py` runs `v2/dev/loader-test.html` headless against
+`v2/data/`; it starts and stops its own server and exits 1 on a failure.
+
 ```
 tools/.venv/bin/python tools/build_v2_data.py
 tools/.venv/bin/python tools/check_v2_budget.py [--strict]
+tools/.venv/bin/python tools/check_v2_loader.py [--real]
 ```
 
 **`v2/data/` is generated:** never hand-edit it. Edit `data/` and re-run
