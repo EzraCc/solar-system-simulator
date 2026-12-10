@@ -1,0 +1,150 @@
+# v2 port plan: physics + data (tracking doc)
+
+The working plan for moving v1's physics and data into v2. Product design: `docs/ux-plan.md`. This file is the **source of truth for status and next steps** across sessions. Update the status table and "Next steps" at the end of every session.
+
+- Branch: `v2/core-data` (local only; CLAUDE.md push policy).
+- Rules: **port, don't rewrite.** Copy v1 functions with the smallest edits (imports/exports, a flight registry in place of the `FLIGHTS_RAW` global), so v2 positions match v1 to floating-point precision. **v1's text stays as-is** (significance, notes, flight-profile wording). Story-mode rewrites come later, mission by mission. v1 files are never edited by this work.
+- Tooling available here: `tools/.venv` has Python 3.14, Playwright + headless Chromium (JS runs headless, so there's no need for Node), Pillow, numpy, hapsira. ffmpeg is in `~/.local/bin`.
+
+---
+
+## 1. Contracts (fixed before parallel work; change only by editing this section)
+
+### 1.1 Core module map (`v2/src/core/`, pure ES modules, no DOM)
+
+The app.js line ranges are from the v1 file at commit `cf2dd7b`. The porting agent refines exact ranges.
+
+| Module | From app.js | Contents |
+|---|---|---|
+| `constants.js` | 19–75 | AU_KM, GM values, J2000, obliquity, unit helpers |
+| `time.js` | 920–953 | daysSinceJ2000, dateFromDaysSinceJ2000, parseFlightDate |
+| `kepler.js` | 916–1033, 1149–1287 | solveKepler(+hyperbolic), Stumpff, stateVectorToElements, computeStateVector |
+| `bodies.js` | 76–148, 247–915, 1288–1345 | planet/moon/small-body element tables + metas, Moon, Mars moons, OUTER_MOONS, Charon, Dimorphos, computeMoonStateAtDays, computeSmallBodyState |
+| `lambert.js` | 988–1148 | solveLambertUniversal |
+| `registry.js` | new | flight registry: `registerFlight(key, record)`, `mergeFlightPart(key, part)`, `getRaw(key)`, `hasPart(key, part)`. Replaces `FLIGHTS_RAW`/`FLIGHTS_ORDER` |
+| `flights.js` | 1346–1893 | isMultiLeg, flightEndpoints (minus DOM), lastContact, silences, coastAfterPath, getFlightDates, getLegBoundaries, getSolvedFlight, computeFlightPosition, geocentric legs, getCurrentOrbitElements |
+| `lagrange.js` | 2054–2120 | getLagrangePositions etc. |
+| `multileg.js` | 2121–2199, 2975–3052 | getBodyPositionAtDays, getSolvedLeg, computeMultiLegPosition |
+| `planetocentric.js` | 2200–2297, 9019–9200 | planetocentric legs, systemPrimary/systemMoons, getPlanetOrbiters, orbiterPhaseAt/OffsetKm, getPlanetTours, tour windows |
+| `gravityAssist.js` | 2298–2385, 2463–2974 | v3 helpers, flybyGeometry, computeGADeparture, GA SOI windows, getGAChain, computeFlightVelocity |
+| `hodograph.js` | 1894–2053, 2386–2462, 2720–2764 | getHodographElements, hodographVelocity/Circle, getHodographFrameOptions |
+| `axes.js` | 8641–8720, 9726 | BODY_ROTATION, iauBodyAxes, lockedMoonAxes, moonAxesAt |
+| `helio.js` | 9267–9440 (no draw code) | HELIO_* constants, HELIO_CROSSINGS, helioPositionAt, boundary shapes |
+| `timeline.js` | 5267–5390, 6880–6992, 7349–7670 | flight categories, FLIGHT_PALETTE, flightActiveSpan, buildFlightColorMap, getFlightTimeline, buildLegEntries / buildScrubberEvents **as data** (strings kept verbatim; the HTML wrappers move to the UI later) |
+| `index.js` | new | re-exports the public API |
+
+Drawing code mixed into those ranges (drawFlightArcByTime, drawMultiLegArcs, drawSOIOverlay, drawReferencePlane, …) is **not** ported here. It goes to `v2/src/render/` in Phase 2. Pure helpers they call (e.g. computeSatelliteOffset) go to core.
+
+**Laziness:**
+- Core functions take a flight key and read the registry.
+- When a flight's planet-centred part isn't loaded, positions inside a `planet_stay` span fall back to the primary's centre (`computeMultiLegPosition` handles it).
+- `hasPart(key, 'sys:<Primary>')` tells the UI to fetch it.
+
+### 1.2 Generated data (`v2/data/`, written only by `tools/build_v2_data.py`)
+
+```
+v2/data/manifest.json                 unhashed, tiny: {schema, generated, index: "index.<h>.json"}
+v2/data/index.<h>.json                every flight's light record + derived fields + file names
+v2/data/paths/<key>.<h>.json          heliocentric legs (tier 0b: fetched when the flight is visible or selected)
+v2/data/info/<key>.<h>.json           v1 text + assets + timeline + milestones + sources (tier 1)
+v2/data/sys/<Primary>/<key>.<h>.json  planetocentric legs of that run (tier 2)
+v2/data/sys/<Primary>/<key>.orbit.<YYYY>.<h>.json   planetOrbit phases for one year (tier 2)
+v2/data/helio.<h>.json                heliospherePath for the craft that have one (tier 3)
+v2/data/bodies.<h>.json, credits.<h>.json
+```
+- `<h>` = first 10 hex of SHA-256 of the file bytes. JSON is minified and UTF-8.
+- **Index record:**
+  - Contents: the raw flight's top-level fields **minus** `legs`, `planetOrbit`, `heliospherePath` and the text and asset fields (`significance`, `statusNote`, `payload`, `assets`, `dataSources`, `timeline`, `milestones`, `*Source`).
+  - Plus `files`: `{path, info, sys: {Primary: {legs, orbit: {YYYY: file}}}, helio}`.
+  - Plus `derived`: `{launchDays, arrivalDays, span: [a, b|null], colorIndex, primaries: [...], destinations: [...]}`. `null` stands for Infinity.
+  - `derived` is computed by **running the v2 JS core headless** (`tools/v2_derive.py` → `v2/dev/derive.html`), never re-implemented in Python.
+- **Path file:**
+  - It holds the full `legs` array with each maximal run of `planetocentric` legs replaced by one placeholder: `{"type":"planet_stay","primaryBody":P,"departDate":first.departDate,"arrivalDate":last.arrivalDate,"legRange":[i0,i1]}`.
+  - Loading `sys/P/<key>` splices the original legs back at `legRange`, so the restored array is **identical to v1's** and the leg indices match.
+  - Flat-schema flights (no `legs`) have no path file; their fields stay in the index record.
+- **Numbers:** `fixedPos` is rounded to 9 decimals (0.15 m precision is pointless; 9 keeps parity checks exact to under 1 km). Every other value is unchanged.
+- **Budgets** (checked by `tools/check_v2_budget.py`, gzip -9):
+
+  | Item | Limit |
+  |---|---|
+  | manifest + index | ≤ 30 KB |
+  | boot JS + CSS (Phase 2) | ≤ 100 KB |
+  | any path file | ≤ 40 KB |
+  | any info file | ≤ 10 KB |
+  | any sys legs file | ≤ 80 KB |
+  | any orbit-year file | ≤ 40 KB |
+
+  A breach prints a warning in Phase 1 and fails the check from Phase 2 onwards.
+
+Measured on 2026-12-10 data, for scale (gzip):
+- All heliocentric legs together: 139 KB, which is why they're per-flight and lazy.
+- All info: 93 KB, at most 3 KB per flight.
+- All planet-centred data: 728 KB. The biggest, ExoMars TGO's planetOrbit at 190 KB, is why orbits are split per year.
+- Heliosphere paths: 15 KB.
+
+### 1.3 Parity (definition of done for the port)
+- `v2/dev/parity.html` + `tools/check_v2_parity.py` (Playwright).
+- **v1 reference:** it loads v1's **unmodified** `src/js/app.js` as text, takes the physics region (through the "SCENE / RENDER STATE" banner) and evaluates it in a sandbox with stub globals and the full v1 flight JSON.
+- **v2:** it imports `v2/src/core/index.js` and loads data through the real v2 loader from `v2/data/`.
+- **Comparison:** each flight's heliocentric position at 40 dates across its span, all bodies at 20 dates, planet-centred offsets at 20 dates inside each tour/orbit (with tier 2 loaded), and hodograph frame options at GA midpoints.
+- **Pass:** max |Δ| < 1 km (positions) and < 1e-9 relative (velocities), for every flight.
+
+---
+
+## 2. Work packages
+
+Status: ☐ not started · ◐ in progress · ☑ done · ⛔ blocked. Sessions are rough sizes (one session ≈ one usage window of focused work).
+
+| ID | Package | Depends on | Owner | Size | Status |
+|---|---|---|---|---|---|
+| WP0 | This plan + contracts | — | main | 0.5 | ☑ |
+| WP1 | Core port, part A: constants, time, kepler, bodies, lambert, registry | WP0 | agent "core" | 0.5–1 | ☐ |
+| WP2 | Core port, part B: flights, multileg, lagrange, planetocentric, gravityAssist, hodograph, axes, helio, timeline | WP1 | agent "core" | 1–1.5 | ☐ |
+| WP3 | `tools/build_v2_data.py` split + hashing + manifest (derived = placeholder) + `tools/check_v2_budget.py` | WP0 | agent "data" | 0.5–1 | ☐ |
+| WP4 | `v2/src/data/loader.js`: manifest/index fetch, dedupe, cache, register into core, `planet_stay` splice, orbit-year chunks | WP1 (registry), WP3 | agent "data" → main | 0.5 | ☐ |
+| WP5 | `tools/v2_derive.py` + `v2/dev/derive.html`: derived fields via headless core; build calls it | WP2, WP3 | main | 0.5 | ☐ |
+| WP6 | Parity harness + run; fix drift | WP2, WP4, WP5 | agent "parity" | 1 | ☐ |
+| WP7 | Phase 1 wrap-up: README for v2/, TODO/CHANGELOG, regenerate data after PR #49 merges | WP6 | main | 0.25 | ☐ |
+| P2 | Phase 2 shell: render port (solar view), sheet/tabs/HUD, Now tab, SW, budget enforce | WP6 | — | 3–4 | ☐ |
+| P3 | Mission mode + chapter bar + system view (tier 2) | P2 | — | 2–3 | ☐ |
+| P4… | Story, browse, learn, rockets/agencies, sub-craft, onboarding, social (see ux-plan phases) | P3 | — | — | ☐ |
+
+```mermaid
+gantt
+  title v2 Phase 1: physics + data (sessions, not dates)
+  dateFormat X
+  axisFormat %s
+  section Contracts
+  WP0 plan + contracts            :done, wp0, 0, 1
+  section Core (agent "core")
+  WP1 core A (math, bodies)       :wp1, after wp0, 2
+  WP2 core B (flights, GA, tours) :wp2, after wp1, 3
+  section Data (agent "data")
+  WP3 build split + budgets       :wp3, after wp0, 2
+  WP4 loader                      :wp4, after wp3, 1
+  section Integration (main)
+  WP5 derive via headless core    :wp5, after wp2, 1
+  WP6 parity + fixes              :wp6, after wp5, 2
+  WP7 wrap-up, regen after #49    :wp7, after wp6, 1
+```
+
+**Blockers and how they're avoided**
+- **PR #49 not merged** (Odyssey, BepiColombo, Roman data). Not a blocker: `v2/data/` is generated, so re-run the build after the merge (WP7).
+- **`derived` needs the ported core.** WP3 writes placeholders, so the loader and budgets proceed. WP5 fills them in once WP2 lands.
+- **No Node.** Playwright + Chromium in `tools/.venv` runs JS headless (derive and parity).
+- **Two agents on one branch.** Agents edit disjoint paths (core: `v2/src/core/`; data: `tools/build_v2_data.py`, `tools/check_v2_budget.py`, `v2/data/`, `v2/src/data/`) and **don't commit**. Main reviews and commits.
+- **Usage windows.** Each WP ends in a committed, working state. This file's "Next steps" says exactly where to resume.
+
+---
+
+## 3. Session log and next steps
+
+### 2026-12-10, session 1
+- Mapped app.js: 355 functions. Physics and data occupy lines 19–3558 plus clusters (timeline 6880–7670, system 9019–9200, axes 8641–8720, helio 9267–9440). UI/render is from 3559 on.
+- Measured tier sizes (above) and fixed the contracts.
+- Started WP1+WP2 (agent "core") and WP3 (agent "data") in parallel.
+
+**Next steps** (update at end of each session):
+1. Review and commit the agents' output for WP1–WP3.
+2. WP4 loader, then WP5 derive.
+3. WP6 parity.
