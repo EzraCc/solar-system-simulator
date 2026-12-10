@@ -128,6 +128,30 @@ PHONE                                 DESKTOP
   - Normalized catalogs. Rocket card: missions launched, era, country, image. Agency card: missions by target and decade, rockets, and "filter the map".
   - Every source cited in `docs/CREDITS.md`.
 
+### 3.9 Missions have craft: primary + sub-craft (maintainer, 2026-12-10)
+- **Hierarchy like Planets › Moons.** A mission's **primary** is the craft
+  launched from Earth. Craft it released are listed under it: Rosetta ›
+  Philae, Cassini › Huygens, Viking 1 › lander, Mars 3 › lander, Vega 1 ›
+  lander + balloon, BepiColombo › MPO + Mio. Lists and cards show the
+  primary, with sub-craft one level down (an expandable row). The same goes
+  for the Missions tab, a Body card's "Missions here" and the viewer.
+- **Each craft has its own** name, operator, separation date, end
+  (`lastContact` / landing / impact), kind (orbiter, lander, probe, rover,
+  impactor) and track. It inherits the primary's track until separation,
+  then gets a drawn track only where real data exists (Horizons, or a fit
+  from it). Otherwise it is shown only as events (landing site, entry).
+  First case: Mio, which has no Horizons trajectory yet.
+- **Agencies per craft, with roles.** A mission lists every agency, and
+  each craft names its operator. BepiColombo: ESA (MPO, the launch on
+  Ariane 5), JAXA (Mio), so JAXA is co-listed on the mission even though
+  the launch was ESA's. The agency normalization (§3.7) keeps a list, not
+  `missions.json`'s single "ESA/ JAXA" string.
+- **Data:** sub-craft are canonical mission facts, so they go in
+  `data/flights/*.json` as an additive `craft[]` field that v1 ignores.
+  Seed it from the existing `timeline[]` `landing`/`entry`/`ground`
+  entries. `build_v2_data.py` puts each sub-craft's track in the same tier
+  as its primary's (tier 2 for planetocentric tracks).
+
 ### 3.8 Reduce overwhelm
 - First screen: HUD + viewer at today + Now at peek: "N spacecraft active today" and 3 entry cards.
 - A 3-step coach-mark tour on first run, skippable.
