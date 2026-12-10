@@ -98,10 +98,10 @@ Status: ☐ not started · ◐ in progress · ☑ done · ⛔ blocked. Sessions 
 | ID | Package | Depends on | Owner | Size | Status |
 |---|---|---|---|---|---|
 | WP0 | This plan + contracts | — | main | 0.5 | ☑ |
-| WP1 | Core port, part A: constants, time, kepler, bodies, lambert, registry | WP0 | agent "core" | 0.5–1 | ☐ |
-| WP2 | Core port, part B: flights, multileg, lagrange, planetocentric, gravityAssist, hodograph, axes, helio, timeline | WP1 | agent "core" | 1–1.5 | ☐ |
-| WP3 | `tools/build_v2_data.py` split + hashing + manifest (derived = placeholder) + `tools/check_v2_budget.py` | WP0 | agent "data" | 0.5–1 | ☐ |
-| WP4 | `v2/src/data/loader.js`: manifest/index fetch, dedupe, cache, register into core, `planet_stay` splice, orbit-year chunks | WP1 (registry), WP3 | agent "data" → main | 0.5 | ☐ |
+| WP1 | Core port, part A: constants, time, kepler, bodies, lambert, registry | WP0 | agent "core" | 0.5–1 | ◐ |
+| WP2 | Core port, part B: flights, multileg, lagrange, planetocentric, gravityAssist, hodograph, axes, helio, timeline | WP1 | agent "core" | 1–1.5 | ◐ |
+| WP3 | `tools/build_v2_data.py` split + hashing + manifest (derived = placeholder) + `tools/check_v2_budget.py` | WP0 | agent "data" | 0.5–1 | ☑ ee22bb7 |
+| WP4 | `v2/src/data/loader.js`: manifest/index fetch, dedupe, cache, register into core, `planet_stay` splice, orbit-year chunks | WP1 (registry), WP3 | agent "data" → main | 0.5 | ☑ 95ceeba (stub registry; re-run `check_v2_loader.py --real` after WP1) |
 | WP5 | `tools/v2_derive.py` + `v2/dev/derive.html`: derived fields via headless core; build calls it | WP2, WP3 | main | 0.5 | ☐ |
 | WP6 | Parity harness + run; fix drift | WP2, WP4, WP5 | agent "parity" | 1 | ☐ |
 | WP7 | Phase 1 wrap-up: README for v2/, TODO/CHANGELOG, regenerate data after PR #49 merges | WP6 | main | 0.25 | ☐ |
@@ -144,7 +144,11 @@ gantt
 - Measured tier sizes (above) and fixed the contracts.
 - Started WP1+WP2 (agent "core") and WP3 (agent "data") in parallel.
 
+- WP3 done (ee22bb7): all budgets pass. Index 10.8 KB gz (derived still null). Per-file maxima: path 17.6 (isee3), info 3.5, sys legs 59.2 (Cassini), orbit-year 29.3 KB (TGO 2018). The build is deterministic.
+- WP4 done (95ceeba): **two leg states only**, path-only (placeholders) or exactly v1. `loadSystem(key, P)` splices all of a flight's primaries at once, part `sys`. Orbits are per primary and year (part `orbit:P`). `tools/check_v2_loader.py` passes 14/14 against the stub registry.
+
 **Next steps** (update at end of each session):
-1. Review and commit the agents' output for WP1–WP3.
-2. WP4 loader, then WP5 derive.
-3. WP6 parity.
+1. When the core agent reports: review it, run `v2/dev/core-smoke.html`, run `tools/check_v2_loader.py --real`, and commit WP1+WP2.
+2. WP5: `tools/v2_derive.py` + `v2/dev/derive.html`. Headless, it loads all full flights into the core and computes `derived` (launchDays, arrivalDays, span, colorIndex, primaries, destinations). The build merges them with `--derived`.
+3. WP6: parity harness (v1 physics region evaluated in a sandbox vs the v2 core through the loader).
+4. WP7: after PR #49 merges, rebase `v2/*` on main and regenerate `v2/data/`.
