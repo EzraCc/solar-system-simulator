@@ -33,14 +33,16 @@ Done in the 2026-11-25 pass:
   with ESA's account of the short burn.
 
 Still open:
-- [ ] **BepiColombo:** refit the Mercury orbit once Horizons carries the
-  as-flown trajectory (the burn delivered ~77% of the planned delta-v,
-  giving a ~75-hour capture orbit). `tools/build_orbit_phases.py
-  bepicolombo --primary Mercury --start ...`, then
-  `tools/check_orbit_phases.py`.
-- [ ] **After the December events, record as-flown values:** Europa
-  Clipper Earth flyby (12-03), Roman L2 insertion (12-08), Solar Orbiter
-  Venus flyby (12-24), Hera arrival.
+- [x] **BepiColombo** refit 2026-12-10 to Horizons' as-flown trajectory
+  (bc_mpo_fcp_00250): ~75-hour capture orbit, lowered to Mio's orbit,
+  MPO/Mio separation 2026-12-09 (milestone), then MPO's predicted descent.
+- [ ] **Mio has no track of its own:** Horizons publishes only MPO (-121).
+  Add Mio as a sub-craft (v2 data model, `docs/ux-plan.md`) once Horizons
+  or JAXA publishes its trajectory. MOSIF ejection 2026-12-16 (planned).
+- [x] Europa Clipper Earth flyby (12-03) recorded as flown (2026-12-10).
+- [x] Mars Odyssey: mission ended 2026-12-07 (NASA, 2026-12-08); path cut.
+- [ ] **Record as-flown values:** Roman L2 insertion (12-08 planned, not
+  announced by 12-10), Solar Orbiter Venus flyby (12-24), Hera arrival.
 - [ ] **MMX Mars arrival 2027-08-31** is still an estimate (Horizons
   publishes MMX only through 2026-12-21).
 - [ ] **Tianwen-2** has no Horizons ID yet (name search finds nothing).
