@@ -56,7 +56,9 @@ v2/data/bodies.<h>.json, credits.<h>.json
 - **Index record:**
   - Contents: the raw flight's top-level fields **minus** `legs`, `planetOrbit`, `heliospherePath` and the text and asset fields (`significance`, `statusNote`, `payload`, `assets`, `dataSources`, `timeline`, `milestones`, `*Source`).
   - Plus `files`: `{path, info, sys: {Primary: {legs, orbit: {YYYY: file}}}, helio}`.
-  - Plus `derived`: `{launchDays, arrivalDays, span: [a, b|null], colorIndex, primaries: [...], destinations: [...]}`. `null` stands for Infinity.
+  - Plus `derived`: `{launchDays, arrivalDays, span: [a, b|null], colorIndex, primaries: [...], destinations: [...], endpoints: {launchBody, launchDate, destinationBody, arrival}}`. `null` stands for Infinity.
+  - `colorIndex` = `FLIGHT_PALETTE.indexOf(buildFlightColorMap()[key])`, computed with **all** flights registered as full v1 records. A subset gives different colours.
+  - The core reads `derived` at boot, before a flight's path loads. `getFlightDates` throws if both `derived` and the legs are missing.
   - `derived` is computed by **running the v2 JS core headless** (`tools/v2_derive.py` → `v2/dev/derive.html`), never re-implemented in Python.
 - **Path file:**
   - It holds the full `legs` array with each maximal run of `planetocentric` legs replaced by one placeholder: `{"type":"planet_stay","primaryBody":P,"departDate":first.departDate,"arrivalDate":last.arrivalDate,"legRange":[i0,i1]}`.
@@ -83,11 +85,18 @@ Measured on 2026-12-10 data, for scale (gzip):
 - Heliosphere paths: 15 KB.
 
 ### 1.3 Parity (definition of done for the port)
-- `v2/dev/parity.html` + `tools/check_v2_parity.py` (Playwright).
-- **v1 reference:** it loads v1's **unmodified** `src/js/app.js` as text, takes the physics region (through the "SCENE / RENDER STATE" banner) and evaluates it in a sandbox with stub globals and the full v1 flight JSON.
-- **v2:** it imports `v2/src/core/index.js` and loads data through the real v2 loader from `v2/data/`.
-- **Comparison:** each flight's heliocentric position at 40 dates across its span, all bodies at 20 dates, planet-centred offsets at 20 dates inside each tour/orbit (with tier 2 loaded), and hodograph frame options at GA midpoints.
+- `tools/check_v2_parity.py` (Playwright) runs v1 and v2 side by side.
+- **v1 reference:** v1's **unmodified** page `index.html` exposes a read-only `window.__VERIFY__` hook (it has been in app.js since commit 23a1c91, for trajectory checks), with FLIGHTS_RAW and the position functions.
+- **v2:** `v2/dev/parity.html` imports `v2/src/core/index.js` and loads data through the real loader from `v2/data/`.
+- **Comparison:**
+  - Every flight's heliocentric position at 40 dates across its span: once in the path-only state (outside `planet_stay` spans) and once after `loadSystem` (everywhere).
+  - All bodies at 20 dates.
+  - Planet-centred offsets at 20 dates inside each tour/orbit, with tier 2 loaded.
+  - Hodograph frame options at gravity-assist midpoints.
+  - `derived` against v1's `flightActiveSpan` and colours.
 - **Pass:** max |Δ| < 1 km (positions) and < 1e-9 relative (velocities), for every flight.
+- **Caveat:** v1's Lagrange cache is keyed by whole day and depends on call order, so query Lagrange points at whole days.
+- Already done: `tools/check_v2_core.py` gives 0.000 km on 7 flights (287 samples) and all bodies.
 
 ---
 
@@ -98,8 +107,8 @@ Status: ☐ not started · ◐ in progress · ☑ done · ⛔ blocked. Sessions 
 | ID | Package | Depends on | Owner | Size | Status |
 |---|---|---|---|---|---|
 | WP0 | This plan + contracts | — | main | 0.5 | ☑ |
-| WP1 | Core port, part A: constants, time, kepler, bodies, lambert, registry | WP0 | agent "core" | 0.5–1 | ◐ |
-| WP2 | Core port, part B: flights, multileg, lagrange, planetocentric, gravityAssist, hodograph, axes, helio, timeline | WP1 | agent "core" | 1–1.5 | ◐ |
+| WP1 | Core port, part A: constants, time, kepler, bodies, lambert, registry | WP0 | agent "core" | 0.5–1 | ☑ |
+| WP2 | Core port, part B: flights, multileg, lagrange, planetocentric, gravityAssist, hodograph, axes, helio, timeline | WP1 | agent "core" | 1–1.5 | ☑ |
 | WP3 | `tools/build_v2_data.py` split + hashing + manifest (derived = placeholder) + `tools/check_v2_budget.py` | WP0 | agent "data" | 0.5–1 | ☑ ee22bb7 |
 | WP4 | `v2/src/data/loader.js`: manifest/index fetch, dedupe, cache, register into core, `planet_stay` splice, orbit-year chunks | WP1 (registry), WP3 | agent "data" → main | 0.5 | ☑ 95ceeba (stub registry; re-run `check_v2_loader.py --real` after WP1) |
 | WP5 | `tools/v2_derive.py` + `v2/dev/derive.html`: derived fields via headless core; build calls it | WP2, WP3 | main | 0.5 | ☐ |
@@ -147,8 +156,14 @@ gantt
 - WP3 done (ee22bb7): all budgets pass. Index 10.8 KB gz (derived still null). Per-file maxima: path 17.6 (isee3), info 3.5, sys legs 59.2 (Cassini), orbit-year 29.3 KB (TGO 2018). The build is deterministic.
 - WP4 done (95ceeba): **two leg states only**, path-only (placeholders) or exactly v1. `loadSystem(key, P)` splices all of a flight's primaries at once, part `sys`. Orbits are per primary and year (part `orbit:P`). `tools/check_v2_loader.py` passes 14/14 against the stub registry.
 
+- WP1+WP2 done: `v2/src/core/` has 15 modules, about 4,500 lines copied by line range, every change marked `v2:`.
+  - `tools/check_v2_core.py`: 62/62 checks, v1 vs v2 0.000 km. `check_v2_loader.py --real`: 14/14.
+  - The loader now merges info/helio into the registry.
+  - The hodograph functions take a `ui` state argument: `getHodographElements(t, frameKey, ui)`, `getHodographFrameOptions(t, ui)`, `getGaSoiDisplayBounds(w, ui)`.
+  - Left for render/UI: every draw function (`drawMultiLegArcs` needs a `planet_stay` case), the visibility rules, and the HTML wrappers. Lists are in `v2/src/core/README.md`.
+  - **Leg indices shift in the path-only state**: GA event indices, `flyby:N` keys and leg-entry indices change when `sys` merges. The UI re-queries on `getVersion(key)`.
+
 **Next steps** (update at end of each session):
-1. When the core agent reports: review it, run `v2/dev/core-smoke.html`, run `tools/check_v2_loader.py --real`, and commit WP1+WP2.
-2. WP5: `tools/v2_derive.py` + `v2/dev/derive.html`. Headless, it loads all full flights into the core and computes `derived` (launchDays, arrivalDays, span, colorIndex, primaries, destinations). The build merges them with `--derived`.
-3. WP6: parity harness (v1 physics region evaluated in a sandbox vs the v2 core through the loader).
-4. WP7: after PR #49 merges, rebase `v2/*` on main and regenerate `v2/data/`.
+1. WP5: `tools/v2_derive.py` + `v2/dev/derive.html`. Headless, it loads all full flights into the core and computes `derived` (launchDays, arrivalDays, span, colorIndex, primaries, destinations, endpoints). The build merges them with `--derived`.
+2. WP6: parity harness through v1's `__VERIFY__` hook (§1.3).
+3. WP7: after PR #49 merges, rebase `v2/*` on main and regenerate `v2/data/`.

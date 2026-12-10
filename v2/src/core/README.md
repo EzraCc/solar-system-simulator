@@ -1,0 +1,155 @@
+# v2 physics core (`v2/src/core/`)
+
+Pure ES modules, no DOM, ported from v1's `src/js/app.js` (commit `cf2dd7b`) for work packages WP1 and WP2 in `docs/v2-port-plan.md`. The rule is **port, don't rewrite**:
+
+- Function bodies and comments are v1's, copied by line range with a script.
+- Every change is marked with a `v2:` comment. The changes are:
+  - ES `import`/`export`.
+  - The registry in place of `FLIGHTS_RAW[...]` and `FLIGHTS_ORDER`.
+  - UI state passed in as parameters.
+  - `planet_stay` placeholders.
+- User-facing strings are verbatim.
+
+Import everything from `index.js`.
+
+Check: `v2/dev/core-smoke.html`, an ES-module page run headless with Playwright. It loads seven full v1 flight files, exercises the API, tests the laziness path, and logs the results. Spot-checked against the unmodified v1 page through its `window.__VERIFY__` hook, 287 flight positions and all body samples matched v1 exactly (0 km).
+
+## Modules
+
+| Module | v1 lines | Contents |
+|---|---|---|
+| `registry.js` | new (replaces 183–184) | flight registry, part tracking, versions, cache invalidation |
+| `constants.js` | 18–71, 3983 | AU, GM values, J2000, `D2R`, SOI/Hill helpers, `EARTH_YEAR_DAYS` |
+| `time.js` | 915–950 | `daysSinceJ2000`, `dateFromDaysSinceJ2000`, `parseFlightDate` |
+| `kepler.js` | 952–985, 1143–1279, 1281–1341, 3463–3557 | `solveKepler`(+hyperbolic), `stateVectorToElements`, `computeStateVector`, `computeSmallBodyState`, `refPoleBasis`, `computeSatelliteOffset` |
+| `lambert.js` | 987–1141 | Stumpff functions, `solveLambertUniversal` |
+| `bodies.js` | 73–146, 246–914, 1823–1843 | `PLANET_ELEMENTS`/`META`, `PLANET_ORDER`, Sun, galactic direction, Moon, `computeMoonStateAtDays`, `getGAFlybyState`/`Meta`, Mars moons, `OUTER_MOONS`, `SMALL_BODIES`, Charon, Dimorphos, `resolveLockedMoonElements` |
+| `flights.js` | 1343–1822, 5969–6034 | `isMultiLeg`, `flightEndpoints`, last contact, silences, `coastAfterPath`, `getFlightDates`, `getLegBoundaries`, `getSolvedFlight`, `computeFlightPosition`, geocentric legs, `getCurrentOrbitElements`, `isEarthSystemLeg`, `boundBodyAt`; v2 additions `pathPending`, `flightPositionAt`, `planetStayAt` |
+| `hodograph.js` | 1844–2051, 2384–2447, 2692–2753 | `computeGeocentricOrbitSolFrame`, `getHodographElements`, `hodographVelocity`/`Circle`, `getGaSoiDisplayBounds`, `getHodographFrameOptions` |
+| `lagrange.js` | 2053–2118 | `getLagrangePositions`, `getCachedLagrange` |
+| `multileg.js` | 2120–2197, 2971–3046 | `getBodyPositionAtDays`, `getSolvedLeg`, `computeMultiLegPosition` |
+| `planetocentric.js` | 2199–2295, 8936, 9018–9098, 9107–9110, 9117–9200 | planetocentric legs, `SYSTEM_VIEW_PRIMARIES`, `systemPrimary`/`Moons`, `getPlanetOrbiters`, `orbiterPhaseAt`/`OffsetKm`, `getSystemMissions`, `missionOffsetKm`, `tourApoTimes`, `tourCurrentOrbitWindow`, `getPlanetTours` |
+| `gravityAssist.js` | 2297–2383, 2449–2691, 2754–2970 | `v3*` helpers, `rotateAroundAxis`, `computeFlightVelocity`, `flybyGeometry`, `computeGADeparture`, SOI windows, `getGAEvents`, `getGAChain` |
+| `axes.js` | 8635–8651, 8679–8717, 9725–9730 | `BODY_ROTATION`, `iauBodyAxes`, `lockedMoonAxes`, `moonAxesAt` |
+| `helio.js` | 9266–9311, 9315–9351, 9375–9422 | `HELIO_*` constants, `HELIO_CROSSINGS`/`STYLE`, `helioFlights`, `helioPositionAt`, `helioInnerPath`, `helioRadiusFrac`, `helioCircle`, `helioAngles`, `helioShape`, `helioSurfacePoint` |
+| `timeline.js` | 5257–5272 (minus 5268), 5316–5388, 6860–7009, 7020–7027, 7253–7261, 7276–7328, 7343–7413, 7422–7668 | flight categories, `FLIGHT_PALETTE`, `flightActiveSpan`, `buildFlightColorMap`, `flightColor`, `getMissionsToBody`, `TL_KINDS`, `getFlightTimeline`, `bodyTimelineRows`, `tlYear`/`Date`/`Span`, `bodyMissions`, `resolveBodyKeyName`, `getFlightDestinations`, `describeLegBody`, `orbitShapeChangeHtml`, `buildLegEntries`, `getFlightMilestones`, `buildTimelineEntries`, `flightProfileItems`, `buildScrubberEvents` |
+| `index.js` | new | `export *` from every module |
+
+Modules export their top-level names. Private memo caches stay unexported unless another module needs one. No two modules share a top-level name, so `export *` is unambiguous.
+
+## Public API notes (where it differs from v1)
+
+- **Flights are looked up by key in the registry.** Use `getRaw(key)` and `listFlights()` (manifest order).
+- **`flightPositionAt(key, t)`** (new): v1's dispatch. A multi-leg flight goes to `computeMultiLegPosition`; a flat one to `computeFlightPosition(getSolvedFlight(key), t)`. It returns `null` while the path isn't loaded.
+- **`planetStayAt(key, t)`** (new): returns `{legIndex, legRange, primary, pos, vel}` while a `planet_stay` placeholder is active. `pos` and `vel` are the primary's heliocentric state.
+- **Hodograph functions take UI state as a parameter:**
+  - `getHodographElements(t, frameKey, ui)` and `getHodographFrameOptions(t, ui)` take `ui = {selectedFlightKey, lockedBodyName, paused, speedMultiplier}`.
+  - `getGaSoiDisplayBounds(w, ui)` with no `ui` means paused, so the window isn't padded.
+  - `computeGeocentricOrbitSolFrame(info, t, selectedFlightKey)`.
+- **`iauBodyAxes(rot, d, sphereDaysPerFrame = 0)`**: v1 read the spin-hold rate from a `frame()` global.
+- **Data halves of v1 HTML builders:**
+  - `flightProfileItems(key)` returns `[{color, html}]`. `html` is v1's line text, with its inline `<strong>` and entities.
+  - `bodyMissions(name)` returns `{rows, visits, flybys, isMoon}`.
+  - `orbitShapeChangeHtml` is kept as is: it's a text fragment, with entities, used inside profile lines.
+
+## Registry and laziness contract
+
+- `registerFlight(key, record)` adds a record. A record without `files` is a **full v1 record**: every part counts as present. A record with `files` and `derived` is a **v2 index record**.
+- `mergeFlightPart(key, part, data)` does `Object.assign(record, data)` and marks `part` loaded. These are the same semantics as `v2/src/data/loader.js` and its `registry-stub.js`. The parts:
+  - `'path'` `{legs}`
+  - `'sys'` `{legs}`: v1's full array, spliced by the loader
+  - `'orbit:<P>'` `{planetOrbit}`
+  - `'info'`: the info file
+  - `'helio'` `{heliospherePath}`
+- `hasPart(key, part)` is true when nothing of that part is missing. That means it was merged, the record is full, or the index lists no such file. `'sys:<P>'` is satisfied by the loader's single `'sys'` merge.
+- Every register or merge does three things:
+  - It bumps `getVersion(key)`.
+  - It clears that flight's entries in every cache registered with `registerCache(obj)`. Entries are keyed by `key` or `key:...`.
+  - It clears every cache registered with scope `'all'` (`_tourCache`, `_orbiterCache`, `_helioShape`) and resets the colour map through `onFlightChange`.
+- `clearCaches(key?)` is exported for manual use.
+- **`planet_stay`** `{type, primaryBody, departDate, arrivalDate, legRange}`:
+  - `getLegBoundaries` gives it a boundary `{type:'planet_stay', index, dDays, aDays, primary}`.
+  - `computeMultiLegPosition` returns the primary's heliocentric position inside it.
+  - `getFlightDates` counts it as an end leg, so launch and arrival days are identical with or without tier 2 (tested).
+  - `getFlightTimeline` uses its span for the orbit or flyby entry (no periapsis label or moon flybys until tier 2).
+  - `buildLegEntries` emits `{kind:'planet_stay', ...}`.
+  - `flightProfileItems` and `buildScrubberEvents` emit a "`<Primary>` orbital tour" line or marker with `pending: true`.
+  - `boundBodyAt` treats a stay under 30 days as a flyby (null) and a longer one as a capture.
+  - `planetocentricStateAt` returns null until tier 2 is loaded.
+- **Index record with no path loaded** (`pathPending(raw)`):
+  - `getFlightDates` reads `derived.launchDays`/`arrivalDays`. It throws if `derived` is null.
+  - `flightEndpoints` reads `derived.endpoints`.
+  - `getFlightDestinations` reads `derived.destinations`.
+  - `flightColor` reads `derived.colorIndex` whenever it's present.
+  - `flightActiveSpan` uses `derived.span` (null means Infinity) until path, info and helio are all present.
+  - `computeMultiLegPosition`, `flightPositionAt` and `getCurrentOrbitElements` return null.
+- **Leg indices** are indices into the *current* `legs` array. With placeholders in, legs after a stay have smaller indices than in v1. GA events' `legIndex`, hodograph `flyby:N` frame keys and `buildLegEntries` indices all shift when `'sys'` is merged. Re-query after a version bump.
+
+## Left for `render/` (Phase 2)
+
+- **Solar view drawing:** `drawFlightArcByTime`, `drawMultiLegArcs` and `ESTIMATE_DASH`. `drawMultiLegArcs` needs a `planet_stay` case: nothing to draw, or a marker at the primary.
+- **Markers and overlays:**
+  - `drawDiamondMarker`, `drawLagrangeMarkers` (reads `selectedFlightKey`)
+  - `drawSOIOverlay`, `drawReferencePlane`, `drawWorldArrow`
+  - `drawSolOverlay` (it uses `GALACTIC_MOTION_DIR_ECLIPTIC`, which is in `bodies.js`)
+- **Orbit and arc drawing:** `drawOrbitEllipse`, `drawFlightArc`, `drawCurrentOrbitEllipse`, `drawOrbitEllipseAroundPoint`, `drawSmallBodyOrbitEllipse`, `drawSmallBodyArcByTime`, `drawSmallBodyMarker`.
+- **Sphere renderer:** `sphereGL`, `viewBasisRows`, `bodyRingsForShader`, `LIMB_DARKENING`, `ATMOSPHERES`/`drawAtmosphere`, `textureSrc`, `hexToRgb01`.
+- **Rings:** `drawSaturnRingsHalf`, `NARROW_RINGS`, `SATURN_RINGS`, `SATURN_POLE`.
+- **System view:** `svPathLayer`, `svProject`.
+- **Heliosphere layer:** `helioProject`, `helioStroke`, `helioLabel`, `drawHelioBoundary`, `drawHelioFrame`.
+
+## Left for the UI (Phase 2+), with TODOs
+
+- **Visibility rules (they read UI state):**
+  - `isFlightVisible` (`selectedFlightKey`, `sceneVisibilityMode`, category switches)
+  - `isSatelliteVisible`, `isSmallBodyVisible`, `isSmallBodyOrbitVisible`
+  - `showFlightCategory`, `isFlightCategoryShown`, `setFlightCategoryShown`
+  - `TRAJECTORY_WINDOW_DAYS`, `SMALL_BODY_VISIBILITY_PAD_DAYS`
+  - TODO: if they move to core, pass `{selectedFlightKey, lockedBodyName, sceneVisibilityMode, showFlightCategory}` in.
+- **HTML wrappers (TODO, rebuild on the core data):**
+  - `flightProfileHtml`: the collapsed "Flight profile (n)" section, rebuilt around `flightProfileItems`.
+  - `legTimelineItemHtml`: the dot plus text for each item.
+  - `bodyMissionsHtml`: "Missions here" / "Flybys and gravity assists" / "See timeline", rebuilt on `bodyMissions`.
+  - `flightDestinationsHtml`, on `getFlightDestinations`.
+  - `orbiterPanelHtml`, `formatLockedPanelContent`, `formatBodySize`, `assetGalleryHtml`, `learnMoreHtml`, `trajectorySourcesHtml`, `textureCreditHtml`, `escapeHtml`.
+- **Timeline chart:** `tlShortName` (needs `TL_LABEL_W`), `tlTicks`, `renderTimeline`.
+- **System view UI:** `systemBodyDisplayName`, `svCurrentOrbitOnly`, `SYSTEM_DEFAULT_EXTENT_KM`, `SYSTEM_DEFAULT_SPEED`.
+- **Data loading:** `loadFlightsRaw`, `loadBodyInfo`, `loadTextureInfo`, `loadImageCredits`. These are replaced by `v2/src/data/loader.js`.
+- **Clock and controls:** `BASE_DAYS_PER_MS` and the rest of the clock and speed code. `PLANET_SYMBOL`.
+- **Unused in v1:** `hslToHex` isn't ported.
+
+## v1 quirks kept on purpose
+
+- **`getCachedLagrange` is order-dependent.** It caches L-points per `planet:floor(day)` with the planet position of the first call that day. So `getBodyPositionAtDays('Earth_L2', t)` depends on which `t` of that day was asked first. The cache is never cleared. Parity checks must query in the same order as v1, or compare at whole days.
+- **Caches written onto objects:**
+  - `iauBodyAxes` stores `_heldW` on the shared `BODY_ROTATION` entries.
+  - `refPoleBasis` caches `_refBasis` on moon element objects.
+  - `helioPathPoints` caches `_t` on the flight's `heliospherePath`.
+- **Text quirks:**
+  - `buildLegEntries` calls every planetocentric run a "tour", flybys included. Voyager 1's Jupiter pass reads "Jupiter orbital tour (... orbits, ... moon flybys)".
+  - `getFlightTimeline` and the profile text use `toLocaleString()`, so they're locale-dependent.
+  - The colour comment above `FLIGHT_PALETTE` still describes the old golden-angle scheme.
+- **Errors swallowed or thrown as in v1:**
+  - `flightActiveSpan` swallows any timeline error and falls back to path dates.
+  - `getSolvedFlight` throws on a multi-leg flight.
+- **Colours depend on every registered flight.** `buildFlightColorMap` is interval colouring over *all* registered flights. A page that registers a subset gets different colours than v1, which is why index records carry `derived.colorIndex`.
+
+## Deviations from the plan's module map
+
+- **Stumpff functions** are in `lambert.js`, not `kepler.js`. Only the Lambert solver uses them, and the v1 Lambert banner sits above them.
+- **Moved into `kepler.js`:**
+  - `computeSmallBodyState`: pure elements-to-state, with no table dependency; the plan had it in `bodies.js`.
+  - `computeSatelliteOffset` and `refPoleBasis`: the plan didn't place them.
+- **Moved into `bodies.js`:**
+  - `resolveLockedMoonElements` (it's a body-table lookup). The plan's range put it in `flights.js`.
+  - `getGAFlybyState`/`Meta`, which sit in the Moon section in v1.
+- **Moved into `hodograph.js`:** `computeGeocentricOrbitSolFrame` (only the hodograph uses it), plus `getGaSoiDisplayBounds` and `HODOGRAPH_SOI_*`.
+- **Added to the map:**
+  - `boundBodyAt`, `isEarthSystemLeg` and `EARTH_SYSTEM_*` (v1 5969–6034) in `flights.js`. They're pure physics, needed for "bound craft leave the solar view".
+  - `SYSTEM_VIEW_PRIMARIES` (`systemPrimaryForBodyName` needs it) and `getSystemMissions`/`missionOffsetKm` in `planetocentric.js`.
+  - `EARTH_YEAR_DAYS` in `constants.js`.
+  - `getMissionsToBody`, `bodyTimelineRows`, `tlYear`/`tlDate`/`tlSpan`, `resolveBodyKeyName`, `describeLegBody`, `apsisAU`, `periodDaysFor` and `ION_THRUST_MISSIONS` in `timeline.js`.
+- **Registry shape:**
+  - `mergeFlightPart` takes `(key, part, data)`, not `(key, part)`, matching the loader.
+  - The loader merges all of a flight's planet-centred legs as one `'sys'` part. `hasPart` accepts both `'sys'` and `'sys:<P>'`.
+  - Extra exports: `setFlightOrder`, `hasFlight`, `isFullRecord`, `getVersion`, `onFlightChange`, `registerCache`, `clearCaches`, `resetRegistry`.

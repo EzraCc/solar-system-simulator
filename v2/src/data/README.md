@@ -15,8 +15,8 @@ promise, and the result stays cached in memory.
 | `loadPath(key)` | Fetches `paths/<key>`, then calls `mergeFlightPart(key, 'path', {legs})`. The legs still hold the placeholders. Does nothing for flat-schema flights. |
 | `loadSystem(key, P)` | Fetches **every** `sys/*/<key>` legs file of the flight (all primaries, in parallel) and makes sure the path is loaded. Splices all runs back in, then calls `mergeFlightPart(key, 'sys', {legs})` once. `P` must be one of the flight's primaries that has legs; anything else throws. |
 | `loadOrbitYears(key, P, years)` | Fetches those orbit-year files and merges their phases into one list, sorted by `start` with no duplicates. Then calls `mergeFlightPart(key, 'orbit:'+P, {planetOrbit: {...meta, phases}})`. Calling it again with more years extends the list. |
-| `loadInfo(key)` | Returns the info object: v1 text, assets, timeline, sources. |
-| `loadHelio()`, `loadBodies()`, `loadCredits()` | Return the JSON. |
+| `loadInfo(key)` | Returns the info object (v1 text, assets, timeline, milestones, sources) and merges it into the registry as part `info`. |
+| `loadHelio()` | Returns `{key: heliospherePath}` and merges each into the registry as part `helio`. |
 
 ## What the core sees (the guarantee)
 

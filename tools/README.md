@@ -272,6 +272,7 @@ precomputed `derived` fields (later: from the headless JS core).
 breach is a warning; with `--strict` it fails.
 
 `check_v2_loader.py` runs `v2/dev/loader-test.html` headless against
+- `check_v2_core.py`: headless smoke test of the v2 physics core (v2/src/core/), including a v1-vs-v2 position comparison through v1's `window.__VERIFY__` hook. Exits 1 on any failure or a difference over 1 km.
 `v2/data/`; it starts and stops its own server and exits 1 on a failure.
 
 ```

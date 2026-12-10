@@ -117,7 +117,24 @@ export async function loadOrbitYears(key, primary, years) {
   mergeFlightPart(key, 'orbit:' + primary, { planetOrbit: { ...st.meta, phases } });
 }
 
-export const loadInfo = (key) => fetchJson(files(key).info);
-export const loadHelio = () => init().then(() => fetchJson(index.helio));
+// Info (v1 text, timeline, milestones, sources) and heliosphere paths are
+// merged into the registry as well as returned: the core reads timeline,
+// milestones and heliospherePath from the flight record.
+export async function loadInfo(key) {
+  const info = await fetchJson(files(key).info);
+  if (!hasPart(key, 'info')) {
+    const { key: _k, ...fields } = info;
+    mergeFlightPart(key, 'info', fields);
+  }
+  return info;
+}
+export async function loadHelio() {
+  await init();
+  const helio = await fetchJson(index.helio);
+  for (const [key, heliospherePath] of Object.entries(helio)) {
+    if (!hasPart(key, 'helio')) mergeFlightPart(key, 'helio', { heliospherePath });
+  }
+  return helio;
+}
 export const loadBodies = () => init().then(() => fetchJson(index.bodies));
 export const loadCredits = () => init().then(() => fetchJson(index.credits));
