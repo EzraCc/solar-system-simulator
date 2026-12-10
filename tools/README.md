@@ -252,6 +252,33 @@ To add a body:
 Check the longitude convention against a known surface feature and note
 it in the comment above `SOURCES`.
 
+## `build_v2_data.py` / `check_v2_budget.py` — v2 app data
+
+`build_v2_data.py` splits v1's `data/` (flights, bodies, image credits)
+into the v2 app's lazily loaded tiers under `v2/data/`. The contract is
+`docs/v2-port-plan.md` §1.2:
+- `manifest.json` (unhashed) points at `index.<h>.json`: every flight's
+  light record plus the names of its other files;
+- per flight: heliocentric legs (`paths/`), v1 text (`info/`) and
+  planet-centred legs and orbit years (`sys/<Primary>/`);
+- `helio`, `bodies` and `credits` files.
+
+`<h>` is a content hash, so the files can be cached forever. The build
+checks that every flight's legs rebuild exactly from its path and sys
+files, and deletes files it no longer writes. `--derived <json>` merges
+precomputed `derived` fields (later: from the headless JS core).
+
+`check_v2_budget.py` checks gzip sizes against the plan's budgets. A
+breach is a warning; with `--strict` it fails.
+
+```
+tools/.venv/bin/python tools/build_v2_data.py
+tools/.venv/bin/python tools/check_v2_budget.py [--strict]
+```
+
+**`v2/data/` is generated:** never hand-edit it. Edit `data/` and re-run
+the build, and commit the regenerated output with the change.
+
 ## `check_lambert_sweep.py` — multi-revolution screening
 
 > For flights with a Horizons ID, prefer `check_horizons.py`. This script

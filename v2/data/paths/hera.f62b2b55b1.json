@@ -1,0 +1,1 @@
+{"key":"hera","legs":[{"type":"lambert","fromBody":"Earth","toBody":"Mars","departDate":"2024-10-07","arrivalDate":"2025-03-12"},{"type":"gravity_assist","body":"Mars","date":"2025-03-12","periapsisKm":5000},{"type":"lambert","fromBody":"Mars","toBody":"didymos","departDate":"2025-03-12","arrivalDate":"2026-10-29"}]}

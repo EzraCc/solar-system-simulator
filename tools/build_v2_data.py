@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Builds v2/data/ -- the v2 app's lazily loaded, content-hashed data -- from
+v1's data/ files. The contract is docs/v2-port-plan.md section 1.2; this
+script is the only thing that writes v2/data/ (never hand-edit it; the
+output is committed).
+
+Tiers (what the v2 app fetches, and when):
+
+  tier 0   manifest.json (unhashed, tiny) -> index.<h>.json: every flight's
+           light record (raw top-level fields minus legs, planetOrbit,
+           heliospherePath and the text/asset fields), a `files` map naming
+           its other files, and `derived` (filled by the headless JS core,
+           see derive_hook below; null until then). Loaded at boot.
+  tier 0b  paths/<key>.<h>.json: the heliocentric legs, with each maximal
+           run of consecutive `planetocentric` legs (same primaryBody)
+           replaced by one placeholder
+             {"type":"planet_stay","primaryBody":P,"departDate":..,
+              "arrivalDate":..,"legRange":[i0,i1]}   (i1 inclusive)
+           Fetched when the flight is visible or selected. Flat-schema
+           flights (no `legs`) have no path file.
+  tier 1   info/<key>.<h>.json: v1 text verbatim -- significance, statusNote,
+           payload, assets, dataSources, timeline, milestones, *Source.
+  tier 2   sys/<Primary>/<key>.<h>.json: {key, primaryBody, runs:[{legRange,
+           legs}]} -- the original planetocentric legs; splicing each run
+           back at its legRange restores v1's legs array exactly.
+           sys/<Primary>/<key>.orbit.<YYYY>.<h>.json: one UTC year of a
+           planetOrbit (meta = every key but phases; phases whose
+           [start, end) overlaps the year -- a phase across New Year goes
+           in both files).
+  tier 3   helio.<h>.json: {key: heliospherePath}.
+  other    bodies.<h>.json (= data/bodies/info.json), credits.<h>.json
+           (= data/images/credits.json).
+
+<h> is the first 10 hex chars of SHA-256 of the written bytes. JSON is
+minified, UTF-8, ensure_ascii off; output is deterministic (the generation
+time lives only in manifest.json). `fixedPos` is rounded to 9 decimals;
+nothing else is changed. Files in v2/data/ the new build doesn't reference
+are deleted. Before writing, the build checks that every flight's legs
+rebuild exactly from path + sys runs and that every planetOrbit phase lands
+in a year file, and fails loudly otherwise.
+
+    tools/.venv/bin/python tools/build_v2_data.py
+    tools/.venv/bin/python tools/build_v2_data.py --derived derived.json   # merge precomputed derived fields
+    tools/.venv/bin/python tools/check_v2_budget.py                        # then check the size budgets
+"""
+
+import argparse
+import copy
+import datetime as dt
+import gzip
+import hashlib
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(HERE)
+SRC_FLIGHTS = os.path.join(REPO_ROOT, "data", "flights")
+SRC_BODIES = os.path.join(REPO_ROOT, "data", "bodies", "info.json")
+SRC_CREDITS = os.path.join(REPO_ROOT, "data", "images", "credits.json")
+OUT_DIR = os.path.join(REPO_ROOT, "v2", "data")
+
+SCHEMA = 1
+HASH_LEN = 10
+FIXEDPOS_DECIMALS = 9
+
+# Top-level flight fields that leave the index record for their own tier.
+TIERED_FIELDS = {"legs", "planetOrbit", "heliospherePath"}
+INFO_FIELDS = ["significance", "statusNote", "payload", "assets",
+               "dataSources", "timeline", "milestones"]
+
+
+def is_info_field(name):
+    return name in INFO_FIELDS or name.endswith("Source")
+
+
+# ---------------------------------------------------------------- helpers
+
+def load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def dump_bytes(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def round_fixed_pos(obj):
+    """Copy of obj with every `fixedPos` list rounded to 9 decimals."""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k == "fixedPos" and isinstance(v, list):
+                out[k] = [round(x, FIXEDPOS_DECIMALS) for x in v]
+            else:
+                out[k] = round_fixed_pos(v)
+        return out
+    if isinstance(obj, list):
+        return [round_fixed_pos(v) for v in obj]
+    return obj
+
+
+def parse_utc(s):
+    """ISO date or datetime (with or without Z) -> aware UTC datetime."""
+    s = s.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    d = dt.datetime.fromisoformat(s)
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.astimezone(dt.timezone.utc)
+
+
+class Writer:
+    """Collects output files (relative path -> bytes) with hashed names."""
+
+    def __init__(self):
+        self.files = {}
+
+    def add(self, stem, obj, hashed=True):
+        """stem like 'paths/voyager_1' -> 'paths/voyager_1.<h>.json'."""
+        data = dump_bytes(obj)
+        if hashed:
+            h = hashlib.sha256(data).hexdigest()[:HASH_LEN]
+            rel = f"{stem}.{h}.json"
+        else:
+            rel = f"{stem}.json"
+        if rel in self.files and self.files[rel] != data:
+            raise SystemExit(f"build_v2_data: two different files named {rel}")
+        self.files[rel] = data
+        return rel
+
+
+# ---------------------------------------------------------------- splitting
+
+def planet_runs(legs):
+    """Maximal runs of consecutive planetocentric legs with one primary:
+    list of (i0, i1 inclusive, primaryBody)."""
+    runs = []
+    i = 0
+    while i < len(legs):
+        leg = legs[i]
+        if leg.get("type") != "planetocentric":
+            i += 1
+            continue
+        prim = leg.get("primaryBody")
+        j = i
+        while (j + 1 < len(legs) and legs[j + 1].get("type") == "planetocentric"
+               and legs[j + 1].get("primaryBody") == prim):
+            j += 1
+        runs.append((i, j, prim))
+        i = j + 1
+    return runs
+
+
+def split_legs(legs):
+    """-> (path_legs, {primary: [ {legRange, legs}, ... ]})"""
+    runs = planet_runs(legs)
+    path_legs, sys_runs = [], {}
+    pos = 0
+    for i0, i1, prim in runs:
+        path_legs.extend(legs[pos:i0])
+        path_legs.append({
+            "type": "planet_stay",
+            "primaryBody": prim,
+            "departDate": legs[i0]["departDate"],
+            "arrivalDate": legs[i1]["arrivalDate"],
+            "legRange": [i0, i1],
+        })
+        sys_runs.setdefault(prim, []).append({"legRange": [i0, i1], "legs": legs[i0:i1 + 1]})
+        pos = i1 + 1
+    path_legs.extend(legs[pos:])
+    return path_legs, sys_runs
+
+
+def rebuild_legs(path_legs, sys_runs):
+    """Inverse of split_legs, the way the v2 loader does it: splice each run
+    back in place of its placeholder."""
+    by_start = {}
+    for prim, runs in sys_runs.items():
+        for run in runs:
+            by_start[run["legRange"][0]] = (prim, run)
+    out = []
+    for leg in path_legs:
+        if leg.get("type") == "planet_stay":
+            i0, i1 = leg["legRange"]
+            prim, run = by_start.pop(i0)
+            assert prim == leg["primaryBody"] and run["legRange"] == [i0, i1], leg
+            assert len(out) == i0, f"placeholder at wrong index {len(out)} != {i0}"
+            out.extend(run["legs"])
+            assert len(out) == i1 + 1
+        else:
+            out.append(leg)
+    assert not by_start, f"unused sys runs: {sorted(by_start)}"
+    return out
+
+
+def split_orbit_years(planet_orbit):
+    """-> (meta, {year: [phases]}) with each phase in every UTC year its
+    [start, end) overlaps."""
+    meta = {k: v for k, v in planet_orbit.items() if k != "phases"}
+    years = {}
+    for n, ph in enumerate(planet_orbit.get("phases", [])):
+        start, end = parse_utc(ph["start"]), parse_utc(ph["end"])
+        if end <= start:  # degenerate window: keep it in its start year
+            ys = [start.year]
+        else:
+            last = (end - dt.timedelta(microseconds=1)).year  # end is exclusive
+            ys = range(start.year, last + 1)
+        for y in ys:
+            years.setdefault(y, []).append(ph)
+        assert ys, f"phase {n} lands in no year"
+    return meta, years
+
+
+# ---------------------------------------------------------------- derived
+
+def derive_hook(index):
+    """Return {key: derived_dict} computed from the built index, or None.
+
+    Placeholder for WP5: tools/v2_derive.py will run the v2 JS core headless
+    (v2/dev/derive.html) and return launchDays, arrivalDays, span, colorIndex,
+    primaries, destinations per flight. Never re-implement those in Python.
+    Until then every record's `derived` is null (or comes from --derived)."""
+    return None
+
+
+# ---------------------------------------------------------------- build
+
+def build(derived_override=None):
+    manifest_src = load_json(os.path.join(SRC_FLIGHTS, "manifest.json"))
+    order = manifest_src["order"]
+    w = Writer()
+    records = {}
+    helio = {}
+    stats = {"runs": 0, "orbit_years": 0, "phases": 0}
+
+    for key in order:
+        raw = load_json(os.path.join(SRC_FLIGHTS, key + ".json"))
+        if raw.get("key", key) != key:
+            raise SystemExit(f"build_v2_data: {key}.json has key {raw.get('key')!r}")
+        record = {k: v for k, v in raw.items()
+                  if k not in TIERED_FIELDS and not is_info_field(k)}
+        files = {}
+
+        # tier 0b + tier 2 legs
+        sys_files = {}
+        if "legs" in raw:
+            legs = round_fixed_pos(raw["legs"])
+            path_legs, sys_runs = split_legs(legs)
+            if rebuild_legs(copy.deepcopy(path_legs), copy.deepcopy(sys_runs)) != legs:
+                raise SystemExit(f"build_v2_data: SELF-CHECK FAILED, {key} legs don't rebuild")
+            files["path"] = w.add(f"paths/{key}", {"key": key, "legs": path_legs})
+            for prim, runs in sys_runs.items():
+                rel = w.add(f"sys/{prim}/{key}", {"key": key, "primaryBody": prim, "runs": runs})
+                sys_files.setdefault(prim, {})["legs"] = rel
+                stats["runs"] += len(runs)
+
+        # tier 1
+        info = {"key": key}
+        for k in INFO_FIELDS:
+            if k in raw:
+                info[k] = raw[k]
+        for k, v in raw.items():
+            if k.endswith("Source"):
+                info[k] = v
+        files["info"] = w.add(f"info/{key}", info)
+
+        # tier 2 orbit years
+        if "planetOrbit" in raw:
+            po = raw["planetOrbit"]
+            prim = po["primaryBody"]
+            meta, years = split_orbit_years(po)
+            placed = {id(p) for ps in years.values() for p in ps}
+            missing = [n for n, p in enumerate(po.get("phases", [])) if id(p) not in placed]
+            if missing:
+                raise SystemExit(f"build_v2_data: SELF-CHECK FAILED, {key} phases {missing} in no year")
+            orbit = {}
+            for y in sorted(years):
+                orbit[str(y)] = w.add(f"sys/{prim}/{key}.orbit.{y}", {
+                    "key": key, "primaryBody": prim, "year": y,
+                    "meta": meta, "phases": years[y]})
+            sys_files.setdefault(prim, {})["orbit"] = orbit
+            stats["orbit_years"] += len(orbit)
+            stats["phases"] += len(po.get("phases", []))
+
+        if sys_files:
+            files["sys"] = sys_files
+        if "heliospherePath" in raw:
+            helio[key] = raw["heliospherePath"]
+            files["helio"] = True
+
+        record["files"] = files
+        record["derived"] = None
+        records[key] = record
+
+    derived = derive_hook(records) or {}
+    derived.update(derived_override or {})
+    unknown = sorted(set(derived) - set(records))
+    if unknown:
+        raise SystemExit(f"build_v2_data: derived fields for unknown flights {unknown}")
+    for key, d in derived.items():
+        records[key]["derived"] = d
+
+    index = {
+        "schema": SCHEMA,
+        "order": order,
+        "flights": records,
+        "bodies": w.add("bodies", load_json(SRC_BODIES)),
+        "credits": w.add("credits", load_json(SRC_CREDITS)),
+        "helio": w.add("helio", helio),
+    }
+    index_rel = w.add("index", index)
+    generated = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    w.add("manifest", {"schema": SCHEMA, "generated": generated, "index": index_rel}, hashed=False)
+    return w.files, stats
+
+
+def write_out(files):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for rel, data in files.items():
+        path = os.path.join(OUT_DIR, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            with open(path, "rb") as f:
+                if f.read() == data:
+                    continue
+        except FileNotFoundError:
+            pass
+        with open(path, "wb") as f:
+            f.write(data)
+    # Delete stale files (only inside v2/data/), then empty directories.
+    keep = {os.path.normpath(os.path.join(OUT_DIR, rel)) for rel in files}
+    removed = 0
+    for root, dirs, names in os.walk(OUT_DIR, topdown=False):
+        for name in names:
+            path = os.path.normpath(os.path.join(root, name))
+            if path not in keep:
+                os.remove(path)
+                removed += 1
+        if root != OUT_DIR and not os.listdir(root):
+            os.rmdir(root)
+    return removed
+
+
+def category(rel):
+    if rel.startswith("paths/"):
+        return "path"
+    if rel.startswith("info/"):
+        return "info"
+    if rel.startswith("sys/"):
+        return "orbit-year" if ".orbit." in rel else "sys legs"
+    if rel.startswith(("index.", "manifest.")):
+        return "manifest+index"
+    return rel.split(".")[0]  # bodies, credits, helio
+
+
+def gz_len(data):
+    return len(gzip.compress(data, compresslevel=9, mtime=0))
+
+
+def print_summary(files):
+    cats = {}
+    for rel, data in files.items():
+        cats.setdefault(category(rel), []).append((rel, len(data), gz_len(data)))
+    print(f"{'category':<16}{'files':>6}{'raw KB':>10}{'gzip KB':>10}")
+    tot_raw = tot_gz = 0
+    for cat in sorted(cats):
+        items = cats[cat]
+        raw = sum(i[1] for i in items)
+        gz = sum(i[2] for i in items)
+        tot_raw += raw
+        tot_gz += gz
+        print(f"{cat:<16}{len(items):>6}{raw / 1024:>10.1f}{gz / 1024:>10.1f}")
+    print(f"{'total':<16}{len(files):>6}{tot_raw / 1024:>10.1f}{tot_gz / 1024:>10.1f}")
+    for cat in sorted(cats):
+        items = cats[cat]
+        if len(items) < 2:
+            continue
+        print(f"\nlargest {cat} (gzip KB / raw KB):")
+        for rel, raw, gz in sorted(items, key=lambda i: -i[2])[:5]:
+            print(f"  {gz / 1024:7.1f} {raw / 1024:8.1f}  {rel}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--derived", help="JSON file {key: derived fields} to merge into the index records")
+    ap.add_argument("--dry-run", action="store_true", help="build and self-check, write nothing")
+    args = ap.parse_args()
+    override = load_json(args.derived) if args.derived else None
+    files, stats = build(override)
+    print(f"self-check OK: {len(files)} files, {stats['runs']} planet_stay runs rebuild exactly, "
+          f"{stats['phases']} orbit phases in {stats['orbit_years']} year files")
+    if not args.dry_run:
+        removed = write_out(files)
+        print(f"wrote {os.path.relpath(OUT_DIR, REPO_ROOT)}/ ({removed} stale files removed)")
+    print()
+    print_summary(files)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
