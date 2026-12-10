@@ -78,7 +78,7 @@ OPERATING = {
   "osiris_rex": ("2026-01-04", "Technology.org, 'OSIRIS-APEX spacecraft takes selfie with Earth during flyby' (https://www.technology.org/2026/01/04/osiris-apex-spacecraft-takes-selfie-with-earth-during-flyby/); University of Arizona: cruising to Apophis, arrival 2029 (https://news.arizona.edu/news/three-years-its-second-mission-nasas-osiris-apex-sets-its-sights-2029)"),
   "hera": ("2026-11-25", "Royal Observatory of Belgium, 'Hera arrival: first high-res Didymos images revealed' (https://www.astro.oma.be/en/hera-arrival-first-high-res-didymos-images-revealed/): images taken 7 November 2026, released 25 November; ESA Hera operations (https://www.esa.int/Enabling_Support/Operations/Hera_operations)"),
   "tianwen2": ("2026-07-06", "Sky & Telescope, 'Tianwen 2 Arrives at Quasi-Moon Kamoʻoalewa, Returns Images' (https://skyandtelescope.org/astronomy-news/tianwen-2-arrives-at-quasi-moon-kamo%CA%BBoalewa-returns-images/): CNSA announced on 6 July 2026 it was within 20 km; departure planned April 2027"),
-  "roman": ("2026-11-13", "Space.com, Roman Space Telescope live updates (https://www.space.com/news/live/nancy-grace-roman-telescope-live-updates-nasa-begins-spacecraft-commissioning-september-2026): in commissioning on the way to L2; instruments aligned 13 November 2026"),
+  "roman": ("2026-12-07", "NASA, 'NASA Releases First Images From Nancy Grace Roman Space Telescope', 2026-12-07 (https://science.nasa.gov/mission/roman-space-telescope/first-images/): seven first images released at AGU; Roman at Sun-Earth L2 (NASA commissioning page, updated 2026-11-30), survey science by early 2027"),
 }
 
 # key -> silences. "toLabel"/"fromLabel" carry the source's wording when it

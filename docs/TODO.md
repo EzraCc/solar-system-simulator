@@ -41,8 +41,9 @@ Still open:
   or JAXA publishes its trajectory. MOSIF ejection 2026-12-16 (planned).
 - [x] Europa Clipper Earth flyby (12-03) recorded as flown (2026-12-10).
 - [x] Mars Odyssey: mission ended 2026-12-07 (NASA, 2026-12-08); path cut.
-- [ ] **Record as-flown values:** Roman L2 insertion (12-08 planned, not
-  announced by 12-10), Solar Orbiter Venus flyby (12-24), Hera arrival.
+- [x] Roman at L2, first images 2026-12-07 (NASA gives no insertion date;
+  modelled at 12-08). Gallery linked.
+- [ ] **Record as-flown values:** Solar Orbiter Venus flyby (12-24), Hera arrival.
 - [ ] **MMX Mars arrival 2027-08-31** is still an estimate (Horizons
   publishes MMX only through 2026-12-21).
 - [ ] **Tianwen-2** has no Horizons ID yet (name search finds nothing).
