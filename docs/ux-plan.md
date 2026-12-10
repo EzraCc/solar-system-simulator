@@ -26,6 +26,7 @@ Earlier decisions still apply:
 | P5 | **Learner / teacher** | how travel works (transfers, assists, L-points, hodographs) | 15–45 min, returns | desktop/tablet | high if guided, zero for a control wall |
 | P6 | **Hardware / history buff** | rockets, agencies | 5–20 min | both | medium: likes lists, filters |
 | P7 | **Returning user / sharer** | a specific view to link or screenshot | 1–5 min | desktop | hates friction |
+| P8 | **Short-form viewer** | saw one of our shorts/reels (an "on this day" clip, a flyby, a discovery) and tapped the link | 30 s–5 min | phone, in an in-app browser (Instagram/TikTok/YouTube) | near zero: the page must show the clip's moment at once |
 
 **Jobs → what they need to see**
 - **a. Active on date X (P1, P2):** a date control with presets, and an active-missions *list* with a phase chip per row ("cruise → Jupiter"). Tapping a row opens the mission. No orbit or moon clutter.
@@ -35,6 +36,7 @@ Earlier decisions still apply:
 - **e. Rockets (P6, new):** rocket families/variants, what each launched, era, country. Linked from missions.
 - **f. Agencies (P6):** missions by target and era, rockets used, and a filter for the map.
 - **g. Share (P7):** deep links to date, mission, chapter, lesson, tab.
+- **h. "I saw the short, show me more" (P8):** land on exactly the moment the clip showed (same craft, chapter, date, camera framing) with a one-line card: "You saw: Voyager 1 at Jupiter, 1979. Keep watching ▶ / What it found / Explore the mission". No onboarding wall; the coach marks wait. Then the obvious next step: the next chapter, the same date's other missions, or more clips from the same series. It must work in in-app browsers (no install prompts, no popups, sound off by default).
 
 **Principles:**
 1. Payoff in 10 s: something alive, plus 3 entry cards (*What's flying now*, *Follow a spacecraft*, *Learn how it works*).
@@ -45,6 +47,7 @@ Earlier decisions still apply:
 6. Game-like affordances, sparingly: icon buttons that open panels, HUD readouts, chapters as levels, lesson progress, a 3-step coach-mark tour.
 7. Never lose place: accidental taps don't change context, Back steps out one level, and state lives in the URL.
 8. **(v2) Don't download what the user hasn't asked for.** Data cost follows intent.
+9. **The short is the front door (maintainer, 2026-12-10).** Social clips made from our own simulator and data link back here. A cold visitor from a clip is a primary user, so the deep-link landing and boot budget are judged on that path first.
 
 ---
 
@@ -152,6 +155,38 @@ PHONE                                 DESKTOP
   entries. `build_v2_data.py` puts each sub-craft's track in the same tier
   as its primary's (tier 2 for planetocentric tracks).
 
+### 3.10 Social channel: shorts and reels from our data (maintainer, 2026-12-10)
+**Goal:** a social channel (YouTube Shorts, Instagram Reels, TikTok) built from the simulator itself: craft images, where they went, what they found, and "On this day" feeds. Each clip is a vertical short with text overlays that links back to the matching v2 view.
+
+- **Content sources (no new research per clip).** The material comes from data we already keep:
+  - **On this day:** launches, flybys, landings, arrivals, milestones and findings that fall on today's calendar date, from flight legs, `timeline[]` and `milestones`.
+  - **Mission stories:** the chapters (§3.3), one clip per flyby or chapter.
+  - **"What they found":** findings (§3.5) plus gallery images with their credits.
+  - **Explainers:** one Learn lesson (§3.6), cut down to a single idea.
+  - **News pegs:** data-pull events such as BepiColombo's separation or Roman's first images.
+- **Tool: `tools/on_this_day.py`.** It lists candidate events for a date or a range. For each event it gives the hook line, its facts and the source, its images with licence and credit, and the v2 deep link. Planning a month of posts means reading its output, not searching.
+- **Studio mode in v2 (`?studio=1`).** Renders a clip from the app itself:
+  - 1080×1920 (9:16), no HUD or controls.
+  - A scripted camera and clock taken from the chapter.
+  - Deterministic playback at a fixed frame rate.
+  - A safe area that keeps overlays clear of the platform UI (roughly the top 15% and bottom 20%, plus a right-edge strip).
+  - Output through `canvas.captureStream()` + `MediaRecorder`, then `tools/make_short.py` (ffmpeg) for the H.264 MP4 with burned-in overlays and captions. The studio code is lazy-loaded and never part of the boot payload.
+- **Overlay and editing rules (good practice for the platforms):**
+  - A hook in the first 1–2 s, with the payoff shown, not promised.
+  - One idea per clip, 15–45 s, ending so it loops cleanly.
+  - Large, high-contrast text, a few words per card, and every line readable with the sound off: burned-in captions, since most viewers watch muted.
+  - No clickbait that the facts don't back. Every number comes from our data, and the source goes in the description.
+  - A consistent series look (title card, colours, the per-flight palette), and an end card / CTA with the site link: "Explore it yourself: <link>".
+  - Accessibility: captions on the platform as well as burned in, alt text and descriptions for posts.
+  - Platform specs and limits are checked when the pipeline is built, since they change.
+- **Rights and credit (non-negotiable).** Images and maps are used only under their licence, using `data/images/credits.json` and `docs/CREDITS.md`:
+  - NASA media follows NASA's media usage guidelines: credit it, and never imply endorsement or use agency logos.
+  - ESA (often CC BY-SA 3.0 IGO) and JAXA images each have their own terms.
+  - The credit is burned into the frame while the image shows and repeated in the description.
+  - An image whose licence doesn't allow this isn't used.
+- **Link-back.** Each clip has a short deep link (`?clip=<id>`). It maps to mission, chapter, date and camera, so the landing (job h) reproduces the clip's final frame and shows the "keep watching" card. No tracking beyond the clip ID in the URL.
+- **Cadence.** The daily "on this day" feed comes from the generator. Story and explainer series come from chapters and lessons. News clips follow data pulls.
+
 ### 3.8 Reduce overwhelm
 - First screen: HUD + viewer at today + Now at peek: "N spacecraft active today" and 3 entry cards.
 - A 3-step coach-mark tour on first run, skippable.
@@ -234,10 +269,12 @@ Push policy: see CLAUDE.md (LOCAL ONLY for `v2/*` until the maintainer has tried
 | 6 | `v2/learn` | Lessons on the ported demo engine (new: Kepler, Hohmann, hodograph, Lagrange, Grand Tour) |
 | 7 | `v2/rockets-agencies` | Catalog normalization, cards, filters, CREDITS |
 | 8 | `v2/onboarding` | Entry cards, coach marks, share button + deep links, heliosphere scope, a11y pass |
+| 9 | `v2/social` | `?clip=` landing card (job h), studio mode (9:16, scripted camera, safe areas, MediaRecorder), `tools/on_this_day.py`, `tools/make_short.py` (ffmpeg overlays and captions), overlay templates, credit burn-in from `credits.json` |
 
-The Voyager-on-mobile problem is fixed by the end of phase 4.
+The Voyager-on-mobile problem is fixed by the end of phase 4. The `?clip=` deep-link landing should exist by the first social post, even if studio mode comes later.
 
 ## Verification
+- **Clip landing (P8):** open a `?clip=` link inside the Instagram and TikTok in-app browsers on a phone with Slow 4G. The clip's moment and the "keep watching" card show within 10 s, with no popups or install prompts. A clip rendered in studio mode matches the landing's final frame.
 - **Physics parity:** `v2/dev/parity.html` dumps v2 positions for every flight at sampled dates. `tools/check_v2_parity.py` compares them with Horizons (reusing `check_horizons.py` caching) and with expected v1 values. Node isn't installed, so the dump runs in the browser and the check runs in Python. v1 is not modified.
 - **Bandwidth:**
   - `tools/check_v2_budget.py` (tier caps).
