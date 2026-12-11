@@ -97,7 +97,28 @@ PHONE                                 DESKTOP
   - **More:** Rockets, Agencies, Settings, Sources.
 - **Sheet:** three snap points. Content uses accordions: summary first. It hosts every card. No floating panels.
 - **Viewer:** full / mini (~30 vh) / closed, with a 🪐 FAB to reopen. Landscape: viewer full, sheet as a side drawer. **When closed the viewer stops rendering and loads nothing** (bandwidth + battery).
-- **HUD:** play/pause, date chip (opens the date sheet), speed chip (tap cycles, long-press opens the slider), scope chip (Solar System / Jupiter system / Heliosphere), 🔒 in Mission mode. Context cards appear only when relevant: distance and speed in a mission, the gravity-well gauge in a flyby. Tap a card to expand it (the hodograph shows as a card on mobile).
+- **HUD (revised 2026-12-11: a Display menu, not accordions).** The always-on bar is play/pause, the date chip (opens the date sheet), the speed chip (tap cycles; long-press opens the slider), the scope chip (Solar System / Jupiter system / Heliosphere), 🔒 in Mission mode, and a **⚙ Display** button. Everything else is a readout or layer the user switches on in the Display menu, the usual pattern in data-heavy apps:
+  - **Readouts** (small cards on the viewer):
+    - date/time (UTC);
+    - speed (relative to the Sun, or to the primary in a system view);
+    - distance from the Sun / Earth / target;
+    - one-way light time to Earth;
+    - distance travelled;
+    - mission elapsed time;
+    - gravity-well gauge (in a flyby);
+    - hodograph card.
+    - Tapping a readout card expands it (the hodograph opens full-size on mobile).
+  - **Layers:** planet orbits, labels, moons, small bodies, Lagrange points, other flights (all / active / selected only), current-orbit-only, true sizes.
+  - **Data** (for power users; hidden in Simple): waypoints (Horizons-fitted points, labelled by reason: flyby / burn / drift), legs coloured by data quality (measured error, §7 of the port plan), solid vs dashed sources, the implied speed change at each waypoint.
+  - **Presets:**
+    - **Simple** (the default: date, speed, the distance readout in Mission mode, planet orbits, labels);
+    - **Explorer** (+ light time, distance travelled, moons, small bodies, Lagrange);
+    - **Power** (everything, including Data).
+    - Changing any toggle makes the preset read "Custom".
+  - **Where choices live:** on the device (localStorage), and in share links only when they differ from the preset (`hud=` for a compact set of toggles).
+  - The menu is one sheet with grouped toggles: no nesting, 44 px rows, and an "i" next to each item with a one-line explanation (a glossary link where one exists).
+  - **Context still matters:** the gravity-well gauge appears on its own during a flyby chapter if it's on in Display (on in Simple), and a readout that doesn't apply in the current scope is greyed out, not hidden.
+  - Accordions stay only for content (mission, body and lesson cards), where "summary first" helps.
 - Back stack via `history`. The URL holds tab, mission, chapter, lesson, date and scope.
 
 ### 3.2 Modes and Mission lock
@@ -225,7 +246,7 @@ PHONE                                 DESKTOP
 ### 3.8 Reduce overwhelm
 - First screen: HUD + viewer at today + Now at peek: "N spacecraft active today" and 3 entry cards.
 - A 3-step coach-mark tour on first run, skippable.
-- Settings live under More: true sizes, current-orbit-only, show near-Earth/Lagrange craft.
+- Display options live in the ⚙ Display menu (§3.1 HUD, presets Simple / Explorer / Power). More keeps only app settings (units, language, reduced motion, data saver).
 - A tap equivalent for everything hover-only.
 
 ---

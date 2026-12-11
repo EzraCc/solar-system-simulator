@@ -178,8 +178,9 @@ gantt
 **Next steps** (update at end of each session):
 1. Phase 2 (§5): P2.0 by main, then agents "render" (P2.1) and "shell" (P2.2 → P2.3) in parallel, then P2.4–P2.6.
 2. WP7 when PR #49 merges: rebase on main, rebuild, re-run all `check_v2_*`.
-3. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
-4. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
+3. Horizons fitting §7: H1 (Parker report) right after P2.5/P2.6.
+4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
+5. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
 
 ---
 
@@ -338,3 +339,70 @@ gantt
 | — | 7 lost near Earth (CONTOUR, NEA Scout, ...) | nothing to draw | list only |
 
 The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a system scope (P3: `scope: 'system:Earth'`), not in v1.
+
+---
+
+## 7. Horizons fitting: error-driven waypoints and checkpoints (maintainer, 2026-12-11)
+
+**Why:**
+- Waypoints are placed today by fixed rules (`extend_path.py`: every N degrees around the Sun or N days, plus points either side of planet passes).
+- `check_horizons.py` samples 16 points per leg and flags only at 0.05 / 0.15 AU (7.5 / 22 million km).
+- So course corrections, sunlight-pressure drift and other unmodelled thrust between waypoints go unseen unless they're huge. Parker Solar Probe may be corrected only at its Venus flybys.
+- **Goal:** test our physics against Horizons' dense track, keep paths sparse where the math already matches, add points only where it deviates, and record where and why.
+
+**Scope:**
+- Flights with a Horizons trajectory (`tools/horizons_ids.json`).
+- Calculated pre-Horizons paths stay dashed estimates, checked against published events only (check 4 below).
+- It edits v1's canonical `data/flights/`, so v1 improves too; v2 picks it up with a rebuild, and parity stays at 0 km.
+
+### 7.1 The tool: `tools/fit_horizons_path.py <flight> [--tol-km N] [--report|--write]`
+1. **Truth:** the dense Horizons vectors (position and velocity, Sun-centred, ecliptic J2000): 6-hourly, and hourly within a planet's sphere of influence.
+   - Cached in a git-ignored `tools/.cache/horizons/` (not committed).
+   - The Horizons revision date is recorded so `refresh_check.py` knows when to refit.
+2. **Model:** the engine run headless (Playwright, like `check_v2_parity.py`) gives our position and velocity at every truth time.
+3. **Refine:** while any leg's error is over tolerance, add a waypoint at the worst point.
+4. **Thin:** remove a waypoint if merging its two legs stays within tolerance. Points that mark real events (flybys, documented burns) are never removed. This can shrink files.
+5. **Write** the legs plus the fields in §7.3; `--report` only prints.
+
+**Tolerance, set from what can be seen:**
+- At the closest solar-view zoom (20,000 px/AU), 1 px ≈ 7,500 km, so the default for Sun-centred legs is **2,000 km**.
+- Planet-centred legs (`sys/`) are judged against their own view's scale (default 50 km; refine per planet).
+- The tolerance used is written into the flight file.
+
+### 7.2 Checks (each with a tolerance; all reported per leg)
+1. **Position error, split three ways:** radial (toward the Sun), along the path, and cross-track. The along-path error divided by speed is reported as a **timing error** ("model 40 min ahead").
+2. **Speed** around the Sun, and relative to the planet at each flyby. A pure gravity assist should have equal arrival and departure speed relative to the planet, a built-in self-check.
+3. **Distance travelled:** the summed path length against Horizons', which catches small per-leg errors adding up to a steady drift.
+4. **Events against independent published sources,** not only Horizons: closest-approach times and distances, perihelion dates and distances (e.g. NASA's Parker perihelion list), SOI entry. Each is cited.
+5. **Speed change implied at each waypoint** (the jump in velocity between the legs that meet there):
+   - If it matches a documented burn (a TCM or deep-space manoeuvre), the waypoint gets the label `burn` and the source.
+   - If it doesn't, it is flagged as a possible artefact.
+   - The implied speed changes are summed and compared with the mission's published delta-v budget.
+
+### 7.3 Data fields (store only what can't be calculated)
+- **On every waypoint (checkpoints):** `cumKm` (distance travelled since launch) and `cumDvKms` (total implied speed change).
+  - Readouts at any date are then "nearest checkpoint plus part of one leg", never a sum from launch.
+  - Waypoints also restart the gravity-assist chain (`getGAChain` is built from launch today), so jumping in time reaches back only to the nearest checkpoint.
+- **Only where our calculation misses tolerance:** `vel` (Horizons velocity, km/s) and `why` (`flyby` | `burn` | `drift` | `fit`, with a `src` for burns).
+- **Per leg:** `err` (max km, of which radial / along / cross, timing in minutes, speed in m/s). This feeds the Data layer of the HUD Display menu (`docs/ux-plan.md` §3.1).
+- **Not stored:** distance from Earth or the Sun, light time and speed. The engine calculates them from positions it already has.
+
+### 7.4 Engine changes (in `engine/`, parity re-checked after each)
+- Leg lookup in `computeMultiLegPosition` by binary search (Juno has 446 legs; it's a linear scan today).
+- The gravity-assist chain restarts at a fixedPos waypoint.
+- Readout helpers: `distanceTravelled(key, t)` and `implied delta-v` from the checkpoints; speed, light time and Earth distance from positions.
+
+### 7.5 Work packages
+
+| ID | Package | Depends on | Size | Status |
+|---|---|---|---|---|
+| H1 | `fit_horizons_path.py --report` (checks 1–3, 5) on Parker Solar Probe, the test case: how far off are we, and where? | — | 1 | ☐ |
+| H2 | Refine/thin + `--write`, the §7.3 fields, flight-file schema doc; Parker written and verified in v1 and v2 | H1 | 1 | ☐ |
+| H3 | Engine: binary-search lookup, GA chain restart, checkpoint readouts; parity 0 km | H2 | 0.5 | ☐ |
+| H4 | Check 4 (published events) table per flight, cited | H1 | 0.5 + per flight | ☐ |
+| H5 | Roll out to every Horizons flight in batches of 3–5 (window-tail queue, §6 rules), worst-first by H1's report | H2 | per batch | ☐ |
+| H6 | HUD Display menu readouts + Data layer in v2 (with Phase 3) | H3, P2.4 | 1 | ☐ |
+
+**Order:**
+- H1 and H2 come after Phase 2 closes (P2.5/P2.6) and before Phase 3's chapter work, since chapters use the same events.
+- H5 runs as window-tail batches alongside the M-batches.
