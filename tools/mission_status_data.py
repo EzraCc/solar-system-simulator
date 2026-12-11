@@ -64,6 +64,7 @@ ENDED = {
   "hayabusa": ("2010-06-13T13:51Z", None, sid(239, "released its capsule on 13 June 2010 and burned up entering the atmosphere at 13:51 UT")),
   "deep_impact": ("2013-08-11", "between 11 and 14 August 2013", sid(257, "communications lost sometime between 11 and 14 August 2013; NASA abandoned contact efforts on 20 September 2013")),
   "stereo_b": ("2016-09-23", None, "Wikipedia, STEREO (https://en.wikipedia.org/wiki/STEREO): contact lost 1 October 2014, regained 21 August 2016 (Siddiqi p. 266), last contact 23 September 2016; NASA ended recovery attempts 17 October 2018"),
+  "mars_odyssey": ("2026-12-07", None, "NASA Science, 'NASA\'s 2001 Mars Odyssey Ceases Operations, Perseverance Returns to Science', 2026-12-08 (https://science.nasa.gov/blogs/mars/2026/12/08/nasas-2001-mars-odyssey-ceases-operations-perseverance-returns-to-science/): a reaction wheel that malfunctioned in early November is no longer viable (one of four had failed in 2013, leaving two working; three are needed); thrusters kept it pointed until the hydrazine ran low (tank pressure drop 6 December); end-of-mission command sequence sent 7 December 2026"),
   "chunge2_toutatis": ("2014-07-01", "2014 (last reported contact, about 100 million km out)", sid(292, "Chinese controllers maintained contact in 2014 at 100 million km; declared to have fulfilled its mission 23 October 2016, with no word on further contact")),
 }
 
@@ -77,8 +78,7 @@ OPERATING = {
   "osiris_rex": ("2026-01-04", "Technology.org, 'OSIRIS-APEX spacecraft takes selfie with Earth during flyby' (https://www.technology.org/2026/01/04/osiris-apex-spacecraft-takes-selfie-with-earth-during-flyby/); University of Arizona: cruising to Apophis, arrival 2029 (https://news.arizona.edu/news/three-years-its-second-mission-nasas-osiris-apex-sets-its-sights-2029)"),
   "hera": ("2026-11-25", "Royal Observatory of Belgium, 'Hera arrival: first high-res Didymos images revealed' (https://www.astro.oma.be/en/hera-arrival-first-high-res-didymos-images-revealed/): images taken 7 November 2026, released 25 November; ESA Hera operations (https://www.esa.int/Enabling_Support/Operations/Hera_operations)"),
   "tianwen2": ("2026-07-06", "Sky & Telescope, 'Tianwen 2 Arrives at Quasi-Moon Kamoʻoalewa, Returns Images' (https://skyandtelescope.org/astronomy-news/tianwen-2-arrives-at-quasi-moon-kamo%CA%BBoalewa-returns-images/): CNSA announced on 6 July 2026 it was within 20 km; departure planned April 2027"),
-  "roman": ("2026-11-13", "Space.com, Roman Space Telescope live updates (https://www.space.com/news/live/nancy-grace-roman-telescope-live-updates-nasa-begins-spacecraft-commissioning-september-2026): in commissioning on the way to L2; instruments aligned 13 November 2026"),
-  "mars_odyssey": ("2026-11-25", "Technology.org, 'Perseverance and Mars Odyssey Pause Science as NASA Works on Radio and Reaction Wheel Faults' (https://www.technology.org/2026/11/25/perseverance-uhf-radio-mars-odyssey-reaction-wheel-science-paused/): in contact and out of safe mode, science paused after a second reaction wheel stopped; about 1-2 months of thruster fuel in that mode"),
+  "roman": ("2026-12-07", "NASA, 'NASA Releases First Images From Nancy Grace Roman Space Telescope', 2026-12-07 (https://science.nasa.gov/mission/roman-space-telescope/first-images/): seven first images released at AGU; Roman at Sun-Earth L2 (NASA commissioning page, updated 2026-11-30), survey science by early 2027"),
 }
 
 # key -> silences. "toLabel"/"fromLabel" carry the source's wording when it

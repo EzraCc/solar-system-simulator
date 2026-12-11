@@ -1,6 +1,6 @@
 {
-  "operatingAsOf": "2026-11-25",
-  "operatingSource": "Technology.org, 'Perseverance and Mars Odyssey Pause Science as NASA Works on Radio and Reaction Wheel Faults' (https://www.technology.org/2026/11/25/perseverance-uhf-radio-mars-odyssey-reaction-wheel-science-paused/): in contact and out of safe mode, science paused after a second reaction wheel stopped; about 1-2 months of thruster fuel in that mode",
+  "lastContact": "2026-12-07",
+  "lastContactSource": "NASA Science, 'NASA's 2001 Mars Odyssey Ceases Operations, Perseverance Returns to Science', 2026-12-08 (https://science.nasa.gov/blogs/mars/2026/12/08/nasas-2001-mars-odyssey-ceases-operations-perseverance-returns-to-science/): a reaction wheel that malfunctioned in early November is no longer viable (one of four had failed in 2013, leaving two working; three are needed); thrusters kept it pointed until the hydrazine ran low (tank pressure drop 6 December); end-of-mission command sequence sent 7 December 2026",
   "key": "mars_odyssey",
   "name": "Mars Odyssey",
   "launchBody": "Earth",
@@ -10,8 +10,8 @@
   "rocket": "Delta II 7925",
   "payload": "Mars Odyssey orbiter (758 kg)",
   "status": "Success",
-  "significance": "Launched in the wake of the 1999 failures of Mars Climate Orbiter and Mars Polar Lander, Odyssey was designed to globally map the elemental and mineral composition of the Martian surface and characterize the radiation environment relevant to future human exploration. It was the first Mars orbiter to carry a gamma-ray and neutron spectrometer suite for planet-wide elemental mapping and the first spacecraft to systematically measure the radiation hazard astronauts would face en route to and at Mars. Its hydrogen-distribution maps revealed vast reservoirs of water ice buried just beneath the surface in the polar and mid-latitude regions, a finding later confirmed by the Phoenix lander's direct sampling. Odyssey also became the primary communications relay for subsequent landers and rovers and remains, decades later, the longest continuously operating spacecraft ever sent to another planet.",
-  "statusNote": null,
+  "significance": "Launched in the wake of the 1999 failures of Mars Climate Orbiter and Mars Polar Lander, Odyssey was designed to globally map the elemental and mineral composition of the Martian surface and characterize the radiation environment relevant to future human exploration. It was the first Mars orbiter to carry a gamma-ray and neutron spectrometer suite for planet-wide elemental mapping and the first spacecraft to systematically measure the radiation hazard astronauts would face en route to and at Mars. Its hydrogen-distribution maps revealed vast reservoirs of water ice buried just beneath the surface in the polar and mid-latitude regions, a finding later confirmed by the Phoenix lander's direct sampling. Odyssey also became the primary communications relay for subsequent landers and rovers and was, by the end of its mission in December 2026, the longest continuously operating spacecraft ever sent to another planet: more than 25 years in Mars orbit.",
+  "statusNote": "Mission ended 2026-12-07. In early November 2026 a second of its four reaction wheels (one had failed in 2013) stopped working, leaving two; three are needed to point the spacecraft. NASA kept it oriented with thrusters on its last hydrazine, paused science, and after a tank-pressure drop on 6 December showed the fuel was nearly gone, sent the end-of-mission command sequence on 7 December (NASA, 8 December 2026). It remains in Mars orbit, silent; its path here ends on that date.",
   "dataSources": [
     {
       "title": "JPL Horizons, spacecraft -53 (Mars Odyssey)",
@@ -34,7 +34,7 @@
   "planetOrbit": {
     "primaryBody": "Mars",
     "timeScale": "UTC",
-    "_comment": "Orbit phases fitted 2026-11-19 and extended 2026-11-25 by tools/build_orbit_phases.py to JPL Horizons (target -53, center 499): mean elements per window, worst position error 224 km.",
+    "_comment": "Orbit phases fitted 2026-11-19 and extended 2026-11-25 by tools/build_orbit_phases.py to JPL Horizons (target -53, center 499): mean elements per window, worst position error 224 km. Cut 2026-12-10 at the end of the mission (2026-12-07): nothing is drawn after last contact.",
     "phases": [
       {"start": "2001-10-24T02:58:55Z", "end": "2001-10-25T23:58:55Z", "epochDays": 661.62425713, "elements": {"aKm": 16946.97, "e": 0.782965, "iDeg": 119.4645, "OmDeg0": 67.8897, "wDeg0": 105.8307, "M0Deg": 9.6855, "periodSiderealDays": 0.7749831733, "nodalPeriodDays": -18213.2, "apsidalPeriodDays": -2060.38}},
       {"start": "2001-10-25T23:58:55Z", "end": "2001-10-26T22:28:55Z", "epochDays": 663.49925713, "elements": {"aKm": 16943.94, "e": 0.783003, "iDeg": 119.4654, "OmDeg0": 67.9278, "wDeg0": 105.5642, "M0Deg": 160.6399, "periodSiderealDays": 0.7747814311, "nodalPeriodDays": -9290.49, "apsidalPeriodDays": -1197.22}},
@@ -2132,15 +2132,7 @@
       {"start": "2026-11-24T11:58:50Z", "end": "2026-11-28T05:58:50Z", "epochDays": 9823.99918982, "elements": {"aKm": 3799.32, "e": 0.008972, "iDeg": 82.5028, "OmDeg0": 194.1679, "wDeg0": 296.9738, "M0Deg": 305.622, "periodSiderealDays": 0.08233359986, "nodalPeriodDays": -752.588, "apsidalPeriodDays": -880.13}},
       {"start": "2026-11-28T05:58:50Z", "end": "2026-12-01T23:58:50Z", "epochDays": 9827.74918982, "elements": {"aKm": 3799.26, "e": 0.009058, "iDeg": 81.6987, "OmDeg0": 195.9605, "wDeg0": 295.1957, "M0Deg": 142.5981, "periodSiderealDays": 0.08233219226, "nodalPeriodDays": -751.996, "apsidalPeriodDays": -754.562}},
       {"start": "2026-12-01T23:58:50Z", "end": "2026-12-05T17:58:50Z", "epochDays": 9831.49918982, "elements": {"aKm": 3799.3, "e": 0.008992, "iDeg": 80.8987, "OmDeg0": 197.7577, "wDeg0": 293.2209, "M0Deg": 339.8183, "periodSiderealDays": 0.08233349124, "nodalPeriodDays": -749.775, "apsidalPeriodDays": -809.272}},
-      {"start": "2026-12-05T17:58:50Z", "end": "2026-12-09T11:58:50Z", "epochDays": 9835.24918982, "elements": {"aKm": 3799.37, "e": 0.008825, "iDeg": 80.1104, "OmDeg0": 199.559, "wDeg0": 291.462, "M0Deg": 176.6373, "periodSiderealDays": 0.08233630282, "nodalPeriodDays": -747.259, "apsidalPeriodDays": -1045.34}},
-      {"start": "2026-12-09T11:58:50Z", "end": "2026-12-13T05:58:50Z", "epochDays": 9838.99918982, "elements": {"aKm": 3799.33, "e": 0.00864, "iDeg": 79.3424, "OmDeg0": 201.37, "wDeg0": 290.1547, "M0Deg": 12.8134, "periodSiderealDays": 0.08233912203, "nodalPeriodDays": -744.953, "apsidalPeriodDays": -1605.88}},
-      {"start": "2026-12-13T05:58:50Z", "end": "2026-12-16T23:58:50Z", "epochDays": 9842.74918982, "elements": {"aKm": 3799.3, "e": 0.008486, "iDeg": 78.589, "OmDeg0": 203.1901, "wDeg0": 289.2577, "M0Deg": 208.4956, "periodSiderealDays": 0.08233925862, "nodalPeriodDays": -738.792, "apsidalPeriodDays": -2027.62}},
-      {"start": "2026-12-16T23:58:50Z", "end": "2026-12-20T14:58:50Z", "epochDays": 9846.49918982, "elements": {"aKm": 3799.28, "e": 0.008393, "iDeg": 77.8612, "OmDeg0": 205.0188, "wDeg0": 288.9038, "M0Deg": 43.759, "periodSiderealDays": 0.08233528454, "nodalPeriodDays": -729.802, "apsidalPeriodDays": -1172.46}},
-      {"start": "2026-12-20T14:58:50Z", "end": "2026-12-23T19:06:20Z", "epochDays": 9850.124191, "elements": {"aKm": 3799.27, "e": 0.008265, "iDeg": 77.2012, "OmDeg0": 206.8042, "wDeg0": 288.4658, "M0Deg": 52.8933, "periodSiderealDays": 0.08233370671, "nodalPeriodDays": -724.171, "apsidalPeriodDays": -1046.26}},
-      {"start": "2026-12-23T19:06:20Z", "end": "2026-12-29T08:19:27Z", "epochDays": 9853.29606703, "elements": {"aKm": 3799.24, "e": 0.008042, "iDeg": 76.3748, "OmDeg0": 208.3758, "wDeg0": 287.6326, "M0Deg": 241.5103, "periodSiderealDays": 0.08234009649, "nodalPeriodDays": -720.111, "apsidalPeriodDays": -9726.94}},
-      {"start": "2026-12-29T08:19:27Z", "end": "2027-01-02T12:14:18Z", "epochDays": 9858.84685009, "elements": {"aKm": 3799.3, "e": 0.007792, "iDeg": 75.4758, "OmDeg0": 211.1483, "wDeg0": 287.4309, "M0Deg": 30.1244, "periodSiderealDays": 0.08234686158, "nodalPeriodDays": -717.427, "apsidalPeriodDays": 1426.88}},
-      {"start": "2027-01-02T12:14:18Z", "end": "2027-01-08T18:06:34Z", "epochDays": 9863.00993738, "elements": {"aKm": 3799.29, "e": 0.00767, "iDeg": 74.5542, "OmDeg0": 213.2344, "wDeg0": 288.4256, "M0Deg": 230.1162, "periodSiderealDays": 0.08234900336, "nodalPeriodDays": -708.906, "apsidalPeriodDays": 1027.07}},
-      {"start": "2027-01-08T18:06:34Z", "end": "2027-01-14T23:58:50Z", "epochDays": 9869.25456832, "elements": {"aKm": 3799.23, "e": 0.007861, "iDeg": 73.5027, "OmDeg0": 216.4067, "wDeg0": 290.7464, "M0Deg": 169.199, "periodSiderealDays": 0.08234284491, "nodalPeriodDays": -701.062, "apsidalPeriodDays": 2961.88}}
+      {"start": "2026-12-05T17:58:50Z", "end": "2026-12-07T00:00:00Z", "epochDays": 9835.24918982, "elements": {"aKm": 3799.37, "e": 0.008825, "iDeg": 80.1104, "OmDeg0": 199.559, "wDeg0": 291.462, "M0Deg": 176.6373, "periodSiderealDays": 0.08233630282, "nodalPeriodDays": -747.259, "apsidalPeriodDays": -1045.34}}
     ]
   },
   "timeline": [
@@ -2148,8 +2140,8 @@
       "body": "Mars",
       "kind": "orbit",
       "start": "2001-10-24",
-      "ongoing": true,
-      "label": "Orbit"
+      "label": "Orbit (mission ended)",
+      "end": "2026-12-07"
     }
   ]
 }

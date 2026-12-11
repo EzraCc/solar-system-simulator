@@ -1,9 +1,9 @@
 {
  "_comment": "Horizons object headers at the last refresh pass. Written by tools/refresh_check.py --update-baseline; compared on the next run.",
- "date": "2026-12-02",
+ "date": "2026-12-10",
  "targets": {
   "psp": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [
     {
      "name": "spp_nom_20180812_20251001_v041_RO8",
@@ -36,6 +36,11 @@
      "stop": "2026-May-26 00:00"
     },
     {
+     "name": "spp_pred_20260526_20261013_od263_V0.1",
+     "start": "2026-May-26 00:00",
+     "stop": "2026-Sep-02 00:00"
+    },
+    {
      "name": "spp_pred_20260902_20270120_od267_V0.1",
      "start": "2026-Sep-02 00:00",
      "stop": "2026-Sep-30 00:00"
@@ -43,19 +48,24 @@
     {
      "name": "spp_pred_20260930_20270217_od268_v001",
      "start": "2026-Sep-30 00:00",
-     "stop": "2027-Feb-17 00:00"
+     "stop": "2027-Nov-16 00:00"
     },
     {
-     "name": "spp_nom_20180812_20300101_v044_PostV7",
-     "start": "2027-Jan-20 00:00",
-     "stop": "2030-Jan-01 00:00"
+     "name": "spp_pred_20261116_20270405_od270_v001",
+     "start": "2026-Nov-16 00:00",
+     "stop": "2027-Apr-05 00:00"
+    },
+    {
+     "name": "spp_nom_20260924_20330101_v45_PostV7",
+     "start": "2027-Apr-05 00:00",
+     "stop": "2033-Jan-01 00:00"
     }
    ],
    "dataFit": null,
    "name": "Parker Solar Probe / Sun"
   },
   "solar_orbiter": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "Solar Orbiter Spacecraft / Sun"
@@ -67,7 +77,7 @@
    "name": "Hayabusa Spacecraft"
   },
   "hayabusa2": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "Hayabusa 2 Spacecraft / (Sun)"
@@ -91,19 +101,19 @@
    "name": "Akatsuki / VCO / Planet-C (spacecraft)"
   },
   "bepicolombo": {
-   "revised": "2026-11-23",
+   "revised": "2026-12-08",
    "kernels": [
     {
-     "name": "bc_mpo_fcp_00243_20181020_20270411_v01",
+     "name": "bc_mpo_fcp_00250_20181020_20270411_v01",
      "start": "2018-Oct-20 02:14",
      "stop": "2027-Apr-10 23:59"
     }
    ],
-   "dataFit": "2026-11-17",
+   "dataFit": "2026-12-07",
    "name": "MPO-BepiColombo / (Mercury)"
   },
   "stereo_a": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "STEREO-A Spacecraft"
@@ -133,7 +143,7 @@
    "name": "Rosetta Spacecraft"
   },
   "juice": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "JUICE Spacecraft / Sun-Jupiter-Ganymede"
@@ -157,7 +167,7 @@
    "name": "Europa Clipper (Spacecraft) / (Sun, Jupiter)"
   },
   "psyche": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "Psyche Spacecraft / Sun"
@@ -199,7 +209,7 @@
    "name": "Ulysses Spacecraft (interplanetary) / (Sun)"
   },
   "roman": {
-   "revised": "2026-11-20",
+   "revised": "2026-12-08",
    "kernels": [
     {
      "name": "RST_EPH_PRED_NOMNVR_2026242_2026270_01",
@@ -207,26 +217,26 @@
      "stop": "2026-Nov-16 13:00"
     },
     {
-     "name": "RST_EPH_PRED_LONG_2026320_2028320_01",
-     "start": "2026-Dec-14 13:00",
-     "stop": "2028-Nov-08 13:00"
+     "name": "RST_EPH_PRED_LONG_2026341_2028341_01",
+     "start": "2027-Jan-04 13:00",
+     "stop": "2028-Dec-06 13:00"
     }
    ],
    "dataFit": null,
    "name": "Nancy Grace Roman Space Telescope"
   },
   "mmx": {
-   "revised": "2026-11-10",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "Martian Moons eXploration (MMX) spacecraft / Mars"
   },
   "escapade": {
-   "revised": "2026-11-20",
+   "revised": "2026-12-08",
    "kernels": [
     {
      "name": "ESCB.2026_279.LongTerm_V0.1",
-     "start": "2027-Jan-18 00:01",
+     "start": "2027-Feb-05 00:01",
      "stop": "2027-Sep-12 00:28"
     }
    ],
@@ -234,16 +244,16 @@
    "name": "EscaPADE-Blue Spacecraft / (E-S L2, Mars)"
   },
   "juno": {
-   "revised": "2026-12-01",
+   "revised": "2026-12-08",
    "kernels": [
     {
-     "name": "spk_rec_110805_*_260926",
+     "name": "spk_rec_110805_*_261208",
      "start": "2011-Aug-05 17:19",
-     "stop": "2026-Oct-29 07:04"
+     "stop": "2026-Nov-30 23:05"
     },
     {
      "name": "juno_pred_orbit",
-     "start": "2026-Oct-20 07:04",
+     "start": "2026-Nov-30 23:05",
      "stop": "2027-Feb-22 15:15"
     },
     {
@@ -256,13 +266,13 @@
    "name": "Juno Spacecraft"
   },
   "mars_odyssey": {
-   "revised": "2026-11-20",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "Mars Odyssey (Spacecraft) / (Sun)"
   },
   "mars_express": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [
     {
      "name": "ORHM_______________00030",
@@ -270,13 +280,13 @@
      "stop": "2003-Dec-22 18:09"
     },
     {
-     "name": "ORMM_031222180906-261101",
+     "name": "ORMM_031222180906-261201",
      "start": "2003-Dec-22 18:09",
-     "stop": "2026-Nov-19 11:40"
+     "stop": "2026-Dec-31 23:19"
     },
     {
      "name": "ORMF_______________01965",
-     "start": "2026-Nov-19 11:40",
+     "start": "2026-Dec-31 23:19",
      "stop": "2032-Dec-31 23:59"
     }
    ],
@@ -447,7 +457,7 @@
    "name": "Emirates Mars Mission (EMM, HOPE Probe)"
   },
   "mro": {
-   "revised": "2026-11-20",
+   "revised": "2026-12-08",
    "kernels": [
     {
      "name": "mro_cruise",
@@ -462,12 +472,12 @@
     {
      "name": "mro_psp_rec",
      "start": "2026-Oct-01 01:01",
-     "stop": "2026-Nov-15 03:42"
+     "stop": "2026-Dec-05 21:05"
     },
     {
      "name": "mro_psp",
-     "start": "2026-Nov-15 03:42",
-     "stop": "2027-Jan-18 14:18"
+     "start": "2026-Dec-05 21:05",
+     "stop": "2027-Jan-04 06:46"
     }
    ],
    "dataFit": null,
@@ -697,7 +707,7 @@
    "name": "Tianwen-1"
   },
   "aditya_l1": {
-   "revised": "2026-11-03",
+   "revised": "2026-12-08",
    "kernels": [],
    "dataFit": null,
    "name": "Aditya-L1 / (Earth-Sun Lagrange)"
