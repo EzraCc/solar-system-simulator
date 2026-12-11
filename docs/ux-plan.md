@@ -237,7 +237,7 @@ PHONE                                 DESKTOP
 v2/
   index.html              tiny shell, inline critical CSS
   sw.js                   service worker (cache shell + index, data stale-while-revalidate)
-  src/core/               ported physics (kepler, lambert, ephemeris, legs, moons) - pure, no DOM
+  (../engine/)            ported physics (kepler, lambert, ephemeris, legs, moons) - pure, no DOM; a top-level folder since 2026-12-11
   src/render/             canvas renderer: solar, system (lazy), helio (lazy), spheres (lazy)
   src/ui/                 shell, sheet, tabs, hud, router, mode, now, missions, bodies, ...
   src/data/               loader.js: tiered fetch + cache + in-flight dedupe

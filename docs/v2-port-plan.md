@@ -10,7 +10,7 @@ The working plan for moving v1's physics and data into v2. Product design: `docs
 
 ## 1. Contracts (fixed before parallel work; change only by editing this section)
 
-### 1.1 Core module map (`v2/src/core/`, pure ES modules, no DOM)
+### 1.1 Core module map (`engine/`, pure ES modules, no DOM)
 
 The app.js line ranges are from the v1 file at commit `cf2dd7b`. The porting agent refines exact ranges.
 
@@ -87,7 +87,7 @@ Measured on 2026-12-10 data, for scale (gzip):
 ### 1.3 Parity (definition of done for the port)
 - `tools/check_v2_parity.py` (Playwright) runs v1 and v2 side by side.
 - **v1 reference:** v1's **unmodified** page `index.html` exposes a read-only `window.__VERIFY__` hook (it has been in app.js since commit 23a1c91, for trajectory checks), with FLIGHTS_RAW and the position functions.
-- **v2:** `v2/dev/parity.html` imports `v2/src/core/index.js` and loads data through the real loader from `v2/data/`.
+- **v2:** `v2/dev/parity.html` imports `engine/index.js` and loads data through the real loader from `v2/data/`.
 - **Comparison:**
   - Every flight's heliocentric position at 40 dates across its span: once in the path-only state (outside `planet_stay` spans) and once after `loadSystem` (everywhere).
   - All bodies at 20 dates.
@@ -141,7 +141,7 @@ gantt
 - **PR #49 not merged** (Odyssey, BepiColombo, Roman data). Not a blocker: `v2/data/` is generated, so re-run the build after the merge (WP7).
 - **`derived` needs the ported core.** WP3 writes placeholders, so the loader and budgets proceed. WP5 fills them in once WP2 lands.
 - **No Node.** Playwright + Chromium in `tools/.venv` runs JS headless (derive and parity).
-- **Two agents on one branch.** Agents edit disjoint paths (core: `v2/src/core/`; data: `tools/build_v2_data.py`, `tools/check_v2_budget.py`, `v2/data/`, `v2/src/data/`) and **don't commit**. Main reviews and commits.
+- **Two agents on one branch.** Agents edit disjoint paths (core: `engine/`; data: `tools/build_v2_data.py`, `tools/check_v2_budget.py`, `v2/data/`, `v2/src/data/`) and **don't commit**. Main reviews and commits.
 - **Usage windows.** Each WP ends in a committed, working state. This file's "Next steps" says exactly where to resume.
 
 ---
@@ -156,11 +156,11 @@ gantt
 - WP3 done (ee22bb7): all budgets pass. Index 10.8 KB gz (derived still null). Per-file maxima: path 17.6 (isee3), info 3.5, sys legs 59.2 (Cassini), orbit-year 29.3 KB (TGO 2018). The build is deterministic.
 - WP4 done (95ceeba): **two leg states only**, path-only (placeholders) or exactly v1. `loadSystem(key, P)` splices all of a flight's primaries at once, part `sys`. Orbits are per primary and year (part `orbit:P`). `tools/check_v2_loader.py` passes 14/14 against the stub registry.
 
-- WP1+WP2 done: `v2/src/core/` has 15 modules, about 4,500 lines copied by line range, every change marked `v2:`.
+- WP1+WP2 done: `engine/` has 15 modules, about 4,500 lines copied by line range, every change marked `v2:`.
   - `tools/check_v2_core.py`: 62/62 checks, v1 vs v2 0.000 km. `check_v2_loader.py --real`: 14/14.
   - The loader now merges info/helio into the registry.
   - The hodograph functions take a `ui` state argument: `getHodographElements(t, frameKey, ui)`, `getHodographFrameOptions(t, ui)`, `getGaSoiDisplayBounds(w, ui)`.
-  - Left for render/UI: every draw function (`drawMultiLegArcs` needs a `planet_stay` case), the visibility rules, and the HTML wrappers. Lists are in `v2/src/core/README.md`.
+  - Left for render/UI: every draw function (`drawMultiLegArcs` needs a `planet_stay` case), the visibility rules, and the HTML wrappers. Lists are in `engine/README.md`.
   - **Leg indices shift in the path-only state**: GA event indices, `flyby:N` keys and leg-entry indices change when `sys` merges. The UI re-queries on `getVersion(key)`.
 
 ### 2026-12-11, session 2
@@ -178,7 +178,7 @@ gantt
 **Next steps** (update at end of each session):
 1. WP7: once PR #49 merges, rebase `v2/core-data` on main, re-run the build and all `check_v2_*` tools, and write `v2/README.md`.
 2. Decide the deploy pipeline (minified build vs. source as-is; see the comments/minify discussion of 2026-12-11) before Phase 2 sets the boot budget.
-3. Engine/data as sub-folders (§4): pick the licence and engine name, move `v2/src/core/` → `engine/`, and add the READMEs/LICENSE/CITATION. Do this before Phase 2.
+3. Engine/data as sub-folders (§4): the core moved to `engine/` on 2026-12-11. The licence, engine name and READMEs/LICENSE/CITATION are deferred (the maintainer puts v2 working first), so they get done as we go.
 4. Phase 2 (shell): render port of the solar view, sheet/tabs/HUD, Now tab, service worker.
 
 ---
@@ -197,7 +197,7 @@ gantt
 
 **Revised 2026-12-11: sub-folders of this repo, each usable on its own (no separate repos for now).**
 - **Layout:**
-  - `engine/`: the physics, moved out of `v2/src/core/`.
+  - `engine/`: the physics (moved from `v2/src/core/` on 2026-12-11).
   - `data/`: stays where it is, as the mission dataset. Moving it would mean editing v1.
   - `v2/`: the app. It imports `../engine/index.js` and reads the generated data.
 - **Each of `engine/` and `data/` gets its own:**
@@ -215,10 +215,10 @@ gantt
   - The app depends on both; neither depends on the app.
   - If a split is ever wanted, `git subtree split --prefix=engine` makes a repo with full history in one command.
 - **When to really split:** only if outside contributors or issue volume make a separate repo worth it. A dedicated repo is also easier to find on GitHub, so a read-only mirror repo is a cheap middle step.
-- **When:** move `v2/src/core/` to `engine/` before Phase 2 starts, when it costs a few path edits (loader import, dev pages, the `check_v2_*` tools). Cleaning up the public API waits until after Phase 3, as below.
+- **When:** done 2026-12-11. `v2/src/core/` moved to `engine/` (git mv, history kept). Cleaning up the public API waits until after Phase 3, as below.
 
 **Original staged proposal** (steps 2–4 still apply, with "own repo" replaced by "own folder" above):
-1. **Now:** `v2/src/core/` is already a pure, DOM-free module set that imports only itself, and it has its own tests (`check_v2_core.py`, `check_v2_parity.py`). Keep that boundary as a rule: core never imports data, ui or render.
+1. **Now:** `engine/` is already a pure, DOM-free module set that imports only itself, and it has its own tests (`check_v2_core.py`, `check_v2_parity.py`). Keep that boundary as a rule: core never imports data, ui or render.
 2. **After v2 Phase 3** (once the API has been proven by real use):
    - Clean up the public API: instances instead of module singletons, explicit units and frames, `ui` state passed as arguments (already partly done).
    - Do every step with parity at 0 km as the guard.

@@ -1,7 +1,7 @@
 // v2 data loader: fetches v2/data/ (written by tools/build_v2_data.py, contract
 // in docs/v2-port-plan.md §1.2) and registers it into the core registry.
 // Semantics are documented in ./README.md. No DOM beyond fetch.
-import { registerFlight, mergeFlightPart, hasPart } from '../core/registry.js';
+import { registerFlight, mergeFlightPart, hasPart } from '../../../engine/registry.js';
 
 let base = null;          // URL of v2/data/
 let index = null;

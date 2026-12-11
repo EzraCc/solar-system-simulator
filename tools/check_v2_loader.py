@@ -8,12 +8,12 @@ tools/.venv) against the generated v2/data/, and checks the v2 data loader
   - info, helio, bodies and credits loading.
 
 Starts its own http.server on a free port at the repo root and stops it
-afterwards. Prints PASS/FAIL per check; exits 1 on any failure. Until
-v2/src/core/registry.js exists it uses the test stub (v2/dev/registry-stub.js);
---real uses the core registry.
+afterwards. Prints PASS/FAIL per check; exits 1 on any failure. Uses the
+engine's real registry (engine/registry.js); --stub swaps in the test
+stand-in (v2/dev/registry-stub.js) to test the loader in isolation.
 
     tools/.venv/bin/python tools/check_v2_loader.py
-    tools/.venv/bin/python tools/check_v2_loader.py --real
+    tools/.venv/bin/python tools/check_v2_loader.py --stub
 """
 
 import argparse
@@ -38,10 +38,9 @@ def free_port():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--real", action="store_true", help="use v2/src/core/registry.js, not the stub")
+    ap.add_argument("--stub", action="store_true", help="use the test stub registry instead of engine/registry.js")
+    ap.add_argument("--real", action="store_true", help="(default; kept for old commands)")
     args = ap.parse_args()
-    if not args.real and os.path.exists(os.path.join(REPO_ROOT, "v2", "src", "core", "registry.js")):
-        print("note: v2/src/core/registry.js exists; testing against the stub (pass --real to use it)")
 
     port = free_port()
     srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
@@ -54,7 +53,7 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        url = f"{base}/v2/dev/loader-test.html" + ("" if args.real else "?stub=1")
+        url = f"{base}/v2/dev/loader-test.html" + ("?stub=1" if args.stub else "")
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()

@@ -10,7 +10,7 @@ the full v1 flight files, all registered in manifest order. Run by <code>tools/v
 <code>window.__DERIVED__</code> ({key: derived}) or <code>window.__DERIVED_ERROR__</code>.</p>
 <pre id="out"></pre>
 <script type="module">
-import * as core from '../src/core/index.js';
+import * as core from '../../engine/index.js';
 
 async function json(url) {
   const r = await fetch(url, { cache: 'no-cache' });

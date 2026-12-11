@@ -1,4 +1,4 @@
-# v2 physics core (`v2/src/core/`)
+# Physics engine (`engine/`)
 
 Pure ES modules, no DOM, ported from v1's `src/js/app.js` (commit `cf2dd7b`) for work packages WP1 and WP2 in `docs/v2-port-plan.md`. The rule is **port, don't rewrite**:
 

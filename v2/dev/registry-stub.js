@@ -1,4 +1,4 @@
-// Test-only stand-in for v2/src/core/registry.js (same signatures), used by
+// Test-only stand-in for engine/registry.js (same signatures), used by
 // loader-test.html through an import map until the core port lands.
 const flights = new Map();
 export function registerFlight(key, record) { flights.set(key, { record: { ...record }, parts: new Set() }); }

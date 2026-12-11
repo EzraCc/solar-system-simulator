@@ -7,7 +7,7 @@
     const s = document.createElement('script');
     s.type = 'importmap';
     s.textContent = JSON.stringify({ imports: {
-      [new URL('../src/core/registry.js', location.href).href]: new URL('./registry-stub.js', location.href).href } });
+      [new URL('../../engine/registry.js', location.href).href]: new URL('./registry-stub.js', location.href).href } });
     document.head.appendChild(s);
   }
   // Count network fetches per URL (for the dedupe check).
@@ -21,7 +21,7 @@ const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail });
 try {
   const L = await import('../src/data/loader.js');
-  const { getRaw } = await import('../src/core/registry.js');
+  const { getRaw } = await import('../../engine/registry.js');
 
   const [a, b] = await Promise.all([L.init(), L.init()]);
   const manifestFetches = Object.entries(fetchCount).filter(([u]) => u.endsWith('/manifest.json'));
@@ -68,7 +68,7 @@ try {
   check('loadInfo', info.significance === v1.significance);
   const [h, bo, cr] = await Promise.all([L.loadHelio(), L.loadBodies(), L.loadCredits()]);
   check('helio/bodies/credits', h.voyager_2 && bo && cr);
-  check("hasPart(key, 'sys')", (await import('../src/core/registry.js')).hasPart('voyager_2', 'sys'));
+  check("hasPart(key, 'sys')", (await import('../../engine/registry.js')).hasPart('voyager_2', 'sys'));
   const dupes = Object.entries(fetchCount).filter(([, n]) => n > 1);
   check('no URL fetched twice', !Object.values(fetchCount).some((n) => n > 1), JSON.stringify(dupes));
 } catch (e) {

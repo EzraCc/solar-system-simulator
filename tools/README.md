@@ -276,7 +276,7 @@ breach is a warning; with `--strict` it fails.
 `check_v2_loader.py` runs `v2/dev/loader-test.html` headless against
 `v2/data/`; it starts and stops its own server and exits 1 on a failure.
 
-- `check_v2_core.py`: headless smoke test of the v2 physics core (v2/src/core/), including a v1-vs-v2 position comparison through v1's `window.__VERIFY__` hook. Exits 1 on any failure or a difference over 1 km.
+- `check_v2_core.py`: headless smoke test of the physics engine (`engine/`, used by v2), including a v1-vs-v2 position comparison through v1's `window.__VERIFY__` hook. Exits 1 on any failure or a difference over 1 km.
 - `v2_derive.py`: runs `v2/dev/derive.html` headless to compute every flight's `derived` index fields with the v2 core; `build_v2_data.py` calls it, `-o file` writes them for `--derived`.
 - `check_v2_parity.py`: full v1-vs-v2 parity (plan §1.3) over all flights through the real loader and `v2/data/` (`v2/dev/parity.html`) against v1's `__VERIFY__`: positions path-only and with tier 2, bodies, planet-centred offsets, flyby speeds and hodograph frames, derived fields. Exits 1 over 1 km or on any mismatch.
 

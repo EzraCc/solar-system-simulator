@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless smoke test of the v2 physics core (v2/src/core/).
+"""Headless smoke test of the physics engine (engine/).
 
 Runs v2/dev/core-smoke.html in headless Chromium: invariants (planet
 distances, Voyager 1 at Jupiter/Saturn, heliosphere distance), the lazy
