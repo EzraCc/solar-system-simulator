@@ -378,7 +378,11 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 5. **Write** the legs plus the fields in §7.3; `--report` only prints.
 
 **Tolerance: a mathematical error bound, not a screen-pixel rule** (maintainer, 2026-12-11: the data set is for others too, and their zoom and uses differ from ours). Each waypoint decision uses the first of these that binds:
-1. **Floor, the source's own accuracy.** Fitting closer than Horizons' accuracy is meaningless. Tracked reconstructions are typically km-level; predictions after the last tracking much worse.
+1. **Floor, the source's own accuracy.** Horizons rarely states a spacecraft's position uncertainty, so the floor is inferred from what the header does say (reconstructed from tracking vs predicted) and from the planets' ephemeris (DE440/441) near flybys:
+   - Tracked reconstructions are typically at the km level or better.
+   - Predictions degrade with time from the last tracking, to thousands of km or more.
+   - Where a mission's navigation paper gives a figure, cite it per flight (H4).
+   Details: Fitting closer than Horizons' accuracy is meaningless. Tracked reconstructions are typically km-level; predictions after the last tracking much worse.
    - The floor is per segment, from the trajectory's header (fit-to-tracking date, prediction span), noted in the leg's `err`.
    - Past the floor, extra points add bytes, not truth.
 2. **Relative position error, scale-free:**
@@ -396,7 +400,11 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 ### 7.2 Checks (each with a tolerance; all reported per leg)
 1. **Position error, split three ways:** radial (toward the Sun), along the path, and cross-track. The along-path error divided by speed is reported as a **timing error** ("model 40 min ahead").
 2. **Speed** around the Sun, and relative to the planet at each flyby. A pure gravity assist should have equal arrival and departure speed relative to the planet, a built-in self-check.
-3. **Distance travelled:** the summed path length against Horizons', which catches small per-leg errors adding up to a steady drift.
+3. **Error growth since the last fix** (revised 2026-12-11; this was "total distance travelled"):
+   - Each waypoint is a real Horizons position, so error resets there and cannot accumulate across waypoints. What matters is how far the model drifts between fixes.
+   - Per leg: max error ÷ distance flown since the leg's start fix (drift rate), and path length of the leg against Horizons over the same span.
+   - A high drift rate marks where a fix is missing.
+   - The mission-total distance stays only as a readout (`cumKm`, the odometer), not as an accuracy check. In H1 Parker's whole 4.7 million km total drift came from the three Venus legs with no fixes.
 4. **Events against independent published sources,** not only Horizons: closest-approach times and distances, perihelion dates and distances (e.g. NASA's Parker perihelion list), SOI entry. Each is cited.
 5. **Speed change implied at each waypoint** (the jump in velocity between the legs that meet there):
    - If it matches a documented burn (a TCM or deep-space manoeuvre), the waypoint gets the label `burn` and the source.
