@@ -176,7 +176,7 @@ gantt
 - **Phase 1 physics + data is functionally complete.** Left: WP7 (regenerate after PR #49, wrap-up).
 
 **Next steps** (update at end of each session):
-1. Phase 2 (§5): P2.0–P2.4 done. Next P2.5 (service worker; boot JS+CSS 106 KB gz is over the 100 KB budget, so decide on rjsmin minify) and P2.6; add agency to the index.
+1. Phase 2 (§5): P2.0–P2.5 done (the code budget waits on the release-time minify decision, §5). P2.6 is mostly covered by check_v2_ui/render; add a phone visual pass against v1. Add agency to the index. Then H1 (§7) and Phase 3.
 2. WP7 done 2026-12-11: rebased on main after #49/#50; 117 flights; all checks pass, parity 0 km.
 3. Horizons fitting §7: H1 (Parker report) right after P2.5/P2.6.
 4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
@@ -291,7 +291,7 @@ Its API:
 | P2.2 | Shell: layout, sheet (snap/drag), tabs, HUD, viewer states, router/URL/back, desktop docked | P2.0 | agent "shell" | 1.5 | ☑ f5d02da |
 | P2.3 | Now tab: date presets, active list with phase chips, tap to select | P2.2 | agent "shell" | 0.5 | ☑ f5d02da |
 | P2.4 | Integration: shell + render + loader; boot order; onNeedData → loadPath | P2.1, P2.2 | main | 0.5 | ☑ |
-| P2.5 | Service worker (shell + index cache, stale-while-revalidate data) + budget check of boot JS/CSS | P2.4 | main | 0.5 | ☐ |
+| P2.5 | Service worker (shell + index cache, stale-while-revalidate data) + budget check of boot JS/CSS | P2.4 | main | 0.5 | ☑ (budget: release decision) |
 | P2.6 | Headless UI checks: `tools/check_v2_ui.py` (Playwright at 375×667, 412×915 and 1440×900; screenshots in `debug/screenshots/v2/`; boot bytes; no console errors); visual parity of the solar view against v1 at a few fixed URLs | P2.4 | agent "render" or main | 0.5 | ☐ |
 
 ```mermaid
@@ -308,7 +308,20 @@ gantt
   P2.6 UI checks             :p26, after p24, 1
 ```
 
-**Deploy minify (no Node):** decided at P2.5. The options are Python `rjsmin`/`rcssmin` in the build (they strip comments and whitespace, about 55% smaller gzipped by today's measurement, with no name mangling), or serving the sources as-is. Source stays commented either way.
+**P2.5 status (2026-12-11):**
+- `v2/sw.js` is done:
+  - content-hashed data is cache-first;
+  - code, HTML and the v1 textures are network-first with an offline fallback;
+  - offline reload tested headless: planets, 19 paths and the Now tab all show.
+- **Boot transfer, measured** (gzip estimate):
+  - code: engine 86.5 + render 38.1 + shell 23.0 = **148 KB**, against a 100 KB code budget;
+  - index: 18.5 KB;
+  - visible paths: 42.7 KB (17 files, fetched after first paint).
+- **The code is over budget only because of comments and whitespace.** Stripping them cuts gzip by about 55% (measured earlier), to ~66 KB.
+- **Pages deploys `main` as-is** (`build_type=legacy`). The minify step therefore needs either a committed `v2/dist/` or a switch to an Actions Pages deploy (a Python step, no Node), which would also change how v1 is served.
+- **This is a release-time decision for the maintainer.** It doesn't block Phase 3; until then the code budget check stays informational.
+
+**Deploy minify (no Node):** decided at release. The options are Python `rjsmin`/`rcssmin` in the build (they strip comments and whitespace, about 55% smaller gzipped by today's measurement, with no name mangling), or serving the sources as-is. Source stays commented either way.
 
 ---
 

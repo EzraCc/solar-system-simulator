@@ -52,6 +52,14 @@ view.onTap(({ hits }) => {
 setTimeout(() => fetch('../data/images/textures/manifest.json')
   .then((r) => r.json()).then((t) => { textures = t; requestRedraw(); }).catch(() => {}), 0);
 
+// P2.5: service worker for offline revisits, registered after first paint.
+// ?nosw=1 skips it (debugging); the checks run with a fresh profile.
+if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('nosw')) {
+  // main.js awaits the index first, so 'load' may already have fired.
+  const registerSW = () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('v2: sw', e));
+  if (document.readyState === 'complete') registerSW(); else addEventListener('load', registerSW);
+}
+
 requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it).
