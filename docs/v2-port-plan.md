@@ -175,12 +175,26 @@ gantt
   - Not comparable through `__VERIFY__`: destinations, endpoints, primaries, and the Phobos/Deimos/Charon positions.
 - **Phase 1 physics + data is functionally complete.** Left: WP7 (regenerate after PR #49, wrap-up).
 
-**Next steps** (update at end of each session):
-1. Phase 2 (§5): P2.0–P2.5 done (the code budget waits on the release-time minify decision, §5). P2.6 is mostly covered by check_v2_ui/render; add a phone visual pass against v1. Agency in the index: done. Then H1 (§7) and Phase 3.
-2. WP7 done 2026-12-11: rebased on main after #49/#50; 117 flights; all checks pass, parity 0 km.
-3. Horizons fitting §7 + provenance §8: H1 done. D1 schema 2 specified (data/README.md, engine/VERSION 0.1.0). Next H2' (Parker, writing schema 2 on a branch off main; bring data/README.md along), D3, E1–E3.
-4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
-5. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
+**Next steps** (update at end of each session). **Priority (maintainer, 2026-12-11): get v2 running, committed and merged first. All data work (H2 Parker refit, D2, D3, H4/H5, E1–E3) waits until v2 runs and the engine is stable.**
+1. **Phone test of Phase 2 by the maintainer**; this is the gate for pushing any v2/* branch (CLAUDE.md: LOCAL ONLY).
+   - Serve with `python3 -m http.server 8000 --bind 0.0.0.0` and open `http://<PC LAN IP>:8000/v2/` on the phone.
+   - On WSL2 this needs mirrored networking or a `netsh portproxy` rule.
+   - Service workers need HTTPS or localhost, so offline mode is skipped on a LAN IP; that is expected.
+2. **Fix what the phone test finds.**
+3. **Phase 3 minimum for a first merge:**
+   - Mission mode lock UI (🔒, exit, "locked" hint);
+   - the disambiguation picker;
+   - Missions tab list and search (from the index);
+   - system view as a lazy scope keeping the mission.
+4. **Merge prep:**
+   - v2 linked from v1 ("Try the new mobile version");
+   - findability basics for /v2/ (meta tags exist);
+   - decide minify (release-time, §5).
+5. **Later (data, deferred):**
+   - H2' Parker refit (code PR first, then a data PR: data/README.md rule);
+   - D2, D3, H4/H5, E1–E3;
+   - mission-mapping side queue §6 (M2 next) at window ends.
+6. **Deferred:** licence (our own code and derived data only), engine name.
 
 ---
 
