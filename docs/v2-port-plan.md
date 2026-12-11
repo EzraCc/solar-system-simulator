@@ -517,13 +517,32 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
   - tolerance settings;
   - the force model used (§8.3).
 
-### 8.2 Archive and reproduce
-- **Horizons serves only its current revision.** Parker's changed twice in two weeks, so old pulls can't be re-fetched and we must archive what we used.
-  - Dense pulls are stored as snapshot files with a manifest: SHA-256 checksums, revision, fetch time, query.
-  - **Where they live is an open decision:** see the questions at the end of this section.
-- **`tools/reproduce.py <flight> [--engine VERSION]`** rebuilds a flight's derived layer from the archived snapshot. It must produce identical output, or report every difference. Run it in the checks so an engine or tool change that alters data is caught, then reviewed and versioned rather than slipping in.
-- **Data set releases are versioned** (`data-YYYY.MM.DD`), each with a changelog: what was re-pulled (Horizons revisions), what was recalculated, and under which engine version.
-- **`docs/data-pulls.md`** gains per-flight Horizons revisions so a pull's effect can be traced.
+### 8.2 Keep it light: incremental pulls, a periodic full audit, no dense archive (revised 2026-12-11)
+**What is kept as source data:** only the fixes (Horizons' position and velocity at each waypoint, with provenance). That is a few hundred rows per flight.
+- The dense download used to fit and check them stays in the local git-ignored cache. Only its revision and checksum are recorded.
+- **Consequence:** legs are exactly reproducible from the fixes plus the engine version. Error and horizon figures can be re-derived against Horizons, matching exactly while the recorded revision is current.
+
+**Routine pull (incremental):**
+- Re-fetch only from the previous "fit to tracking" date onward: the predicted part, which becomes newly tracked, and the new future.
+- Replaced fixes keep a history entry: the old value, its revision, and the date replaced.
+- Each fix records the revision and date it was last updated.
+- H1 supports this: of Parker's 59 fixes that moved in two weeks, all 59 were predicted points and none were tracked; tracked fixes matched today's Horizons at a median of 0 km.
+
+**Full audit (periodic, e.g. yearly per flight, or when a check finds a moved tracked fix):**
+- Re-fetch the whole record from the latest Horizons revision, catching any refit of earlier tracked data.
+- Every routine pull also spot-checks a few old tracked fixes, so an earlier correction triggers an audit.
+
+**Master record:** this git repo; its history is the audit trail.
+- **Mirrors for speed:** GitHub Pages, and jsDelivr at data tags.
+- **Archival copy:** Zenodo per data release (a DOI; optional; decide with the licence).
+- The app reads from the CDN and falls back to the Pages origin, so no outside source is a single point of failure.
+
+**Size:**
+- Tracked files are 45.7 MB today: images 30.0, flights 7.2, v2/data 5.8.
+- Velocities and provenance at fixes add about 1–2 MB raw.
+- Images are the offload candidate. The rule "small previews in the repo, link out to the high-quality source" already applies.
+- **`tools/reproduce.py <flight>`** rebuilds a flight's derived layer from its fixes and the recorded engine version. It must match exactly or list every difference, and it runs in the checks so engine changes that alter data are caught and versioned.
+- **Data set releases are versioned** (`data-YYYY.MM.DD`) with a changelog of what was re-pulled (Horizons revisions) and what was recalculated (engine version).
 
 ### 8.3 Physics engine upgrades (engine/, each behind parity checks and an engine version bump)
 1. **A numerical integrator** (`propagate(state, t, forces)`, adaptive step, e.g. RKF78 or DOP853) alongside the closed-form two-body solution, used in the build tools and on demand in the app (cached per leg).
@@ -550,8 +569,8 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 | ID | Package | Depends on | Status |
 |---|---|---|---|
 | D1 | Schema: source/derived layers, provenance fields, `engine/VERSION`; schema doc in `data/README.md`. **Decide before H2 writes anything.** | — | ☐ |
-| D2 | Snapshot archive + manifest + checksums; `fit_horizons_path.py` writes snapshots | D1, archive decision | ☐ |
-| D3 | `tools/reproduce.py` + check | D1, D2 | ☐ |
+| D2 | Incremental pull + fix history + audit spot-checks in `fit_horizons_path.py` / `refresh_check.py` (no dense archive) | D1 | ☐ |
+| D3 | `tools/reproduce.py` + check (from fixes + engine version) | D1 | ☐ |
 | E1 | Integrator in engine/ (two-body only at first; must match Kepler to numerical precision) | — | ☐ |
 | E2 | Planet point-mass perturbations + better planet positions near flybys | E1 | ☐ |
 | E3 | Solar radiation pressure, with fitted C_r·A/m per craft | E1 | ☐ |
@@ -561,8 +580,6 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 **Order:** D1 → D2 → H2' (Parker) → D3 → E1 → E2/E3, refitting with longer horizons. V1 comes with Phase 3.
 
 **Open decisions for the maintainer:**
-- **Where the dense snapshots live:**
-  - in the repo (simple; tens of MB over time);
-  - attached to GitHub Releases per data version (keeps the repo light);
-  - or Zenodo (a citable DOI per data release; permanent).
 - **Licence:** needed before the data set is offered as a source.
+- **Zenodo archival copy:** yes or no, decided together with the licence.
+- **Image offload:** whether, and where (an image CDN or object store, with the repo keeping small previews).
