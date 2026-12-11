@@ -532,15 +532,15 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 - Re-fetch the whole record from the latest Horizons revision, catching any refit of earlier tracked data.
 - Every routine pull also spot-checks a few old tracked fixes, so an earlier correction triggers an audit.
 
-**Master record:** this git repo; its history is the audit trail.
-- **Mirrors for speed:** GitHub Pages, and jsDelivr at data tags.
-- **Archival copy:** Zenodo per data release (a DOI; optional; decide with the licence).
-- The app reads from the CDN and falls back to the Pages origin, so no outside source is a single point of failure.
+**Hosting (maintainer, 2026-12-11):** GitHub Pages only, from this public repo, which is the master record; its history is the audit trail. No Zenodo, and no other CDN or object store for the app.
+- jsDelivr remains only a way *others* may choose to load `engine/` from the public repo; the app doesn't depend on it.
 
 **Size:**
 - Tracked files are 45.7 MB today: images 30.0, flights 7.2, v2/data 5.8.
 - Velocities and provenance at fixes add about 1–2 MB raw.
-- Images are the offload candidate. The rule "small previews in the repo, link out to the high-quality source" already applies.
+- **Images stay as they are:** small thumbnails in the repo, each borrowed from its owner, with a citation and a link out to the full-quality source, following the owner's usage terms.
+  - Where an owner doesn't permit reuse, the entry is a text-only link (no copy in the repo).
+  - `tools/audit_images.py` checks this; keep it at 100%.
 - **`tools/reproduce.py <flight>`** rebuilds a flight's derived layer from its fixes and the recorded engine version. It must match exactly or list every difference, and it runs in the checks so engine changes that alter data are caught and versioned.
 - **Data set releases are versioned** (`data-YYYY.MM.DD`) with a changelog of what was re-pulled (Horizons revisions) and what was recalculated (engine version).
 
@@ -579,7 +579,10 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 
 **Order:** D1 → D2 → H2' (Parker) → D3 → E1 → E2/E3, refitting with longer horizons. V1 comes with Phase 3.
 
+**Whose data this is (maintainer, 2026-12-11):**
+- The trajectories, images and texts are borrowed: from JPL Horizons, NASA, ESA, JAXA, Siddiqi, Wikipedia and others. Each source's terms apply to its values.
+- Our own contribution is the selection and curation, the calculated (derived) layer, the tools and the engine.
+- So any licence we choose covers only that contribution. The data set README must state each source's terms and credit them; it must not relicense borrowed material.
+
 **Open decisions for the maintainer:**
-- **Licence:** needed before the data set is offered as a source.
-- **Zenodo archival copy:** yes or no, decided together with the licence.
-- **Image offload:** whether, and where (an image CDN or object store, with the repo keeping small previews).
+- A licence for our own code and derived data (not urgent: v2 working comes first).
