@@ -24,7 +24,7 @@ promise, and the result stays cached in memory.
 |---|---|---|
 | `init` | absent. Multi-leg flights have no legs yet; flat-schema flights keep their fields in the record. | absent |
 | `loadPath` | v1's legs, with each run of `planetocentric` legs at one primary replaced by one placeholder: `{type:'planet_stay', primaryBody, departDate, arrivalDate, legRange:[i0,i1]}` (`i1` inclusive). | absent |
-| `loadSystem(key, any P)` | **Equal to v1's legs** (`fixedPos` rounded to 9 decimals), with the same leg indices. `hasPart(key, 'sys')` is true. | — |
+| `loadSystem(key, any P)` | **Equal to v1's legs**, with the same leg indices. `hasPart(key, 'sys')` is true. | — |
 | `loadOrbitYears(key, P, years)` | — | v1's `planetOrbit`, but only the phases of the years loaded so far (part `'orbit:'+P`) |
 
 Legs are only ever in one of two states: path only, with every run as a

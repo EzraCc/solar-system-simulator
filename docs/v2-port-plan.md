@@ -64,7 +64,7 @@ v2/data/bodies.<h>.json, credits.<h>.json
   - It holds the full `legs` array with each maximal run of `planetocentric` legs replaced by one placeholder: `{"type":"planet_stay","primaryBody":P,"departDate":first.departDate,"arrivalDate":last.arrivalDate,"legRange":[i0,i1]}`.
   - Loading `sys/P/<key>` splices the original legs back at `legRange`, so the restored array is **identical to v1's** and the leg indices match.
   - Flat-schema flights (no `legs`) have no path file; their fields stay in the index record.
-- **Numbers:** `fixedPos` is rounded to 9 decimals (0.15 m precision is pointless; 9 keeps parity checks exact to under 1 km). Every other value is unchanged.
+- **Numbers:** values are copied exactly. No rounding: `fixedPos` rounded even to 12 decimals moved positions by up to 1.7 km (1e-9 AU is about 150 m, and the Lambert/GA fits amplify it). Exact copies keep parity at 0 km for about 6 KB more gzip across all path files.
 - **Budgets** (checked by `tools/check_v2_budget.py`, gzip -9):
 
   | Item | Limit |
@@ -110,9 +110,9 @@ Status: ☐ not started · ◐ in progress · ☑ done · ⛔ blocked. Sessions 
 | WP1 | Core port, part A: constants, time, kepler, bodies, lambert, registry | WP0 | agent "core" | 0.5–1 | ☑ |
 | WP2 | Core port, part B: flights, multileg, lagrange, planetocentric, gravityAssist, hodograph, axes, helio, timeline | WP1 | agent "core" | 1–1.5 | ☑ |
 | WP3 | `tools/build_v2_data.py` split + hashing + manifest (derived = placeholder) + `tools/check_v2_budget.py` | WP0 | agent "data" | 0.5–1 | ☑ ee22bb7 |
-| WP4 | `v2/src/data/loader.js`: manifest/index fetch, dedupe, cache, register into core, `planet_stay` splice, orbit-year chunks | WP1 (registry), WP3 | agent "data" → main | 0.5 | ☑ 95ceeba (stub registry; re-run `check_v2_loader.py --real` after WP1) |
-| WP5 | `tools/v2_derive.py` + `v2/dev/derive.html`: derived fields via headless core; build calls it | WP2, WP3 | main | 0.5 | ☐ |
-| WP6 | Parity harness + run; fix drift | WP2, WP4, WP5 | agent "parity" | 1 | ☐ |
+| WP4 | `v2/src/data/loader.js`: manifest/index fetch, dedupe, cache, register into core, `planet_stay` splice, orbit-year chunks | WP1 (registry), WP3 | agent "data" → main | 0.5 | ☑ 95ceeba (real registry 14/14) |
+| WP5 | `tools/v2_derive.py` + `v2/dev/derive.html`: derived fields via headless core; build calls it | WP2, WP3 | main | 0.5 | ☑ |
+| WP6 | Parity harness + run; fix drift | WP2, WP4, WP5 | agent "parity" | 1 | ☑ |
 | WP7 | Phase 1 wrap-up: README for v2/, TODO/CHANGELOG, regenerate data after PR #49 merges | WP6 | main | 0.25 | ☐ |
 | P2 | Phase 2 shell: render port (solar view), sheet/tabs/HUD, Now tab, SW, budget enforce | WP6 | — | 3–4 | ☐ |
 | P3 | Mission mode + chapter bar + system view (tier 2) | P2 | — | 2–3 | ☐ |
@@ -163,7 +163,19 @@ gantt
   - Left for render/UI: every draw function (`drawMultiLegArcs` needs a `planet_stay` case), the visibility rules, and the HTML wrappers. Lists are in `v2/src/core/README.md`.
   - **Leg indices shift in the path-only state**: GA event indices, `flyby:N` keys and leg-entry indices change when `sys` merges. The UI re-queries on `getVersion(key)`.
 
+### 2026-12-11, session 2
+- WP5 done. `derived` is computed headless from all 113 full flights (`tools/v2_derive.py`, run by the build by default; `--no-derive` / `--derived FILE`). Index 16.2 KB gz.
+- WP6 done. `tools/check_v2_parity.py` covers all 113 flights, about 4 s:
+  - 8,934 heliocentric positions (path-only, then full) and 520 planet-centred offsets: 0 km.
+  - 91 body samples: 0 km.
+  - 76 GA speeds and SOI windows, and 4,388 orbit element sets: within 1e-9.
+  - 72 hodograph frame options: identical.
+  - Derived fields: identical.
+  - The one fix: no `fixedPos` rounding.
+  - Not comparable through `__VERIFY__`: destinations, endpoints, primaries, and the Phobos/Deimos/Charon positions.
+- **Phase 1 physics + data is functionally complete.** Left: WP7 (regenerate after PR #49, wrap-up).
+
 **Next steps** (update at end of each session):
-1. WP5: `tools/v2_derive.py` + `v2/dev/derive.html`. Headless, it loads all full flights into the core and computes `derived` (launchDays, arrivalDays, span, colorIndex, primaries, destinations, endpoints). The build merges them with `--derived`.
-2. WP6: parity harness through v1's `__VERIFY__` hook (§1.3).
-3. WP7: after PR #49 merges, rebase `v2/*` on main and regenerate `v2/data/`.
+1. WP7: once PR #49 merges, rebase `v2/core-data` on main, re-run the build and all `check_v2_*` tools, and write `v2/README.md`.
+2. Decide the deploy pipeline (minified build vs. source as-is; see the comments/minify discussion of 2026-12-11) before Phase 2 sets the boot budget.
+3. Phase 2 (shell): render port of the solar view, sheet/tabs/HUD, Now tab, service worker.

@@ -10,7 +10,7 @@ Tiers (what the v2 app fetches, and when):
            light record (raw top-level fields minus legs, planetOrbit,
            heliospherePath and the text/asset fields), a `files` map naming
            its other files, and `derived` (filled by the headless JS core,
-           see derive_hook below; null until then). Loaded at boot.
+           see derive_hook below). Loaded at boot.
   tier 0b  paths/<key>.<h>.json: the heliocentric legs, with each maximal
            run of consecutive `planetocentric` legs (same primaryBody)
            replaced by one placeholder
@@ -33,14 +33,15 @@ Tiers (what the v2 app fetches, and when):
 
 <h> is the first 10 hex chars of SHA-256 of the written bytes. JSON is
 minified, UTF-8, ensure_ascii off; output is deterministic (the generation
-time lives only in manifest.json). `fixedPos` is rounded to 9 decimals;
-nothing else is changed. Files in v2/data/ the new build doesn't reference
+time lives only in manifest.json). Values are copied unchanged (no
+rounding: see FIXEDPOS_DECIMALS). Files in v2/data/ the new build doesn't reference
 are deleted. Before writing, the build checks that every flight's legs
 rebuild exactly from path + sys runs and that every planetOrbit phase lands
 in a year file, and fails loudly otherwise.
 
     tools/.venv/bin/python tools/build_v2_data.py
-    tools/.venv/bin/python tools/build_v2_data.py --derived derived.json   # merge precomputed derived fields
+    tools/.venv/bin/python tools/build_v2_data.py --derived derived.json   # precomputed derived fields instead
+    tools/.venv/bin/python tools/build_v2_data.py --no-derive              # skip derive: derived = null
     tools/.venv/bin/python tools/check_v2_budget.py                        # then check the size budgets
 """
 
@@ -62,7 +63,11 @@ OUT_DIR = os.path.join(REPO_ROOT, "v2", "data")
 
 SCHEMA = 1
 HASH_LEN = 10
-FIXEDPOS_DECIMALS = 9
+# Was 9. Any rounding of fixedPos breaks parity with v1: the Lambert and
+# gravity-assist fits amplify it (tools/check_v2_parity.py measured 30 km at
+# 9 decimals and still 1.7 km at 12), while keeping full precision costs
+# only ~6 KB gzip over all path files. None = no rounding.
+FIXEDPOS_DECIMALS = None
 
 # Top-level flight fields that leave the index record for their own tier.
 TIERED_FIELDS = {"legs", "planetOrbit", "heliospherePath"}
@@ -86,7 +91,10 @@ def dump_bytes(obj):
 
 
 def round_fixed_pos(obj):
-    """Copy of obj with every `fixedPos` list rounded to 9 decimals."""
+    """Copy of obj with every `fixedPos` list rounded to FIXEDPOS_DECIMALS
+    (unchanged when that is None)."""
+    if FIXEDPOS_DECIMALS is None:
+        return obj
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
@@ -216,18 +224,22 @@ def split_orbit_years(planet_orbit):
 # ---------------------------------------------------------------- derived
 
 def derive_hook(index):
-    """Return {key: derived_dict} computed from the built index, or None.
+    """Return {key: derived_dict} for every flight in the built index.
 
-    Placeholder for WP5: tools/v2_derive.py will run the v2 JS core headless
-    (v2/dev/derive.html) and return launchDays, arrivalDays, span, colorIndex,
-    primaries, destinations per flight. Never re-implement those in Python.
-    Until then every record's `derived` is null (or comes from --derived)."""
-    return None
+    Runs the v2 JS core headless on v1's full flight files (tools/v2_derive.py
+    -> v2/dev/derive.html): launchDays, arrivalDays, span, colorIndex,
+    primaries, destinations, endpoints. Never re-implemented in Python."""
+    from v2_derive import derive
+    derived = derive()
+    missing = sorted(set(index) - set(derived))
+    if missing:
+        raise SystemExit(f"build_v2_data: derive gave no fields for {missing}")
+    return derived
 
 
 # ---------------------------------------------------------------- build
 
-def build(derived_override=None):
+def build(derived_override=None, run_derive=True):
     manifest_src = load_json(os.path.join(SRC_FLIGHTS, "manifest.json"))
     order = manifest_src["order"]
     w = Writer()
@@ -294,7 +306,7 @@ def build(derived_override=None):
         record["derived"] = None
         records[key] = record
 
-    derived = derive_hook(records) or {}
+    derived = derive_hook(records) if run_derive and derived_override is None else {}
     derived.update(derived_override or {})
     unknown = sorted(set(derived) - set(records))
     if unknown:
@@ -384,11 +396,12 @@ def print_summary(files):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--derived", help="JSON file {key: derived fields} to merge into the index records")
+    ap.add_argument("--derived", help="JSON file {key: derived fields} to use instead of running the derive step")
+    ap.add_argument("--no-derive", action="store_true", help="skip the headless derive step (derived = null)")
     ap.add_argument("--dry-run", action="store_true", help="build and self-check, write nothing")
     args = ap.parse_args()
     override = load_json(args.derived) if args.derived else None
-    files, stats = build(override)
+    files, stats = build(override, run_derive=not args.no_derive)
     print(f"self-check OK: {len(files)} files, {stats['runs']} planet_stay runs rebuild exactly, "
           f"{stats['phases']} orbit phases in {stats['orbit_years']} year files")
     if not args.dry_run:

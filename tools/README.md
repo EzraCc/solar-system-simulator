@@ -265,15 +265,20 @@ into the v2 app's lazily loaded tiers under `v2/data/`. The contract is
 
 `<h>` is a content hash, so the files can be cached forever. The build
 checks that every flight's legs rebuild exactly from its path and sys
-files, and deletes files it no longer writes. `--derived <json>` merges
-precomputed `derived` fields (later: from the headless JS core).
+files, and deletes files it no longer writes. Each index record's
+`derived` fields come from running the v2 JS core headless (`v2_derive.py`,
+run by default); `--derived <json>` uses a precomputed file instead and
+`--no-derive` leaves them null.
 
 `check_v2_budget.py` checks gzip sizes against the plan's budgets. A
 breach is a warning; with `--strict` it fails.
 
 `check_v2_loader.py` runs `v2/dev/loader-test.html` headless against
-- `check_v2_core.py`: headless smoke test of the v2 physics core (v2/src/core/), including a v1-vs-v2 position comparison through v1's `window.__VERIFY__` hook. Exits 1 on any failure or a difference over 1 km.
 `v2/data/`; it starts and stops its own server and exits 1 on a failure.
+
+- `check_v2_core.py`: headless smoke test of the v2 physics core (v2/src/core/), including a v1-vs-v2 position comparison through v1's `window.__VERIFY__` hook. Exits 1 on any failure or a difference over 1 km.
+- `v2_derive.py`: runs `v2/dev/derive.html` headless to compute every flight's `derived` index fields with the v2 core; `build_v2_data.py` calls it, `-o file` writes them for `--derived`.
+- `check_v2_parity.py`: full v1-vs-v2 parity (plan §1.3) over all flights through the real loader and `v2/data/` (`v2/dev/parity.html`) against v1's `__VERIFY__`: positions path-only and with tier 2, bodies, planet-centred offsets, flyby speeds and hodograph frames, derived fields. Exits 1 over 1 km or on any mismatch.
 
 ```
 tools/.venv/bin/python tools/build_v2_data.py
