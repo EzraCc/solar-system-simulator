@@ -178,7 +178,7 @@ gantt
 **Next steps** (update at end of each session):
 1. Phase 2 (§5): P2.0–P2.5 done (the code budget waits on the release-time minify decision, §5). P2.6 is mostly covered by check_v2_ui/render; add a phone visual pass against v1. Agency in the index: done. Then H1 (§7) and Phase 3.
 2. WP7 done 2026-12-11: rebased on main after #49/#50; 117 flights; all checks pass, parity 0 km.
-3. Horizons fitting §7 + provenance §8: H1 done. Next D1 (schema) and the archive decision, then H2' (Parker), D3, E1–E3.
+3. Horizons fitting §7 + provenance §8: H1 done. D1 schema 2 specified (data/README.md, engine/VERSION 0.1.0). Next H2' (Parker, writing schema 2 on a branch off main; bring data/README.md along), D3, E1–E3.
 4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
 5. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
 
@@ -568,7 +568,7 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 
 | ID | Package | Depends on | Status |
 |---|---|---|---|
-| D1 | Schema: source/derived layers, provenance fields, `engine/VERSION`; schema doc in `data/README.md`. **Decide before H2 writes anything.** | — | ☐ |
+| D1 | Schema: source/derived layers, provenance fields, `engine/VERSION`; schema doc in `data/README.md`. **Decide before H2 writes anything.** | — | ☑ spec in data/README.md; tooling in H2 |
 | D2 | Incremental pull + fix history + audit spot-checks in `fit_horizons_path.py` / `refresh_check.py` (no dense archive) | D1 | ☐ |
 | D3 | `tools/reproduce.py` + check (from fixes + engine version) | D1 | ☐ |
 | E1 | Integrator in engine/ (two-body only at first; must match Kepler to numerical precision) | — | ☐ |
