@@ -187,6 +187,41 @@ PHONE                                 DESKTOP
 - **Link-back.** Each clip has a short deep link (`?clip=<id>`). It maps to mission, chapter, date and camera, so the landing (job h) reproduces the clip's final frame and shows the "keep watching" card. No tracking beyond the clip ID in the URL.
 - **Cadence.** The daily "on this day" feed comes from the generator. Story and explainer series come from chapters and lessons. News clips follow data pulls.
 
+### 3.11 Findability: SEO and AI-search optimization (maintainer, 2026-12-11)
+**Goal:** people, and AI assistants answering questions, find us when they search the way we searched for engines: orbital mechanics, astrodynamics, celestial mechanics, a spaceflight physics engine, an interplanetary trajectory simulator, gravity assist, Lambert solver, a mission timeline, "what spacecraft are at Jupiter", and so on.
+
+- **Write with synonym clusters, naturally.** Use the different words people search with, in titles, descriptions and the first lines of READMEs and pages, with no keyword stuffing (search engines penalise it, and it reads badly). Clusters:
+  - orbital mechanics · astrodynamics · celestial mechanics · spaceflight dynamics · flight dynamics · space trajectory design · astrophysics (loosely);
+  - physics engine · simulator · library · toolkit;
+  - gravity assist · slingshot · swing-by · flyby;
+  - Lambert's problem · Lambert solver · two-point boundary value problem · transfer orbit · Hohmann transfer;
+  - patched conics · sphere of influence;
+  - ephemeris · JPL Horizons · state vectors;
+  - interplanetary · deep space · beyond Earth orbit;
+  - Lagrange point · L1/L2 · halo orbit;
+  - spacecraft · probe · orbiter · lander · rover;
+  - mission names with their aliases (from `missions.json` `aka`: "Mariner 10", "Venera 9 / Венера-9", "Hayabusa2 / はやぶさ2"), rocket families, agency names and abbreviations (ESA / European Space Agency).
+- **Generated static pages (the biggest win for v2).**
+  - A single-page app is weakly indexed, and social link previews need per-URL tags. So `tools/build_v2_data.py` also writes light static HTML pages: one per mission, body, rocket, agency and lesson, plus "on this day" pages.
+  - Each page has real text (v1's text, facts, dates, sources), `<title>`, a meta description, canonical URL, OpenGraph/Twitter cards with an image, and JSON-LD.
+  - Each page also boots the app at that state.
+  - The same pages are the `?clip=` landings for social (§3.10).
+- **Structured data (JSON-LD):**
+  - `WebApplication` for the site;
+  - `SoftwareSourceCode` for `engine/`;
+  - `Dataset` for `data/`, which makes it eligible for Google Dataset Search;
+  - `Event` or `Thing` items for missions and flybys;
+  - `ImageObject` with credit and licence for gallery images.
+- **AI-search optimization:**
+  - an `llms.txt` at the site root (what the site is, the key pages, how to cite it);
+  - clear one-paragraph summaries at the top of pages and READMEs;
+  - stable URLs;
+  - `CITATION.cff` in the repo, engine and data;
+  - plain facts with dates and sources, which assistants can quote accurately.
+- **Basics:** `sitemap.xml` (generated), `robots.txt`, fast pages (they double as the mobile performance budget), `alt` text on images, and `lang` attributes.
+- **Repo metadata:** GitHub topics (orbital-mechanics, astrodynamics, celestial-mechanics, spaceflight, space-mission, solar-system, gravity-assist, lambert-solver, ephemeris, jpl-horizons, javascript, physics-engine, simulation, education), a homepage link to the Pages site, and a social preview image. Changing these is outward-facing, so it needs the maintainer's approval first.
+- **v1 text stays as-is** for now. SEO work adds metadata, summaries and generated pages around it, and the story-mode rewrites later get the synonym guidance too.
+
 ### 3.8 Reduce overwhelm
 - First screen: HUD + viewer at today + Now at peek: "N spacecraft active today" and 3 entry cards.
 - A 3-step coach-mark tour on first run, skippable.
@@ -270,6 +305,7 @@ Push policy: see CLAUDE.md (LOCAL ONLY for `v2/*` until the maintainer has tried
 | 7 | `v2/rockets-agencies` | Catalog normalization, cards, filters, CREDITS |
 | 8 | `v2/onboarding` | Entry cards, coach marks, share button + deep links, heliosphere scope, a11y pass |
 | 9 | `v2/social` | `?clip=` landing card (job h), studio mode (9:16, scripted camera, safe areas, MediaRecorder), `tools/on_this_day.py`, `tools/make_short.py` (ffmpeg overlays and captions), overlay templates, credit burn-in from `credits.json` |
+| 10 | `v2/seo` | Static pages per mission/body/rocket/agency/lesson + on-this-day (from the build), JSON-LD, OpenGraph, sitemap, robots, llms.txt, CITATION.cff, synonym-rich READMEs and descriptions. Ships with or before the first social post |
 
 The Voyager-on-mobile problem is fixed by the end of phase 4. The `?clip=` deep-link landing should exist by the first social post, even if studio mode comes later.
 

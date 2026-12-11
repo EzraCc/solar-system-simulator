@@ -178,7 +178,7 @@ gantt
 **Next steps** (update at end of each session):
 1. WP7: once PR #49 merges, rebase `v2/core-data` on main, re-run the build and all `check_v2_*` tools, and write `v2/README.md`.
 2. Decide the deploy pipeline (minified build vs. source as-is; see the comments/minify discussion of 2026-12-11) before Phase 2 sets the boot budget.
-3. Engine-as-a-project decisions (§4: licence, name, dataset). They don't block Phase 2.
+3. Engine/data as sub-folders (§4): pick the licence and engine name, move `v2/src/core/` → `engine/`, and add the READMEs/LICENSE/CITATION. Do this before Phase 2.
 4. Phase 2 (shell): render port of the solar view, sheet/tabs/HUD, Now tab, service worker.
 
 ---
@@ -195,7 +195,29 @@ gantt
 - **Small or unmaintained helpers:** `orbjs` (2015), `orbital-mechanics-kit`, `@interstellar-tools/equations` (formula collection), OrbitLab and chipi/orrery (Lambert/porkchop demos).
 - **Nothing** in JS/TS does **interplanetary mission trajectories**: multi-leg Lambert chains, patched-conic gravity assists, planet-centred tours, fitted orbiter phases, and real-mission data checked against JPL Horizons. The mature tools for that are Python/C++ (ESA's pykep, lamberthub, hapsira), which is why this project cross-checks with hapsira.
 
-**Proposal: separate it in stages.**
+**Revised 2026-12-11: sub-folders of this repo, each usable on its own (no separate repos for now).**
+- **Layout:**
+  - `engine/`: the physics, moved out of `v2/src/core/`.
+  - `data/`: stays where it is, as the mission dataset. Moving it would mean editing v1.
+  - `v2/`: the app. It imports `../engine/index.js` and reads the generated data.
+- **Each of `engine/` and `data/` gets its own:**
+  - `README.md` (what it is, scope, API or schema, how to use it, synonyms for search: see `docs/ux-plan.md` §3.11);
+  - `LICENSE`, `CHANGELOG.md` and `CITATION.cff`;
+  - its tests (the `check_v2_*` tools);
+  - version tags (`engine-v0.1.0`, `data-2026.12.10`).
+- **How others use a sub-folder without cloning the app:**
+  - **Engine:** import straight from the public repo through jsDelivr's GitHub CDN at a tag, for example `https://cdn.jsdelivr.net/gh/EzraCc/solar-system-simulator@engine-v0.1.0/engine/index.js`. The engine is plain ES modules, so no npm or build is needed.
+  - **Data:** fetch JSON files from the same CDN, from GitHub Pages, or with a sparse checkout.
+  - **Contributions** come as PRs that touch only that folder.
+- **Rules that keep the folders separable:**
+  - `engine/` imports nothing outside itself.
+  - `data/` stays self-describing: a schema doc and the sources in each file.
+  - The app depends on both; neither depends on the app.
+  - If a split is ever wanted, `git subtree split --prefix=engine` makes a repo with full history in one command.
+- **When to really split:** only if outside contributors or issue volume make a separate repo worth it. A dedicated repo is also easier to find on GitHub, so a read-only mirror repo is a cheap middle step.
+- **When:** move `v2/src/core/` to `engine/` before Phase 2 starts, when it costs a few path edits (loader import, dev pages, the `check_v2_*` tools). Cleaning up the public API waits until after Phase 3, as below.
+
+**Original staged proposal** (steps 2–4 still apply, with "own repo" replaced by "own folder" above):
 1. **Now:** `v2/src/core/` is already a pure, DOM-free module set that imports only itself, and it has its own tests (`check_v2_core.py`, `check_v2_parity.py`). Keep that boundary as a rule: core never imports data, ui or render.
 2. **After v2 Phase 3** (once the API has been proven by real use):
    - Clean up the public API: instances instead of module singletons, explicit units and frames, `ui` state passed as arguments (already partly done).
