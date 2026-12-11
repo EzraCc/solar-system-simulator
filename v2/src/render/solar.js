@@ -1,0 +1,866 @@
+// The v2 solar-system view: v1's frame() (src/js/app.js 10400-10992) split
+// into draw passes, on the camera (camera.js), the ported 2D drawing
+// helpers (draw.js) and the visibility rules (visibility.js). Physics come
+// only from the engine. Contract: docs/v2-port-plan.md section 5.1.
+//
+//   createSolarView(canvas, { engine, state, assets }) -> {
+//     resize(w, h, dpr), render(), pick(x, y) -> [{kind, key, distPx, via}],
+//     camera: { reset(), frameBody(name), frameFlight(key), setFromURL(params) },
+//     onNeedData(fn), onTap(fn), destroy() }
+//
+// Render never fetches: a visible flight whose path isn't loaded is skipped
+// and its key goes to the onNeedData callbacks; when the loader merges it
+// into the registry, the view asks for a redraw (engine onFlightChange).
+// v1 code kept with its comments; changes are marked "v2:".
+import * as E from '../../../engine/index.js';
+import {
+  getRaw, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
+  getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
+  computeStateVector, computeSatelliteOffset, computeSmallBodyState, getCurrentOrbitElements,
+  boundBodyAt, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
+  PLANET_ORDER, PLANET_ELEMENTS, PLANET_META, MOON_ELEMENTS, MOON_META, PHOBOS_ELEMENTS, PHOBOS_META,
+  DEIMOS_ELEMENTS, DEIMOS_META, OUTER_MOONS, OUTER_PLANET_GM_DAY2, SMALL_BODIES, CHARON_ELEMENTS,
+  CHARON_META, DIMORPHOS_ELEMENTS, DIMORPHOS_META, GM_EARTH_MOON_KM3_DAY2, GM_MARS_KM3_DAY2,
+  GM_PLUTO_CHARON_KM3_DAY2, GM_DIDYMOS_DIMORPHOS_KM3_DAY2, SUN_RADIUS_KM, SUN_COLOR, AU_KM,
+  BODY_ROTATION,
+} from '../../../engine/index.js';
+import { requestRedraw } from '../clock.js';
+import { createCamera } from './camera.js';
+import { attachGestures } from './gestures.js';
+import {
+  visStateFrom, isFlightVisible, isSatelliteVisible, isSmallBodyVisible, isSmallBodyOrbitVisible,
+  TRAJECTORY_WINDOW_DAYS,
+} from './visibility.js';
+import {
+  bindFrame, hexWithAlpha, drawStars, drawBody, bodyScreenRadius, drawOrbitEllipse, drawFlightArc,
+  drawCurrentOrbitEllipse, drawOrbitEllipseAroundPoint, drawSmallBodyOrbitEllipse, drawSmallBodyArcByTime,
+  drawMultiLegArcs, ESTIMATE_DASH, drawLagrangeMarkers, drawSOIOverlay, drawSolOverlay,
+  LIMB_DARKENING, drawAtmosphere, drawSaturnRingsHalf, bodyRingsForShader,
+} from './draw.js';
+
+// v2: bodies drawn at least this big (CSS px radius) use the WebGL sphere
+// renderer, which is fetched with import() the first time one is needed.
+// v1 used spheres from 4 px; in the Solar System view bodies are at most
+// ~14 px (bodyScreenRadius doesn't depend on zoom), so the default keeps
+// the boot path free of the WebGL module and uses v1's gradient disc.
+// Pass `sphereMinPx: 4` for v1's look.
+export const SPHERE_MIN_PX = 16;
+const NEED_RETRY_MS = 10000; // ask again for a path that still hasn't arrived
+
+export function createSolarView(canvas, { engine = E, state, assets = {}, sphereMinPx = SPHERE_MIN_PX, labels = true } = {}) {
+  if (engine.getRaw !== E.getRaw) {
+    // The registry is module state: a second engine instance (another URL)
+    // would see no flights. Every render module imports the same one.
+    console.warn('solar view: `engine` is not ../../../engine/index.js; using that one');
+  }
+  const ctx = canvas.getContext('2d');
+  const cam = createCamera();
+  let dpr = 1;
+  let renderedBodies = []; // populated each frame: {name, sx, sy, screenR, pos, vel, ...}
+  // Populated each frame alongside renderedBodies, from the exact screen
+  // points each orbit/arc-drawing function already computes (see e.g.
+  // drawOrbitEllipse's `return points`) -- reused for click/hover
+  // hit-testing (hitTestPaths) so a path's clickable geometry always
+  // matches its drawn geometry exactly, at no extra sampling cost.
+  // Entry shape: { name, flightKey, color, segments: [[[x,y],...], ...] }
+  let renderedPaths = [];
+  let lastDays = null;
+  let pendingFit = null; // v2: frameFlight() of a flight whose path is loading
+
+  // ---- data requests (render never fetches)
+  const needFns = new Set();
+  const asked = new Map(); // key -> ms of the last request
+  let needNow = new Set();
+  function need(key) { needNow.add(key); }
+  function flushNeed() {
+    const now = performance.now(), out = [];
+    for (const key of needNow) {
+      if (hasPart(key, 'path')) { asked.delete(key); continue; }
+      const t = asked.get(key);
+      if (t !== undefined && now - t < NEED_RETRY_MS) continue;
+      asked.set(key, now); out.push(key);
+    }
+    needNow = new Set();
+    if (out.length) for (const fn of needFns) fn(out);
+  }
+  onFlightChange(() => requestRedraw());
+
+  // ---- sphere renderer, lazy (v1 8597-8925 in ./sphere.js)
+  let sphereGL = null, sphereLoading = false;
+  function wantSphere() {
+    if (sphereGL || sphereLoading) return;
+    sphereLoading = true;
+    import('./sphere.js').then((m) => {
+      sphereGL = m.createSphereGL({
+        textureSrc: assets.textureSrc || (() => null),
+        onTextureReady: () => requestRedraw(),
+      });
+      requestRedraw();
+    }).catch((err) => console.warn('sphere renderer failed to load:', err));
+  }
+
+  // ---- camera follow target: cam.target (frameBody/frameFlight), else the
+  // store's lockedBody, else the selected flight's craft (v1: selecting a
+  // flight locked the camera onto the spacecraft, raw.name).
+  function followTarget(vs) {
+    if (cam.target) return cam.target;
+    if (vs.lockedBodyName) return { body: vs.lockedBodyName };
+    if (vs.selectedFlightKey) return { flight: vs.selectedFlightKey };
+    return null;
+  }
+
+  // ---- Pass 1: compute world positions for every body, BEFORE any
+  // screen projection. This has to happen first so that, if a body is
+  // locked, we know its world position in time to correct the camera
+  // pan (camX/camY) before worldToScreen is called for anything --
+  // otherwise the locked body would lag one frame behind the camera
+  // correction, producing a visible jitter.
+  function computeWorld(daysSinceEpoch, vs) {
+    const worldStates = { Sol: { pos: [0, 0, 0], vel: [0, 0, 0], r: 0, e: 0, i: 0, a: 0 } };
+    let earthState = null;
+    let marsState = null;
+    PLANET_ORDER.forEach((name) => {
+      const state = computeStateVector(PLANET_ELEMENTS[name], daysSinceEpoch);
+      worldStates[name] = state;
+      if (name === "Earth") earthState = state;
+      if (name === "Mars") marsState = state;
+    });
+
+    // Generic helper: given a satellite's elements/meta and its primary's
+    // current state, compute the satellite's absolute position/velocity
+    // (primary's state + satellite's own offset) and package everything
+    // the body-record and the locked panel need, including which GM to
+    // use for that satellite's own orbital-period readout (its primary's,
+    // or -- for the Moon specifically -- the combined Earth+Moon value,
+    // since the Moon's mass is non-negligible relative to Earth's).
+    function buildSatelliteAbs(elements, primaryState, primaryGmKm3Day2) {
+      const sat = computeSatelliteOffset(elements, daysSinceEpoch);
+      const pos = [
+        primaryState.pos[0] + sat.posAU[0],
+        primaryState.pos[1] + sat.posAU[1],
+        primaryState.pos[2] + sat.posAU[2]
+      ];
+      const vel = [
+        primaryState.vel[0] + sat.velAU[0],
+        primaryState.vel[1] + sat.velAU[1],
+        primaryState.vel[2] + sat.velAU[2]
+      ];
+      return { pos, vel, sat, primaryGmKm3Day2 };
+    }
+
+    let moonAbs = null;
+    if (earthState) {
+      moonAbs = buildSatelliteAbs(MOON_ELEMENTS, earthState, GM_EARTH_MOON_KM3_DAY2);
+      worldStates.Moon = { pos: moonAbs.pos, vel: moonAbs.vel };
+    }
+    let phobosAbs = null, deimosAbs = null;
+    if (marsState) {
+      phobosAbs = buildSatelliteAbs(PHOBOS_ELEMENTS, marsState, GM_MARS_KM3_DAY2);
+      deimosAbs = buildSatelliteAbs(DEIMOS_ELEMENTS, marsState, GM_MARS_KM3_DAY2);
+      worldStates.Phobos = { pos: phobosAbs.pos, vel: phobosAbs.vel };
+      worldStates.Deimos = { pos: deimosAbs.pos, vel: deimosAbs.vel };
+    }
+
+    // Charon: only worth computing while Pluto itself is in play (small
+    // bodies are hidden by default -- see isSmallBodyVisible), same gating
+    // the outer moons get implicitly via their planet always being present.
+    // Also computed when CHARON ITSELF is directly locked (the "|| isSatel-
+    // liteVisible" clause) -- isSmallBodyVisible("pluto", ...) only ever
+    // checks whether PLUTO's own name is locked, so clicking Charon's own
+    // nested legend row (a completely normal action, lockBody("Charon",
+    // ...)) used to leave charonAbs uncomputed, silently dropping Charon
+    // out of renderedBodies entirely and leaving the locked panel showing
+    // Pluto's stale content from before the click (formatLockedPanelContent
+    // never got called again for a body drawLockedPanelConnector's `b`
+    // lookup couldn't find) -- a real, pre-existing bug found while
+    // verifying the new Dimorphos satellite below hits the identical
+    // failure mode for the identical reason.
+    let charonAbs = null, plutoState = null;
+    if (isSmallBodyVisible("pluto", daysSinceEpoch, vs) || isSatelliteVisible("Pluto and Charon", "Charon", vs)) {
+      plutoState = computeSmallBodyState(SMALL_BODIES.pluto.elements, daysSinceEpoch);
+      charonAbs = buildSatelliteAbs(CHARON_ELEMENTS, plutoState, GM_PLUTO_CHARON_KM3_DAY2);
+      worldStates.Charon = { pos: charonAbs.pos, vel: charonAbs.vel };
+    }
+
+    // Dimorphos: same gating as Charon above (including the same direct-
+    // lock fix), keyed off Didymos instead of Pluto.
+    let dimorphosAbs = null, didymosState = null;
+    if (isSmallBodyVisible("didymos", daysSinceEpoch, vs) || isSatelliteVisible("Didymos (65803)", "Dimorphos", vs)) {
+      didymosState = computeSmallBodyState(SMALL_BODIES.didymos.elements, daysSinceEpoch);
+      dimorphosAbs = buildSatelliteAbs(DIMORPHOS_ELEMENTS, didymosState, GM_DIDYMOS_DIMORPHOS_KM3_DAY2);
+      worldStates.Dimorphos = { pos: dimorphosAbs.pos, vel: dimorphosAbs.vel };
+    }
+
+    // Outer moons: compute absolute states for all 16 bodies, keyed by name.
+    const outerMoonAbs = {};
+    PLANET_ORDER.forEach((planetName) => {
+      if (!OUTER_MOONS[planetName]) return;
+      const planetState  = worldStates[planetName];
+      const gmKm3Day2    = OUTER_PLANET_GM_DAY2[planetName];
+      OUTER_MOONS[planetName].forEach((moon) => {
+        const abs = buildSatelliteAbs(moon.elements, planetState, gmKm3Day2);
+        outerMoonAbs[moon.name] = { abs, primaryName: planetName, meta: moon.meta };
+        worldStates[moon.name]  = { pos: abs.pos, vel: abs.vel };
+      });
+    });
+
+    return { worldStates, earthState, marsState, moonAbs, phobosAbs, deimosAbs, charonAbs, plutoState,
+             dimorphosAbs, didymosState, outerMoonAbs };
+  }
+
+  // ---- Spacecraft position: v1 registered the selected craft in
+  // worldStates so the camera-follow code could track it like any planet.
+  // Pre-launch → spacecraft is still at the launch planet.
+  // In-transit → propagated from Lambert-derived Keplerian elements.
+  // Post-arrival → spacecraft is at the destination planet.
+  // v2: a function of the key (any followed flight), null while the path
+  // isn't loaded (the key is requested instead).
+  function craftPos(key, daysSinceEpoch, worldStates) {
+    const sfRaw = getRaw(key);
+    if (!sfRaw) return null;
+    if (pathPending(sfRaw)) { need(key); return null; }
+    const { launchDays, arrivalDays } = getFlightDates(key);
+    let scPos;
+    if (isMultiLeg(sfRaw)) {
+      if (daysSinceEpoch < launchDays) {
+        const firstLambert = sfRaw.legs.find(l => l.type === 'lambert');
+        scPos = getBodyPositionAtDays(firstLambert.fromBody, daysSinceEpoch);
+      } else if (daysSinceEpoch > arrivalDays) {
+        const lambertLegs = sfRaw.legs.filter(l => l.type === 'lambert');
+        scPos = getBodyPositionAtDays(lambertLegs[lambertLegs.length - 1].toBody, daysSinceEpoch);
+      } else {
+        scPos = computeMultiLegPosition(key, daysSinceEpoch);
+      }
+    } else {
+      if (daysSinceEpoch < launchDays) {
+        scPos = worldStates[sfRaw.launchBody].pos;
+      } else if (daysSinceEpoch > arrivalDays) {
+        scPos = worldStates[sfRaw.destinationBody].pos;
+      } else {
+        scPos = computeFlightPosition(getSolvedFlight(key), daysSinceEpoch);
+      }
+    }
+    return scPos || null;
+  }
+
+  // v2: world position of a follow target. v1 looked the name up in
+  // worldStates (planets, moons, the selected craft); small bodies are
+  // added here so frameBody('Ceres') works too.
+  function targetPos(target, daysSinceEpoch, worldStates) {
+    if (target.flight) return craftPos(target.flight, daysSinceEpoch, worldStates);
+    const ws = worldStates[target.body];
+    if (ws) return ws.pos;
+    const sb = Object.values(SMALL_BODIES).find((b) => b.name === target.body);
+    if (sb) return computeSmallBodyState(sb.elements, daysSinceEpoch).pos;
+    return null;
+  }
+
+  // ---- Camera follow: if a body is locked, force camX/camY so that
+  // body's projected position lands at the viewport center every frame,
+  // while still respecting the user's current yaw/pitch/zoom -- i.e.
+  // rotate and zoom keep working around the followed body, only manual
+  // panning is superseded. Skipped entirely in free-camera ("hold frame")
+  // mode -- see freeCameraMode's own comment (camera.js `hold`).
+  function applyFollow(W, daysSinceEpoch, vs) {
+    if (cam.hold) return;
+    const target = followTarget(vs);
+    if (!target) return;
+    const lockedPos = targetPos(target, daysSinceEpoch, W.worldStates);
+    if (!lockedPos) return;
+    const [rx, ry] = cam.rotateWorld(lockedPos[0], lockedPos[1], lockedPos[2] || 0);
+    // We want: viewW/2 + camX + rx*pxPerAU == viewW/2  =>  camX = -rx*pxPerAU
+    // (worldToScreen computes cx + rx*pxPerAU where cx = viewW/2 + camX)
+    cam.camX = -rx * cam.pxPerAU;
+    cam.camY = ry * cam.pxPerAU;
+  }
+
+  // ---- Orbit paths (drawn first, beneath bodies)
+  function drawOrbitsPass(W, daysSinceEpoch, vs) {
+    const { worldStates, earthState, marsState, plutoState, didymosState } = W;
+    ctx.lineWidth = 1;
+    PLANET_ORDER.forEach((name) => {
+      ctx.strokeStyle = hexWithAlpha(PLANET_META[name].color, 0.28);
+      const pts = drawOrbitEllipse(PLANET_ELEMENTS[name], daysSinceEpoch);
+      renderedPaths.push({ name, color: PLANET_META[name].color, segments: [pts] });
+    });
+    if (earthState && isSatelliteVisible("Earth", "Moon", vs)) {
+      ctx.strokeStyle = hexWithAlpha(MOON_META.color, 0.35);
+      const pts = drawOrbitEllipseAroundPoint(MOON_ELEMENTS, daysSinceEpoch, earthState.pos);
+      renderedPaths.push({ name: "Moon", color: MOON_META.color, segments: [pts] });
+    }
+    if (marsState) {
+      if (isSatelliteVisible("Mars", "Phobos", vs)) {
+        ctx.strokeStyle = hexWithAlpha(PHOBOS_META.color, 0.35);
+        const pts = drawOrbitEllipseAroundPoint(PHOBOS_ELEMENTS, daysSinceEpoch, marsState.pos);
+        renderedPaths.push({ name: "Phobos", color: PHOBOS_META.color, segments: [pts] });
+      }
+      if (isSatelliteVisible("Mars", "Deimos", vs)) {
+        ctx.strokeStyle = hexWithAlpha(DEIMOS_META.color, 0.35);
+        const pts = drawOrbitEllipseAroundPoint(DEIMOS_ELEMENTS, daysSinceEpoch, marsState.pos);
+        renderedPaths.push({ name: "Deimos", color: DEIMOS_META.color, segments: [pts] });
+      }
+    }
+    PLANET_ORDER.forEach((planetName) => {
+      if (!OUTER_MOONS[planetName]) return;
+      const pPos = worldStates[planetName].pos;
+      OUTER_MOONS[planetName].forEach((moon) => {
+        if (!isSatelliteVisible(planetName, moon.name, vs)) return;
+        ctx.strokeStyle = hexWithAlpha(moon.meta.color, 0.35);
+        const pts = drawOrbitEllipseAroundPoint(moon.elements, daysSinceEpoch, pPos);
+        renderedPaths.push({ name: moon.name, color: moon.meta.color, segments: [pts] });
+      });
+    });
+    if (plutoState && isSatelliteVisible("Pluto and Charon", "Charon", vs)) {
+      ctx.strokeStyle = hexWithAlpha(CHARON_META.color, 0.35);
+      const pts = drawOrbitEllipseAroundPoint(CHARON_ELEMENTS, daysSinceEpoch, plutoState.pos);
+      renderedPaths.push({ name: "Charon", color: CHARON_META.color, segments: [pts] });
+    }
+    if (didymosState && isSatelliteVisible("Didymos (65803)", "Dimorphos", vs)) {
+      ctx.strokeStyle = hexWithAlpha(DIMORPHOS_META.color, 0.35);
+      const pts = drawOrbitEllipseAroundPoint(DIMORPHOS_ELEMENTS, daysSinceEpoch, didymosState.pos);
+      renderedPaths.push({ name: "Dimorphos", color: DIMORPHOS_META.color, segments: [pts] });
+    }
+
+    // Small body orbit ellipses: narrower than the body's own dot
+    // visibility (see isSmallBodyOrbitVisible) -- only clicking the body
+    // directly, or clicking/selecting a mission that targets it, reveals
+    // its path; merely being in the widened in-transit window (which
+    // shows the dot) is not enough on its own.
+    Object.entries(SMALL_BODIES).forEach(([key, body]) => {
+      if (!isSmallBodyOrbitVisible(key, vs)) return;
+      ctx.strokeStyle = hexWithAlpha(body.meta.color, 0.35);
+      // Long-period/near-parabolic comets (crossingWindowDays set) have no
+      // meaningful "whole orbit" to draw -- just the arc through their
+      // real crossing, sampled by time rather than swept by true anomaly.
+      const pts = body.crossingWindowDays != null
+        ? drawSmallBodyArcByTime(body.elements, body.elements.epochDays - body.crossingWindowDays, body.elements.epochDays + body.crossingWindowDays)
+        : drawSmallBodyOrbitEllipse(body.elements);
+      renderedPaths.push({ name: body.name, color: body.meta.color, segments: [pts] });
+    });
+  }
+
+  // Flight trajectory arcs: shown only while the flight is selected or
+  // genuinely in transit (see isFlightVisible) -- not as a permanent
+  // historical record, since at any meaningful scale (dozens, hundreds,
+  // eventually thousands of flights as logistics/terraforming expands
+  // this) drawing every arc unconditionally would make the view
+  // unreadable. A completed flight's path disappears once you move on,
+  // the same way a moon's orbit disappears once you stop focusing on
+  // its planet.
+  //
+  // An unselected flight (visible only because it's genuinely in transit
+  // right now) draws just a rolling +/-TRAJECTORY_WINDOW_DAYS window
+  // around the current date, thinner and dimmer than a selected one --
+  // full multi-year paths for every simultaneously-in-transit mission
+  // (BepiColombo, Lucy, PSP...) turned the view into unreadable clutter.
+  // Clicking a flight is the deliberate "show me the whole thing"
+  // action: it draws every leg in full, at full weight/opacity, so the
+  // one you actually care about reads clearly against the muted rest.
+  function drawFlightsPass(daysSinceEpoch, vs, orbitViewMode) {
+    const selectedFlightKey = vs.selectedFlightKey;
+    listFlights().forEach((key) => {
+      if (!isFlightVisible(key, daysSinceEpoch, vs)) return;
+      // v2: path not loaded yet: nothing to draw; ask for it.
+      if (pathPending(getRaw(key))) { need(key); return; }
+      const selected = selectedFlightKey === key;
+      ctx.strokeStyle = flightColor(key);
+      ctx.lineWidth = selected ? 1.6 : 0.9;
+      let segments;
+      if (selected && orbitViewMode === "current") {
+        // "Current orbit only": one 360-degree loop anchored on wherever
+        // the spacecraft actually is right now (see getCurrentOrbitElements/
+        // drawCurrentOrbitEllipse), REPLACING the full/windowed path
+        // rather than drawing both -- the toggle is an either/or choice.
+        const orbitInfo = !boundBodyAt(key, daysSinceEpoch) && getCurrentOrbitElements(key, daysSinceEpoch);
+        const pts = orbitInfo && drawCurrentOrbitEllipse(orbitInfo.elements, orbitInfo.centerAU, orbitInfo.gmAU3Day2, daysSinceEpoch);
+        segments = pts ? [pts] : [];
+      } else if (isMultiLeg(getRaw(key))) {
+        if (selected) {
+          segments = drawMultiLegArcs(key);
+        } else {
+          segments = drawMultiLegArcs(key, {
+            windowStart: daysSinceEpoch - TRAJECTORY_WINDOW_DAYS,
+            windowEnd: daysSinceEpoch + TRAJECTORY_WINDOW_DAYS,
+            alphaScale: 0.55,
+          });
+        }
+      } else {
+        const flight = getSolvedFlight(key);
+        const estimate = !!getRaw(key).estimate; // whole arc is a projection (see ESTIMATE_DASH)
+        if (estimate) ctx.setLineDash(ESTIMATE_DASH);
+        if (selected) {
+          ctx.globalAlpha = 1;
+          segments = [drawFlightArc(flight)];
+        } else {
+          const ws = Math.max(flight.launchDays, daysSinceEpoch - TRAJECTORY_WINDOW_DAYS);
+          const we = Math.min(flight.arrivalDays, daysSinceEpoch + TRAJECTORY_WINDOW_DAYS);
+          ctx.globalAlpha = 0.55;
+          segments = [drawFlightArc(flight, ws, we)];
+          ctx.globalAlpha = 1;
+        }
+        if (estimate) {
+          ctx.setLineDash([]);
+          segments.forEach((pts) => { if (pts) pts.estimate = true; });
+        }
+      }
+      renderedPaths.push({ name: getRaw(key).name, flightKey: key, color: flightColor(key), segments: segments || [] });
+    });
+  }
+
+  // ---- Pass 2: project everything to screen space now that the camera
+  // (including any follow-correction above) is finalized for this frame.
+  function collectBodies(W, daysSinceEpoch, vs) {
+    const { worldStates, moonAbs, phobosAbs, deimosAbs, charonAbs, dimorphosAbs, outerMoonAbs } = W;
+    const worldToScreen = cam.worldToScreen;
+    const selectedFlightKey = vs.selectedFlightKey;
+    const bodies = [];
+
+    const [sunSx, sunSy, sunRz] = worldToScreen(0, 0, 0);
+    bodies.push({
+      name: "Sol", sx: sunSx, sy: sunSy, rz: sunRz,
+      screenR: bodyScreenRadius(SUN_RADIUS_KM, true),
+      color: SUN_COLOR, isSun: true, primary: null,
+      pos: [0, 0, 0], vel: [0, 0, 0], r: 0, e: 0, i: 0, a: 0
+    });
+
+    PLANET_ORDER.forEach((name) => {
+      const state = worldStates[name];
+      const [sx, sy, rz] = worldToScreen(state.pos[0], state.pos[1], state.pos[2]);
+      const meta = PLANET_META[name];
+      bodies.push({
+        name, sx, sy, rz,
+        screenR: bodyScreenRadius(meta.radiusKm, false),
+        color: meta.color, isSun: false, primary: "Sol",
+        pos: state.pos, vel: state.vel, r: state.r, e: state.e, i: state.i, a: state.a,
+        radiusKm: meta.radiusKm // every planet is spherical enough that dimensionsKm never applies here
+      });
+    });
+
+    // Shared body-record construction for any satellite, given its
+    // pre-computed absolute state (from buildSatelliteAbs above) and meta.
+    function pushSatelliteBody(name, abs, primaryName, meta) {
+      const [sx, sy, rz] = worldToScreen(abs.pos[0], abs.pos[1], abs.pos[2]);
+      bodies.push({
+        name, sx, sy, rz,
+        screenR: bodyScreenRadius(meta.radiusKm, false),
+        color: meta.color, isSun: false, primary: primaryName,
+        pos: abs.pos, vel: abs.vel,
+        r: abs.sat.rKm / AU_KM, e: abs.sat.e, i: abs.sat.i, a: abs.sat.a / AU_KM,
+        rKmFromPrimary: abs.sat.rKm,
+        primaryGmKm3Day2: abs.primaryGmKm3Day2,
+        radiusKm: meta.radiusKm, dimensionsKm: meta.dimensionsKm, shapeNote: meta.shapeNote,
+        // Tidally locked: lets the sphere renderer orient its surface map.
+        axes: lockedMoonAxes(abs.sat.posAU, abs.sat.velAU)
+      });
+    }
+
+    if (moonAbs && isSatelliteVisible("Earth", "Moon", vs)) pushSatelliteBody("Moon", moonAbs, "Earth", MOON_META);
+    if (phobosAbs && isSatelliteVisible("Mars", "Phobos", vs)) pushSatelliteBody("Phobos", phobosAbs, "Mars", PHOBOS_META);
+    if (deimosAbs && isSatelliteVisible("Mars", "Deimos", vs)) pushSatelliteBody("Deimos", deimosAbs, "Mars", DEIMOS_META);
+    Object.entries(outerMoonAbs).forEach(([moonName, { abs, primaryName, meta }]) => {
+      if (isSatelliteVisible(primaryName, moonName, vs)) pushSatelliteBody(moonName, abs, primaryName, meta);
+    });
+    if (charonAbs && isSatelliteVisible("Pluto and Charon", "Charon", vs)) {
+      pushSatelliteBody("Charon", charonAbs, "Pluto and Charon", CHARON_META);
+    }
+    if (dimorphosAbs && isSatelliteVisible("Didymos (65803)", "Dimorphos", vs)) {
+      pushSatelliteBody("Dimorphos", dimorphosAbs, "Didymos (65803)", DIMORPHOS_META);
+    }
+
+    // Asteroids/comets: hidden by default (see isSmallBodyVisible) --
+    // heliocentric like a planet, so the body record shape matches a
+    // planet's exactly (primary: "Sol"), which is what lets the locked
+    // panel's existing generic-heliocentric-body branch render one with
+    // no new panel code.
+    Object.entries(SMALL_BODIES).forEach(([key, body]) => {
+      if (!isSmallBodyVisible(key, daysSinceEpoch, vs)) return;
+      const state = computeSmallBodyState(body.elements, daysSinceEpoch);
+      const [sx, sy, rz] = worldToScreen(state.pos[0], state.pos[1], state.pos[2]);
+      bodies.push({
+        name: body.name, sx, sy, rz,
+        screenR: bodyScreenRadius(body.meta.radiusKm, false),
+        color: body.meta.color, isSun: false, primary: "Sol", smallBodyKey: key, // v2: smallBodyKey for labels
+        pos: state.pos, vel: state.vel, r: state.r, e: state.e, i: state.i, a: state.a,
+        radiusKm: body.meta.radiusKm, dimensionsKm: body.meta.dimensionsKm, shapeNote: body.meta.shapeNote
+      });
+    });
+
+    // Spacecraft markers: only exist (are drawn, clickable, hoverable)
+    // while the simulated date falls within the flight's actual transit
+    // window -- this is a stricter check than isFlightVisible, which also
+    // allows showing a SELECTED flight's planned path before launch (for
+    // logistics/planning purposes). A marker, unlike the path itself,
+    // represents a physical spacecraft; showing one sitting on a future
+    // path before launch, or frozen after arrival, would misrepresent
+    // what's actually happening rather than just omitting something.
+    listFlights().forEach((key) => {
+      const { launchDays, arrivalDays } = getFlightDates(key);
+      if (daysSinceEpoch < launchDays || daysSinceEpoch > arrivalDays) return;
+      const raw = getRaw(key);
+      // v2: no legs yet, so no position: request the path, no marker.
+      if (pathPending(raw)) { need(key); return; }
+      // Bound to a body: no marker in this view (boundBodyAt). A selected
+      // flight gets an undrawn "ghost" at the body so its info panel's
+      // connector still has somewhere to point.
+      const boundTo = boundBodyAt(key, daysSinceEpoch);
+      if (boundTo) {
+        if (key !== selectedFlightKey) return;
+        const anchorPos = getBodyPositionAtDays(boundTo, daysSinceEpoch);
+        const [sx, sy, rz] = worldToScreen(anchorPos[0], anchorPos[1], anchorPos[2]);
+        bodies.push({
+          name: raw.name, flightKey: key, sx, sy, rz, ghost: true,
+          screenR: 3, color: flightColor(key), isSun: false, isFlight: true, primary: null,
+          pos: anchorPos, vel: [0, 0, 0], r: Math.hypot(...anchorPos), e: 0, i: 0, a: Math.hypot(...anchorPos)
+        });
+        return;
+      }
+      let pos, e, i, a;
+      if (isMultiLeg(raw)) {
+        pos = computeMultiLegPosition(key, daysSinceEpoch);
+        if (!pos) return; // v2: no position (after last contact)
+        e = 0; i = 0; a = Math.hypot(...pos); // display fields only; orbital elements not meaningful across legs
+      } else {
+        const flight = getSolvedFlight(key);
+        pos = computeFlightPosition(flight, daysSinceEpoch);
+        e = flight.elements.e; i = flight.elements.i; a = flight.elements.a;
+      }
+      const [sx, sy, rz] = worldToScreen(pos[0], pos[1], pos[2]);
+      bodies.push({
+        name: raw.name, flightKey: key, sx, sy, rz,
+        screenR: 3, color: flightColor(key), isSun: false, isFlight: true, primary: null,
+        pos, vel: [0, 0, 0], r: Math.hypot(...pos), e, i, a
+      });
+    });
+
+    // When the selected flight is outside its transit window (before launch
+    // or after arrival), push a virtual marker at the anchor planet so the
+    // locked panel connector has a body to attach to and can display mission
+    // data via formatLockedPanelContent. The in-transit case is already
+    // handled by the FLIGHTS_ORDER forEach above.
+    if (selectedFlightKey && !pathPending(getRaw(selectedFlightKey))) {
+      const { launchDays, arrivalDays } = getFlightDates(selectedFlightKey);
+      if (daysSinceEpoch < launchDays || daysSinceEpoch > arrivalDays) {
+        const sfRaw = getRaw(selectedFlightKey);
+        let anchorPos, e, i, a;
+        if (isMultiLeg(sfRaw)) {
+          const lambertLegs = sfRaw.legs.filter(l => l.type === 'lambert');
+          const anchorBodyKey = daysSinceEpoch < launchDays
+            ? lambertLegs[0].fromBody
+            : lambertLegs[lambertLegs.length - 1].toBody;
+          anchorPos = getBodyPositionAtDays(anchorBodyKey, daysSinceEpoch);
+          e = 0; i = 0; a = Math.hypot(...anchorPos);
+        } else {
+          const sf = getSolvedFlight(selectedFlightKey);
+          const anchorName = daysSinceEpoch < launchDays ? sfRaw.launchBody : sfRaw.destinationBody;
+          anchorPos = worldStates[anchorName].pos;
+          e = sf.elements.e; i = sf.elements.i; a = sf.elements.a;
+        }
+        const [sx, sy, rz] = worldToScreen(anchorPos[0], anchorPos[1], anchorPos[2]);
+        // Undrawn (ghost): before launch and after arrival the craft is at
+        // a body, so this view doesn't show it (see boundBodyAt).
+        bodies.push({
+          name: sfRaw.name, flightKey: selectedFlightKey, sx, sy, rz, ghost: true,
+          screenR: 3, color: flightColor(selectedFlightKey), isSun: false, isFlight: true, primary: null,
+          pos: anchorPos, vel: [0, 0, 0], r: Math.hypot(...anchorPos), e, i, a
+        });
+      }
+    }
+
+    // Depth ordering: farthest (largest rz) first, nearest last, on top.
+    // See rotateWorld for which way rz points.
+    bodies.sort((a, b) => b.rz - a.rz);
+    return bodies;
+  }
+
+  function drawBodiesPass(bodies, daysSinceEpoch, sphereDaysPerFrame) {
+    const viewRows = cam.viewBasisRows();
+    const tNow = daysSinceEpoch;
+    bodies.forEach((b) => {
+      // Direction from this body toward Sol (Sol sits at the world
+      // origin, so this is simply -pos, normalized), rotated through the
+      // same yaw/pitch transform as everything else so the lit side
+      // tracks both the body's real position relative to the Sun and the
+      // current camera angle. Bodies essentially at the origin (Sol
+      // itself) skip this -- drawBody special-cases isSun anyway.
+      let lightDirX = 0, lightDirY = -1; // arbitrary default, only used if magnitude is ~0
+      const distFromSol = Math.hypot(b.pos[0], b.pos[1], b.pos[2]);
+      if (distFromSol > 1e-9) {
+        const toSolWorld = [-b.pos[0] / distFromSol, -b.pos[1] / distFromSol, -b.pos[2] / distFromSol];
+        const [rx, ry] = cam.rotateWorld(toSolWorld[0], toSolWorld[1], toSolWorld[2]);
+        const screenMag = Math.hypot(rx, ry);
+        if (screenMag > 1e-9) {
+          // Screen Y is flipped relative to world Y in worldToScreen
+          // (cy - ry * pxPerAU), so the direction vector's Y must flip
+          // the same way to stay consistent with where things actually
+          // render on screen.
+          lightDirX = rx / screenMag;
+          lightDirY = -ry / screenMag;
+        }
+      }
+      // Lit sphere for planets, moons and small bodies big enough to show
+      // it; a planet with a known orientation also gets its map. Sol,
+      // spacecraft markers and tiny dots keep the flat 2D drawing.
+      if (b.ghost) { renderedBodies.push(b); return; }
+      let drawn = false;
+      const toSol = distFromSol > 1e-9 ? [-b.pos[0] / distFromSol, -b.pos[1] / distFromSol, -b.pos[2] / distFromSol] : null;
+      // Saturn's rings: far half under the planet, near half over it.
+      const ringed = b.name === "Saturn" && b.primary === "Sol" && toSol && b.screenR >= 2;
+      const ringScale = ringed ? b.screenR / PLANET_META.Saturn.radiusKm : 0;
+      if (ringed) drawSaturnRingsHalf(ctx, "back", b.sx, b.sy, ringScale, toSol, viewRows);
+      // v2: the WebGL renderer only above sphereMinPx, loaded on first use.
+      if (!b.isSun && !b.isFlight && b.screenR >= Math.max(4, sphereMinPx) && toSol) {
+        if (!sphereGL) wantSphere();
+        else {
+          const rot = b.primary === "Sol" ? BODY_ROTATION[b.name] : null;
+          const axes = rot ? iauBodyAxes(rot, tNow, sphereDaysPerFrame) : (b.axes || null);
+          drawn = sphereGL.draw(ctx, { sx: b.sx, sy: b.sy, r: b.screenR, color: b.color, viewRows,
+            light: toSol, axes, textureName: axes ? b.name : null,
+            flattening: rot ? rot.flattening : 0, ambient: 0.12, limb: LIMB_DARKENING[b.name] || 0,
+            // The rings' shadow on the planet only once it's big enough to
+            // show cleanly; at a few px it aliases into a jagged line.
+            rings: ringed && b.screenR >= 30 ? bodyRingsForShader("Saturn") : null,
+            scale: dpr, clip: { x0: 0, y0: 0, x1: cam.viewW, y1: cam.viewH } });
+        }
+      }
+      if (!drawn) drawBody(b.sx, b.sy, b.screenR, b.color, b.isSun, lightDirX, lightDirY);
+      else drawAtmosphere(ctx, b.name, b.sx, b.sy, b.screenR);
+      if (ringed) drawSaturnRingsHalf(ctx, "front", b.sx, b.sy, ringScale, toSol, viewRows);
+      renderedBodies.push(b);
+    });
+  }
+
+  // v2: canvas labels. v1 named things only in its hover tooltip, which a
+  // phone doesn't have. Names go next to the Sun, planets and visible
+  // moons, the selected craft and the followed body; an asteroid or comet
+  // only when its orbit is shown (it's locked, or a mission to it is
+  // selected), since their dots show up for a year around every targeting
+  // mission and would crowd the inner system. A label that would overlap
+  // one already placed, or another body's disc, is dropped (placement
+  // order = priority); near the right edge it flips to the left side.
+  const LABEL_FONT = '11px system-ui, sans-serif';
+  function drawLabelsPass(vs) {
+    if (!labels) return;
+    const prio = (b) => (b.flightKey && b.flightKey === vs.selectedFlightKey) ? 0
+      : (b.name === vs.lockedBodyName) ? 1 : b.isSun ? 2 : b.primary === 'Sol' && !b.smallBodyKey ? 3
+      : b.smallBodyKey ? 5 : 4;
+    const items = renderedBodies.filter((b) => !b.ghost && (!b.isFlight || b.flightKey === vs.selectedFlightKey))
+      .filter((b) => !b.smallBodyKey || isSmallBodyOrbitVisible(b.smallBodyKey, vs))
+      .filter((b) => b.sx > -50 && b.sx < cam.viewW + 50 && b.sy > -20 && b.sy < cam.viewH + 20)
+      .sort((a, b) => prio(a) - prio(b) || b.screenR - a.screenR);
+    const placed = [];
+    ctx.save();
+    ctx.font = LABEL_FONT;
+    ctx.textBaseline = 'middle';
+    for (const b of items) {
+      const text = b.name === 'Sol' ? 'Sun' : b.name;
+      const w = ctx.measureText(text).width;
+      let x = b.sx + b.screenR + 4;
+      if (x + w > cam.viewW - 4) x = b.sx - b.screenR - 4 - w; // flip left at the edge
+      const y = b.sy - b.screenR * 0.6 - 2;
+      const box = [x - 2, y - 7, x + w + 2, y + 7];
+      if (placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) continue;
+      // Keep labels off other bodies' discs, too (a moon label over its
+      // planet); the selected craft and the followed body are exempt.
+      if (prio(b) >= 2 && renderedBodies.some((o) => o !== b && !o.ghost && o.screenR >= 3 &&
+          o.sx + o.screenR > box[0] && o.sx - o.screenR < box[2] && o.sy + o.screenR > box[1] && o.sy - o.screenR < box[3])) continue;
+      placed.push(box);
+      ctx.fillStyle = b.isFlight ? b.color : 'rgba(232,237,247,0.72)';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, x, y);
+    }
+    ctx.restore();
+  }
+
+  // ---- the frame
+  function render() {
+    const s = state.get();
+    const daysSinceEpoch = s.days;
+    const vs = visStateFrom(s);
+    // Simulated days per rendered frame (v1 sphereDaysPerFrame): holds a
+    // fast-spinning planet's face still (iauBodyAxes, SPIN_HOLD_DEG).
+    const sphereDaysPerFrame = lastDays === null || !s.playing ? 0 : Math.abs(daysSinceEpoch - lastDays);
+    lastDays = daysSinceEpoch;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cam.viewW, cam.viewH);
+    renderedBodies = [];
+    renderedPaths = [];
+    bindFrame(ctx, cam, { days: daysSinceEpoch, selectedFlightKey: vs.selectedFlightKey });
+
+    // subtle starfield (static, cheap)
+    drawStars();
+
+    const W = computeWorld(daysSinceEpoch, vs);
+    if (pendingFit && !pathPending(getRaw(pendingFit))) { const k = pendingFit; pendingFit = null; fitFlight(k); }
+    applyFollow(W, daysSinceEpoch, vs);
+    bindFrame(ctx, cam, { days: daysSinceEpoch, selectedFlightKey: vs.selectedFlightKey });
+
+    drawOrbitsPass(W, daysSinceEpoch, vs);
+    drawFlightsPass(daysSinceEpoch, vs, s.orbitViewMode || 'full');
+    // Lagrange point diamond markers for the active multi-leg flight
+    drawLagrangeMarkers(daysSinceEpoch);
+    // SOI boundary circles for flyby planets in the active flight
+    drawSOIOverlay(daysSinceEpoch);
+    // Coordinate reference planes + galactic-motion arrow, only while Sol
+    // itself is locked
+    drawSolOverlay(vs.lockedBodyName);
+
+    drawBodiesPass(collectBodies(W, daysSinceEpoch, vs), daysSinceEpoch, sphereDaysPerFrame);
+    drawLabelsPass(vs);
+    flushNeed();
+  }
+
+  // ---- hit testing (v1 click handler 5554-5620 and hitTestPaths 5529)
+  function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 > 0 ? ((px - x1) * dx + (py - y1) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const cx = x1 + t * dx - px, cy = y1 + t * dy - py;
+    return cx * cx + cy * cy;
+  }
+
+  // v2: every candidate under the pointer, nearest first, instead of v1's
+  // single winner, so the shell can show a disambiguation picker (ux-plan
+  // 3.2). Same radii as v1: a fingertip gets 24 px around markers and 28 px
+  // around lines, a mouse 8 and 10. distPx is the distance to a body's disc
+  // edge (0 inside it) or to the nearest point of a line. On equal
+  // distance a flight wins over a body (v1's "a spacecraft is always the
+  // more specific target"), and a marker over a line.
+  function pick(x, y, opts = {}) {
+    const touch = opts.touch !== undefined ? opts.touch : (gestures.pointerType !== 'mouse');
+    const minHitR = touch ? 24 : 8;
+    const pathTol = touch ? 28 : 10;
+    const best = new Map();
+    const add = (kind, key, distPx, via) => {
+      const id = kind + ':' + key;
+      const cur = best.get(id);
+      if (!cur || distPx < cur.distPx || (distPx === cur.distPx && via === 'marker')) best.set(id, { kind, key, distPx, via });
+    };
+    for (const b of renderedBodies) {
+      if (b.ghost) continue;
+      const d = Math.hypot(x - b.sx, y - b.sy);
+      const hitR = Math.max(b.screenR, minHitR);
+      if (d <= hitR) add(b.isFlight ? 'flight' : 'body', b.isFlight ? b.flightKey : b.name, Math.max(0, d - b.screenR), 'marker');
+    }
+    for (const path of renderedPaths) {
+      let bestSq = pathTol * pathTol, hit = false;
+      for (const seg of path.segments) {
+        if (!seg) continue;
+        for (let k = 0; k < seg.length - 1; k++) {
+          const dSq = pointToSegmentDistSq(x, y, seg[k][0], seg[k][1], seg[k + 1][0], seg[k + 1][1]);
+          if (dSq <= bestSq) { bestSq = dSq; hit = true; }
+        }
+      }
+      if (hit) add(path.flightKey ? 'flight' : 'body', path.flightKey || path.name, Math.sqrt(bestSq), 'path');
+    }
+    const rank = (h) => (h.kind === 'flight' ? 0 : 2) + (h.via === 'marker' ? 0 : 1);
+    return [...best.values()].sort((a, b) => a.distPx - b.distPx || rank(a) - rank(b));
+  }
+
+  // ---- camera API
+  // v2: one-shot framing helpers for the shell. frameBody follows the body
+  // (camera target, not the store's selection) and zooms so its distance
+  // from the Sun (a moon: from its planet) fills about 40% of the short
+  // side. frameFlight fits the whole path in view and holds the frame.
+  function shortSide() { return Math.max(1, Math.min(cam.viewW, cam.viewH)); }
+  function frameBody(name) {
+    const t = state.get().days;
+    cam.hold = false;
+    cam.target = { body: name };
+    if (name === 'Sol') { cam.pxPerAU = 70; requestRedraw(); return; }
+    let distAU = null;
+    if (PLANET_ELEMENTS[name]) distAU = Math.hypot(...computeStateVector(PLANET_ELEMENTS[name], t).pos);
+    const sb = Object.values(SMALL_BODIES).find((b) => b.name === name);
+    if (sb) distAU = Math.hypot(...computeSmallBodyState(sb.elements, t).pos);
+    if (distAU === null) {
+      const moonPrimary = { Moon: 'Earth', Phobos: 'Mars', Deimos: 'Mars' }[name]
+        || Object.keys(OUTER_MOONS).find((p) => OUTER_MOONS[p].some((m) => m.name === name));
+      const ws = moonPrimary && computeWorld(t, visStateFrom(state.get())).worldStates;
+      if (ws && ws[name] && ws[moonPrimary]) {
+        const pp = ws[moonPrimary].pos, mp = ws[name].pos;
+        distAU = 1.5 * Math.hypot(mp[0] - pp[0], mp[1] - pp[1], mp[2] - pp[2]);
+      }
+    }
+    if (distAU) { cam.pxPerAU = 0.4 * shortSide() / Math.max(distAU, 1e-6); cam.clampZoom(); }
+    requestRedraw();
+  }
+
+  function fitFlight(key) {
+    const raw = getRaw(key);
+    const { launchDays, arrivalDays } = getFlightDates(key);
+    const now = state.get().days;
+    const t1 = Number.isFinite(arrivalDays) ? Math.max(arrivalDays, Math.min(now, arrivalDays + 3650)) : now;
+    const N = 240;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let k = 0; k <= N; k++) {
+      const t = launchDays + (k / N) * (t1 - launchDays);
+      let p = null;
+      try { p = flightPositionAt(key, t); } catch { p = null; }
+      if (!p) continue;
+      const [rx, ry] = cam.rotateWorld(p[0], p[1], p[2] || 0);
+      x0 = Math.min(x0, rx); x1 = Math.max(x1, rx); y0 = Math.min(y0, ry); y1 = Math.max(y1, ry);
+    }
+    if (!Number.isFinite(x0) || !raw) return;
+    const bw = Math.max(x1 - x0, 0.2), bh = Math.max(y1 - y0, 0.2);
+    cam.pxPerAU = 0.9 * Math.min(cam.viewW / bw, cam.viewH / bh);
+    cam.clampZoom();
+    cam.camX = -((x0 + x1) / 2) * cam.pxPerAU;
+    cam.camY = ((y0 + y1) / 2) * cam.pxPerAU;
+    cam.hold = true;
+    cam.target = null;
+  }
+  function frameFlight(key) {
+    if (!getRaw(key)) return;
+    if (pathPending(getRaw(key))) { pendingFit = key; need(key); flushNeed(); }
+    else fitFlight(key);
+    requestRedraw();
+  }
+
+  // ---- gestures, taps, state
+  const tapFns = new Set();
+  const gestures = attachGestures(canvas, cam, {
+    onChange: () => requestRedraw(),
+    onTap: ({ x, y, pointerType }) => {
+      const hits = pick(x, y, { touch: pointerType !== 'mouse' });
+      for (const fn of tapFns) fn({ x, y, hits });
+    },
+  });
+  // A new selection is a new subject: drop hold-frame and any one-shot
+  // framing target so the camera follows it (v1 lockBody kept hold; v2's
+  // mission mode re-frames per selection, ux-plan 3.2).
+  const unsub = state.subscribe((s, changed) => {
+    if (changed.has('selectedFlight') || changed.has('lockedBody')) {
+      cam.hold = false; cam.target = null; pendingFit = null;
+      requestRedraw();
+    }
+  });
+
+  return {
+    resize(w, h, devicePixelRatio = 1) {
+      dpr = devicePixelRatio;
+      cam.viewW = w; cam.viewH = h; cam.dpr = dpr;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      requestRedraw();
+    },
+    render,
+    pick,
+    camera: {
+      reset() { cam.reset(); pendingFit = null; requestRedraw(); },
+      frameBody,
+      frameFlight,
+      setFromURL(params) { cam.setFromURL(params); requestRedraw(); },
+      toURLParams: () => cam.toURLParams(),
+      get state() { return cam; }, // read-only use (dev page, checks)
+    },
+    onNeedData(fn) { needFns.add(fn); return () => needFns.delete(fn); },
+    onTap(fn) { tapFns.add(fn); return () => tapFns.delete(fn); },
+    // Debug/test hooks: what the last frame drew.
+    get renderedBodies() { return renderedBodies; },
+    get renderedPaths() { return renderedPaths; },
+    destroy() { gestures.detach(); unsub(); needFns.clear(); tapFns.clear(); },
+  };
+}

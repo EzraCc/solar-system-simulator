@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>v2 render test (solar view)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; }
+  canvas { display: block; position: fixed; inset: 0; }
+  #hud { position: fixed; left: 8px; top: 6px; font: 12px system-ui, sans-serif; color: #a7b1c8; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud"></div>
+<script type="module">
+// Dev harness for v2/src/render/solar.js (P2.1), used by
+// tools/check_v2_render.py. URL params:
+//   date=YYYY-MM-DD[THH:MMZ]  sim date (paused); default: now
+//   flight=<key>  body=<name> the store's selectedFlight / lockedBody
+//   yaw, pitch (deg), zoom (px/AU), hold=1 camx camy   camera (v1 names)
+//   sphere=<px>   SPHERE_MIN_PX override (4 = v1's look)
+//   noload=1      log onNeedData keys but don't load anything
+//   labels=0      no canvas labels
+//   play=1        let the clock run
+// window.__RT__ exposes the view, the store and the request log.
+import * as engine from '../../engine/index.js';
+import * as loader from '../src/data/loader.js';
+import * as state from '../src/state.js';
+import { onFrame, requestRedraw } from '../src/clock.js';
+import { createSolarView, SPHERE_MIN_PX } from '../src/render/solar.js';
+
+const q = new URLSearchParams(location.search);
+const RT = window.__RT__ = { ready: false, needLog: [], loaded: [], inflight: 0, errors: [], frames: 0 };
+try {
+  await loader.init();
+
+  const date = q.get('date');
+  let days = engine.daysSinceJ2000(new Date());
+  if (date) days = engine.daysSinceJ2000(new Date(/T/.test(date) ? (date.endsWith('Z') ? date : date + 'Z') : date + 'T12:00:00Z')); // v1: a bare date is UTC midday
+  state.set({ days, playing: q.get('play') === '1', selectedFlight: q.get('flight') || null, lockedBody: q.get('body') || null });
+
+  // Surface maps (v1's data/images/textures/manifest.json) for the lazy
+  // sphere renderer; the view itself never fetches.
+  let textures = {};
+  try { textures = await (await fetch('../../data/images/textures/manifest.json')).json(); } catch { textures = {}; }
+  const assets = { textureSrc: (name) => (textures[name] ? '../../' + textures[name].file : null) };
+
+  const canvas = document.getElementById('scene');
+  const view = createSolarView(canvas, {
+    engine, state, assets,
+    sphereMinPx: q.has('sphere') ? Number(q.get('sphere')) : SPHERE_MIN_PX,
+    labels: q.get('labels') !== '0',
+  });
+  RT.view = view; RT.state = state; RT.engine = engine; RT.loader = loader;
+
+  view.onNeedData((keys) => {
+    RT.needLog.push(...keys);
+    if (q.get('noload') === '1') return;
+    for (const key of keys) {
+      RT.inflight++;
+      loader.loadPath(key).then(() => { RT.loaded.push(key); }, (err) => { RT.errors.push(String(err)); })
+        .finally(() => { RT.inflight--; requestRedraw(); });
+    }
+  });
+  view.onTap(({ x, y, hits }) => { RT.lastTap = { x, y, hits }; console.info('tap', x, y, JSON.stringify(hits.slice(0, 3))); });
+
+  const fit = () => view.resize(innerWidth, innerHeight, devicePixelRatio || 1);
+  addEventListener('resize', fit);
+  fit();
+  view.camera.setFromURL(q);
+  onFrame(() => {
+    view.render();
+    RT.frames++;
+    const s = state.get();
+    document.getElementById('hud').textContent =
+      `${engine.dateFromDaysSinceJ2000(s.days).toISOString().slice(0, 16)}Z · ${s.selectedFlight || s.lockedBody || 'no selection'}`;
+  });
+
+  // Settled = no path loads in flight across a few frames.
+  RT.settle = async () => {
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    let quiet = 0;
+    for (let i = 0; i < 600 && quiet < 4; i++) {
+      requestRedraw();
+      await frame();
+      quiet = RT.inflight === 0 ? quiet + 1 : 0;
+    }
+    return true;
+  };
+  // Screen position of a rendered body / craft marker in the last frame.
+  RT.bodyAt = (name) => {
+    const b = view.renderedBodies.find((o) => !o.ghost && (o.name === name || o.flightKey === name));
+    return b ? { x: b.sx, y: b.sy, r: b.screenR } : null;
+  };
+  await RT.settle();
+  RT.ready = true;
+} catch (err) {
+  RT.errors.push(String(err && err.stack || err));
+  console.error(err);
+  RT.ready = true;
+}
+</script>
+</body>
+</html>
