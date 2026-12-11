@@ -1,0 +1,254 @@
+{
+ "_meta": {
+  "about": "Deep-space launch sites (hand-entered published coordinates) and the flights whose files already name their site. Read by the v2 Earth system view (engine/departure.js resolveLaunchSite) for launch-site positions.",
+  "coordinates": "Decimal degrees, geocentric latitude / east longitude, ~0.01 deg (~1 km) precision: a site-level point, not a pad. From each site's Wikipedia article infobox (linked per site); entered by hand 2026-12-11 and not re-fetched -- recheck at the launch-site/time data pass from NSSDCA (tools/check_nssdca.py caches each spacecraft's launch site and time).",
+  "flights": "Only flights whose own file names the site (the quoted wording); no new research. Others fall back to agencyDefaults (flagged 'assumed') or, failing that, the equator (flagged 'equator').",
+  "agencyDefaults": "The launching agency's usual deep-space site for the era, a modelling assumption (maintainer, 2026-12-11), tried in this order (first agency listed in the flight's 'agencies' that has a rule wins): NASA, Roscosmos, USSR, ESA, ISAS, JAXA, ISRO, CNSA, MBRSC. JAXA's split is its formation date (ISAS launched from Uchinoura until then)."
+ },
+ "sites": {
+  "cape_canaveral": {
+   "name": "Cape Canaveral Space Force Station (Cape Kennedy 1963-1973)",
+   "lat": 28.4889,
+   "lon": -80.5778,
+   "source": "https://en.wikipedia.org/wiki/Cape_Canaveral_Space_Force_Station"
+  },
+  "ksc_lc39": {
+   "name": "Kennedy Space Center Launch Complex 39",
+   "lat": 28.6083,
+   "lon": -80.6042,
+   "source": "https://en.wikipedia.org/wiki/Kennedy_Space_Center_Launch_Complex_39"
+  },
+  "vandenberg": {
+   "name": "Vandenberg Space Force Base",
+   "lat": 34.7325,
+   "lon": -120.5681,
+   "source": "https://en.wikipedia.org/wiki/Vandenberg_Space_Force_Base"
+  },
+  "wallops": {
+   "name": "Wallops Flight Facility",
+   "lat": 37.9403,
+   "lon": -75.4664,
+   "source": "https://en.wikipedia.org/wiki/Wallops_Flight_Facility"
+  },
+  "baikonur": {
+   "name": "Baikonur Cosmodrome",
+   "lat": 45.965,
+   "lon": 63.305,
+   "source": "https://en.wikipedia.org/wiki/Baikonur_Cosmodrome"
+  },
+  "plesetsk": {
+   "name": "Plesetsk Cosmodrome",
+   "lat": 62.9256,
+   "lon": 40.5778,
+   "source": "https://en.wikipedia.org/wiki/Plesetsk_Cosmodrome"
+  },
+  "kourou": {
+   "name": "Guiana Space Centre, Kourou (ELA-3)",
+   "lat": 5.2392,
+   "lon": -52.7681,
+   "source": "https://en.wikipedia.org/wiki/Guiana_Space_Centre"
+  },
+  "tanegashima": {
+   "name": "Tanegashima Space Center (Yoshinobu)",
+   "lat": 30.4,
+   "lon": 130.977,
+   "source": "https://en.wikipedia.org/wiki/Tanegashima_Space_Center"
+  },
+  "uchinoura": {
+   "name": "Uchinoura Space Center (Kagoshima)",
+   "lat": 31.2519,
+   "lon": 131.0792,
+   "source": "https://en.wikipedia.org/wiki/Uchinoura_Space_Center"
+  },
+  "sriharikota": {
+   "name": "Satish Dhawan Space Centre, Sriharikota",
+   "lat": 13.72,
+   "lon": 80.2303,
+   "source": "https://en.wikipedia.org/wiki/Satish_Dhawan_Space_Centre"
+  },
+  "jiuquan": {
+   "name": "Jiuquan Satellite Launch Center",
+   "lat": 40.9578,
+   "lon": 100.2911,
+   "source": "https://en.wikipedia.org/wiki/Jiuquan_Satellite_Launch_Center"
+  },
+  "xichang": {
+   "name": "Xichang Satellite Launch Center",
+   "lat": 28.2461,
+   "lon": 102.0272,
+   "source": "https://en.wikipedia.org/wiki/Xichang_Satellite_Launch_Center"
+  },
+  "wenchang": {
+   "name": "Wenchang Space Launch Site",
+   "lat": 19.6144,
+   "lon": 110.9511,
+   "source": "https://en.wikipedia.org/wiki/Wenchang_Space_Launch_Site"
+  },
+  "mahia": {
+   "name": "Rocket Lab Launch Complex 1, Mahia Peninsula",
+   "lat": -39.2628,
+   "lon": 177.8644,
+   "source": "https://en.wikipedia.org/wiki/Rocket_Lab_Launch_Complex_1"
+  }
+ },
+ "agencyDefaults": [
+  {
+   "agency": "NASA",
+   "site": "cape_canaveral"
+  },
+  {
+   "agency": "Roscosmos",
+   "site": "baikonur"
+  },
+  {
+   "agency": "USSR",
+   "site": "baikonur"
+  },
+  {
+   "agency": "ESA",
+   "site": "kourou"
+  },
+  {
+   "agency": "ISAS",
+   "site": "uchinoura"
+  },
+  {
+   "agency": "JAXA",
+   "site": "uchinoura",
+   "before": "2003-10-01"
+  },
+  {
+   "agency": "JAXA",
+   "site": "tanegashima",
+   "from": "2003-10-01"
+  },
+  {
+   "agency": "ISRO",
+   "site": "sriharikota"
+  },
+  {
+   "agency": "CNSA",
+   "site": "xichang",
+   "before": "2016-01-01"
+  },
+  {
+   "agency": "CNSA",
+   "site": "wenchang",
+   "from": "2016-01-01"
+  },
+  {
+   "agency": "MBRSC",
+   "site": "tanegashima"
+  }
+ ],
+ "flights": {
+  "helios_1": {
+   "site": "cape_canaveral",
+   "wording": "t misprints the month as November) from Cape Canaveral on a Titan IIIE-Centaur"
+  },
+  "helios_2": {
+   "site": "cape_canaveral",
+   "wording": "05:34 UTC (Siddiqi, Beyond Earth) from Cape Canaveral on a Titan IIIE-Centaur"
+  },
+  "isee3": {
+   "site": "cape_canaveral",
+   "wording": "78-08-12 15:12 UTC on a Delta 2914 from Cape Canaveral"
+  },
+  "kepler": {
+   "site": "cape_canaveral",
+   "wording": ", NASA KSC) on a Delta II 7925-10L from Cape Canaveral SLC-17B (Siddiqi"
+  },
+  "marco_a": {
+   "site": "vandenberg",
+   "wording": "UTC with InSight on an Atlas V 401 from Vandenberg Air Force Base, the firs"
+  },
+  "marco_b": {
+   "site": "vandenberg",
+   "wording": "UTC with InSight on an Atlas V 401 from Vandenberg Air Force Base, the firs"
+  },
+  "mariner_2": {
+   "site": "cape_canaveral",
+   "wording": "27 06:53:14 UT on an Atlas-Agena B from Cape Canaveral, 36 days after Mariner 1 was"
+  },
+  "mariner_3": {
+   "site": "cape_canaveral",
+   "wording": "05 19:22:05 UT on an Atlas-Agena D from Cape Kennedy (Siddiqi, Beyond Earth"
+  },
+  "mariner_4": {
+   "site": "cape_canaveral",
+   "wording": "28 14:22:01 UT on an Atlas-Agena D from Cape Kennedy, with a new all-metal shroud"
+  },
+  "mariner_5": {
+   "site": "cape_canaveral",
+   "wording": "d. Launched 1967-06-14 06:01:00 UT from Cape Kennedy"
+  },
+  "mariner_6": {
+   "site": "cape_canaveral",
+   "wording": "25 01:29:02 UT on an Atlas-Centaur from Cape Kennedy (Siddiqi"
+  },
+  "mariner_7": {
+   "site": "cape_canaveral",
+   "wording": "27 22:22:01 UT on an Atlas-Centaur from Cape Kennedy (Siddiqi"
+  },
+  "mariner_9": {
+   "site": "cape_canaveral",
+   "wording": "30 22:23:04 UT on an Atlas-Centaur from Cape Kennedy (Siddiqi"
+  },
+  "mmx": {
+   "site": "tanegashima",
+   "wording": "26-10-20 04:41 JST) on H3 flight No. 10 from Tanegashima"
+  },
+  "pioneer_10": {
+   "site": "cape_canaveral",
+   "wording": "s at 01:49:00) on an Atlas-Centaur from Cape Kennedy"
+  },
+  "pioneer_11": {
+   "site": "cape_canaveral",
+   "wording": "launch photo) on an Atlas-Centaur from Cape Kennedy (Horizons"
+  },
+  "pioneer_5": {
+   "site": "cape_canaveral",
+   "wording": "3-11 13:00:07 UT on a Thor-Able IV from Cape Canaveral (Siddiqi, Beyond Earth"
+  },
+  "pioneer_6": {
+   "site": "cape_canaveral",
+   "wording": "wn from launch (1965-12-16 07:31:21 UT, Cape Kennedy) to its last contact on 2000-"
+  },
+  "pioneer_7": {
+   "site": "cape_canaveral",
+   "wording": "wn from launch (1966-08-17 15:20:17 UT, Cape Kennedy) to its last contact on 1995-"
+  },
+  "pioneer_8": {
+   "site": "cape_canaveral",
+   "wording": "Drawn from launch (1967-12-13 14:08 UT, Cape Kennedy) to its last contact on 1996-"
+  },
+  "pioneer_9": {
+   "site": "cape_canaveral",
+   "wording": "08 09:46:29 UT on a Thor-Delta E-1 from Cape Kennedy (Siddiqi)"
+  },
+  "roman": {
+   "site": "ksc_lc39",
+   "wording": "nched 2026-08-30 on a Falcon Heavy from Kennedy Space Center"
+  },
+  "sakigake": {
+   "site": "uchinoura",
+   "wording": ", launched 1985-01-07 on an M-3SII from Uchinoura"
+  },
+  "spitzer": {
+   "site": "cape_canaveral",
+   "wording": ") from Cape Canaveral SLC-17B"
+  },
+  "suisei": {
+   "site": "uchinoura",
+   "wording": ", launched 1985-08-18 on an M-3SII from Uchinoura"
+  },
+  "voyager_1": {
+   "site": "cape_canaveral",
+   "wording": "2:56:01 UT on a Titan IIIE-Centaur from Cape Canaveral (Siddiqi, Beyond Earth"
+  },
+  "voyager_2": {
+   "site": "cape_canaveral",
+   "wording": "4:29:44 UT on a Titan IIIE-Centaur from Cape Canaveral (Siddiqi, Beyond Earth"
+  }
+ }
+}
