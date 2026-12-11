@@ -1292,6 +1292,36 @@
    "juno"
   ]
  },
+ "images/missions/kepler/rocket.jpg": {
+  "sourcePage": "https://images.nasa.gov/details/KSC-2009-1975",
+  "sourceTitle": "KSC-2009-1975",
+  "credit": "NASA/KSC",
+  "creditDetail": "",
+  "license": "Public domain (NASA)",
+  "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "attributionRequired": false,
+  "status": "verified",
+  "method": "manual: NASA Image Library record",
+  "title": "Delta II 7925-10L launching Kepler from Cape Canaveral, 6 March 2009 (10:49 p.m. EST)",
+  "usedBy": [
+   "kepler"
+  ]
+ },
+ "images/missions/kepler/spacecraft.jpg": {
+  "sourcePage": "https://images.nasa.gov/details/KSC-2009-1432",
+  "sourceTitle": "KSC-2009-1432",
+  "credit": "NASA/KSC",
+  "creditDetail": "",
+  "license": "Public domain (NASA)",
+  "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "attributionRequired": false,
+  "status": "verified",
+  "method": "manual: NASA Image Library record",
+  "title": "Kepler at Astrotech, Titusville, Florida, before launch (January 2009)",
+  "usedBy": [
+   "kepler"
+  ]
+ },
  "images/missions/lucy/spacecraft.png": {
   "sourcePage": "https://commons.wikimedia.org/wiki/File:Lucy-PatroclusMenoetius-art.png",
   "sourceTitle": "Lucy-PatroclusMenoetius-art.png",
@@ -1337,6 +1367,53 @@
   "title": "Magellan (spacecraft)",
   "usedBy": [
    "magellan"
+  ]
+ },
+ "images/missions/marco/rocket.jpg": {
+  "sourcePage": "https://images.nasa.gov/details/VAFB-20180505-PH_JBS02_0012",
+  "sourceTitle": "InSight Liftoff",
+  "credit": "NASA/Ben Smegelsky",
+  "creditDetail": "",
+  "license": "Public domain (NASA)",
+  "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "attributionRequired": false,
+  "status": "verified",
+  "method": "manual: NASA Image Library record",
+  "title": "Atlas V 401 launching InSight and the MarCOs from Vandenberg, 5 May 2018 (4:05 a.m. PDT)",
+  "usedBy": [
+   "marco_a",
+   "marco_b"
+  ]
+ },
+ "images/missions/marco/spacecraft.jpg": {
+  "sourcePage": "https://images.nasa.gov/details/PIA22314",
+  "sourceTitle": "MarCOs Cruise in Deep Space",
+  "credit": "NASA/JPL-Caltech",
+  "creditDetail": "",
+  "license": "Public domain (NASA)",
+  "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "attributionRequired": false,
+  "status": "verified",
+  "method": "manual: NASA Image Library record",
+  "title": "The twin MarCO CubeSats cruising to Mars (artist's concept)",
+  "usedBy": [
+   "marco_a",
+   "marco_b"
+  ]
+ },
+ "images/missions/marco_b/image.jpg": {
+  "sourcePage": "https://images.nasa.gov/details/PIA22833",
+  "sourceTitle": "Farewell to Mars",
+  "credit": "NASA/JPL-Caltech",
+  "creditDetail": "",
+  "license": "Public domain (NASA)",
+  "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "attributionRequired": false,
+  "status": "verified",
+  "method": "manual: NASA Image Library record",
+  "title": "\"Farewell to Mars\": MarCO-B's view of Mars from about 6,000 km after the flyby, 26 November 2018",
+  "usedBy": [
+   "marco_b"
   ]
  },
  "images/missions/mariner_10/mercury.jpg": {
@@ -2236,6 +2313,36 @@
   "title": "Spirit (rover)",
   "usedBy": [
    "spirit_mer_a"
+  ]
+ },
+ "images/missions/spitzer/rocket.jpg": {
+  "sourcePage": "https://images.nasa.gov/details/KSC-03pd2421",
+  "sourceTitle": "Delta II SIRTF Liftoff",
+  "credit": "NASA/KSC",
+  "creditDetail": "",
+  "license": "Public domain (NASA)",
+  "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "attributionRequired": false,
+  "status": "verified",
+  "method": "manual: NASA Image Library record",
+  "title": "Delta II 7920H launching SIRTF from Cape Canaveral, 25 August 2003 (1:35 a.m. EDT)",
+  "usedBy": [
+   "spitzer"
+  ]
+ },
+ "images/missions/spitzer/spacecraft.jpg": {
+  "sourcePage": "https://images.nasa.gov/details/PIA23649",
+  "sourceTitle": "Space Infrared Telescope Facility (SIRTF) Before Launch",
+  "credit": "NASA",
+  "creditDetail": "",
+  "license": "Public domain (NASA)",
+  "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "attributionRequired": false,
+  "status": "verified",
+  "method": "manual: NASA Image Library record",
+  "title": "SIRTF (later Spitzer) in the service tower on Launch Pad 17-B before encapsulation (August 2003)",
+  "usedBy": [
+   "spitzer"
   ]
  },
  "images/missions/stardust/spacecraft.jpg": {

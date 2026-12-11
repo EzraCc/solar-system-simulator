@@ -158,6 +158,11 @@ T = {
                  ev("Mercury", "flyby", "1974-03-29T20:47:00Z", "Mercury I at 703 km: first close look at Mercury"),
                  ev("Mercury", "flyby", "1974-09-21T20:59:00Z", "Mercury II at 48,069 km: southern polar region"),
                  ev("Mercury", "flyby", "1975-03-16T22:39:00Z", "Mercury III at 327 km: the closest pass")],
+  # ---- MarCO-A/B (2018): closest approaches computed from JPL Horizons -65/-66
+  # (MarCO-B's is from its planning prediction; Wikipedia's ~3,500 km is a
+  # 2015 pre-launch figure); last contacts from NASA Science's MarCO page ----
+  "marco_a": [ev("Mars", "flyby", "2018-11-26T19:43:51Z", "With MarCO-B, the first CubeSats past another planet: 5,024 km from Mars' centre (~1,630 km up, JPL Horizons); relayed InSight's landing")],
+  "marco_b": [ev("Mars", "flyby", "2018-11-26T19:46:51Z", "Flyby at 5,145 km from Mars' centre (~1,760 km up, JPL Horizons prediction); relayed InSight's landing, imaged Mars")],
   # ---- Pioneer 10 and 11: planet closest approaches from Siddiqi, Beyond Earth
   # (UT, distance above the cloud tops); moon passes computed from JPL Horizons
   # (-23/-24 relative to each moon, tools/moon_passes.py), except moons the

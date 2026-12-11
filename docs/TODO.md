@@ -95,11 +95,12 @@ In the app: lightweight previews only, linking to the full-quality data.
 - [ ] **Mission list, all years: built 2026-11-28** (`docs/mission-list.md`,
   `data/catalog/missions.json`, page `sources.html`). Scope: everything that
   left Earth orbit or tried to, including the Moon and the Sun–Earth and
-  Earth–Moon Lagrange points; Earth orbit is out. 248 in scope, 113 mapped
-  (2026-11-29: Ranger 3 in; Explorer 33 and Chimera-1 out). Still to map,
+  Earth–Moon Lagrange points; Earth orbit is out. 248 in scope, 117 mapped
+  (2026-11-29: Ranger 3 in; Explorer 33 and Chimera-1 out; 2026-12-11:
+  Kepler, Spitzer, MarCO-A/B added). Still to map,
   with data and effort per mission in `docs/missing-flights.md`:
-  - [ ] 13 solar-orbit craft, drawable now: Kepler, Spitzer, MarCO-A/B,
-    BioSentinel, Lunar Flashlight (Horizons); IKAROS, PROCYON, Shin'en 2,
+  - [ ] 9 solar-orbit craft, drawable now (Kepler, Spitzer, MarCO-A/B done
+    2026-12-11): BioSentinel, Lunar Flashlight (Horizons); IKAROS, PROCYON, Shin'en 2,
     DESPATCH, Luna 1, Pioneer 4, Ranger 3 (calculated). Plus LICIACube
     (listed under DART; Horizons -210).
   - [ ] 15 Sun–Earth L1/L2 missions (SOHO, ACE, Wind, Webb, Gaia, ...):

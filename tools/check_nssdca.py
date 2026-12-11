@@ -83,6 +83,10 @@ NSSDCA_IDS = {
     "mariner_2": ["1962-041A"],
     "mariner_3": ["1964-073A"],
     "mariner_4": ["1964-077A"],
+    "spitzer": ["2003-038A"],
+    "kepler": ["2009-011A"],
+    "marco_a": ["2018-042B"],
+    "marco_b": ["2018-042C"],
 }
 
 MONTHS = {m: i for i, m in enumerate(

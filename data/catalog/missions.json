@@ -1,6 +1,6 @@
 {
  "_meta": {
-  "built": "2026-11-29",
+  "built": "2026-12-11",
   "builder": "tools/build_mission_list.py",
   "scope": "Every mission that left Earth orbit or tried to, 1958 on: planets, moons (our Moon included), small bodies, the Sun, and Sun-Earth / Earth-Moon Lagrange points. Earth-orbit missions are out of scope.",
   "scopes": {
@@ -10019,7 +10019,9 @@
    ],
    "scope": "in",
    "scopeNote": "",
-   "flights": [],
+   "flights": [
+    "spitzer"
+   ],
    "sources": {
     "nssdca": [],
     "siddiqi": [
@@ -10828,7 +10830,9 @@
    ],
    "scope": "in",
    "scopeNote": "",
-   "flights": [],
+   "flights": [
+    "kepler"
+   ],
    "sources": {
     "nssdca": [],
     "siddiqi": [
@@ -12242,7 +12246,9 @@
    ],
    "scope": "in",
    "scopeNote": "",
-   "flights": [],
+   "flights": [
+    "marco_a"
+   ],
    "sources": {
     "nssdca": [],
     "siddiqi": [],
@@ -12267,7 +12273,9 @@
    ],
    "scope": "in",
    "scopeNote": "",
-   "flights": [],
+   "flights": [
+    "marco_b"
+   ],
    "sources": {
     "nssdca": [],
     "siddiqi": [],
