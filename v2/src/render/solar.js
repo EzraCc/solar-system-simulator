@@ -774,6 +774,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     bindFrame(ctx, cam, { days: t, selectedFlightKey: vs.selectedFlightKey });
     const out = drawSystemFrame(ctx, cam, {
       primary: P, t, dpr, sphereGL, wantSphere,
+      launchSites: assets.launchSites || null, // v2 (P3.1c): data/catalog/launch_sites.json
       selectedFlightKey: vs.selectedFlightKey, dimOthers: vs.mission,
       // v1's panel checkboxes "Show other missions' paths" / "Current orbit
       // only", as display toggles (the shell's Display menu may set them).

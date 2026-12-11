@@ -59,7 +59,15 @@ view.destroy();
 - Drawn: each craft in the neighbourhood now, its last 30 days bright and next 30 dimmer (v1's tour window); the selected flight's whole near-Earth history faint, wherever it is now. Labels: "N km up" under 4 R⊕, "N.N R⊕" under 100 R⊕, else "N thousand km"; "at L1"/"at L2" when parked.
 - `pick()`: Moon, Sun-Earth L1/L2 (kind `'body'`, keys `'Earth_L1'`/`'Earth_L2'`, only when on screen), craft. `frameBody('Earth_L1'|'Earth_L2')` follows the point (~400,000 km across); `frameFlight(key)` fits the craft's near-Earth path within ±30 days (else all of it).
 - No sys/orbit parts: Earth legs stay in the path tier, so the Earth scope only asks `onNeedData` for the paths of flights in flight at the date (and the selected one).
-- Known: ISEE-3's geotail legs (2-day heliocentric Lambert arcs between SSCWeb waypoints) show kinks at each waypoint in Earth's frame; Lambert departures start at Earth's centre (no hyperbolic escape modelled).
+- Known: ISEE-3's geotail legs (2-day heliocentric Lambert arcs between SSCWeb waypoints) show kinks at each waypoint in Earth's frame.
+
+### Earth departures (P3.1c)
+
+- From launch to hand-off, `earthPath(key)` and `earthCraftKm(key, t)` use engine `getDepartureModel` (`departureOf(key)` here): the path starts on Earth's surface at the launch site, rotated with Earth to the launch instant, instead of at Earth's centre. `earthPath(key).ascent` is the estimated ascent, drawn dashed (its projected segment carries `estimate: true` in `renderedPaths`); the coast and the departure arc join the flight's own samples after the hand-off.
+- Launch sites: `data/catalog/launch_sites.json`, passed in as `assets.launchSites` (render never fetches; the dev page loads it, `sites=0` turns it off). Without a table every flight launches from the equator (`siteCase: 'equator'`). `setLaunchSites(table)` sets it outside `render()`.
+- Cases over the 117 flights (with the table): site given / time given 22, site assumed / time given 14, assumed / inferred 75, given / inferred 5; Hayabusa has no model (its first leg doesn't leave Earth in the engine).
+- Not modelled: the trans-Mars injection from Mangalyaan's last geocentric orbit (the Earth→Mars leg still starts at Earth's centre, the faint line across Earth in its history), and departures that aren't the first leg (Earth flybys).
+- Dev page: `svkm=<km/px>` sets the system-scope zoom.
 
 ### Mission mode and hover (P3.1)
 

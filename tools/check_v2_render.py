@@ -128,6 +128,110 @@ def earth_case(page, w, h, name, craft, where, zoom_out, check, shots):
     check(f["l1"] and abs(f["l1"][0] - f["cx"]) < 1 and abs(f["l1"][1] - f["cy"]) < 1, f"frameBody('Earth_L1') centres L1 ({f['l1']})")
 
 
+# Earth departures (P3.1c): flight, expected model kind, expected site case,
+# expected time case. Kinds: geo (ends where geocentric_orbit legs start),
+# lpoint (arc to Sun-Earth L1/L2, held there to the leg's arrival), fix
+# (arc through a near-Earth first fix), soi (arc to the path at the SOI).
+DEPARTURE_CASES = [
+    ("aditya_l1", "geo", "assumed", "inferred"),
+    ("mom_mangalyaan", "geo", "assumed", "inferred"),
+    ("roman", "lpoint", "given", "inferred"),
+    ("isee3", "lpoint", "given", "inferred"),
+    ("psp", "soi", "assumed", "inferred"),
+    ("juno", "soi", "assumed", "inferred"),
+    ("mariner_4", "soi", "given", "given"),
+    ("kepler", "fix", "given", "given"),
+    ("genesis", "fix", "assumed", "inferred"),
+]
+# Screenshots of launches: name, v2 query (svkm = km per px).
+DEPARTURE_SHOTS = [
+    ("dep-psp-launch", "date=2018-08-12T13:40Z&flight=psp&scope=system:Earth&svkm=40"),
+    ("dep-roman-launch", "date=2026-08-30T16:40Z&flight=roman&scope=system:Earth&svkm=40"),
+    ("dep-roman-to-l2", "date=2026-09-25&flight=roman&scope=system:Earth&svkm=3000"),
+    ("dep-mariner4-parking", "date=1964-11-28T14:40Z&flight=mariner_4&scope=system:Earth&svkm=30"),
+    ("dep-mom-ascent", "date=2013-11-05T13:42Z&flight=mom_mangalyaan&scope=system:Earth&svkm=10"),
+    ("dep-genesis-fix", "date=2001-08-20&flight=genesis&scope=system:Earth&svkm=2500"),
+]
+DEPARTURE_JS = """async (cases) => {
+  const E = __RT__.engine, S = await import('../src/render/system.js');
+  const table = await (await fetch('../../data/catalog/launch_sites.json')).json();
+  const all = E.listFlights();
+  await Promise.all(all.map((k) => __RT__.loader.loadPath(k).catch(() => null)));
+  const RE = E.PLANET_META.Earth.radiusKm;
+  const ex = (k, t) => { const p = E.flightPositionAt(k, t), e = E.getBodyPositionAtDays('Earth', t);
+    return p && e ? [0, 1, 2].map((j) => (p[j] - e[j]) * E.AU_KM) : null; };
+  const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const counts = {}, kinds = {}, none = [], errors = [], per = {};
+  for (const k of all) {
+    let m = null;
+    try { m = E.getDepartureModel(k, { table }); } catch (err) { errors.push(k + ': ' + err); continue; }
+    if (!m) { none.push(k); continue; }
+    counts[m.siteCase + '/' + m.timeCase] = (counts[m.siteCase + '/' + m.timeCase] || 0) + 1;
+    kinds[m.kind] = (kinds[m.kind] || 0) + 1;
+    const sm = m.samples(), pts = sm.ascent.concat(sm.flight).filter(Boolean);
+    const r0 = Math.hypot(...sm.ascent[0].slice(1));
+    const ll = E.earthLatLon(sm.ascent[0].slice(1), m.tL);
+    let minR = Infinity; pts.forEach((p) => { minR = Math.min(minR, Math.hypot(p[1], p[2], p[3])); });
+    // densely too, between samples
+    for (let j = 0; j <= 2000; j++) { const p = m.posKm(m.tL + (j / 2000) * (m.tEnd - m.tL)); if (p) minR = Math.min(minR, Math.hypot(...p)); }
+    const end = m.posKm(m.tEnd), x = ex(k, m.tEnd);
+    const jumpEnd = m.kind === 'geo' ? d3(end, E.computeGeocentricOffsetKm(E.geocentricLegElements(E.getRaw(k).legs[0], RE), m.tEnd, E.PLANET_META.Earth.gmKm3S2 * 86400 * 86400)) : (x ? d3(end, x) : null);
+    // largest step between consecutive samples (continuity of what's drawn)
+    // the drawn polyline follows the model: each chord's midpoint vs the
+    // model at the mid time, relative to the radius there
+    let maxStep = 0; for (let i = 1; i < sm.flight.length; i++) if (sm.flight[i] && sm.flight[i - 1]) {
+      const a = sm.flight[i - 1], b = sm.flight[i], mid = m.posKm((a[0] + b[0]) / 2);
+      maxStep = Math.max(maxStep, d3(mid, [0, 1, 2].map((j) => (a[j + 1] + b[j + 1]) / 2)) / Math.hypot(...mid));
+    }
+    const ascJoin = sm.flight.length ? d3(sm.ascent[sm.ascent.length - 1].slice(1), sm.flight[0].slice(1)) : 0;
+    const r = { kind: m.kind, siteCase: m.siteCase, timeCase: m.timeCase, site: m.site.name, r0, lat: ll.lat, lon: ll.lon,
+      siteLat: m.site.lat, siteLon: m.site.lon, minR, jumpEnd, ascJoin, maxStep,
+      fixMiss: m.fix ? d3(m.posKm(m.fix.t), m.fix.km) : null, fixR: m.fix ? Math.hypot(...m.fix.km) : null,
+      launch: E.dateFromDaysSinceJ2000(m.tL).toISOString(), notes: m.notes };
+    if (cases.includes(k)) per[k] = r;
+    if (minR < RE - 0.5) errors.push(k + ' dips inside Earth: ' + minR.toFixed(1) + ' km');
+    if (Math.abs(r0 - RE) > 0.5) errors.push(k + ' starts at r=' + r0.toFixed(1));
+    if (jumpEnd !== null && jumpEnd > 1) errors.push(k + ' jumps ' + jumpEnd.toFixed(1) + ' km at the hand-off');
+    if (r.fixMiss !== null && r.fixMiss > 1) errors.push(k + ' misses its first fix by ' + r.fixMiss.toFixed(1) + ' km');
+  }
+  // The Earth view's own path and craft use the model.
+  S.setLaunchSites(table);
+  const view = {};
+  for (const k of cases) {
+    const m = S.departureOf(k), ep = S.earthPath(k);
+    const c = S.earthCraftKm(k, m.tL + 0.3 * (m.tEnd - m.tL)), mp = m.posKm(m.tL + 0.3 * (m.tEnd - m.tL));
+    view[k] = { ascent: ep.ascent ? ep.ascent.length : 0, first: !!ep.pts[0] && ep.pts[0][0] - m.tI > -1e-9 && ep.pts[0][0] - m.tI < (m.kind === 'geo' ? 1 / 24 : 1e-9), craftMiss: d3(c, mp) };
+  }
+  S.setLaunchSites(null);
+  return { counts, kinds, none, errors, per, view, total: all.length };
+}"""
+
+
+def departure_checks(page, check):
+    """P3.1c: physical Earth departures, every flight plus the named cases."""
+    d = page.evaluate(DEPARTURE_JS, [c[0] for c in DEPARTURE_CASES])
+    print(f"  departure cases over {d['total']} flights: {d['counts']}; kinds {d['kinds']}; none {d['none']}")
+    check(not d["errors"], f"every departure starts on the surface, stays above it, meets its hand-off and fix ({d['errors'][:4]})")
+    check(sum(d["counts"].values()) + len(d["none"]) == d["total"], "every flight counted once")
+    for key, kind, site_case, time_case in DEPARTURE_CASES:
+        r = d["per"].get(key)
+        if not check(r is not None, f"{key} has a departure model"):
+            continue
+        check(r["kind"] == kind and r["siteCase"] == site_case and r["timeCase"] == time_case,
+              f"{key}: {r['kind']} {r['siteCase']}/{r['timeCase']} (expected {kind} {site_case}/{time_case}); launch {r['launch']} from {r['site']}")
+        dlon = (r["lon"] - r["siteLon"] + 540) % 360 - 180
+        check(abs(r["r0"] - 6371) < 0.5 and abs(r["lat"] - r["siteLat"]) < 0.01 and abs(dlon) < 0.01,
+              f"{key} starts on the surface at the site (r {r['r0']:.2f} km, lat {r['lat']:.4f}/{r['siteLat']}, lon {r['lon']:.4f}/{r['siteLon']})")
+        check(r["minR"] >= 6371 - 0.5, f"{key} never inside Earth (min r {r['minR']:.1f} km)")
+        check(r["ascJoin"] < 0.01 and r["maxStep"] < 0.01, f"{key} continuous: ascent joins the coast ({r['ascJoin']:.4f} km); drawn line within {r['maxStep']:.4f} r of the model")
+        if r["jumpEnd"] is not None:
+            check(r["jumpEnd"] < 1, f"{key} continuous at the hand-off ({r['jumpEnd']:.4f} km)")
+        if kind == "fix":
+            check(r["fixMiss"] is not None and r["fixMiss"] < 1, f"{key} passes through its first near-Earth fix ({r['fixMiss']} km off, fix at {r['fixR']:.0f} km)")
+        v = d["view"][key]
+        check(v["ascent"] > 2 and v["first"] and v["craftMiss"] < 1e-6, f"{key}: the Earth view draws the dashed ascent and the model's path, and the craft follows it ({v})")
+
+
 def canvas_hash(page):
     return page.evaluate("""() => {
       const c = document.getElementById('scene');
@@ -263,6 +367,7 @@ def main():
     def check(ok, msg):
         print(("  ok   " if ok else "  FAIL ") + msg)
         if not ok: failures.append(msg)
+        return ok
 
     try:
         time.sleep(1.0)
@@ -447,6 +552,28 @@ def main():
                     rt_err = page.evaluate("__RT__.errors")
                     check(not errs and not rt_err, f"no console/page errors ({errs[:3]} {rt_err[:3]})")
                     page.close()
+            # ---- Earth departures (P3.1c)
+            print("[departures]")
+            page = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+            page.goto(f"{base}/v2/dev/render-test.html?date=2018-08-12&scope=system:Earth")
+            page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+            departure_checks(page, check)
+            page.close()
+            for name, q2 in DEPARTURE_SHOTS:
+                page = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+                errs = []
+                page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+                page.on("pageerror", lambda e: errs.append(str(e)))
+                page.goto(f"{base}/v2/dev/render-test.html?{q2}")
+                page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+                page.evaluate("window.__RT__.settle()")
+                path = os.path.join(OUT, f"render-{name}.png")
+                page.screenshot(path=path); shots.append(path)
+                key = q2.split("flight=")[1].split("&")[0]
+                n = page.evaluate("(k) => (__RT__.view.renderedPaths.find((p) => p.flightKey === k) || {segments: []}).segments.filter((s) => s.estimate).length", key)
+                check(n == 1, f"{name}: one dashed (estimated) ascent segment in {key}'s drawn path ({n})")
+                check(not errs, f"{name}: no console/page errors ({errs[:2]})")
+                page.close()
             b.close()
     finally:
         srv.terminate(); srv.wait()

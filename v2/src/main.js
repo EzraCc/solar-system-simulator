@@ -49,9 +49,13 @@ const chapters = mountChapters(index, { ensure });
 // P2.4: the solar view. Surface maps for the lazy sphere renderer come from
 // v1's texture manifest, fetched after first paint (the view never fetches).
 let textures = {};
+// Assets the view reads each frame; filled after first paint. launchSites:
+// the launch-site table for Earth-view departures (P3.1c); until it loads,
+// departures use the engine's fallback.
+const assets = { textureSrc: (name) => (textures[name] ? '../' + textures[name].file : null), launchSites: null };
 const view = createSolarView(document.getElementById('scene'), {
   engine, state,
-  assets: { textureSrc: (name) => (textures[name] ? '../' + textures[name].file : null) },
+  assets,
 });
 view.camera.setFromURL(new URLSearchParams(location.search));
 onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
@@ -92,6 +96,8 @@ subscribe((s, ch) => {
 });
 engine.onFlightChange((k) => { if (!k || k === get().selectedFlight) readouts.refresh(); });
 
+setTimeout(() => fetch('../data/catalog/launch_sites.json')
+  .then((r) => r.json()).then((t) => { assets.launchSites = t; requestRedraw(); }).catch(() => {}), 0);
 setTimeout(() => fetch('../data/images/textures/manifest.json')
   .then((r) => r.json()).then((t) => { textures = t; requestRedraw(); }).catch(() => {}), 0);
 

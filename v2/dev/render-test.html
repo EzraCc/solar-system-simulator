@@ -27,6 +27,8 @@
 //   scope=system:Jupiter   the store's scope (P3.1 system view)
 //   mode=mission  the store's mode (mission dimming)
 //   insets=top,right,bottom,left   view.setInsets (CSS px), shaded on the page
+//   svkm=<km/px>  system-scope zoom (v1's svkm)
+//   sites=0       no launch-site table (departures fall back to agency/equator)
 //   svfull=1 svall=1   displayOpts {svFullOrbit, svShowAll} (v1 svorbit=full / svall=1)
 // window.__RT__ exposes the view, the store and the request log.
 import * as engine from '../../engine/index.js';
@@ -51,7 +53,11 @@ try {
   // sphere renderer; the view itself never fetches.
   let textures = {};
   try { textures = await (await fetch('../../data/images/textures/manifest.json')).json(); } catch { textures = {}; }
-  const assets = { textureSrc: (name) => (textures[name] ? '../../' + textures[name].file : null) };
+  // P3.1c: launch sites for the Earth view's departures (the app's loader
+  // should pass the same file; render never fetches).
+  let launchSites = null;
+  if (q.get('sites') !== '0') { try { launchSites = await (await fetch('../../data/catalog/launch_sites.json')).json(); } catch { launchSites = null; } }
+  const assets = { textureSrc: (name) => (textures[name] ? '../../' + textures[name].file : null), launchSites };
 
   const canvas = document.getElementById('scene');
   const view = createSolarView(canvas, {
@@ -120,6 +126,8 @@ try {
     return b ? { x: b.sx, y: b.sy, r: b.screenR } : null;
   };
   await RT.settle();
+  // System-scope zoom (km per px, v1's svkm), applied once the scope is entered.
+  if (q.has('svkm')) { view.camera.state.sys.kmPerPx = Number(q.get('svkm')); await RT.settle(); }
   RT.ready = true;
 } catch (err) {
   RT.errors.push(String(err && err.stack || err));

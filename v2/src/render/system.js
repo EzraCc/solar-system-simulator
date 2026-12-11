@@ -34,6 +34,7 @@ import {
   // v2 (P3.1b): the Earth system
   isMultiLeg, getFlightDates, getVersion, flightPositionAt, lastContactDays, computeStateVector,
   sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
+  getDepartureModel, // v2 (P3.1c): physical Earth departures (engine/departure.js)
 } from '../../../engine/index.js';
 import {
   hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE,
@@ -320,6 +321,7 @@ export function drawSystemFrame(c, camera, opts) {
   ctx = c; cam = camera; viewW = cam.viewW; viewH = cam.viewH;
   markerObstacles = [];
   dpr = opts.dpr || 1; sphereGL = opts.sphereGL || null;
+  launchTable = opts.launchSites || null; // v2 (P3.1c)
   const t = opts.t;
   const primary = opts.primary;
   const svCurrentOrbitOnly = opts.currentOrbitOnly !== false; // v1 default: on
@@ -797,7 +799,21 @@ function earthStateAt(key, t) {
 }
 
 // Craft position in km from Earth's centre at t, or null.
+// v2 (P3.1c): data/catalog/launch_sites.json as the view's assets passed it
+// (render never fetches), for the departure models; null: sites unknown.
+let launchTable = null;
+export function setLaunchSites(table) { launchTable = table || null; }
+// The flight's physical departure (engine getDepartureModel), or null.
+export function departureOf(key) {
+  const raw = getRaw(key);
+  if (!raw || pathPending(raw)) return null;
+  try { return getDepartureModel(key, { table: launchTable }); } catch (err) { return null; }
+}
+
 export function earthCraftKm(key, t) {
+  // v2 (P3.1c): launch to hand-off comes from the departure model.
+  const dep = departureOf(key);
+  if (dep && t >= dep.tCover0 && t <= dep.tEnd) return dep.posKm(t);
   const st = earthStateAt(key, t);
   if (!st) return null;
   if (st !== 'leg') return sunPlanetLagrangeKm('Earth', t)[st];
@@ -814,7 +830,7 @@ const _earthPathCache = {};
 export function earthPath(key) {
   const v = getVersion(key);
   const c = _earthPathCache[key];
-  if (c && c.v === v) return c;
+  if (c && c.v === v && c.table === launchTable) return c;
   const raw = getRaw(key);
   const spans = [];
   if (isMultiLeg(raw)) {
@@ -859,7 +875,21 @@ export function earthPath(key) {
     if (p && (near(p) || near(raw_pts[i - 1]) || near(raw_pts[i + 1]))) pts.push(p);
     else if (pts.length && pts[pts.length - 1] !== null) pts.push(null);
   }
-  return (_earthPathCache[key] = { v, pts });
+  // v2 (P3.1c): from launch to hand-off, the departure model replaces the
+  // leg (which starts at Earth's centre); the ascent is kept apart (dashed).
+  const dep = departureOf(key);
+  let out = pts, ascent = null;
+  if (dep) {
+    const sm = dep.samples();
+    ascent = sm.ascent.filter(Boolean);
+    const after = pts.filter((p) => p === null || p[0] > dep.tEnd || p[0] < dep.tCover0);
+    const fl = sm.flight.filter(Boolean);
+    while (after.length && after[0] === null) after.shift();
+    // geo: the ascent ends at a perigee pass of the first geocentric leg, so
+    // its own samples carry on from there without a break.
+    out = fl.length ? fl.concat([null], after) : after;
+  }
+  return (_earthPathCache[key] = { v, pts: out, ascent, table: launchTable });
 }
 
 function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items, hits, paths, meta, jx, jy }) {
@@ -959,6 +989,18 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
       return out;
     };
     const segs = [];
+    // v2 (P3.1c): the estimated ascent, dashed (powered flight isn't
+    // modelled; see engine/departure.js), when it's in the window drawn.
+    const asc = earthPath(key).ascent;
+    if (asc && asc.length > 1 && (key === selectedFlightKey || (pos && asc[0][0] >= t - EARTH_WINDOW_DAYS && asc[0][0] <= t + EARTH_WINDOW_DAYS))) {
+      const q = project(asc);
+      ctx.save(); ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = hexWithAlpha(color, (t >= asc[0][0] ? 0.9 : 0.45) * dim); ctx.lineWidth = 1.4;
+      ctx.beginPath(); q.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+      ctx.restore();
+      q.estimate = true;
+      segs.push(q);
+    }
     if (key === selectedFlightKey) {
       runs(-Infinity, Infinity).forEach((run) => {
         const q = project(run);
