@@ -176,10 +176,9 @@ gantt
 - **Phase 1 physics + data is functionally complete.** Left: WP7 (regenerate after PR #49, wrap-up).
 
 **Next steps** (update at end of each session):
-1. WP7: once PR #49 merges, rebase `v2/core-data` on main, re-run the build and all `check_v2_*` tools, and write `v2/README.md`.
-2. Decide the deploy pipeline (minified build vs. source as-is; see the comments/minify discussion of 2026-12-11) before Phase 2 sets the boot budget.
-3. Engine/data as sub-folders (§4): the core moved to `engine/` on 2026-12-11. The licence, engine name and READMEs/LICENSE/CITATION are deferred (the maintainer puts v2 working first), so they get done as we go.
-4. Phase 2 (shell): render port of the solar view, sheet/tabs/HUD, Now tab, service worker.
+1. Phase 2 (§5): P2.0 by main, then agents "render" (P2.1) and "shell" (P2.2 → P2.3) in parallel, then P2.4–P2.6.
+2. WP7 when PR #49 merges: rebase on main, rebuild, re-run all `check_v2_*`.
+3. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
 
 ---
 
@@ -233,3 +232,78 @@ gantt
 - The library's name.
 - Whether the dataset is split out too.
 - **Scope statement:** "two-body patched conics for visualization and education, not mission design" (no N-body, no perturbations).
+
+---
+
+## 5. Phase 2: the shell (v2 becomes usable)
+
+**Goal:** `/v2/` opens on a phone and shows the solar system at today's date:
+- a HUD (play/pause, date, speed);
+- a bottom sheet with the **Now** tab (date presets + active-mission list with phase chips);
+- tabs for Missions/Bodies/Learn/More (stubs are fine);
+- tapping a mission selects it and draws its path, with the viewer full/mini/closed.
+
+Data stays lazy throughout (index first; the path files of visible flights only). Mission lock, chapters and system views are Phase 3.
+
+### 5.1 Contracts
+
+**`v2/src/state.js`** (main writes it first; both agents import it). This is the app store:
+- `get()`, `set(patch)`, `subscribe(fn)`.
+- Fields:
+  - time: `days` (sim days since J2000), `playing`, `speed` (days per real second);
+  - `selectedFlight`, `lockedBody`;
+  - `mode` ('explore' | 'mission' | 'body' | 'lesson');
+  - `viewer` ('full' | 'mini' | 'closed'), `sheet` ('peek' | 'half' | 'full'), `tab`;
+  - `scope` ('solar'; 'system:P' / 'helio' in P3).
+- The clock ticks in `v2/src/clock.js` (requestAnimationFrame, paused when the viewer is closed and nothing animates).
+
+**`v2/src/render/solar.js`** (agent "render"), ported from app.js. The pieces:
+- camera 3647–3975;
+- `frame()` 10400–10992 split into draw passes;
+- drawBody 11063, drawStars 11015;
+- orbit ellipses 8207–8480;
+- flight arcs 8265 and drawMultiLegArcs 3082 (plus a `planet_stay` case: draw nothing inside the stay, or a short segment at the primary);
+- current-orbit 8369, Lagrange markers 3304, small-body markers/arcs 8537–8600;
+- labels.
+
+Its API:
+- `createSolarView(canvas, { engine, state, assets })` returns `{ resize(w, h, dpr), render(), pick(x, y) → [{kind: 'flight'|'body', key, distPx}] sorted, camera: {reset(), frameBody(name), frameFlight(key), setFromURL(params)}, onNeedData(fn) }`.
+- `onNeedData` asks the shell to `loadPath(key)` for flights that become visible. Render never fetches.
+- Visibility rules (v1's isFlightVisible etc.) move into `v2/src/render/visibility.js`, taking state as arguments.
+- The sphere renderer (8598–8925, WebGL) is **lazy-loaded** with `import()`, only above a size threshold. Until then, discs use v1's gradient fallback.
+- Gestures: one-finger rotate, pinch zoom, two-finger pan (v1 3780–3940 logic). Tap goes through `pick()`, and the shell decides what happens (P3 adds the mission lock and disambiguation picker).
+
+**The shell** (agent "shell"): `v2/index.html`, `v2/src/main.js`, `v2/src/ui/{sheet,tabs,hud,viewer,now,router}.js`, `v2/src/ui/style.css`:
+- Phone-first layout per `docs/ux-plan.md` §3.1; desktop gets a docked sheet.
+- `router.js` keeps state in the URL (`date`, `flight`, `body`, `tab`, `viewer`) with history for Back.
+- The Now tab uses the index `derived.span` / `endpoints` and engine timeline phases for its chips. It needs no path files.
+- No framework; ES modules; CSS custom properties; 44 px targets; `prefers-reduced-motion`.
+- Boot order: manifest → index → first paint (HUD + sheet + canvas with planets) → path files of active flights in the background.
+
+### 5.2 Work packages
+
+| ID | Package | Depends on | Owner | Size | Status |
+|---|---|---|---|---|---|
+| P2.0 | `state.js` + `clock.js` + empty `main.js` / `index.html` skeleton | — | main | 0.25 | ☑ |
+| P2.1 | Render port: camera, bodies, orbits, flight arcs (planet_stay), markers, labels, pick, gestures; lazy sphere renderer | P2.0 | agent "render" | 2 | ☐ |
+| P2.2 | Shell: layout, sheet (snap/drag), tabs, HUD, viewer states, router/URL/back, desktop docked | P2.0 | agent "shell" | 1.5 | ☐ |
+| P2.3 | Now tab: date presets, active list with phase chips, tap to select | P2.2 | agent "shell" | 0.5 | ☐ |
+| P2.4 | Integration: shell + render + loader; boot order; onNeedData → loadPath | P2.1, P2.2 | main | 0.5 | ☐ |
+| P2.5 | Service worker (shell + index cache, stale-while-revalidate data) + budget check of boot JS/CSS | P2.4 | main | 0.5 | ☐ |
+| P2.6 | Headless UI checks: `tools/check_v2_ui.py` (Playwright at 375×667, 412×915 and 1440×900; screenshots in `debug/screenshots/v2/`; boot bytes; no console errors); visual parity of the solar view against v1 at a few fixed URLs | P2.4 | agent "render" or main | 0.5 | ☐ |
+
+```mermaid
+gantt
+  title v2 Phase 2: shell (sessions)
+  dateFormat X
+  axisFormat %s
+  P2.0 state + skeleton      :p20, 0, 1
+  P2.1 render port           :p21, after p20, 4
+  P2.2 shell layout          :p22, after p20, 3
+  P2.3 Now tab               :p23, after p22, 1
+  P2.4 integration           :p24, after p21, 1
+  P2.5 service worker+budget :p25, after p24, 1
+  P2.6 UI checks             :p26, after p24, 1
+```
+
+**Deploy minify (no Node):** decided at P2.5. The options are Python `rjsmin`/`rcssmin` in the build (they strip comments and whitespace, about 55% smaller gzipped by today's measurement, with no name mangling), or serving the sources as-is. Source stays commented either way.
