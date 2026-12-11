@@ -113,7 +113,7 @@ Status: ☐ not started · ◐ in progress · ☑ done · ⛔ blocked. Sessions 
 | WP4 | `v2/src/data/loader.js`: manifest/index fetch, dedupe, cache, register into core, `planet_stay` splice, orbit-year chunks | WP1 (registry), WP3 | agent "data" → main | 0.5 | ☑ 95ceeba (real registry 14/14) |
 | WP5 | `tools/v2_derive.py` + `v2/dev/derive.html`: derived fields via headless core; build calls it | WP2, WP3 | main | 0.5 | ☑ |
 | WP6 | Parity harness + run; fix drift | WP2, WP4, WP5 | agent "parity" | 1 | ☑ |
-| WP7 | Phase 1 wrap-up: README for v2/, TODO/CHANGELOG, regenerate data after PR #49 merges | WP6 | main | 0.25 | ☐ |
+| WP7 | Phase 1 wrap-up: README for v2/, TODO/CHANGELOG, regenerate data after PR #49 merges | WP6 | main | 0.25 | ☑ |
 | P2 | Phase 2 shell: render port (solar view), sheet/tabs/HUD, Now tab, SW, budget enforce | WP6 | — | 3–4 | ☐ |
 | P3 | Mission mode + chapter bar + system view (tier 2) | P2 | — | 2–3 | ☐ |
 | P4… | Story, browse, learn, rockets/agencies, sub-craft, onboarding, social (see ux-plan phases) | P3 | — | — | ☐ |
@@ -177,7 +177,7 @@ gantt
 
 **Next steps** (update at end of each session):
 1. Phase 2 (§5): P2.0–P2.4 done. Next P2.5 (service worker; boot JS+CSS 106 KB gz is over the 100 KB budget, so decide on rjsmin minify) and P2.6; add agency to the index.
-2. WP7 when PR #49 merges: rebase on main, rebuild, re-run all `check_v2_*`.
+2. WP7 done 2026-12-11: rebased on main after #49/#50; 117 flights; all checks pass, parity 0 km.
 3. Horizons fitting §7: H1 (Parker report) right after P2.5/P2.6.
 4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
 5. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
@@ -364,10 +364,21 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 4. **Thin:** remove a waypoint if merging its two legs stays within tolerance. Points that mark real events (flybys, documented burns) are never removed. This can shrink files.
 5. **Write** the legs plus the fields in §7.3; `--report` only prints.
 
-**Tolerance, set from what can be seen:**
-- At the closest solar-view zoom (20,000 px/AU), 1 px ≈ 7,500 km, so the default for Sun-centred legs is **2,000 km**.
-- Planet-centred legs (`sys/`) are judged against their own view's scale (default 50 km; refine per planet).
-- The tolerance used is written into the flight file.
+**Tolerance: a mathematical error bound, not a screen-pixel rule** (maintainer, 2026-12-11: the data set is for others too, and their zoom and uses differ from ours). Each waypoint decision uses the first of these that binds:
+1. **Floor, the source's own accuracy.** Fitting closer than Horizons' accuracy is meaningless. Tracked reconstructions are typically km-level; predictions after the last tracking much worse.
+   - The floor is per segment, from the trajectory's header (fit-to-tracking date, prediction span), noted in the leg's `err`.
+   - Past the floor, extra points add bytes, not truth.
+2. **Relative position error, scale-free:**
+   - **Default |Δr| ≤ 1×10⁻⁵ · r**, where r is the distance from the body the leg is centred on: the Sun for heliocentric legs, the planet for planet-centred legs.
+   - That is an angular error of about 2 arcseconds as seen from the centre: ~1,500 km at 1 AU, ~600 km at Mercury, ~45,000 km at Neptune, ~40 m at 4,000 km from a planet.
+   - The same rule holds at every distance and for any zoom or use, and it matches how two-body model error grows.
+3. **Along-track timing:** |along-track error| / speed ≤ **60 s**, so event times (closest approach, perihelion, crossings) derived from the data are good to about a minute.
+4. **Relative speed error:** |Δv| ≤ **1×10⁻⁴ · v** (~3 m/s at 30 km/s). Any implied speed change at a waypoint below that is treated as fitting noise, not a burn.
+
+**The bounds are published:**
+- The defaults are starting values, to be tuned from H1's Parker report (how many waypoints each bound costs).
+- The values used, and the floor reached, are written into the data set's metadata and per leg (`err`). Users can see the guarantee and go to Horizons when they need tighter.
+- The app's display uses the same data; it never sets the tolerance.
 
 ### 7.2 Checks (each with a tolerance; all reported per leg)
 1. **Position error, split three ways:** radial (toward the Sun), along the path, and cross-track. The along-path error divided by speed is reported as a **timing error** ("model 40 min ahead").
@@ -396,7 +407,7 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 
 | ID | Package | Depends on | Size | Status |
 |---|---|---|---|---|
-| H1 | `fit_horizons_path.py --report` (checks 1–3, 5) on Parker Solar Probe, the test case: how far off are we, and where? | — | 1 | ☐ |
+| H1 | `fit_horizons_path.py --report` (checks 1–3, 5) on Parker Solar Probe, the test case: how far off are we, where, and how many waypoints each bound in §7.1 costs | — | 1 | ☐ |
 | H2 | Refine/thin + `--write`, the §7.3 fields, flight-file schema doc; Parker written and verified in v1 and v2 | H1 | 1 | ☐ |
 | H3 | Engine: binary-search lookup, GA chain restart, checkpoint readouts; parity 0 km | H2 | 0.5 | ☐ |
 | H4 | Check 4 (published events) table per flight, cited | H1 | 0.5 + per flight | ☐ |
