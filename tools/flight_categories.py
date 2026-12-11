@@ -33,6 +33,8 @@ CATEGORIES = {
     "stereo_a": ("near-earth", "drifts ahead of Earth; its drawn path stays within 0.07 AU of Earth's orbit (--check)"),
     "stereo_b": ("near-earth", "drifted behind Earth; its drawn path stayed within 0.08 AU of Earth's orbit (--check)"),
     "pioneer_8": ("near-earth", "0.99 x 1.09 AU solar orbit (NSSDCA); its drawn path stayed within 0.08 AU of Earth's orbit (--check)"),
+    "kepler": ("near-earth", "Earth-trailing solar orbit of 0.97 x 1.041 AU (Siddiqi); exoplanet survey with no other destination"),
+    "spitzer": ("near-earth", "Earth-trailing solar orbit of 0.996 x 1.019 AU (Siddiqi); infrared observatory with no other destination"),
     "aditya_l1": ("lagrange", "halo orbit at Sun-Earth L1"),
     "roman": ("lagrange", "halo orbit at Sun-Earth L2"),
     "genesis": ("lagrange", "collected solar wind at Sun-Earth L1, 2001-2004"),

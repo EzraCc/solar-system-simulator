@@ -170,5 +170,21 @@
   },
   "pioneer_11": {
     "id": "-24"
+  },
+  "spitzer": {
+    "id": "-79",
+    "note": "Fit to 2-way Doppler tracking until the final safe mode, 2020-01-30 22:30 UTC; nominal long-term prediction after"
+  },
+  "kepler": {
+    "id": "-227",
+    "note": "KEPLER_FINAL_56 from JPL navigation; prediction after 2018-10-30"
+  },
+  "marco_a": {
+    "id": "-65",
+    "note": "Fit to tracking data through 2019-01-06, planning prediction after"
+  },
+  "marco_b": {
+    "id": "-66",
+    "note": "Fit to tracking data through 2018-11-24, planning prediction after"
   }
 }

@@ -31,11 +31,11 @@ Each mission in the list has one of these statuses:
 
 | Status | Meaning | Count |
 |---|---|---|
-| `in` | In scope. Mapped in the simulator when it has app `flights`. | 249 (113 mapped, 136 not yet) |
+| `in` | In scope. Mapped in the simulator when it has app `flights`. | 249 (117 mapped, 132 not yet) |
 | `no-escape` | Launched but never left Earth orbit: a launch failure, or stranded in parking orbit. Listed for completeness; there's no path to draw. | 68 |
 | `earth-orbit` | An Earth-orbit mission that one of the sources lists, e.g. Geotail, TESS, IUE, or Surveyor mass-model tests. Out of scope. | 13 |
 
-Counts are from the 2026-11-28 build. The page shows the live numbers.
+Counts are from the 2026-11-28 build (mapped count updated 2026-12-11). The page shows the live numbers.
 
 ## Sources
 
@@ -75,7 +75,7 @@ them in `tools/.cache/missionlist/` (gitignored). Then it:
    - `KNOWN_DISCREPANCIES`: source errors found by hand.
 5. **Maps app flights** (`data/flights/manifest.json`) through
    `check_nssdca.py`'s COSPAR IDs, then by date and name. `APP_IDS` holds
-   the exceptions. All 113 flights match.
+   the exceptions. All 117 flights match.
 
 Rebuild:
 
@@ -93,9 +93,9 @@ tools/.venv/bin/python tools/build_mission_list.py --refresh   # refetch first
 Review those after a refresh, before committing the rebuilt JSON. A
 refresh belongs with the regular data pull (`docs/data-pulls.md`).
 
-## In scope, not mapped yet (136)
+## In scope, not mapped yet (132)
 
-### Planets, small bodies and deep space (13)
+### Planets, small bodies and deep space (11)
 
 | Mission | Launch | Agency | Destination |
 |---|---|---|---|
@@ -105,7 +105,6 @@ refresh belongs with the regular data pull (`docs/data-pulls.md`).
 | Shin'en 2 | 2014 | Kyushu Inst. of Technology | Solar orbit |
 | DESPATCH (ArtSat-2) | 2014 | Tama Art University | Solar orbit |
 | PROCYON | 2014 | Univ. of Tokyo / JAXA | Asteroid flyby (abandoned) |
-| MarCO-A, MarCO-B | 2018 | NASA JPL | Mars flyby (relayed InSight's landing) |
 | CuSP | 2022 | NASA | Solar orbit (Artemis I cubesat) |
 | Team Miles | 2022 | Fluid & Reason | Solar orbit (Artemis I cubesat) |
 | BioSentinel | 2022 | NASA | Solar orbit (Artemis I cubesat) |
@@ -115,9 +114,9 @@ refresh belongs with the regular data pull (`docs/data-pulls.md`).
 LICIACube (2021) is listed with DART, which carried and released it. It
 could become its own flight.
 
-### Sun–Earth Lagrange points and Earth-trailing orbits (19)
+### Sun–Earth Lagrange points and Earth-trailing orbits (17)
 
-Wind, SOHO, ACE, WMAP, Spitzer, Kepler, Herschel, Planck, Gaia, DSCOVR,
+Wind, SOHO, ACE, WMAP, Herschel, Planck, Gaia, DSCOVR,
 LISA Pathfinder, Spektr-RG, Webb, Euclid, IMAP, SWFO-L1, Carruthers, and
 the Chang'e 5 and Chang'e 6 orbiters, which went on to L1 and L2 after
 their lunar sample missions.

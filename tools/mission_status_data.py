@@ -65,6 +65,10 @@ ENDED = {
   "deep_impact": ("2013-08-11", "between 11 and 14 August 2013", sid(257, "communications lost sometime between 11 and 14 August 2013; NASA abandoned contact efforts on 20 September 2013")),
   "stereo_b": ("2016-09-23", None, "Wikipedia, STEREO (https://en.wikipedia.org/wiki/STEREO): contact lost 1 October 2014, regained 21 August 2016 (Siddiqi p. 266), last contact 23 September 2016; NASA ended recovery attempts 17 October 2018"),
   "chunge2_toutatis": ("2014-07-01", "2014 (last reported contact, about 100 million km out)", sid(292, "Chinese controllers maintained contact in 2014 at 100 million km; declared to have fulfilled its mission 23 October 2016, with no word on further contact")),
+  "spitzer": ("2020-01-30T22:30Z", None, "NASA/JPL release 2020-022, 'NASA's Spitzer Space Telescope Ends Mission of Astronomical Discovery' (https://www.jpl.nasa.gov/news/nasas-spitzer-space-telescope-ends-mission-of-astronomical-discovery/): placed in safe mode, ending the mission, on 30 January 2020 at 2:30 p.m. PST (22:30 UTC, JPL Horizons -79)"),
+  "kepler": ("2018-11-15", None, "NASA/JPL, 'Kepler Telescope Bids \'Goodnight\' With Final Commands' (https://www.jpl.nasa.gov/news/kepler-telescope-bids-goodnight-with-final-commands/): final commands on the evening of 15 November 2018 turned off its transmitters; retired 30 October 2018 (NASA release 18-092)"),
+  "marco_b": ("2018-12-29", None, "NASA Science, MarCO mission page (https://science.nasa.gov/mission/marco/): last contact 29 December 2018; NASA/JPL, 'The MarCO Mission Comes to an End' (https://www.jpl.nasa.gov/news/the-marco-mission-comes-to-an-end/): WALL-E last heard from on Dec. 29"),
+  "marco_a": ("2019-01-04", None, "NASA Science, MarCO mission page (https://science.nasa.gov/mission/marco/): last contact 4 January 2019; NASA/JPL, 'The MarCO Mission Comes to an End' (https://www.jpl.nasa.gov/news/the-marco-mission-comes-to-an-end/): EVE last heard from on Jan. 4"),
 }
 
 # key -> (operatingAsOf, source)

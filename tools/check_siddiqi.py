@@ -54,6 +54,7 @@ ENTRIES = {
     "pioneer_5": "Pioneer V", "venera_1": "[Venera 1]", "mariner_2": "Mariner II",
     "mars_1": "Mars 1", "zond_1": "Zond 1 [Venera]", "mariner_3": "Mariner III",
     "mariner_4": "Mariner IV", "zond_2": "Zond 2",
+    "spitzer": "SIRTF / Spitzer Space Telescope", "kepler": "Kepler",
 }
 
 

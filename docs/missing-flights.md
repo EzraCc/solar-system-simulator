@@ -1,8 +1,8 @@
 # Missions not in the app yet
 
 Generated 2026-11-29 from `data/catalog/missions.json` (the mission list,
-`tools/build_mission_list.py`). Of 248 in-scope missions, 113 have a flight in the
-app; the 135 below don't. Horizons coverage was checked against the
+`tools/build_mission_list.py`). Of 248 in-scope missions, 117 have a flight in the
+app (113 then, plus the four mapped since; see the end); the 131 below don't. Horizons coverage was checked against the
 Horizons API on 2026-11-29. "Work" is per mission: **S** about an hour (a
 flight file from Horizons waypoints with `tools/extend_path.py`, plus the
 write-up, sources and images), **M** a few hours (a calculated, dashed path
@@ -10,7 +10,7 @@ from published figures), **L** needs a new view first.
 
 | Group | Missions | Can be drawn today? | Work |
 |---|---|---|---|
-| Solar orbit, data available | 13 | yes, Solar System view | 6 S, 7 M |
+| Solar orbit, data available | 9 | yes, Solar System view | 2 S, 7 M |
 | Lost before leaving Earth's neighbourhood | 7 | nothing to draw (last-contact rule) | catalog note only |
 | Sun-Earth L1/L2 | 15 | listed, but hidden in the Solar System view while at the Lagrange point | S each to list; full view needs the Earth-Moon system view |
 | Moon | 100 | no: needs the Earth-Moon system view | L (view), then S-M each |
@@ -48,7 +48,7 @@ from published figures), **L** needs a new view first.
   2022-09-12 to 2023-04-01), Hera's Milani and Juventas (deployed at
   Didymos).
 
-## 1. Solar orbit, data available (13)
+## 1. Solar orbit, data available (9)
 
 Statuses marked "verify" come from general knowledge and need a dated
 source before they go in a flight file.
@@ -58,14 +58,10 @@ source before they go in a flight file.
 | [Luna 1 (E-1 No.4)](https://en.wikipedia.org/wiki/Luna_1) | 1959-01-02 | last contact 1959-01-05 | no Horizons; orbit about 0.98 × 1.32 AU (Wikipedia; to verify) | M | first craft to reach solar orbit; missed the Moon |
 | [Pioneer 4](https://en.wikipedia.org/wiki/Pioneer_4) | 1959-03-03 | contact lost at 655,000 km, 1959-03-06 (Siddiqi) | no Horizons; lunar flyby date published | M | first US craft in solar orbit |
 | [Ranger 3 (P-34)](https://en.wikipedia.org/wiki/Ranger_3) | 1962-01-26 | missed the Moon 1962-01-28; solar orbit | no Horizons; miss distance published | M | was listed as a launch failure; reclassified |
-| [Spitzer Space Telescope](https://en.wikipedia.org/wiki/Spitzer_Space_Telescope) | 2003-08-25 | retired 2020-01-30 | Horizons -79, full | S | Earth-trailing solar orbit (0.996 × 1.019 AU, Siddiqi) |
-| [Kepler](https://en.wikipedia.org/wiki/Kepler_Mission) | 2009-03-07 | retired 2018-11-15 | Horizons -227, full | S | Earth-trailing solar orbit; same shape as STEREO-A |
 | [IKAROS](https://en.wikipedia.org/wiki/IKAROS) | 2010-05-20 | telemetry to 2013-09-12 (Siddiqi); later contacts to verify | no Horizons; Venus flyby date and distance published | M | first solar sail; dashed calculated orbit |
 | [Shin'en 2](https://en.wikipedia.org/wiki/Shin%27en_2) | 2014-12-03 | signals into Dec 2014 (verify) | no Horizons; shares Hayabusa2's departure | M | amateur-radio probe |
 | [DESPATCH](https://en.wikipedia.org/wiki/DESPATCH_%28spacecraft%29) | 2014-12-03 | still transmitting 2014-12-14 in a 0.7 × 1.3 AU orbit (Siddiqi); batteries ~7 days | no Horizons; orbit size from Siddiqi | M | art probe (ArtSat-2) |
 | PROCYON | 2014-12-03 | contact lost 2016 (verify) | no Horizons; launched with Hayabusa2 | M | planned Earth swing-by failed (ion engine) |
-| MarCO-A | 2018-05-05 | last contact 2019-01-04 (verify) | Horizons -65, 2018–2019 | S | first cubesats past another planet (Mars flyby 2018-11-26) |
-| MarCO-B | 2018-05-05 | last contact 2018-12-29 (verify) | Horizons -66, 2018–2019 | S | as MarCO-A |
 | [BioSentinel](https://en.wikipedia.org/wiki/BioSentinel) | 2022-11-16 | status to verify | Horizons -70007, 2022–2027 | S | solar orbit after a lunar flyby |
 | [Lunar Flashlight](https://en.wikipedia.org/wiki/Lunar_Flashlight) | 2022-12-11 | mission ended 2023-05 (verify) | Horizons -164, 2022–2037 | S | thruster failure; sent past the Moon into solar orbit |
 
@@ -219,6 +215,15 @@ orbit figures and landing sites.
 | [IM-2](https://en.wikipedia.org/wiki/Intuitive_Machines_Nova-C) | 2025-02-27 | Intuitive Machines | — |
 | [Lunar Trailblazer](https://en.wikipedia.org/wiki/Lunar_Trailblazer) | 2025-02-27 | NASA | -242 |
 | [Artemis II](https://en.wikipedia.org/wiki/Orion_%28spacecraft%29) | 2026-04-01 | NASA | -1024 |
+
+## Mapped since this list
+
+| Mission | Launch | Flight | Added | Path |
+|---|---|---|---|---|
+| [Spitzer Space Telescope](https://en.wikipedia.org/wiki/Spitzer_Space_Telescope) | 2003-08-25 | `spitzer` | 2026-12-11 | Horizons -79, solid to the final safe mode 2020-01-30 22:30 UTC |
+| [Kepler](https://en.wikipedia.org/wiki/Kepler_space_telescope) | 2009-03-07 | `kepler` | 2026-12-11 | Horizons -227, solid to 2018-10-30, dashed (Horizons prediction) to the final commands 2018-11-15 |
+| [MarCO-A](https://en.wikipedia.org/wiki/Mars_Cube_One) | 2018-05-05 | `marco_a` | 2026-12-11 | Horizons -65, solid to last contact 2019-01-04 (NASA) |
+| [MarCO-B](https://en.wikipedia.org/wiki/Mars_Cube_One) | 2018-05-05 | `marco_b` | 2026-12-11 | Horizons -66, solid to 2018-11-24, dashed (Horizons planning prediction) through the Mars flyby to last contact 2018-12-29 (NASA) |
 
 ## Sources
 

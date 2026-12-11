@@ -1,0 +1,197 @@
+{
+  "lastContact": "2018-12-29",
+  "lastContactSource": "NASA Science, MarCO mission page (https://science.nasa.gov/mission/marco/): last contact 29 December 2018; NASA/JPL, 'The MarCO Mission Comes to an End' (https://www.jpl.nasa.gov/news/the-marco-mission-comes-to-an-end/): WALL-E last heard from on Dec. 29",
+  "key": "marco_b",
+  "name": "MarCO-B",
+  "rocket": "Atlas V 401",
+  "payload": "MarCO-B (Mars Cube One B, \"WALL-E\"), 6U CubeSat (13.5 kg)",
+  "status": "Success",
+  "destinationLabel": "Mars (flyby), then solar orbit",
+  "significance": "MarCO-A and its twin MarCO-B (Mars Cube One) were the first CubeSats to fly into deep space and the first to fly past another planet. The briefcase-size smallsats (6U, 13.5 kg each), built at NASA's Jet Propulsion Laboratory as a technology demonstration, rode on the rocket that launched the InSight lander and then flew to Mars on their own, testing miniature interplanetary radios, a flat fold-out high-gain antenna, cold-gas thrusters and deep-space navigation. On 26 November 2018 they swept past Mars as InSight landed and relayed its entry, descent and landing telemetry to Earth as it happened, about eight minutes' light time later instead of hours. InSight did not depend on them, but the Mars flyby showed that small, cheap spacecraft can carry their own communications relay to another planet, a model for the interplanetary CubeSats that followed. MarCO-B also took the pictures: Earth and the Moon on 9 May 2018, its first image, and Mars on its way out from the flyby.",
+  "statusNote": "NASA JPL technology demonstration; nicknamed WALL-E (JPL pairs WALL-E with the 29 December last contact; Horizons' header calls MarCO-B \"Eva\"). Launched 2018-05-05 11:05 UTC with InSight on an Atlas V 401 from Vandenberg Air Force Base, the first interplanetary launch from the US west coast (Horizons). Its first image, of Earth and the Moon, was taken on 9 May 2018 (NASA/JPL PIA22323). Mars flyby on 2018-11-26: closest approach at 19:46:51 UTC, 5,145 km from Mars' centre (about 1,760 km above the surface) in Horizons' prediction; Wikipedia's figure of about 3,500 km comes from a 2015 pre-launch article. It relayed InSight's landing to Earth and photographed Mars from about 6,000 km on the way out (PIA22833). Last contact 29 December 2018, more than 1.6 million km past Mars (NASA Science MarCO page; NASA/JPL, 2019-02-05, which mentions a possible leaky thruster). TRAJECTORY: JPL Horizons -66, JPL navigation solutions fit to tracking data through 2018-11-24 and a planning prediction after: the path is solid to 2018-11-24 and dashed from there to last contact, flyby included, since no later tracking fit was published. Horizons starts 2018-05-05 12:40 TDB; a Lambert leg runs from Earth at launch to Horizons' position on 2018-05-06. Built 2026-12-11 with tools/extend_path.py: Lambert legs between Horizons positions every 60 degrees of travel or 120 days, plus a waypoint 5 days after the Mars pass and, at closest approach, Mars itself (the craft was 5,145 km from its centre, invisible at this scale), so the flyby's bend is kept and Mars is listed as a destination. check_horizons.py: every leg within 0.0007 AU of Horizons.",
+  "dataSources": [
+    {
+      "title": "JPL Horizons, spacecraft -66 (MarCO-B)",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-66%27",
+      "note": "trajectory record; the path's waypoints are built from and checked against this ephemeris"
+    },
+    {
+      "title": "NASA Science, Mars Cube One (MarCO) mission page",
+      "url": "https://science.nasa.gov/mission/marco/",
+      "note": "last contacts: MarCO-B 29 December 2018, MarCO-A 4 January 2019"
+    },
+    {
+      "title": "NASA/JPL, \"The MarCO Mission Comes to an End\" (2019-02-05)",
+      "url": "https://www.jpl.nasa.gov/news/the-marco-mission-comes-to-an-end/",
+      "note": "WALL-E last heard 29 December, EVE 4 January; distances past Mars"
+    },
+    {
+      "title": "NASA/JPL Photojournal PIA22833, \"Farewell to Mars\"",
+      "url": "https://photojournal.jpl.nasa.gov/catalog/PIA22833",
+      "note": "MarCO-B's image of Mars from about 6,000 km during the flyby"
+    },
+    {
+      "title": "Wikipedia, Mars Cube One",
+      "url": "https://en.wikipedia.org/wiki/Mars_Cube_One",
+      "note": "launch, trajectory corrections, flyby; its ~3,500 km flyby distance is a pre-launch figure"
+    },
+    {
+      "title": "NASA NSSDCA Master Catalog: MARCO-B (2018-042C)",
+      "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=2018-042C",
+      "note": "launch date, vehicle and mission events checked against this record"
+    }
+  ],
+  "assets": {
+    "spacecraft": {
+      "title": "The twin MarCO CubeSats cruising to Mars (artist's concept)",
+      "infoUrl": "https://en.wikipedia.org/wiki/Mars_Cube_One",
+      "localImage": "images/missions/marco/spacecraft.jpg"
+    },
+    "rocket": {
+      "title": "Atlas V 401 launching InSight and the MarCOs from Vandenberg, 5 May 2018 (4:05 a.m. PDT)",
+      "infoUrl": "https://en.wikipedia.org/wiki/Atlas_V",
+      "localImage": "images/missions/marco/rocket.jpg"
+    },
+    "image": {
+      "title": "\"Farewell to Mars\": MarCO-B's view of Mars from about 6,000 km after the flyby, 26 November 2018",
+      "infoUrl": "https://images.nasa.gov/details/PIA22833",
+      "localImage": "images/missions/marco_b/image.jpg"
+    },
+    "galleryLinks": [
+      {
+        "title": "NASA Image Library: MarCO",
+        "url": "https://images.nasa.gov/search?q=MarCO"
+      }
+    ]
+  },
+  "legs": [
+    {
+      "type": "lambert",
+      "fromBody": "Earth",
+      "toBody": {
+        "fixedPos": [
+          -0.710222644,
+          -0.716295095,
+          -0.000356908
+        ]
+      },
+      "departDate": "2018-05-05T11:05:00Z",
+      "arrivalDate": "2018-05-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.710222644,
+          -0.716295095,
+          -0.000356908
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.291147606,
+          -1.064670414,
+          -0.037717148
+        ]
+      },
+      "departDate": "2018-05-06",
+      "arrivalDate": "2018-07-06",
+      "_comment": "Added by tools/extend_path.py (2026-12-11): 2018-05-06 to 2018-11-24 from JPL Horizons (spacecraft -66). Calculated legs are estimate (dashed)."
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.291147606,
+          -1.064670414,
+          -0.037717148
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.273743666,
+          -0.332341733,
+          -0.043934559
+        ]
+      },
+      "departDate": "2018-07-06",
+      "arrivalDate": "2018-09-25T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.273743666,
+          -0.332341733,
+          -0.043934559
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.33478497,
+          0.464333193,
+          -0.02327813
+        ]
+      },
+      "departDate": "2018-09-25T18:00:00Z",
+      "arrivalDate": "2018-11-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.33478497,
+          0.464333193,
+          -0.02327813
+        ]
+      },
+      "toBody": "Mars",
+      "departDate": "2018-11-24",
+      "arrivalDate": "2018-11-26T19:46:51Z",
+      "_comment": "Added by tools/extend_path.py (2026-12-11): 2018-11-24 to 2018-12-29 from JPL Horizons (spacecraft -66). Calculated legs are estimate (dashed).",
+      "estimate": true
+    },
+    {
+      "type": "lambert",
+      "fromBody": "Mars",
+      "toBody": {
+        "fixedPos": [
+          1.308371524,
+          0.567472987,
+          -0.024120543
+        ]
+      },
+      "departDate": "2018-11-26T19:46:51Z",
+      "arrivalDate": "2018-12-01T18:00:00Z",
+      "estimate": true
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.308371524,
+          0.567472987,
+          -0.024120543
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.162606793,
+          0.911332196,
+          -0.034306243
+        ]
+      },
+      "departDate": "2018-12-01T18:00:00Z",
+      "arrivalDate": "2018-12-29",
+      "estimate": true
+    }
+  ],
+  "timeline": [
+    {
+      "body": "Mars",
+      "kind": "flyby",
+      "start": "2018-11-26T19:46:51Z",
+      "label": "Flyby at 5,145 km from Mars' centre (~1,760 km up, JPL Horizons prediction); relayed InSight's landing, imaged Mars"
+    }
+  ]
+}
