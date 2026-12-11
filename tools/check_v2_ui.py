@@ -15,6 +15,18 @@ loads /v2/?date=2026-12-11 and checks:
     sheet on desktop; side drawer in landscape;
   - viewer mini / closed, and the reopen FAB when closed;
   - visible controls are at least 44 px (touch targets).
+Phase 3 (P3.2), per viewport in a fresh context (run_p3):
+  - Mission mode: canvas taps (real and synthetic hits) never change the
+    selection; a hit on a route body opens the "go to chapter / open card"
+    popover; other taps show the lock hint;
+  - the disambiguation picker for several hits (explore mode), and choosing;
+  - chapter bar: chips built, a chip jump sets days, chapter and scope (and
+    the URL); Back restores the previous chapter; Back exits Mission mode;
+  - scope chip menu; Missions search and filter chips narrow the list (counts
+    checked against the index here); a row selects;
+  - Display menu: presets, a toggle makes 'custom', persists across reload;
+    readout cards show for the selected craft;
+  - speed long-press slider; landscape drawer closes on an outside tap.
 Screenshots go to debug/screenshots/v2/ui-<viewport>-<state>.png. The boot
 transfer (all responses until the load event) is printed, raw and as a
 gzip -9 estimate of the same files.
@@ -315,6 +327,190 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     ctx.browser.close()
 
 
+def run_p3(p, base, vp, ctx_opts, kind, index, ck):
+    """Phase 3 shell: mission lock, picker, chapters, scope, Missions, Display."""
+    print(f"[{vp} P3]")
+    browser = p.chromium.launch()
+    ctx = browser.new_context(**ctx_opts)
+    page = ctx.new_page()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    shot = lambda name: page.screenshot(path=os.path.join(SHOTS, f"p3-{vp}-{name}.png"))
+
+    page.goto(f"{base}/v2/?nosw=1&date=1979-02-20&flight=voyager_1", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.wait_for_timeout(400)
+    s = state(page)
+    titles = page.evaluate("window.__v2.chapters().map(c => c.title)")
+    ck.check(vp, "P3 boot in mission mode with chapters", s["mode"] == "mission" and s["selectedFlight"] == "voyager_1"
+             and "Jupiter flyby" in titles and "Saturn flyby" in titles and titles[0] == "Launch", " | ".join(titles))
+    ck.check(vp, "HUD scope chip shows the lock", "locked" in (page.get_attribute("#hud-scope", "class") or ""))
+    shot("mission")
+
+    # Taps in mission mode never change the selection.
+    vb = page.locator("#viewer").bounding_box()
+    page.mouse.click(vb["x"] + vb["width"] * 0.5, vb["y"] + vb["height"] * 0.35)
+    page.wait_for_timeout(150)
+    ck.check(vp, "mission: real canvas tap keeps the selection", state(page)["selectedFlight"] == "voyager_1")
+    page.evaluate("window.__v2.tap({x: 1, y: 1, hits: []})")  # dismiss whatever the real tap opened
+    r = page.evaluate("window.__v2.tap({x: 120, y: 160, hits: [{kind: 'flight', key: 'pioneer_10', distPx: 2}, {kind: 'body', key: 'Mars', distPx: 5}]})")
+    s = state(page)
+    ck.check(vp, "mission: taps keep the selection", s["selectedFlight"] == "voyager_1" and s["mode"] == "mission" and r == "locked"
+             and page.locator("#lock-hint").is_visible(), f"result={r}")
+    shot("lock-hint")
+    r = page.evaluate("window.__v2.tap({x: 140, y: 180, hits: [{kind: 'body', key: 'Jupiter', distPx: 1}]})")
+    ck.check(vp, "mission: route body opens the popover", r == "route" and page.locator("#tap-pop").is_visible()
+             and "chapter" in page.text_content("#tap-pop").lower() and state(page)["selectedFlight"] == "voyager_1")
+    shot("route-popover")
+    page.locator("#tap-pop button", has_text="Go to chapter").click()
+    s = state(page)
+    chs = page.evaluate("window.__v2.chapters()")
+    c = chs[s["chapter"]] if s["chapter"] is not None else {}
+    ck.check(vp, "popover: go to chapter -> Jupiter flyby, system scope", c.get("title") == "Jupiter flyby"
+             and s["scope"] == "system:Jupiter" and c["start"] <= s["days"] <= c["end"] and qs(page).get("scope") == ["Jupiter"],
+             f"chapter={c.get('title')} scope={s['scope']}")
+    page.wait_for_timeout(500)
+    shot("chapter-jupiter")
+
+    # Chapter chip jump: Saturn flyby, then Launch (solar scope).
+    sat = titles.index("Saturn flyby")
+    page.click(f'#chap-chips [data-ch="{sat}"]')
+    s = state(page)
+    c = chs[sat]
+    ck.check(vp, "chapter chip jump: date + chapter + scope", s["chapter"] == sat and c["start"] <= s["days"] <= c["end"]
+             and s["scope"] == "system:Saturn" and qs(page).get("chapter") == [str(sat)] and url_date(page)[:4] == "1980",
+             f"date={url_date(page)} scope={s['scope']}")
+    page.click('#chap-chips [data-ch="0"]')
+    s = state(page)
+    ck.check(vp, "chapter jump to Launch -> solar scope", s["chapter"] == 0 and s["scope"] == "solar" and url_date(page) == "1977-09-05",
+             f"date={url_date(page)}")
+    page.click("#chap-next")
+    ck.check(vp, "next chapter button", state(page)["chapter"] == 1)
+    page.go_back()
+    page.wait_for_function("window.__v2.state().chapter === 0", timeout=3000)
+    page.go_back()
+    page.wait_for_function(f"window.__v2.state().chapter === {sat}", timeout=3000)
+    s = state(page)
+    ck.check(vp, "Back restores chapter, its date and scope", s["scope"] == "system:Saturn" and url_date(page)[:4] == "1980",
+             f"date={url_date(page)} scope={s['scope']}")
+
+    # Scope chip menu: back to the Solar System, then exit the mission.
+    page.click("#hud-scope")
+    items = page.locator("#scope-menu [data-value]").all_text_contents()
+    ck.check(vp, "scope menu lists exit, solar and the flight's systems",
+             any("Exit mission" in t for t in items) and "Solar System" in items and "Jupiter system" in items and "Saturn system" in items, " | ".join(items))
+    shot("scope-menu")
+    page.click('#scope-menu [data-value="solar"]')
+    ck.check(vp, "scope menu -> Solar System", state(page)["scope"] == "solar" and "scope" not in qs(page))
+    page.click("#hud-scope")
+    page.click('#scope-menu [data-value="exit"]')
+    s = state(page)
+    ck.check(vp, "exit mission (scope menu)", s["mode"] == "explore" and s["selectedFlight"] is None and "flight" not in qs(page)
+             and not page.locator("#chapbar").is_visible())
+
+    # Explore: several hits -> picker; one hit -> selects directly.
+    r = page.evaluate("window.__v2.tap({x: 150, y: 200, hits: [{kind: 'flight', key: 'voyager_2', distPx: 3}, {kind: 'body', key: 'Jupiter', distPx: 6}, {kind: 'flight', key: 'voyager_1', distPx: 9}]})")
+    n = page.locator("#pick [data-i]").count()
+    ck.check(vp, "explore: several hits -> picker, no selection yet", r == "picker" and n == 3 and page.locator("#pick").is_visible()
+             and state(page)["selectedFlight"] is None, f"items={n}")
+    shot("picker")
+    page.click('#pick [data-i="1"]')
+    s = state(page)
+    ck.check(vp, "picker choice selects it", s["lockedBody"] == "Jupiter" and s["mode"] == "body" and not page.locator("#pick").is_visible())
+    r = page.evaluate("window.__v2.tap({x: 150, y: 200, hits: [{kind: 'flight', key: 'voyager_2', distPx: 3}]})")
+    s = state(page)
+    ck.check(vp, "explore: one hit selects directly", r == "select" and s["selectedFlight"] == "voyager_2" and s["mode"] == "mission")
+    page.go_back()
+    page.wait_for_function("window.__v2.state().selectedFlight === null", timeout=3000)
+    ck.check(vp, "Back exits mission mode", state(page)["mode"] != "mission" and "flight" not in qs(page))
+
+    # Missions tab: search and filter chips narrow the list.
+    page.click("#tab-missions")
+    page.wait_for_timeout(300)
+    total = len(index["order"])
+    n0 = int(page.get_attribute("#ms-list", "data-count"))
+    page.fill("#ms-q", "voyager")
+    n1 = int(page.get_attribute("#ms-list", "data-count"))
+    names = page.locator("#ms-list .row-name").all_text_contents()
+    ck.check(vp, "missions: search narrows", n0 == total and 0 < n1 < n0 and all("Voyager" in x for x in names), f"{n0} -> {n1}")
+    page.fill("#ms-q", "")
+    exp_esa = sum(1 for k in index["order"] if "ESA" in index["flights"][k].get("agencies", []))
+    page.click('#ms-filters [data-group="agency"][data-value="ESA"]')
+    n2 = int(page.get_attribute("#ms-list", "data-count"))
+    ck.check(vp, "missions: agency chip filters", n2 == exp_esa, f"ui={n2} python={exp_esa}")
+    page.click('#ms-filters [data-group="decade"][data-value="2010"]')
+    exp_esa10 = sum(1 for k in index["order"] if "ESA" in index["flights"][k].get("agencies", [])
+                    and 2010 <= (J2000 + datetime.timedelta(days=index["flights"][k]["derived"]["launchDays"])).year < 2020)
+    n3 = int(page.get_attribute("#ms-list", "data-count"))
+    ck.check(vp, "missions: agency + decade", n3 == exp_esa10, f"ui={n3} python={exp_esa10}")
+    shot("missions")
+    first = page.locator("#ms-list [data-flight]").first
+    key = first.get_attribute("data-flight")
+    first.click()
+    s = state(page)
+    ck.check(vp, "missions: row tap selects (mission mode)", s["selectedFlight"] == key and s["mode"] == "mission", key)
+    page.click('#ms-filters [data-group="agency"][data-value="ESA"]')
+    page.click('#ms-filters [data-group="decade"][data-value="2010"]')
+    page.click("#ms-sort")
+    first_launch = page.locator("#ms-list .row-name").first.text_content()
+    ck.check(vp, "missions: sort by launch", first_launch.startswith("Pioneer 5") or first_launch.startswith("Venera") or first_launch.startswith("Mariner"), first_launch)
+    page.click("#tab-now")
+
+    # Display menu: preset, toggle -> custom, persists across reload.
+    page.wait_for_timeout(300)
+    page.click("#hud-display")
+    ck.check(vp, "display menu opens", page.locator("#display-menu").is_visible())
+    page.click('#dm-presets [data-preset="explorer"]')
+    ck.check(vp, "display preset Explorer", state(page)["display"] == "explorer" and page.locator('[data-ro="lightTime"]').is_visible(),
+             "light-time card visible" if page.locator('[data-ro="lightTime"]').is_visible() else "no light-time card")
+    page.wait_for_timeout(350)  # switch transitions
+    shot("display")
+    small = touch_target_audit(page)
+    ck.check(vp, "touch targets >= 44px (display menu)", not small, ", ".join(small))
+    page.locator('#dm-groups input[data-key="labels"]').click()
+    s = state(page)
+    ck.check(vp, "toggle -> custom", s["display"] == "custom" and s["displayOpts"] and s["displayOpts"]["labels"] is False)
+    page.keyboard.press("Escape")
+    page.reload(wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    s = state(page)
+    ck.check(vp, "display choice persists across reload", s["display"] == "custom" and s["displayOpts"]["labels"] is False
+             and s["displayOpts"]["lightTime"] is True)
+    ro = page.locator("#readouts .ro-card:not([hidden]) .ro-val").all_text_contents()
+    ck.check(vp, "readouts for the selected craft", any("km/s" in t for t in ro) and any("AU" in t for t in ro)
+             and any(("min" in t or " s" in t or " h " in t) for t in ro), " | ".join(ro))
+    small = touch_target_audit(page)
+    ck.check(vp, "touch targets >= 44px (mission)", not small, ", ".join(small))
+
+    # Speed long-press opens the slider.
+    b = page.locator("#hud-speed").bounding_box()
+    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    page.mouse.down()
+    page.wait_for_timeout(700)
+    page.mouse.up()
+    vis = page.locator("#speed-pop").is_visible()
+    sp0 = state(page)["speed"]
+    page.evaluate("(() => { const r = document.getElementById('speed-range'); r.value = 300; r.dispatchEvent(new Event('input', {bubbles: true})); })()")
+    ck.check(vp, "speed long-press -> slider", vis and state(page)["speed"] != sp0, f"{sp0:.4g} -> {state(page)['speed']:.4g}")
+    shot("speed")
+    page.keyboard.press("Escape")
+    page.mouse.click(5, vb["y"] + vb["height"] - 5) if kind == "desktop" else None
+
+    if kind == "landscape":
+        sel0 = state(page)["selectedFlight"]
+        page.click("#tab-missions")
+        page.wait_for_timeout(350)
+        opened = state(page)["sheet"] == "half"
+        page.mouse.click(vb["x"] + vb["width"] - 60, vb["y"] + vb["height"] * 0.4)
+        page.wait_for_timeout(350)
+        ck.check(vp, "landscape: drawer closes on an outside tap", opened and state(page)["sheet"] == "peek", f"opened={opened} sheet={state(page)['sheet']} sel={state(page)['selectedFlight']}")
+        ck.check(vp, "landscape: that tap only closes the drawer", state(page)["selectedFlight"] == sel0, f"sel={state(page)['selectedFlight']}")
+
+    ck.check(vp, "P3 no console errors", not errors, " | ".join(errors[:3]))
+    browser.close()
+
+
 def run_plain_boot(p, base, ck):
     """/v2/ with no parameters: boots at today, playing; URL gets a date."""
     print("[plain /v2/]")
@@ -360,6 +556,10 @@ def main():
                     run_viewport(p, base, vp, opts, kind, index, ck, boot)
                 except Exception as e:  # keep going: report the other viewports
                     ck.check(vp, "ran without exceptions", False, repr(e)[:300])
+                try:
+                    run_p3(p, base, vp, opts, kind, index, ck)
+                except Exception as e:
+                    ck.check(vp, "P3 ran without exceptions", False, repr(e)[:300])
     finally:
         srv.terminate()
         srv.wait()

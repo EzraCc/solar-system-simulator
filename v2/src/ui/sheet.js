@@ -8,6 +8,10 @@ import { get, set, subscribe } from '../state.js';
 import { layout } from './layout.js';
 
 export const SNAPS = ['peek', 'half', 'full'];
+let closedByOutsideTap = -1e9;
+// performance.now() of the last outside tap that closed the landscape
+// drawer: that tap only closes it (taps.js ignores it on the canvas).
+export function drawerClosedAt() { return closedByOutsideTap; }
 const LABEL = { peek: 'small', half: 'half', full: 'full' };
 
 export function mountSheet(root = document.getElementById('sheet')) {
@@ -59,6 +63,14 @@ export function mountSheet(root = document.getElementById('sheet')) {
       if (layout() === 'phone') handle.focus();
     }
   });
+
+  // Landscape: the side drawer closes on a tap outside it (and the rail).
+  document.addEventListener('pointerdown', (e) => {
+    if (layout() !== 'landscape' || get().sheet === 'peek' || get().viewer === 'closed') return;
+    if (root.contains(e.target) || e.target.closest('#tabs, .pop, #hud')) return;
+    closedByOutsideTap = performance.now();
+    set({ sheet: 'peek' });
+  }, true);
 
   // Drag.
   let drag = null;
@@ -114,6 +126,10 @@ export function mountSheet(root = document.getElementById('sheet')) {
     handle.setAttribute('aria-label', `Panel size: ${LABEL[s.sheet]}. ${next === 'peek' ? 'Collapse' : 'Expand'}`);
     if (s.sheet === 'peek') body.scrollTop = 0;
   }
+  // --sheet-px: the sheet's live height, for things that ride on top of it
+  // (the chapter bar on a phone), drags included.
+  new ResizeObserver(() => app.style.setProperty('--sheet-px', `${root.offsetHeight}px`)).observe(root);
+
   render(get());
   subscribe((s, ch) => { if (ch.has('sheet')) render(s); });
 }

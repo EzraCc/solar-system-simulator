@@ -10,6 +10,7 @@ import { get, set, subscribe } from '../state.js';
 import { formatDate, parseDate } from './router.js';
 import { setBadge } from './tabs.js';
 import { layout } from './layout.js';
+import { selectFlight, exitMission } from './taps.js';
 
 const NOTABLE = [
   ['1977-09-05', 'Voyager 1 launch'],
@@ -228,7 +229,7 @@ export function mountNow(index) {
   }
   list.addEventListener('click', (e) => {
     const b = e.target.closest('[data-flight]');
-    if (b) set({ selectedFlight: b.dataset.flight, lockedBody: null, mode: 'mission' });
+    if (b) selectFlight(b.dataset.flight);
   });
 
   function renderSelected(s) {
@@ -259,7 +260,7 @@ export function mountSelection(index) {
   const bar = document.getElementById('sheet-sel');
   const dot = document.getElementById('sel-dot');
   const name = document.getElementById('sel-name');
-  document.getElementById('sel-clear').addEventListener('click', () => set({ selectedFlight: null, mode: 'explore' }));
+  document.getElementById('sel-clear').addEventListener('click', exitMission);
   function render(s) {
     const key = s.selectedFlight;
     const rec = key && index.flights[key];
@@ -267,7 +268,7 @@ export function mountSelection(index) {
     if (!rec) return;
     dot.style.background = flightColor(key);
     name.textContent = rec.name;
-    document.getElementById('sel-clear').setAttribute('aria-label', `Clear selection: ${rec.name}`);
+    document.getElementById('sel-clear').setAttribute('aria-label', `Exit mission: ${rec.name}`);
   }
   render(get());
   subscribe((s, ch) => { if (ch.has('selectedFlight')) render(s); });

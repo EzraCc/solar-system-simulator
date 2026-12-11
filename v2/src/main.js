@@ -1,11 +1,10 @@
 // v2 entry point. Boot order (docs/v2-port-plan.md 5.1): manifest -> index
 // -> first paint (HUD, sheet, planets) -> path files of active flights in
-// the background. The shell (P2.2/P2.3) is mounted here; the render view
-// (P2.1) is wired in by P2.4 at the marked spot.
+// the background. Kept thin: the shell lives in ui/, the view in render/.
 import * as engine from '../../engine/index.js';
 import * as loader from './data/loader.js';
 import * as state from './state.js';
-import { get, set } from './state.js';
+import { get, set, subscribe } from './state.js';
 import { requestRedraw, onFrame } from './clock.js';
 import { createSolarView } from './render/solar.js';
 import { startRouter } from './ui/router.js';
@@ -14,6 +13,12 @@ import { mountTabs } from './ui/tabs.js';
 import { mountSheet } from './ui/sheet.js';
 import { mountViewer, onResize } from './ui/viewer.js';
 import { mountNow, mountSelection } from './ui/now.js';
+import { mountTaps, exitMission } from './ui/taps.js';
+import { mountChapters } from './ui/chapters.js';
+import { mountMissions } from './ui/missions.js';
+import { mountDisplay, mountReadouts } from './ui/display.js';
+import { watchInsets } from './ui/insets.js';
+import { layout } from './ui/layout.js';
 
 const index = await loader.init();
 
@@ -23,7 +28,23 @@ mountTabs();
 mountSheet();
 const now = mountNow(index);
 mountSelection(index);
-mountHud({ onDateChip: () => now.openDateEntry() });
+// Only one HUD popover open at a time.
+const closers = {};
+const closeOthers = (who) => { for (const [k, c] of Object.entries(closers)) if (k !== who) c(); };
+const hud = mountHud({ onDateChip: () => now.openDateEntry(), index, exitMission, closeOthers });
+const display = mountDisplay({ closeOthers });
+closers.hud = (w) => hud.close(w);
+closers.display = display.close;
+mountMissions(index);
+const readouts = mountReadouts(index);
+
+// A selected flight's chapters need its path and info (tier 1, by intent).
+const ensure = (key) => {
+  for (const load of [loader.loadPath, loader.loadInfo]) {
+    load(key).catch((e) => console.warn('v2: load', key, e)).finally(requestRedraw);
+  }
+};
+const chapters = mountChapters(index, { ensure });
 
 // P2.4: the solar view. Surface maps for the lazy sphere renderer come from
 // v1's texture manifest, fetched after first paint (the view never fetches).
@@ -39,16 +60,38 @@ onFrame(() => view.render());
 view.onNeedData((keys) => {
   for (const key of keys) loader.loadPath(key).catch((e) => console.warn('v2: path', key, e)).finally(requestRedraw);
 });
-// Canvas taps. Mission mode keeps its flight (ux-plan 3.2: taps never drop
-// the tracked flight; the lock UI and disambiguation picker are P3).
-// Otherwise the nearest hit selects: a flight opens Mission mode, a body
-// is locked.
-view.onTap(({ hits }) => {
-  if (get().mode === 'mission' || !hits.length) return;
-  const h = hits[0];
-  if (h.kind === 'flight') set({ selectedFlight: h.key, lockedBody: null, mode: 'mission' });
-  else set({ lockedBody: h.key, mode: 'body' });
+// Visible area for framing: the sheet, chapter bar and drawer cover the view.
+// Planet-system data (system scope): planet-centred legs and fitted
+// orbit years, requested by the view, loaded here (render never fetches).
+view.onNeedParts((reqs) => {
+  for (const r of reqs) {
+    const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+    p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);
+  }
 });
+if (view.setInsets) watchInsets((i) => { view.setInsets(i); requestRedraw(); });
+
+// Canvas taps: mission lock, route popover, disambiguation picker (ui/taps.js).
+// "Open card" is a stub until body cards exist: it opens the Bodies tab.
+const taps = mountTaps(view, index, {
+  chapters,
+  openCard: () => set({ tab: 'bodies', ...(layout() !== 'desktop' && get().sheet === 'peek' ? { sheet: 'half' } : {}) }),
+});
+
+// A chapter jump frames the view: the system primary, else the whole path.
+let lastChapterJump = null;
+subscribe((s, ch) => {
+  if (!(ch.has('chapter') && ch.has('days')) || !s.selectedFlight) return;
+  const c = chapters.chapters()[s.chapter];
+  if (!c || lastChapterJump === `${s.selectedFlight}:${s.chapter}:${s.days}`) return;
+  lastChapterJump = `${s.selectedFlight}:${s.chapter}:${s.days}`;
+  try {
+    if (s.scope.startsWith('system:')) view.camera.frameBody(s.scope.slice(7));
+    else view.camera.frameFlight(s.selectedFlight);
+  } catch (e) { console.warn('v2: frame', e); }
+});
+engine.onFlightChange((k) => { if (!k || k === get().selectedFlight) readouts.refresh(); });
+
 setTimeout(() => fetch('../data/images/textures/manifest.json')
   .then((r) => r.json()).then((t) => { textures = t; requestRedraw(); }).catch(() => {}), 0);
 
@@ -62,6 +105,7 @@ if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('n
 
 requestRedraw(); // start the clock (it stops itself when paused or closed)
 
-// Read-only debug/test hook (tools/check_v2_ui.py reads state through it).
-window.__v2 = { state: get, index, view };
+// Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
+// tap feeds synthetic pick hits to the shell's tap handler).
+window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters() };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

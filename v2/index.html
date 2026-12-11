@@ -26,11 +26,32 @@
     </button>
     <button type="button" class="chip hud-chip" id="hud-date" aria-label="Date, change">----------</button>
     <button type="button" class="chip hud-chip" id="hud-speed" aria-label="Speed, tap to change">1 yr/min</button>
-    <button type="button" class="chip hud-chip hud-scope" id="hud-scope" aria-label="View scope: Solar System" aria-disabled="true">Solar System</button>
+    <button type="button" class="chip hud-chip hud-scope" id="hud-scope" aria-label="View scope: Solar System" aria-haspopup="menu" aria-expanded="false" aria-controls="scope-menu"><svg class="sc-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z"/></svg><span class="sc-name">Solar</span><span class="sc-suffix"> System</span></button>
+    <button type="button" class="hud-btn" id="hud-display" aria-label="Display options" aria-haspopup="dialog" aria-expanded="false" aria-controls="display-menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </button>
   </header>
+
+  <div class="pop menu" id="scope-menu" role="menu" aria-label="View scope" hidden></div>
+  <div class="pop speed-pop" id="speed-pop" role="dialog" aria-label="Simulation speed" hidden>
+    <label for="speed-range" class="pop-title">Speed <output id="speed-out">1 yr/min</output></label>
+    <input type="range" id="speed-range" min="0" max="1000" step="1" aria-describedby="speed-out">
+    <div class="speed-marks" id="speed-marks"></div>
+  </div>
+  <div class="pop display-menu" id="display-menu" role="dialog" aria-modal="false" aria-labelledby="display-title" hidden>
+    <div class="dm-head"><h2 id="display-title">Display</h2>
+      <button type="button" class="icon-btn small" id="display-close" aria-label="Close display options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button>
+    </div>
+    <div class="dm-presets" id="dm-presets" role="radiogroup" aria-label="Preset"></div>
+    <div class="dm-groups" id="dm-groups"></div>
+  </div>
 
   <main id="viewer" aria-label="3D view of the solar system">
     <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="readouts" id="readouts" aria-live="off"></div>
+    <div class="pop tap-pop" id="tap-pop" role="dialog" aria-label="Body on this route" hidden></div>
+    <div class="pop pick" id="pick" role="menu" aria-label="Choose what you tapped" hidden></div>
+    <div class="lock-hint" id="lock-hint" role="status" hidden></div>
     <div class="viewer-ctrls">
       <button type="button" class="icon-btn" id="viewer-size" aria-label="Shrink view">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-shrink" d="M6 15l6-6 6 6"/><path class="i-grow" d="M6 9l6 6 6-6"/></svg>
@@ -40,6 +61,16 @@
       </button>
     </div>
   </main>
+
+  <section class="chapbar" id="chapbar" aria-label="Mission chapters" hidden>
+    <div class="chap-row">
+      <button type="button" class="icon-btn small chap-nav" id="chap-prev" aria-label="Previous chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg></button>
+      <div class="chap-chips" id="chap-chips" role="group" aria-label="Chapters"></div>
+      <button type="button" class="icon-btn small chap-nav" id="chap-next" aria-label="Next chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 6.4 10 5l7 7-7 7-1.4-1.4 5.6-5.6z"/></svg></button>
+    </div>
+    <div class="chap-track" id="chap-track" aria-hidden="true"><span class="chap-fill" id="chap-fill"></span><span class="chap-head" id="chap-head"></span></div>
+    <p class="chap-status" id="chap-status" hidden></p>
+  </section>
 
   <button type="button" id="viewer-fab" class="fab" aria-label="Open the 3D view" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="4" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-20 12 12)"/></svg>
@@ -51,7 +82,7 @@
     <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Panel size: small. Expand" aria-expanded="false"><span class="grip"></span></button>
     <div class="sheet-sel" id="sheet-sel" hidden>
       <span class="dot" id="sel-dot"></span><span class="sel-name" id="sel-name"></span>
-      <button type="button" class="icon-btn small" id="sel-clear" aria-label="Clear selection">
+      <button type="button" class="icon-btn small" id="sel-clear" aria-label="Exit mission">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
       </button>
     </div>
@@ -77,8 +108,15 @@
         <ul class="active-list" id="active-list" aria-labelledby="active-title"></ul>
       </div>
       <div class="panel" id="panel-missions" role="tabpanel" aria-labelledby="tab-missions" hidden>
-        <h1>Missions</h1>
-        <p class="muted">Search every interplanetary mission by name, target, agency or rocket. Coming soon: for now, pick one from <b>Now</b>.</p>
+        <h1 class="vh">Missions</h1>
+        <div class="ms-search">
+          <label class="vh" for="ms-q">Search missions</label>
+          <input type="search" id="ms-q" placeholder="Search name, agency, target…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          <button type="button" class="chip ms-sort" id="ms-sort" aria-label="Sort: A to Z. Change to launch date">A–Z</button>
+        </div>
+        <div class="ms-filters" id="ms-filters"></div>
+        <p class="ms-count muted" id="ms-count" role="status"></p>
+        <ul class="active-list" id="ms-list" aria-label="Missions"></ul>
       </div>
       <div class="panel" id="panel-bodies" role="tabpanel" aria-labelledby="tab-bodies" hidden>
         <h1>Bodies</h1>

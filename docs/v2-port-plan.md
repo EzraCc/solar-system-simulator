@@ -629,6 +629,6 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 | ID | Package | Owner | Status |
 |---|---|---|---|
 | P3.0 | state keys + contract | main | ☑ |
-| P3.1 | System view scope, onNeedParts, insets, mission dimming, hover | render3 | ☐ |
-| P3.2 | Mission lock, picker, chapter bar, scope chip, Missions tab, Display menu, P2 gaps | shell3 | ☐ |
-| P3.3 | Integration + checks | main | ☐ |
+| P3.1 | System view scope, onNeedParts, insets, mission dimming, hover | render3 | ☑ 9d4f901 |
+| P3.2 | Mission lock, picker, chapter bar, scope chip, Missions tab, Display menu, P2 gaps | shell3 | ☑ |
+| P3.3 | Integration + checks | main | ☑ |
