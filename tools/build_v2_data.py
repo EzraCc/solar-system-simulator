@@ -239,6 +239,35 @@ def derive_hook(index):
 
 # ---------------------------------------------------------------- build
 
+# Agencies per flight, from the mission list (data/catalog/missions.json,
+# whose `agency` strings come from its sources as written: "(USSR)",
+# "NASA/ DOD", "SAS"). Light normalization for display only; the full
+# agencies catalog (roles per craft, e.g. ESA MPO / JAXA Mio) is phase 7
+# (v2/content/agencies.json) and replaces this table.
+AGENCY_ALIASES = {
+    "(USSR)": "USSR", "SAS": "USSR",       # SAS: Soviet Academy of Sciences
+    "Lavochkin": "USSR",                   # Lavochkin bureau (Zond 3)
+    "NASA-JPL": "NASA", "APL-JHU": "NASA",  # NASA missions run by JPL / APL
+    "PRC": "CNSA", "RKA": "Roscosmos", "DFVLR": "DFVLR (West Germany)",
+}
+AGENCY_FALLBACK = {"marco_a": "NASA", "marco_b": "NASA"}  # blank in the list's source
+
+
+def flight_agencies():
+    """key -> list of normalized agency names, from the mission list."""
+    path = os.path.join(REPO_ROOT, "data", "catalog", "missions.json")
+    out = {}
+    for m in load_json(path)["missions"]:
+        names = []
+        for part in (m.get("agency") or "").split("/"):
+            part = AGENCY_ALIASES.get(part.strip(), part.strip())
+            if part and part not in names:
+                names.append(part)
+        for key in m.get("flights") or []:
+            out[key] = names
+    return out
+
+
 def build(derived_override=None, run_derive=True):
     manifest_src = load_json(os.path.join(SRC_FLIGHTS, "manifest.json"))
     order = manifest_src["order"]
@@ -247,12 +276,17 @@ def build(derived_override=None, run_derive=True):
     helio = {}
     stats = {"runs": 0, "orbit_years": 0, "phases": 0}
 
+    agencies = flight_agencies()
     for key in order:
         raw = load_json(os.path.join(SRC_FLIGHTS, key + ".json"))
         if raw.get("key", key) != key:
             raise SystemExit(f"build_v2_data: {key}.json has key {raw.get('key')!r}")
         record = {k: v for k, v in raw.items()
                   if k not in TIERED_FIELDS and not is_info_field(k)}
+        names = agencies.get(key) or ([AGENCY_FALLBACK[key]] if key in AGENCY_FALLBACK else [])
+        if not names:
+            raise SystemExit(f"build_v2_data: no agency for {key} in data/catalog/missions.json")
+        record["agencies"] = names
         files = {}
 
         # tier 0b + tier 2 legs

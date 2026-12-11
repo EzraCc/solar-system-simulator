@@ -176,7 +176,7 @@ gantt
 - **Phase 1 physics + data is functionally complete.** Left: WP7 (regenerate after PR #49, wrap-up).
 
 **Next steps** (update at end of each session):
-1. Phase 2 (§5): P2.0–P2.5 done (the code budget waits on the release-time minify decision, §5). P2.6 is mostly covered by check_v2_ui/render; add a phone visual pass against v1. Add agency to the index. Then H1 (§7) and Phase 3.
+1. Phase 2 (§5): P2.0–P2.5 done (the code budget waits on the release-time minify decision, §5). P2.6 is mostly covered by check_v2_ui/render; add a phone visual pass against v1. Agency in the index: done. Then H1 (§7) and Phase 3.
 2. WP7 done 2026-12-11: rebased on main after #49/#50; 117 flights; all checks pass, parity 0 km.
 3. Horizons fitting §7: H1 (Parker report) right after P2.5/P2.6.
 4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
