@@ -3,23 +3,128 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Solar System Simulator v2 — spacecraft trajectories and orbital mechanics</title>
-<meta name="description" content="Follow real spacecraft through the solar system: interplanetary trajectories, gravity assists and flybys, computed with orbital mechanics (astrodynamics) and checked against JPL Horizons.">
+<title>Solar System Simulator: live spacecraft tracker, interplanetary trajectories and orbital mechanics</title>
+<meta name="description" content="See which spacecraft are flying today and where they are: a solar system simulator that follows real probes, orbiters, landers and rovers on interplanetary trajectories, with gravity assists (flybys, slingshots), orbital mechanics (astrodynamics) and positions checked against JPL Horizons ephemerides.">
 <meta name="theme-color" content="#0b0f1a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Solar System Simulator: which spacecraft are flying now">
+<meta property="og:description" content="Pick any date and see every active space probe, orbiter and rover, from Voyager 1 in interstellar space to Juno at Jupiter. Real trajectories, flybys and gravity assists.">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0f1a'/%3E%3Cellipse cx='16' cy='17' rx='12' ry='6' fill='none' stroke='%233a4a6b' stroke-width='1.2'/%3E%3Ccircle cx='16' cy='14' r='4.2' fill='%23ffd27a'/%3E%3Ccircle cx='26' cy='17' r='2.1' fill='%235ab0ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="src/ui/style.css">
 <link rel="modulepreload" href="src/main.js">
 </head>
 <body>
-<!-- Skeleton (P2.0). The shell agent (P2.2) owns this markup and
-     src/ui/; the render agent (P2.1) owns src/render/. Contract:
-     docs/v2-port-plan.md section 5. -->
-<div id="app">
-  <header id="hud"></header>
-  <main id="viewer"><canvas id="scene"></canvas></main>
-  <section id="sheet" aria-label="Panel"></section>
-  <nav id="tabs" aria-label="Sections"></nav>
+<!-- Shell markup (P2.2, agent "shell"); behaviour in src/ui/*.js.
+     src/render/ belongs to the render agent (P2.1). Contract:
+     docs/v2-port-plan.md section 5. Layout: docs/ux-plan.md 3.1. -->
+<div id="app" data-viewer="full" data-sheet="peek" data-tab="now">
+  <header id="hud" aria-label="Time controls">
+    <button type="button" class="hud-btn" id="hud-play" aria-label="Pause" aria-pressed="true">
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button type="button" class="chip hud-chip" id="hud-date" aria-label="Date, change">----------</button>
+    <button type="button" class="chip hud-chip" id="hud-speed" aria-label="Speed, tap to change">1 yr/min</button>
+    <button type="button" class="chip hud-chip hud-scope" id="hud-scope" aria-label="View scope: Solar System" aria-disabled="true">Solar System</button>
+  </header>
+
+  <main id="viewer" aria-label="3D view of the solar system">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="viewer-ctrls">
+      <button type="button" class="icon-btn" id="viewer-size" aria-label="Shrink view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-shrink" d="M6 15l6-6 6 6"/><path class="i-grow" d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="viewer-close" aria-label="Close view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
+      </button>
+    </div>
+  </main>
+
+  <button type="button" id="viewer-fab" class="fab" aria-label="Open the 3D view" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="4" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-20 12 12)"/></svg>
+  </button>
+
+  <button type="button" id="peek-pill" class="chip peek-pill" aria-label="Open the list of active spacecraft"></button>
+
+  <section id="sheet" aria-label="Panel">
+    <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Panel size: small. Expand" aria-expanded="false"><span class="grip"></span></button>
+    <div class="sheet-sel" id="sheet-sel" hidden>
+      <span class="dot" id="sel-dot"></span><span class="sel-name" id="sel-name"></span>
+      <button type="button" class="icon-btn small" id="sel-clear" aria-label="Clear selection">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="sheet-body">
+      <div class="panel" id="panel-now" role="tabpanel" aria-labelledby="tab-now">
+        <div class="now-head">
+          <h1 class="now-count" id="now-count">Spacecraft active today</h1>
+          <button type="button" class="chip date-big" id="now-date" aria-expanded="false" aria-controls="date-form" aria-label="Change date">----------</button>
+        </div>
+        <div class="entry-cards" id="entry-cards">
+          <button type="button" class="entry-card" data-entry="now"><b>What's flying now</b><span>Every active probe</span></button>
+          <button type="button" class="entry-card" data-entry="missions"><b>Follow a spacecraft</b><span>One journey, step by step</span></button>
+          <button type="button" class="entry-card" data-entry="learn"><b>Learn how it works</b><span>Orbits and flybys</span></button>
+        </div>
+        <form class="date-form" id="date-form" hidden novalidate>
+          <label class="field"><span>Pick</span><input type="date" id="date-native" min="1957-01-01" max="2099-12-31"></label>
+          <label class="field"><span>Exact</span><input type="text" id="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" autocomplete="off" spellcheck="false"></label>
+          <button type="submit" class="btn">Go</button>
+          <p class="date-err" id="date-err" role="alert" hidden>Use YYYY-MM-DD, e.g. 1977-09-05</p>
+        </form>
+        <div class="presets" id="presets" aria-label="Date presets"></div>
+        <h2 class="sec-title" id="active-title">Active spacecraft</h2>
+        <ul class="active-list" id="active-list" aria-labelledby="active-title"></ul>
+      </div>
+      <div class="panel" id="panel-missions" role="tabpanel" aria-labelledby="tab-missions" hidden>
+        <h1>Missions</h1>
+        <p class="muted">Search every interplanetary mission by name, target, agency or rocket. Coming soon: for now, pick one from <b>Now</b>.</p>
+      </div>
+      <div class="panel" id="panel-bodies" role="tabpanel" aria-labelledby="tab-bodies" hidden>
+        <h1>Bodies</h1>
+        <p class="muted">Planets, moons, asteroids and comets, with the missions that visited each. Coming soon.</p>
+      </div>
+      <div class="panel" id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
+        <h1>Learn</h1>
+        <p class="muted">Short lessons on how spacecraft travel: Kepler orbits, Hohmann transfers, launch windows, gravity assists, Lagrange points. Coming soon.</p>
+      </div>
+      <div class="panel" id="panel-more" role="tabpanel" aria-labelledby="tab-more" hidden>
+        <h1>More</h1>
+        <ul class="link-list">
+          <li><a href="../index.html">Open the classic version (v1)</a></li>
+          <li><a href="../sources.html">Sources and credits</a></li>
+        </ul>
+        <p class="muted">Rockets, agencies and settings are coming here.</p>
+      </div>
+    </div>
+  </section>
+
+  <nav id="tabs" aria-label="Sections">
+    <div role="tablist" aria-orientation="horizontal">
+      <button type="button" role="tab" id="tab-now" data-tab="now" aria-controls="panel-now" aria-selected="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l5 3 .9-1.5-3.9-2.4V7z"/></svg>
+        <span>Now</span><span class="badge" id="badge-now" hidden></span>
+      </button>
+      <button type="button" role="tab" id="tab-missions" data-tab="missions" aria-controls="panel-missions" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 2.2 4.5 5.4 4.5 9.2V15l2.5 2.6V20l-4-1.5h-6L5 20v-2.4L7.5 15v-3.8C7.5 7.4 9 4.2 12 2zm0 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM10 20h4l-2 2.5z"/></svg>
+        <span>Missions</span>
+      </button>
+      <button type="button" role="tab" id="tab-bodies" data-tab="bodies" aria-controls="panel-bodies" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><ellipse cx="12" cy="12" rx="11" ry="3.6" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-18 12 12)"/></svg>
+        <span>Bodies</span>
+      </button>
+      <button type="button" role="tab" id="tab-learn" data-tab="learn" aria-controls="panel-learn" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5C6.5 3.5 9.5 3.6 12 5.2c2.5-1.6 5.5-1.7 8-.7V19c-2.5-1-5.5-.9-8 .7-2.5-1.6-5.5-1.7-8-.7zm2 1.4v10.4c1.7-.3 3.5 0 5 .8V6.7c-1.5-.8-3.3-1.1-5-.8zm12 0c-1.7-.3-3.5 0-5 .8v10.4c1.5-.8 3.3-1.1 5-.8z"/></svg>
+        <span>Learn</span>
+      </button>
+      <button type="button" role="tab" id="tab-more" data-tab="more" aria-controls="panel-more" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        <span>More</span>
+      </button>
+    </div>
+  </nav>
 </div>
+<noscript><p style="padding:1em">This solar system simulator needs JavaScript to show spacecraft positions.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
