@@ -178,4 +178,36 @@ gantt
 **Next steps** (update at end of each session):
 1. WP7: once PR #49 merges, rebase `v2/core-data` on main, re-run the build and all `check_v2_*` tools, and write `v2/README.md`.
 2. Decide the deploy pipeline (minified build vs. source as-is; see the comments/minify discussion of 2026-12-11) before Phase 2 sets the boot budget.
-3. Phase 2 (shell): render port of the solar view, sheet/tabs/HUD, Now tab, service worker.
+3. Engine-as-a-project decisions (§4: licence, name, dataset). They don't block Phase 2.
+4. Phase 2 (shell): render port of the solar view, sheet/tabs/HUD, Now tab, service worker.
+
+---
+
+## 4. Physics engine as its own project (proposal, 2026-12-11)
+
+**The landscape** (searched on npm and GitHub, 2026-12-11; terms included orbital mechanics, astrodynamics, celestial mechanics, astrophysics, physics engine, n-body, gravity assist, patched conic, Lambert, flight dynamics, interplanetary trajectory and ephemeris):
+- **Mature, but ephemeris only** (where planets and moons are, no spacecraft trajectories):
+  - `astronomia` (MIT, Meeus/VSOP87, about 7.6M downloads a month).
+  - `astronomy-engine` (MIT, about 2M a month, last release 2023).
+  - Swiss Ephemeris ports (AGPL).
+- **Earth-satellite tools:** `ootk` / KeepTrack (AGPL, SGP4, has a Lambert solver), `satellite.js`, `pious-squid` (MIT, unmaintained since 2019 to 2022).
+- **Apps, not libraries:** jsorrery (MIT, an N-body orrery), Harmony of the Spheres.
+- **Small or unmaintained helpers:** `orbjs` (2015), `orbital-mechanics-kit`, `@interstellar-tools/equations` (formula collection), OrbitLab and chipi/orrery (Lambert/porkchop demos).
+- **Nothing** in JS/TS does **interplanetary mission trajectories**: multi-leg Lambert chains, patched-conic gravity assists, planet-centred tours, fitted orbiter phases, and real-mission data checked against JPL Horizons. The mature tools for that are Python/C++ (ESA's pykep, lamberthub, hapsira), which is why this project cross-checks with hapsira.
+
+**Proposal: separate it in stages.**
+1. **Now:** `v2/src/core/` is already a pure, DOM-free module set that imports only itself, and it has its own tests (`check_v2_core.py`, `check_v2_parity.py`). Keep that boundary as a rule: core never imports data, ui or render.
+2. **After v2 Phase 3** (once the API has been proven by real use):
+   - Clean up the public API: instances instead of module singletons, explicit units and frames, `ui` state passed as arguments (already partly done).
+   - Do every step with parity at 0 km as the guard.
+3. **Split:**
+   - Move it to its own repo with `git subtree split`, so the history is kept.
+   - Distribute it as plain ES modules (GitHub releases plus a CDN such as jsDelivr). No Node needed locally; an npm publish, if wanted, can run in GitHub Actions.
+   - This app then imports a pinned version.
+4. **The mission dataset** (113 flights, checked against Horizons, with sources) could be a second, separate project. It may matter more to others than the engine. It needs its own licence review: third-party text (Wikipedia is CC BY-SA), image terms, Horizons (public).
+
+**Decisions needed from the maintainer:**
+- **Licence:** the repo has none today. Suggested: MIT or Apache-2.0 for the code, CC BY 4.0 for our own data, with third-party terms noted.
+- The library's name.
+- Whether the dataset is split out too.
+- **Scope statement:** "two-body patched conics for visualization and education, not mission design" (no N-body, no perturbations).
