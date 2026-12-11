@@ -147,6 +147,7 @@ Modules export their top-level names. Private memo caches stay unexported unless
 - **Added to the map:**
   - `boundBodyAt`, `isEarthSystemLeg` and `EARTH_SYSTEM_*` (v1 5969–6034) in `flights.js`. They're pure physics, needed for "bound craft leave the solar view".
   - `SYSTEM_VIEW_PRIMARIES` (`systemPrimaryForBodyName` needs it) and `getSystemMissions`/`missionOffsetKm` in `planetocentric.js`.
+- **Engine 0.2.0 (P3.1b, new capability, no physics change):** Earth is a system primary (`SYSTEM_VIEW_PRIMARIES`, `systemPrimary('Earth')` with unit "R⊕", `systemMoons('Earth')` = the Moon), so `systemPrimaryForBodyName('Earth')` is now `'Earth'`. New in `planetocentric.js`: `sunPlanetLagrangeKm(primary, t)` (L1/L2/L4/L5 in km from the planet, at the exact t, not through `getCachedLagrange`, whose once-per-day planet position is off by up to ~2.6 million km in Earth's frame) and `earthMoonLagrangeKm(t)`. `tools/build_v2_data.py` splits only `planetocentric` legs, so its output is unchanged (dry run: same index hash); parity stays 0 km.
   - `EARTH_YEAR_DAYS` in `constants.js`.
   - `getMissionsToBody`, `bodyTimelineRows`, `tlYear`/`tlDate`/`tlSpan`, `resolveBodyKeyName`, `describeLegBody`, `apsisAU`, `periodDaysFor` and `ION_THRUST_MISSIONS` in `timeline.js`.
 - **Registry shape:**

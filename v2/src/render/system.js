@@ -31,6 +31,9 @@ import {
   missionOffsetKm, orbiterPhaseAt, orbiterOffsetKm, planetocentricStateAt, tourCurrentOrbitWindow,
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, SMALL_BODIES, AU_KM, SYSTEM_VIEW_PRIMARIES,
+  // v2 (P3.1b): the Earth system
+  isMultiLeg, getFlightDates, getVersion, flightPositionAt, lastContactDays, computeStateVector,
+  sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
 } from '../../../engine/index.js';
 import {
   hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE,
@@ -42,10 +45,13 @@ export { SYSTEM_VIEW_PRIMARIES };
 // Starting half-width of the view (km) where the outermost moon would make
 // the planet a speck (Saturn's Iapetus, Neptune's Nereid at up to 9.6
 // million km) or there are no moons at all.
-export const SYSTEM_DEFAULT_EXTENT_KM = { Mercury: 16000, Venus: 90000, Mars: 26000, Saturn: 1.45e6, Uranus: 650000, Neptune: 420000, Pluto: 60000 };
+// v2 (P3.1b): Earth 450,000 km: the Moon's orbit (apogee ~405,000 km) fills
+// the view; Sun-Earth L1/L2 (~1.5 million km) are 3.3x further out, inside
+// the view after two 2x zoom-outs (off-screen they get edge markers).
+export const SYSTEM_DEFAULT_EXTENT_KM = { Mercury: 16000, Venus: 90000, Earth: 450000, Mars: 26000, Saturn: 1.45e6, Uranus: 650000, Neptune: 420000, Pluto: 60000 };
 // Default playback speed (days per second) on entering each system.
 // v2: exported for the shell (the clock is not render's); render doesn't use it.
-export const SYSTEM_DEFAULT_SPEED = { Mercury: 0.0417, Venus: 0.25, Mars: 0.0417, Jupiter: 0.25, Saturn: 0.25, Uranus: 0.25, Neptune: 0.25, Pluto: 0.0417 };
+export const SYSTEM_DEFAULT_SPEED = { Mercury: 0.0417, Venus: 0.25, Earth: 0.25, Mars: 0.0417, Jupiter: 0.25, Saturn: 0.25, Uranus: 0.25, Neptune: 0.25, Pluto: 0.0417 };
 // Narrow rings drawn as thin lines (km from the planet's centre), in the
 // planet's equatorial plane. NASA NSSDCA Uranian and Neptunian Rings Fact
 // Sheets (nssdc.gsfc.nasa.gov/planetary/factsheet/uranringfact.html,
@@ -128,17 +134,22 @@ export function niceKm(x) {
 export function systemFollowKm(primary, f, t) {
   if (!f) return null;
   if (f.body) {
+    if (primary === 'Earth' && EARTH_LPOINTS[f.body]) return sunPlanetLagrangeKm('Earth', t)[EARTH_LPOINTS[f.body]]; // v2
     const m = findOuterMoon(primary, f.body);
     return m ? computeSatelliteOffset(m.elements, t).posAU.map((v) => v * AU_KM) : null;
   }
+  if (primary === 'Earth') return earthCraftKm(f.flight, t); // v2 (P3.1b)
   const m = getSystemMissions(primary).find((x) => x.key === f.flight);
   return m ? missionOffsetKm(m, t) : null;
 }
 
 // v2: the view insets as the Sun marker's obstacles (v1 measured its DOM
 // panels, systemViewObstacles).
+// v2 (P3.1b): plus on-screen markers the Sun marker should not cover
+// (Sun-Earth L1 sits on the Sun's ray from Earth), set each frame.
+let markerObstacles = [];
 function systemViewObstacles() {
-  const I = cam.insets, rects = [];
+  const I = cam.insets, rects = markerObstacles.slice();
   if (I.top > 0) rects.push({ l: 0, t: 0, r: viewW, b: I.top });
   if (I.bottom > 0) rects.push({ l: 0, t: viewH - I.bottom, r: viewW, b: viewH });
   if (I.left > 0) rects.push({ l: 0, t: 0, r: I.left, b: viewH });
@@ -190,6 +201,9 @@ function drawSystemSunMarker(primary, primaryHelio, px, py) {
   };
   let k = s;
   while (k > 0 && blocked(ox + dx * k, oy + dy * k)) k -= 6;
+  // v2: when nowhere is clear, the text is dropped too (in the Earth system
+  // L1 lies on this very ray, and its own label already names the Sun).
+  const crowded = k <= 0 && markerObstacles.length > 0;
   if (k <= 0) k = s; // nowhere clear along the ray: sit at the edge anyway
   const sx = ox + dx * k, sy = oy + dy * k;
 
@@ -231,6 +245,7 @@ function drawSystemSunMarker(primary, primaryHelio, px, py) {
   ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, 2 * Math.PI); ctx.fill();
 
   // Label, placed on the side facing the view's interior.
+  if (crowded) { ctx.restore(); return; } // v2
   ctx.font = "11px system-ui, sans-serif";
   ctx.textBaseline = "alphabetic";
   const right = sx > viewW / 2;
@@ -259,6 +274,14 @@ export function systemNeeds(primary, t, selectedFlightKey) {
     const raw = getRaw(key);
     if (!raw) continue;
     const selected = key === selectedFlightKey;
+    // v2 (P3.1b): Earth-system craft fly on the path tier (geocentric and
+    // L-point legs aren't split out by tools/build_v2_data.py): any flight
+    // in flight at t (or selected) needs its path to tell where it is.
+    if (primary === 'Earth' && pathPending(raw)) {
+      const sp = raw.derived && raw.derived.span;
+      if (selected || (sp && t >= sp[0] && (sp[1] === null || t <= sp[1]))) paths.push(key);
+      continue;
+    }
     const sysFiles = raw.files && raw.files.sys && raw.files.sys[primary];
     if (!sysFiles) continue; // full v1 records have everything already
     if (sysFiles.legs && !hasPart(key, 'sys')) {
@@ -295,6 +318,7 @@ function orbitYearLoaded(raw, primary, year) {
 // view's renderedPaths shape ({name, flightKey, color, segments}).
 export function drawSystemFrame(c, camera, opts) {
   ctx = c; cam = camera; viewW = cam.viewW; viewH = cam.viewH;
+  markerObstacles = [];
   dpr = opts.dpr || 1; sphereGL = opts.sphereGL || null;
   const t = opts.t;
   const primary = opts.primary;
@@ -609,6 +633,9 @@ export function drawSystemFrame(c, camera, opts) {
     } });
   });
 
+  // v2 (P3.1b): the Earth system's L-points and Earth-bound craft.
+  if (primary === 'Earth') drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items, hits, paths, meta, jx, jy });
+
   compositeLayers(); // the layered paths go under the discs, like the rest
   items.sort((a, b) => b.rz - a.rz).forEach((it) => it.draw());
   // Over the disc: a dark halo, then the path at full strength, so it
@@ -658,7 +685,9 @@ export function drawSystemFrame(c, camera, opts) {
   ctx.moveTo(x0, y0 - 4); ctx.lineTo(x0, y0 + 4); ctx.moveTo(x0 + barPx, y0 - 4); ctx.lineTo(x0 + barPx, y0 + 4);
   ctx.stroke();
   ctx.fillStyle = "rgba(232,237,247,0.8)"; ctx.font = "11px system-ui, sans-serif";
-  ctx.fillText(`${barKm.toLocaleString()} km (${(barKm / meta.radiusKm).toFixed(barKm < meta.radiusKm * 10 ? 1 : 0)} ${meta.unit})`, x0, y0 - 8);
+  const barText = `${barKm.toLocaleString()} km (${(barKm / meta.radiusKm).toFixed(barKm < meta.radiusKm * 10 ? 1 : 0)} ${meta.unit})`;
+  // v2: kept inside the view (v1 let it run off the right edge).
+  ctx.fillText(barText, Math.min(x0, viewW - cam.insets.right - ctx.measureText(barText).width - 6), y0 - 8);
   // v2: v1's systemScaleReadout DOM line is the shell's (km per px is
   // camera.state.sys.kmPerPx).
   return { hits, paths };
@@ -669,10 +698,20 @@ export function drawSystemFrame(c, camera, opts) {
 // orbiter's current orbit) into the visible rectangle. Returns false when
 // the flight has no planet-centred data here yet.
 export function fitSystemFlight(camera, primary, key, t) {
-  const m = getSystemMissions(primary).find((x) => x.key === key);
-  if (!m) return false;
   const pts = [[0, 0, 0]];
-  if (m.kind === 'tour') {
+  const m = primary === 'Earth' ? null : getSystemMissions(primary).find((x) => x.key === key);
+  if (primary === 'Earth') {
+    // v2 (P3.1b): the craft's near-Earth path within +/-30 days, else all of it.
+    const raw = getRaw(key);
+    if (!raw || pathPending(raw)) return false;
+    const ep = earthPath(key).pts.filter(Boolean);
+    let win = ep.filter((p) => Math.abs(p[0] - t) <= EARTH_WINDOW_DAYS);
+    if (!win.length) win = ep;
+    win.forEach((p) => pts.push([p[1], p[2], p[3]]));
+    const c = earthCraftKm(key, t);
+    if (c) pts.push(c);
+  } else if (!m) return false;
+  else if (m.kind === 'tour') {
     const active = t >= m.tStart && t <= m.tEnd;
     const [a, b] = active ? tourCurrentOrbitWindow(m, t) : [m.tStart, m.tEnd];
     for (const p of m.pts) if (p[0] >= a && p[0] <= b) pts.push([p[1], p[2], p[3]]);
@@ -697,5 +736,272 @@ export function fitSystemFlight(camera, primary, key, t) {
 
 // v2: names of the bodies drawn in a system (frameBody decides by this).
 export function systemBodyNames(primary) {
-  return [primary, systemBodyKey(primary)].concat(systemMoons(primary).map((m) => m.name));
+  return [primary, systemBodyKey(primary)].concat(systemMoons(primary).map((m) => m.name))
+    .concat(primary === 'Earth' ? Object.keys(EARTH_LPOINTS) : []); // v2 (P3.1b)
 }
+
+/* =========================================================================
+   v2 (P3.1b): EARTH SYSTEM (new; v1 had no Earth view, docs/TODO.md
+   "Earth system view"). Since 2026-11-28 the Solar System view hides craft
+   while they're bound to a body, so Earth parking orbits and L1/L2 stays
+   showed nowhere. Here, in Earth's frame (km, ecliptic J2000, like every
+   system view): the Moon (drawn by drawSystemFrame as Earth's moon),
+   Sun-Earth L1/L2 (and L4/L5 direction is off-scale, not drawn),
+   Earth-Moon L1/L2/L4/L5 when zoomed in enough, and every craft within
+   EARTH_NEAR_KM of Earth: geocentric_orbit legs, stays at Earth_L1/L2, and
+   the near-Earth stretch of any leg (departures, flybys, returns).
+   Positions are the engine's (flightPositionAt minus Earth's position), so
+   what's drawn is the same trajectory the Solar System view uses.
+========================================================================= */
+// The Sun-Earth points pick() and frameBody know, by engine body key.
+export const EARTH_LPOINTS = { Earth_L1: 'L1', Earth_L2: 'L2' };
+// A craft counts as in Earth's neighbourhood within twice the engine's
+// Earth-system radius (EARTH_SYSTEM_AU, just past L1/L2): ~3.3 million km.
+export const EARTH_NEAR_KM = 2 * EARTH_SYSTEM_AU * AU_KM;
+const EARTH_WINDOW_DAYS = 30; // v1's full-path tour window, either side of now
+const EARTH_GEO_STEPS_PER_DAY = 48; // parking orbits: >= ~13 samples per 7 h revolution, then refined
+
+function earthHelio(t) { return computeStateVector(PLANET_ELEMENTS.Earth, t).pos; }
+function helioToEarthKm(p, t) {
+  const e = earthHelio(t);
+  return [(p[0] - e[0]) * AU_KM, (p[1] - e[1]) * AU_KM, (p[2] - e[2]) * AU_KM];
+}
+
+// What the craft is doing at t, from its leg boundaries: 'leg' on a
+// lambert / geocentric_orbit leg (or a flat flight in transit), 'L1'/'L2'
+// parked at a Sun-Earth point (a loiter there, or held at one between or
+// after legs), else null (before launch, after the end, or parked at some
+// other body). Mirrors computeMultiLegPosition's dispatch; the L-point
+// position itself then comes from sunPlanetLagrangeKm, not the per-day
+// cached getBodyPositionAtDays (see engine/planetocentric.js).
+function earthStateAt(key, t) {
+  const raw = getRaw(key);
+  if (!raw || pathPending(raw)) return null;
+  const lc = lastContactDays(key);
+  if (lc !== null && t > lc + 1e-6) return null;
+  const { launchDays, arrivalDays } = getFlightDates(key);
+  if (t < launchDays) return null;
+  if (!isMultiLeg(raw)) return t <= arrivalDays ? 'leg' : null;
+  const bs = getLegBoundaries(key);
+  for (const b of bs) {
+    if ((b.type === 'lambert' || b.type === 'geocentric_orbit') && t >= b.dDays && t <= b.aDays) return 'leg';
+    if ((b.type === 'planetocentric' || b.type === 'planet_stay') && t >= b.dDays && t <= b.aDays) return null;
+    if (b.type === 'loiter' && b.dDays !== null && t >= b.dDays && t <= b.aDays) return EARTH_LPOINTS[b.location] || null;
+  }
+  // Between or after legs: held at the last body reached.
+  const lam = bs.filter((b) => b.type === 'lambert');
+  let last = null;
+  for (const b of lam) if (b.aDays <= t) last = b;
+  const held = last ? raw.legs[last.index].toBody : null;
+  return (typeof held === 'string' && EARTH_LPOINTS[held]) || null;
+}
+
+// Craft position in km from Earth's centre at t, or null.
+export function earthCraftKm(key, t) {
+  const st = earthStateAt(key, t);
+  if (!st) return null;
+  if (st !== 'leg') return sunPlanetLagrangeKm('Earth', t)[st];
+  const p = flightPositionAt(key, t);
+  return p ? helioToEarthKm(p, t) : null;
+}
+
+// A flight's near-Earth path, sampled once per registry version: [t, x, y,
+// z] in km, null between runs. Each lambert / geocentric_orbit leg is
+// stepped (parking orbits every 30 min) and bisected near Earth until the
+// midpoint sits within ~0.2 deg of the chord, seen from Earth (v1's
+// getPlanetTours refinement); far from Earth nothing is refined or kept.
+const _earthPathCache = {};
+export function earthPath(key) {
+  const v = getVersion(key);
+  const c = _earthPathCache[key];
+  if (c && c.v === v) return c;
+  const raw = getRaw(key);
+  const spans = [];
+  if (isMultiLeg(raw)) {
+    getLegBoundaries(key).forEach((b) => {
+      if ((b.type === 'lambert' || b.type === 'geocentric_orbit') && b.aDays > b.dDays) spans.push([b.dDays, b.aDays, b.type === 'geocentric_orbit']);
+    });
+  } else {
+    const { launchDays, arrivalDays } = getFlightDates(key);
+    if (Number.isFinite(arrivalDays) && arrivalDays > launchDays) spans.push([launchDays, arrivalDays, false]);
+  }
+  const KEEP = 1.5 * EARTH_NEAR_KM;
+  const at = (t) => { const p = flightPositionAt(key, t); return p ? [t, ...helioToEarthKm(p, t)] : null; };
+  const r = (p) => Math.hypot(p[1], p[2], p[3]);
+  const raw_pts = [];
+  const refine = (a, b, depth) => {
+    const m = at((a[0] + b[0]) / 2);
+    if (!m) { raw_pts.push(b); return; }
+    if (r(a) > KEEP && r(b) > KEEP && r(m) > KEEP) { raw_pts.push(b); return; }
+    const dx = m[1] - (a[1] + b[1]) / 2, dy = m[2] - (a[2] + b[2]) / 2, dz = m[3] - (a[3] + b[3]) / 2;
+    if (depth < 12 && Math.hypot(dx, dy, dz) > 0.004 * Math.max(r(m), 2000)) {
+      refine(a, m, depth + 1); refine(m, b, depth + 1);
+    } else raw_pts.push(b);
+  };
+  spans.forEach(([t0, t1, geo]) => {
+    const N = geo ? Math.max(16, Math.ceil((t1 - t0) * EARTH_GEO_STEPS_PER_DAY)) : 64;
+    let prev = at(t0);
+    if (!prev) return;
+    raw_pts.push(null, prev);
+    for (let k = 1; k <= N; k++) {
+      const cur = at(t0 + (k / N) * (t1 - t0));
+      if (!cur) { prev = null; break; }
+      refine(prev, cur, 0);
+      prev = cur;
+    }
+  });
+  // Keep the near points (one point past the edge either side, so a line
+  // leaves the view instead of stopping short), breaks elsewhere.
+  const pts = [];
+  for (let i = 0; i < raw_pts.length; i++) {
+    const p = raw_pts[i];
+    const near = (q) => q && r(q) <= KEEP;
+    if (p && (near(p) || near(raw_pts[i - 1]) || near(raw_pts[i + 1]))) pts.push(p);
+    else if (pts.length && pts[pts.length - 1] !== null) pts.push(null);
+  }
+  return (_earthPathCache[key] = { v, pts });
+}
+
+function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items, hits, paths, meta, jx, jy }) {
+  const selectedFlightKey = opts.selectedFlightKey || null;
+  const labelsOn = opts.labels !== false;
+  const RE = meta.radiusKm;
+  const I = cam.insets;
+  const vis = { l: I.left, t: I.top, r: viewW - I.right, b: viewH - I.bottom };
+  const onScreen = (x, y) => x >= vis.l && x <= vis.r && y >= vis.t && y <= vis.b;
+  // A label that would run off the right of the visible area goes left of its marker.
+  const fitX = (text, x, gap) => { const w = ctx.measureText(text).width; return x + w > vis.r - 4 ? x - gap - w : x; };
+  const diamond = (x, y, size, stroke) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+    ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.strokeRect(-size / 2, -size / 2, size, size);
+    ctx.restore();
+  };
+
+  // Earth-Moon L-points: only once the Moon's orbit spans enough pixels to
+  // keep them apart (a faint guide; nothing parks at them here).
+  if (MOON_ORBIT_PX() > 90) {
+    const em = earthMoonLagrangeKm(t);
+    ['L1', 'L2', 'L4', 'L5'].forEach((k) => {
+      const [x, y] = svProject(em[k]);
+      if (!onScreen(x, y)) return;
+      diamond(x, y, 6, 'rgba(201,201,201,0.45)');
+      if (labelsOn) { ctx.fillStyle = 'rgba(201,201,201,0.55)'; ctx.font = '10px system-ui, sans-serif'; ctx.fillText('EM-' + k, x + 6, y - 5); }
+    });
+  }
+
+  // Sun-Earth L1/L2: a diamond on screen, an edge marker pointing at it
+  // off screen ("L1 · 1.50M km").
+  const se = sunPlanetLagrangeKm('Earth', t);
+  Object.entries(EARTH_LPOINTS).forEach(([bodyKey, k]) => {
+    const [x, y, rz] = svProject(se[k]);
+    const dKm = Math.hypot(...se[k]);
+    const text = `Sun–Earth ${k} · ${(dKm / 1e6).toFixed(2)}M km`;
+    if (onScreen(x, y)) {
+      diamond(x, y, 9, 'rgba(159,180,216,0.9)');
+      if (labelsOn) { ctx.fillStyle = 'rgba(159,180,216,0.9)'; ctx.font = '11px system-ui, sans-serif'; placeLabel(text, fitX(text, x + 8, 16), y + 14); }
+      hits.push({ x, y, r: 10, rz, kind: 'lpoint', key: bodyKey, bodyR: 4.5 });
+      // The diamond, its label, and room for a parked craft's label above it.
+      ctx.font = '12px system-ui, sans-serif';
+      const w = Math.max(ctx.measureText(text).width, 200), lx = fitX('x'.repeat(Math.ceil(w / 6)), x + 8, 16);
+      markerObstacles.push({ l: Math.min(x - 10, lx - 4), t: y - 24, r: Math.max(x + 10, lx + w + 4), b: y + 20 });
+      return;
+    }
+    // Clamp onto the visible rectangle along the ray from Earth, 90 px in:
+    // L1 is always sunward, so this keeps it inside the Sun marker (44 px in).
+    const M = 90;
+    const ox = Math.min(vis.r - M, Math.max(vis.l + M, jx)), oy = Math.min(vis.b - M, Math.max(vis.t + M, jy));
+    let dx = x - ox, dy = y - oy;
+    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    let s = Infinity;
+    if (dx > 0) s = Math.min(s, (vis.r - M - ox) / dx); else if (dx < 0) s = Math.min(s, (vis.l + M - ox) / dx);
+    if (dy > 0) s = Math.min(s, (vis.b - M - oy) / dy); else if (dy < 0) s = Math.min(s, (vis.t + M - oy) / dy);
+    if (!isFinite(s)) return;
+    const ex = ox + dx * s, ey = oy + dy * s;
+    ctx.save();
+    ctx.fillStyle = 'rgba(159,180,216,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(ex + dx * 7, ey + dy * 7);
+    ctx.lineTo(ex - dy * 5 - dx * 3, ey + dx * 5 - dy * 3);
+    ctx.lineTo(ex + dy * 5 - dx * 3, ey - dx * 5 - dy * 3);
+    ctx.closePath(); ctx.fill();
+    if (labelsOn) {
+      ctx.font = '11px system-ui, sans-serif';
+      const w = ctx.measureText(`${k} · ${(dKm / 1e6).toFixed(2)}M km`).width;
+      const lx = Math.min(vis.r - w - 4, Math.max(vis.l + 4, ex - w / 2 - dx * (w / 2 + 10)));
+      const ly = Math.min(vis.b - 4, Math.max(vis.t + 12, ey - dy * 16 + 4));
+      ctx.fillText(`${k} · ${(dKm / 1e6).toFixed(2)}M km`, lx, ly);
+    }
+    ctx.restore();
+  });
+
+  // Craft: every flight in Earth's neighbourhood now, plus the selected
+  // one wherever it is (its whole near-Earth history, faint).
+  const shown = [];
+  for (const key of listFlights()) {
+    const raw = getRaw(key);
+    if (!raw || pathPending(raw)) continue;
+    const pos = earthCraftKm(key, t);
+    const near = pos && Math.hypot(...pos) <= EARTH_NEAR_KM;
+    if (near || key === selectedFlightKey) shown.push({ key, raw, pos: near ? pos : null });
+  }
+  shown.forEach(({ key, raw, pos }) => {
+    const color = flightColor(key);
+    const dim = dimOf(key);
+    const ep = earthPath(key).pts;
+    const project = (list) => list.map((p) => svProject([p[1], p[2], p[3]]));
+    const runs = (a, b) => { // [[t,x,y,z]...] runs inside [a, b]
+      const out = []; let cur = [];
+      for (const p of ep) {
+        if (!p || p[0] < a || p[0] > b) { if (cur.length > 1) out.push(cur); cur = []; continue; }
+        cur.push(p);
+      }
+      if (cur.length > 1) out.push(cur);
+      return out;
+    };
+    const segs = [];
+    if (key === selectedFlightKey) {
+      runs(-Infinity, Infinity).forEach((run) => {
+        const q = project(run);
+        strokePath(q, hexWithAlpha(color, 0.22 * dim), 1, true);
+        segs.push(q);
+      });
+    }
+    if (pos) {
+      // Past stretch bright, the stretch ahead dimmer (v1's tour styling).
+      [[t - EARTH_WINDOW_DAYS, t, 0.95, 1.6], [t, t + EARTH_WINDOW_DAYS, 0.45, 1.2]].forEach(([a, b, alpha, lw]) => {
+        runs(a, b).forEach((run) => {
+          const q = project(run);
+          // The stretch touching now ends / starts at the craft itself.
+          if (earthStateAt(key, t) === 'leg') {
+            if (b === t && run[run.length - 1][0] >= t - 0.5) q.push(svProject(pos));
+            if (a === t && run[0][0] <= t + 0.5) q.unshift(svProject(pos));
+          }
+          strokePath(q, hexWithAlpha(color, alpha * dim), lw);
+          segs.push(q);
+        });
+      });
+    }
+    if (segs.length) paths.push({ name: raw.name, flightKey: key, color, segments: segs });
+    if (!pos) return;
+    const [sx, sy, rz] = svProject(pos);
+    const rKm = Math.hypot(...pos);
+    const st = earthStateAt(key, t);
+    const where = st && st !== 'leg' ? `at ${st}`
+      : rKm < 4 * RE ? `${Math.round(rKm - RE).toLocaleString()} km up`
+      : rKm < 100 * RE ? `${(rKm / RE).toFixed(1)} ${meta.unit}`
+      : `${Math.round(rKm / 1000).toLocaleString()} thousand km`;
+    hits.push({ x: sx, y: sy, r: 10, rz, kind: 'flight', key, bodyR: 3.5 });
+    items.push({ rz, draw: () => {
+      ctx.save(); ctx.globalAlpha = dim;
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillStyle = 'rgba(232,237,247,0.95)';
+      ctx.font = '12px system-ui, sans-serif';
+      const label = `${raw.name}  ${where}`;
+      if (labelsOn && (dim === 1)) placeLabel(label, fitX(label, sx + 7, 14), sy - 6);
+      ctx.restore();
+    } });
+  });
+}
+// Radius of the Moon's orbit on screen, px.
+function MOON_ORBIT_PX() { return 384400 / cam.sys.kmPerPx; }

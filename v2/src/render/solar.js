@@ -44,7 +44,7 @@ import {
 } from './draw.js';
 import {
   drawSystemFrame, systemNeeds, scopePrimary, defaultKmPerPx, systemFollowKm, fitSystemFlight,
-  systemBodyNames, systemBodyKey,
+  systemBodyNames, systemBodyKey, EARTH_LPOINTS,
 } from './system.js';
 
 // v2: bodies drawn at least this big (CSS px radius) use the WebGL sphere
@@ -784,6 +784,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     renderedBodies = out.hits.map((h) => h.kind === 'flight'
       ? { name: getRaw(h.key) ? getRaw(h.key).name : h.key, flightKey: h.key, isFlight: true,
           sx: h.x, sy: h.y, rz: h.rz, screenR: h.bodyR, color: flightColor(h.key) }
+      : h.kind === 'lpoint' // v2 (P3.1b): Sun-Earth L1/L2, picked as bodies by engine key
+      ? { name: h.key, sx: h.x, sy: h.y, rz: h.rz, screenR: h.bodyR, primary: P, lpoint: true }
       : { name: h.kind === 'primary' ? systemBodyKey(h.name) : h.name, sx: h.x, sy: h.y, rz: h.rz,
           screenR: h.bodyR, primary: h.kind === 'primary' ? 'Sol' : P });
   }
@@ -946,9 +948,13 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       cam.target = null;
       cam.sys.panX = 0; cam.sys.panY = 0;
       cam.sys.kmPerPx = defaultKmPerPx(P, cam.visibleW(), cam.visibleH());
+    } else if (EARTH_LPOINTS[name]) {
+      // v2 (P3.1b): follow Sun-Earth L1/L2, ~400,000 km across the short side.
+      cam.target = { body: name };
+      cam.zoom = shortSide() / 400000;
     } else {
       const m = OUTER_MOONS[P] && OUTER_MOONS[P].find((x) => x.name === name);
-      const rKm = m ? m.meta.radiusKm : ({ Phobos: PHOBOS_META, Deimos: DEIMOS_META, Charon: CHARON_META }[name] || {}).radiusKm || 1000;
+      const rKm = m ? m.meta.radiusKm : ({ Moon: MOON_META, Phobos: PHOBOS_META, Deimos: DEIMOS_META, Charon: CHARON_META }[name] || {}).radiusKm || 1000;
       cam.target = { body: name };
       cam.zoom = 1 / (rKm / (0.05 * shortSide()));
     }

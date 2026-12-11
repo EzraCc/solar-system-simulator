@@ -9,7 +9,8 @@ import { AU_KM, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { computeSatelliteOffset, computeSmallBodyState, computeStateVector, stateVectorToElements } from './kepler.js';
 import { solveLambertUniversal } from './lambert.js';
-import { CHARON_ELEMENTS, CHARON_META, DEIMOS_ELEMENTS, DEIMOS_META, OUTER_MOONS, PHOBOS_ELEMENTS, PHOBOS_META, PLANET_ELEMENTS, PLANET_META, SMALL_BODIES } from './bodies.js';
+import { CHARON_ELEMENTS, CHARON_META, DEIMOS_ELEMENTS, DEIMOS_META, MOON_ELEMENTS, MOON_META, OUTER_MOONS, PHOBOS_ELEMENTS, PHOBOS_META, PLANET_ELEMENTS, PLANET_META, SMALL_BODIES } from './bodies.js';
+import { getLagrangePositions } from './lagrange.js';
 import { computeFlightPosition, getLegBoundaries, isMultiLeg } from './flights.js';
 import { computeFlightVelocity } from './gravityAssist.js';
 import { flightColor } from './timeline.js';
@@ -112,7 +113,9 @@ export function planetocentricStateAt(flightKey, t) {
   return null;
 }
 
-export const SYSTEM_VIEW_PRIMARIES = ["Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
+// v2 (P3.1b, engine 0.2.0): Earth added -- the Earth system view (the Moon,
+// Sun-Earth L1/L2, craft in Earth orbit or at L1/L2). v1 had no Earth view.
+export const SYSTEM_VIEW_PRIMARIES = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
 
 // The locked-panel body name -> system-view primary, or null.
 export function systemPrimaryForBodyName(name) {
@@ -125,7 +128,7 @@ export function systemPrimaryForBodyName(name) {
 const _systemPrimaryCache = {};
 export function systemPrimary(primary) {
   if (_systemPrimaryCache[primary]) return _systemPrimaryCache[primary];
-  const units = { Mercury: "R☿", Venus: "R♀", Mars: "R♂", Jupiter: "RJ", Saturn: "RS", Uranus: "RU", Neptune: "RN", Pluto: "RP" };
+  const units = { Mercury: "R☿", Venus: "R♀", Earth: "R⊕", Mars: "R♂", Jupiter: "RJ", Saturn: "RS", Uranus: "RU", Neptune: "RN", Pluto: "RP" };
   let info;
   if (primary === "Pluto") {
     const sb = SMALL_BODIES.pluto;
@@ -148,7 +151,9 @@ export function systemMoons(primary) {
   if (OUTER_MOONS[primary]) return OUTER_MOONS[primary];
   if (!_systemMoonCache[primary]) {
     _systemMoonCache[primary] =
-      primary === "Mars" ? [{ name: "Phobos", elements: PHOBOS_ELEMENTS, meta: PHOBOS_META },
+      // v2: Earth's Moon (engine 0.2.0, the Earth system view).
+      primary === "Earth" ? [{ name: "Moon", elements: MOON_ELEMENTS, meta: MOON_META }]
+      : primary === "Mars" ? [{ name: "Phobos", elements: PHOBOS_ELEMENTS, meta: PHOBOS_META },
                             { name: "Deimos", elements: DEIMOS_ELEMENTS, meta: DEIMOS_META }]
       : primary === "Pluto" ? [{ name: "Charon", elements: CHARON_ELEMENTS, meta: CHARON_META }]
       : [];
@@ -284,4 +289,27 @@ export function getPlanetTours(primary) {
     });
   });
   return (_tourCache[primary] = tours);
+}
+
+// v2 (P3.1b, engine 0.2.0): Lagrange points around a system's primary, in
+// km from its centre (the system views' frame), for drawing and following.
+// Sun-planet L1/L2/L4/L5 from getLagrangePositions at the exact time t --
+// NOT getCachedLagrange, whose once-per-day planet position is off by up to
+// a day of orbital motion (~2.6 million km for Earth), harmless at Solar
+// System scale but larger than L1's own distance in a planet's frame.
+export function sunPlanetLagrangeKm(primary, t) {
+  const pp = computeStateVector(PLANET_ELEMENTS[primary], t).pos;
+  const L = getLagrangePositions(pp, PLANET_META[primary].hillRadiusAU);
+  const out = {};
+  for (const k of ['L1', 'L2', 'L4', 'L5']) out[k] = [0, 1, 2].map((j) => (L[k][j] - pp[j]) * AU_KM);
+  return out;
+}
+// Earth-Moon L1/L2/L4/L5 (km from Earth's centre), the same Hill-radius
+// construction getLagrangePositions uses for the Sun and a planet, with
+// Earth as the central body and the Moon's distance at t.
+export function earthMoonLagrangeKm(t) {
+  const m = computeSatelliteOffset(MOON_ELEMENTS, t).posAU.map((v) => v * AU_KM);
+  const r = Math.hypot(m[0], m[1], m[2]);
+  const hill = r * Math.cbrt(MOON_META.gmKm3S2 / (3 * PLANET_META.Earth.gmKm3S2));
+  return getLagrangePositions(m, hill);
 }

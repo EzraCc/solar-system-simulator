@@ -8,6 +8,7 @@
 **Progress (P3.1, agent "render3", 2026-12-11)**
 - Done: system scope (`state.scope === 'system:<P>'`, `system.js`, v1's PLANET SYSTEM VIEW + `drawSystemFrame` with Saturn/narrow rings, moons + labels, tours, fitted orbiters, flyby markers, Sun marker, scale bar), `onNeedParts`, `setInsets`, mission dimming, desktop hover glow (`onHover`), `pick()` in both scopes, scope-aware `frameBody`/`frameFlight`/`reset`, gestures zoom/pan per scope.
 - Checked: `tools/check_v2_render.py` (204 checks, 0 failures; system cases Jupiter/juno 2026-12-11, Jupiter/voyager_1 1979-03-05, Saturn/cassini 2005-02-15, Mars/mro 2010-06-01, each beside a v1 `?system=P` screenshot).
+- P3.1b (Earth system, `scope: 'system:Earth'`, new; v1 had none): the Moon and its orbit, Sun-Earth L1/L2 (diamonds, or edge markers "L1 · 1.50M km" when off screen), Earth-Moon L1/L2/L4/L5 once the Moon's orbit is over 90 px across, and every craft within `EARTH_NEAR_KM` (2 × engine `EARTH_SYSTEM_AU`, ~3.3 million km): geocentric_orbit legs, stays at Earth_L1/L2, the near-Earth stretch of any leg. Default extent 450,000 km (the Moon's orbit fills the view; L1/L2 are inside after two 2x zoom-outs). Checked with aditya_l1 2024-03-01 (at L1), roman 2026-12-11 (at L2), mom_mangalyaan 2013-11-10 (parking orbits), isee3 1983-03-25 (geotail): `check_v2_render.py` 308 checks, 0 failures.
 - Not done: v1's system panel (moon/mission rows, jump-to-event, follow rows, true-size comparison), the info card and the scale readout line are shell work; heliosphere scope.
 
 ## Files
@@ -50,6 +51,15 @@ view.destroy();
 - `frameBody(P or a moon of P)`: the primary centres at the starting zoom; a moon is followed (v1 setSystemFollow) zoomed to ~5% of the short side. Other names act on the (hidden) solar camera. `frameFlight(key)`: fits the primary plus the flight's current revolution (tour apoapsis-to-apoapsis window, or the orbiter's orbit) and holds; pending until the flight's sys/orbit data arrives. `camera.reset()`: back to the starting system view.
 - Data: each frame `systemNeeds(P, t, selected)` asks for: the path of any flight with sys files at P whose `derived.span` covers t (or the selected one) — via `onNeedData`; then `'sys'` for flights whose `planet_stay` at P covers t (or the selected one); and the orbit-year file for year(t) of every fitted orbiter at P — via `onNeedParts`. Deduped per request id, re-asked after 10 s while still missing. The engine's `onFlightChange` redraws when data merges.
 - `pick()` in the system: the primary (key = `systemBodyKey(P)`, Pluto → `SMALL_BODIES.pluto.name`), moons and craft markers (kind `'body'`/`'flight'`), plus moon orbits and craft paths (`via:'path'`). Radii as the solar view.
+
+### Earth system (P3.1b)
+
+- Positions are the engine's: `flightPositionAt(key, t)` minus Earth's heliocentric position, in km. While a craft is parked at Sun-Earth L1/L2 (a loiter there, or held there between/after legs; `earthStateAt` reads the leg boundaries) its position is engine `sunPlanetLagrangeKm('Earth', t)` instead, since `getBodyPositionAtDays('Earth_L2', t)` caches the L-point once per day and is off by up to ~2.6 million km in Earth's frame.
+- Paths (`earthPath(key)`, cached per registry version): each lambert / geocentric_orbit leg sampled (parking orbits every 30 min) and bisected near Earth as v1's tours; only points within 1.5 × `EARTH_NEAR_KM` kept. Stays aren't traced (in this inertial frame L1/L2 circle Earth once a year): the craft sits on the point.
+- Drawn: each craft in the neighbourhood now, its last 30 days bright and next 30 dimmer (v1's tour window); the selected flight's whole near-Earth history faint, wherever it is now. Labels: "N km up" under 4 R⊕, "N.N R⊕" under 100 R⊕, else "N thousand km"; "at L1"/"at L2" when parked.
+- `pick()`: Moon, Sun-Earth L1/L2 (kind `'body'`, keys `'Earth_L1'`/`'Earth_L2'`, only when on screen), craft. `frameBody('Earth_L1'|'Earth_L2')` follows the point (~400,000 km across); `frameFlight(key)` fits the craft's near-Earth path within ±30 days (else all of it).
+- No sys/orbit parts: Earth legs stay in the path tier, so the Earth scope only asks `onNeedData` for the paths of flights in flight at the date (and the selected one).
+- Known: ISEE-3's geotail legs (2-day heliocentric Lambert arcs between SSCWeb waypoints) show kinks at each waypoint in Earth's frame; Lambert departures start at Earth's centre (no hyperbolic escape modelled).
 
 ### Mission mode and hover (P3.1)
 

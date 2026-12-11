@@ -22,6 +22,10 @@ System scope (P3.1, ?scope=system:<P>; SYSTEM_CASES):
   - mission mode changes the rendering (other flights dimmed), in the
     system and in the solar scope;
   - leaving the scope keeps the selection and restores the solar camera.
+Earth system (P3.1b, EARTH_CASES; v1 has no Earth view, so no v1 shots):
+  - Earth, the Moon and the craft's near-Earth path drawn; pick() returns
+    the Moon, Sun-Earth L1/L2 (after zooming out) and the craft; a craft
+    parked at L1/L2 sits on the point; frameFlight and frameBody('Earth_L1').
 Screenshots go to debug/screenshots/v2/ (render-*.png), with v1's
 index.html at the same date and camera (v1-*.png) for a visual comparison.
 
@@ -57,6 +61,71 @@ SYSTEM_CASES = [
     ("sys-mars-mro-2010-06-01", "date=2010-06-01&flight=mro&scope=system:Mars", "date=2010-06-01&system=Mars",
      "Mars", ["Phobos", "Deimos"], "mro"),
 ]
+
+
+# Earth system (P3.1b): name, v2 query, craft, expected craft state label, zoom-out factor for the L-point check
+EARTH_CASES = [
+    ("sys-earth-aditya-2024-03-01", "date=2024-03-01&flight=aditya_l1&scope=system:Earth", "aditya_l1", "at L1", 4),
+    ("sys-earth-roman-2026-12-11", "date=2026-12-11&flight=roman&scope=system:Earth", "roman", "at L2", 4),
+    ("sys-earth-mom-2013-11-10", "date=2013-11-10&flight=mom_mangalyaan&scope=system:Earth", "mom_mangalyaan", "km up", 1),
+    ("sys-earth-isee3-1983-03-25", "date=1983-03-25&flight=isee3&scope=system:Earth", "isee3", "thousand km", 1),
+]
+
+
+def earth_case(page, w, h, name, craft, where, zoom_out, check, shots):
+    """Checks of one Earth-system case on a settled render-test page."""
+    rt = page.evaluate("({parts: __RT__.partsLog, need: __RT__.needLog, loaded: __RT__.loaded})")
+    check(craft in rt["need"] and craft in rt["loaded"], f"onNeedData fired for {craft} and its path loaded")
+    check(not rt["parts"], f"no sys/orbit parts for the Earth system ({rt['parts'][:3]})")
+    drawn = page.evaluate("() => __RT__.view.renderedBodies.map((b) => b.flightKey || b.name)")
+    check("Earth" in drawn and "Moon" in drawn, f"Earth and the Moon drawn ({drawn})")
+    mp = page.evaluate("() => __RT__.bodyAt('Moon')")
+    hits = page.evaluate("([x, y]) => __RT__.view.pick(x, y, {touch: false})", [mp["x"], mp["y"]])
+    check(any(x["kind"] == "body" and x["key"] == "Moon" and x["distPx"] == 0 for x in hits)
+          and [x for x in hits if x["kind"] == "body"][0]["key"] == "Moon", f"pick() at the Moon returns it ({hits[:3]})")
+    paths = page.evaluate("(k) => __RT__.view.renderedPaths.filter((p) => p.flightKey === k).map((p) => p.segments.reduce((n, s) => n + s.length, 0))", craft)
+    check(paths and paths[0] > 10, f"{craft}'s near-Earth path drawn ({paths} points)")
+    if zoom_out > 1:
+        page.evaluate("(f) => { __RT__.view.camera.state.sys.kmPerPx *= f; }", zoom_out)
+        page.evaluate("__RT__.settle()")
+        path = os.path.join(OUT, f"render-{name}-{w}x{h}-zoomout.png")
+        page.screenshot(path=path); shots.append(path)
+        lp = page.evaluate("() => __RT__.view.renderedBodies.filter((b) => b.lpoint).map((b) => ({k: b.name, x: b.sx, y: b.sy}))")
+        check(sorted(x["k"] for x in lp) == ["Earth_L1", "Earth_L2"], f"Sun-Earth L1 and L2 drawn after zooming out x{zoom_out} ({lp})")
+        for x in lp:
+            hits = page.evaluate("([x, y]) => __RT__.view.pick(x, y, {touch: true})", [x["x"], x["y"]])
+            check(any(hh["kind"] == "body" and hh["key"] == x["k"] for hh in hits), f"pick() at {x['k']} returns it ({hits[:3]})")
+    cp = page.evaluate("(k) => __RT__.bodyAt(k)", craft)
+    check(cp is not None, f"{craft} craft drawn at {cp}")
+    if cp:
+        hits = page.evaluate("([x, y]) => __RT__.view.pick(x, y, {touch: true})", [cp["x"], cp["y"]])
+        check(hits and hits[0]["kind"] == "flight" and hits[0]["key"] == craft, f"pick() at the craft returns {craft} first ({hits[:2]})")
+    # The craft's state, as the label shows it (L-point stays sit exactly on the point).
+    st = page.evaluate("""(k) => {
+      const v = __RT__.view, b = v.renderedBodies.find((o) => o.flightKey === k);
+      const L = v.renderedBodies.filter((o) => o.lpoint);
+      return { b: b && [b.sx, b.sy], L: L.map((o) => [o.name, o.sx, o.sy]) };
+    }""", craft)
+    if where.startswith("at L"):
+        lk = "Earth_" + where[3:]
+        lpt = [x for x in st["L"] if x[0] == lk]
+        check(st["b"] and lpt and abs(st["b"][0] - lpt[0][1]) < 0.5 and abs(st["b"][1] - lpt[0][2]) < 0.5,
+              f"{craft} sits on {lk} ({st})")
+    # frameFlight fits the craft's near-Earth path; frameBody('Earth_L1') follows L1.
+    f = page.evaluate("""async (k) => {
+      const v = __RT__.view; v.camera.reset(); await __RT__.settle();
+      v.camera.frameFlight(k); await __RT__.settle();
+      const c = v.camera.state, m = __RT__.bodyAt(k);
+      const out = { hold: c.hold, km: c.sys.kmPerPx, m };
+      v.camera.frameBody('Earth_L1'); await __RT__.settle();
+      out.l1 = v.renderedBodies.filter((o) => o.lpoint && o.name === 'Earth_L1').map((o) => [o.sx, o.sy])[0];
+      out.cx = c.centerX(); out.cy = c.centerY();
+      v.camera.reset(); await __RT__.settle();
+      return out;
+    }""", craft)
+    m = f["m"]
+    check(f["hold"] and (m is None or (0 <= m["x"] <= w and 0 <= m["y"] <= h)), f"frameFlight({craft}) in the Earth system ({f['km']:.0f} km/px, craft {m and (round(m['x']), round(m['y']))})")
+    check(f["l1"] and abs(f["l1"][0] - f["cx"]) < 1 and abs(f["l1"][1] - f["cy"]) < 1, f"frameBody('Earth_L1') centres L1 ({f['l1']})")
 
 
 def canvas_hash(page):
@@ -357,6 +426,27 @@ def main():
                         path = os.path.join(OUT, f"v1-{tag}.png")
                         v1.screenshot(path=path); shots.append(path)
                         v1.close()
+            # ---- Earth system (P3.1b): no v1 counterpart
+            for (w, h) in VIEWPORTS:
+                for name, q2, craft, where, zoom_out in EARTH_CASES:
+                    tag = f"{name}-{w}x{h}"
+                    print(f"[{tag}]")
+                    page = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=1)
+                    errs = []
+                    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda e: errs.append(str(e)))
+                    page.goto(f"{base}/v2/dev/render-test.html?{q2}")
+                    page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+                    page.evaluate("window.__RT__.settle()")
+                    page.wait_for_timeout(300); page.evaluate("window.__RT__.settle()")
+                    path = os.path.join(OUT, f"render-{tag}.png")
+                    page.screenshot(path=path); shots.append(path)
+                    st = canvas_stats(page)
+                    check(st["drawn"] > 2000 and st["colours"] > 20, f"canvas not blank (drawn samples {st['drawn']}, colours {st['colours']})")
+                    earth_case(page, w, h, name, craft, where, zoom_out, check, shots)
+                    rt_err = page.evaluate("__RT__.errors")
+                    check(not errs and not rt_err, f"no console/page errors ({errs[:3]} {rt_err[:3]})")
+                    page.close()
             b.close()
     finally:
         srv.terminate(); srv.wait()
