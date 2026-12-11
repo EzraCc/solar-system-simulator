@@ -409,6 +409,10 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
    - **Placement rule:** the next fix goes no later than the horizon.
      - The stored leg stays a Lambert arc between two fixes, which pins both ends. For a steady unmodelled force, a two-ended fit's worst error is about ¼ of the forward error over the same span (a·T²/8 against a·T²/2).
      - So spacing fixes by the forward horizon meets the bound with margin, and no velocity needs storing.
+   - **Where velocity comes from:**
+     - The horizon test runs only in the build tool, which has Horizons' velocities from the dense download.
+     - The app never propagates from a single point. Each leg is defined by two fixes and the time between them (Lambert), which fixes the orbit and so the velocity along it.
+     - The stored `vel` (§7.3) is needed only where something propagates *from* a fix with no later fix to pin it: the end of a path (the coast for a craft with no further data), and a fix right after a burn that is the path's last.
    - **Recorded per fix:** the horizon (in days). It's published with the data, and the HUD Data layer can show it ("two-body holds 41 days after TCM-3"). Short horizons show where real forces beyond gravity act.
    - **The same horizon spaces the checkpoints,** so jumping to any date needs at most one horizon's worth of calculation from the nearest fix.
    - The mission-total distance stays only as the odometer readout (`cumKm`).
