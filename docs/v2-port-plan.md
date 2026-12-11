@@ -178,7 +178,8 @@ gantt
 **Next steps** (update at end of each session):
 1. Phase 2 (§5): P2.0 by main, then agents "render" (P2.1) and "shell" (P2.2 → P2.3) in parallel, then P2.4–P2.6.
 2. WP7 when PR #49 merges: rebase on main, rebuild, re-run all `check_v2_*`.
-3. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
+3. Side queue §6: one mission-mapping batch (M1 next) at a window's end, at least weekly.
+4. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
 
 ---
 
@@ -307,3 +308,33 @@ gantt
 ```
 
 **Deploy minify (no Node):** decided at P2.5. The options are Python `rjsmin`/`rcssmin` in the build (they strip comments and whitespace, about 55% smaller gzipped by today's measurement, with no name mangling), or serving the sources as-is. Source stays commented either way.
+
+---
+
+## 6. Side queue: mapping the rest of the mission list (maintainer, 2026-12-11)
+
+**Priority:** v2 comes first. Mission mapping runs **at the end of a usage window**, not in the middle of v2 work, and it is **never skipped entirely**: at least one batch a week, so it doesn't pile up.
+
+**When a batch runs:**
+- When the maintainer says a window is close to resetting. Claude can't see usage limits; `/usage` in Claude Code shows them.
+- Or at the end of a session, once v2 work is committed and the tracker is updated.
+
+**Batch rules:**
+- A batch is 3–4 missions, sized to fit one window's tail. Each batch stands alone and is committed when it's done.
+- Work is on v1's canonical `data/flights/` (on a branch off `main`, like a data pull; check the CLAUDE.md push policy on that branch before pushing).
+- v2 picks new flights up when `tools/build_v2_data.py` is re-run (WP7).
+- Process and per-mission data: `docs/missing-flights.md` and `docs/project-transfer.md` §3.4. Verify with `check_horizons.py`.
+
+**Status, from `data/catalog/missions.json`** (330 entries: 248 in scope, 113 mapped):
+
+| Batch | Missions | Needs | Status |
+|---|---|---|---|
+| M1 | Kepler, Spitzer, MarCO-A, MarCO-B | Horizons | ☐ |
+| M2 | BioSentinel, Lunar Flashlight, LICIACube (under DART) | Horizons | ☐ |
+| M3 | IKAROS, PROCYON, Shin'en 2, DESPATCH | calculated | ☐ |
+| M4 | Luna 1, Pioneer 4, Ranger 3 | calculated | ☐ |
+| M5 | 15–17 Sun–Earth L1/L2 missions (SOHO, ACE, Wind, Webb, Gaia, ...) | Earth–Moon system view | blocked on v2 system scopes (Phase 3+) |
+| M6+ | ~100 lunar missions, in batches by decade | Earth–Moon system view | blocked, same |
+| — | 7 lost near Earth (CONTOUR, NEA Scout, ...) | nothing to draw | list only |
+
+The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a system scope (P3: `scope: 'system:Earth'`), not in v1.
