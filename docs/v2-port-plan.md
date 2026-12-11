@@ -583,6 +583,8 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 | ID | Package | Depends on | Status |
 |---|---|---|---|
 | D1 | Schema: source/derived layers (+ rule: code commits first, data pulls/fits in later separate commits; writers refuse a dirty engine/ or tools/), provenance fields, `engine/VERSION`; schema doc in `data/README.md`. **Decide before H2 writes anything.** | — | ☑ spec in data/README.md; tooling in H2 |
+| D1b | Schema 2 for non-Horizons sources (published elements/events as source values; calculated waypoints with generator), engine uses (fix vel for coasts, GA chain restart at fixes, checkpoints), leg `model` for E1–E3; v2 build `prov/` tier + `loadProv`; block renamed `calculated` | — | ☑ |
+| E0 | Engine: coast from last fix `vel`; GA chain restart at fixes; checkpoint readouts; `ENGINE_VERSION` export (needed before H2' writes data) | D1b | ☐ |
 | D2 | Incremental pull + fix history + audit spot-checks in `fit_horizons_path.py` / `refresh_check.py` (no dense archive) | D1 | ☐ |
 | D3 | `tools/reproduce.py` + check (from fixes + engine version) | D1 | ☐ |
 | E1 | Integrator in engine/ (two-body only at first; must match Kepler to numerical precision) | — | ☐ |

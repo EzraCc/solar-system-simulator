@@ -120,6 +120,21 @@ export async function loadOrbitYears(key, primary, years) {
 // Info (v1 text, timeline, milestones, sources) and heliosphere paths are
 // merged into the registry as well as returned: the core reads timeline,
 // milestones and heliospherePath from the flight record.
+// Schema-2 provenance (sources, fixes with velocities, derived fit values;
+// data/README.md), for power users and the engine's fix-based helpers.
+// Flights without it have no files.prov; this resolves to null.
+export async function loadProv(key) {
+  await init();
+  const f = files(key).prov;
+  if (!f) return null;
+  const prov = await fetchJson(f);
+  if (!hasPart(key, 'prov')) {
+    const { key: _k, ...fields } = prov;
+    mergeFlightPart(key, 'prov', fields);
+  }
+  return prov;
+}
+
 export async function loadInfo(key) {
   const info = await fetchJson(files(key).info);
   if (!hasPart(key, 'info')) {

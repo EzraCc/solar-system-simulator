@@ -16,7 +16,7 @@ Real interplanetary spacecraft missions (probes, orbiters, landers; 1959 to now)
 
 ## Flight file schema 2 (provenance; D1, 2026-12-11)
 
-Schema 2 adds three blocks to a flight file. Every schema-1 field stays as it is, so v1 reads schema-2 files unchanged: v1 ignores unknown keys, and legs still carry `fixedPos`.
+Schema 2 adds three blocks to a flight file: `sources` and `fixes` (the source layer) and `calculated` (the derived layer; named so it doesn't clash with the v2 index's own `derived` fields). Every schema-1 field stays as it is, so v1 reads schema-2 files unchanged: v1 ignores unknown keys, and legs still carry `fixedPos`.
 
 ```jsonc
 {
@@ -56,7 +56,7 @@ Schema 2 adds three blocks to a flight file. Every schema-1 field stays as it is
   ],
 
   // ---- DERIVED LAYER: calculated by us, stamped with how ----
-  "derived": {
+  "calculated": {
     "engine": "0.1.0",                      // engine/VERSION used
     "tool": "fit_horizons_path.py@<git commit>",
     "generated": "2026-12-11T18:00:00Z",
@@ -90,9 +90,9 @@ Schema 2 adds three blocks to a flight file. Every schema-1 field stays as it is
   - `t` is UTC (Horizons queried with `TIME_TYPE=UT`); `tdbJd` keeps the native scale.
   - Every `fixedPos` leg endpoint must reference a fix (`fix`), and its date must equal that fix's `t`. The check tool enforces both.
 - **Precision:** numbers are stored as received, never rounded.
-- **Anything in `derived` can be regenerated** from the source layer with the stated engine version and tool (`tools/reproduce.py`, WP D3). A change in engine or tool that alters it bumps `engine/VERSION` or is reviewed as a data change.
+- **Anything in `calculated` can be regenerated** from the source layer with the stated engine version and tool (`tools/reproduce.py`, WP D3). A change in engine or tool that alters it bumps `engine/VERSION` or is reviewed as a data change.
 - **Code first, then data, in separate commits (maintainer, 2026-12-11).** Changes to the physics engine or the data tools are committed on their own first. Data pulls and fits run afterwards from that committed code, and their output goes in a later, separate commit.
-  - `derived.tool` and `derived.engine` therefore name code that exists in the history, and anyone can check it out and reproduce the data.
+  - `calculated.tool` and `calculated.engine` therefore name code that exists in the history, and anyone can check it out and reproduce the data.
   - Writing tools refuse to `--write` when `engine/` or `tools/` has uncommitted changes, and record the HEAD commit they ran from.
   - Never mix a physics or tool change and a data refresh in one commit.
 - **Without a source:** flights or spans with no Horizons data (calculated from published orbit figures) have no fixes. Their legs keep `"estimate": true` (drawn dashed) and cite a `publication` source.
@@ -100,6 +100,29 @@ Schema 2 adds three blocks to a flight file. Every schema-1 field stays as it is
 - **Pulls** (plan §8.2):
   - A **routine pull** refreshes fixes from the previous `fitThrough` onward and spot-checks a few older tracked fixes.
   - A **full audit** re-fetches the whole record.
+
+### Schema 2 for sources other than Horizons (pre-Horizons, foreign, other datasets)
+
+Many flights have no Horizons trajectory: most launched before about 1990, Soviet and Chinese missions, and some ESA/JAXA spans. Schema 2 covers them by what their source actually gives.
+
+| Source gives | Source layer (as received) | Derived layer (ours) |
+|---|---|---|
+| **States** (position + velocity): Horizons, an agency's SPICE kernels (e.g. ESA/JAXA), NASA SPDF (Helios) | `sources[]` (`type`: `horizons` / `spice` / `dataset`, with file name, URL, checksum) + `fixes[]` | legs between fixes |
+| **Orbital elements** (NSSDCA perihelion/aphelion/inclination/period; Siddiqi) | `sources[]` with `type: "publication"` and `values.elements` (e.g. `{ "q": 0.806, "Q": 0.995, "i": 3.35, "period": 311.6, "epoch": "…" }`) + citation/page | `calculated.waypoints[]`, calculated from the elements |
+| **Events** (launch time, flyby date and distance, landing, last contact, perihelion dates) | `sources[]` with `values.events` (`[{ "type": "flyby", "body": "Venus", "t": "…", "distanceKm": 7600 }]`) + citation | constraints for calculated paths; check 4 for fitted ones |
+
+- **`calculated.waypoints[]`:** positions we calculated, never presented as measurements. Each is `{ "id": "w07", "t", "pos", "vel"?, "generator": "build_solar_orbit.py@<commit>", "inputs": ["nssdc-1960-001A"] }`. Legs reference them with `"wp": "w07"` (a measured fix uses `"fix"`). Legs built on waypoints keep `"estimate": true` (drawn dashed).
+- **The same rules apply as for Horizons:** source values are never overwritten, every derived value names its generator and engine version, and code is committed before the data it produces.
+- **A source with nothing to draw** (launch failures, craft lost in Earth orbit) stays in `catalog/missions.json` only.
+
+### How the engine and the apps use schema 2
+- **Legs (schema 1) are what both apps draw;** v1 ignores everything new.
+- **The engine (v2) additionally uses:**
+  - **The last fix's `vel`** to coast past the end of a path. Today it uses the last Lambert leg's end velocity, which is wrong after a burn there.
+  - **Fixes as restart points** for the gravity-assist chain. Today `getGAChain` runs from launch, so a jump in time reaches back only to the nearest fix.
+  - **`calculated.fixes` checkpoints** (`cumKm`, `cumDvKms`) for odometer and delta-v readouts.
+- **A leg's `model`** (later, with the E1–E3 physics upgrades) names a force model other than two-body Lambert (e.g. `"integrated:planets+srp"`). Absent means two-body Lambert, which is what v1 draws. Legs with another model are excluded from v1/v2 parity, since v1 can't draw them.
+- **The v2 data build** puts `sources`, `fixes` and `calculated` into a lazy per-flight **provenance** file (`prov/`), loaded only for power users or when the engine needs a fix velocity. They never go in the startup index.
 
 ## Checks
 

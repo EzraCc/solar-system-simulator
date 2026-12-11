@@ -71,6 +71,9 @@ FIXEDPOS_DECIMALS = None
 
 # Top-level flight fields that leave the index record for their own tier.
 TIERED_FIELDS = {"legs", "planetOrbit", "heliospherePath"}
+# Schema 2 provenance (data/README.md): source states, published values and
+# our derived fit values. Never in the boot index; one lazy file per flight.
+PROV_FIELDS = ("sources", "fixes", "calculated", "frame")
 INFO_FIELDS = ["significance", "statusNote", "payload", "assets",
                "dataSources", "timeline", "milestones"]
 
@@ -282,7 +285,8 @@ def build(derived_override=None, run_derive=True):
         if raw.get("key", key) != key:
             raise SystemExit(f"build_v2_data: {key}.json has key {raw.get('key')!r}")
         record = {k: v for k, v in raw.items()
-                  if k not in TIERED_FIELDS and not is_info_field(k)}
+                  if k not in TIERED_FIELDS and k not in PROV_FIELDS and k != "schemaVersion"
+                  and not is_info_field(k)}
         names = agencies.get(key) or ([AGENCY_FALLBACK[key]] if key in AGENCY_FALLBACK else [])
         if not names:
             raise SystemExit(f"build_v2_data: no agency for {key} in data/catalog/missions.json")
@@ -311,6 +315,13 @@ def build(derived_override=None, run_derive=True):
             if k.endswith("Source"):
                 info[k] = v
         files["info"] = w.add(f"info/{key}", info)
+
+        # provenance tier (schema 2): only for flights that have it
+        prov = {k: raw[k] for k in PROV_FIELDS if k in raw}
+        if prov:
+            prov["key"] = key
+            prov["schemaVersion"] = raw.get("schemaVersion", 2)
+            files["prov"] = w.add(f"prov/{key}", prov)
 
         # tier 2 orbit years
         if "planetOrbit" in raw:
@@ -394,6 +405,8 @@ def category(rel):
         return "path"
     if rel.startswith("info/"):
         return "info"
+    if rel.startswith("prov/"):
+        return "provenance"
     if rel.startswith("sys/"):
         return "orbit-year" if ".orbit." in rel else "sys legs"
     if rel.startswith(("index.", "manifest.")):

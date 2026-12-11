@@ -80,6 +80,7 @@ export function hasPart(key, part) {
   if (part === 'path') return !f.path;
   if (part === 'info') return !f.info;
   if (part === 'helio') return !f.helio;
+  if (part === 'prov') return !f.prov; // schema-2 provenance (data/README.md)
   if (part === 'sys') return !f.sys || !Object.values(f.sys).some((s) => s.legs);
   if (part.startsWith('sys:')) {
     const p = part.slice(4);
