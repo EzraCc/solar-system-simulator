@@ -4,8 +4,10 @@
 // (P2.1) is wired in by P2.4 at the marked spot.
 import * as engine from '../../engine/index.js';
 import * as loader from './data/loader.js';
-import { get } from './state.js';
-import { requestRedraw } from './clock.js';
+import * as state from './state.js';
+import { get, set } from './state.js';
+import { requestRedraw, onFrame } from './clock.js';
+import { createSolarView } from './render/solar.js';
 import { startRouter } from './ui/router.js';
 import { mountHud } from './ui/hud.js';
 import { mountTabs } from './ui/tabs.js';
@@ -23,14 +25,35 @@ const now = mountNow(index);
 mountSelection(index);
 mountHud({ onDateChip: () => now.openDateEntry() });
 
-// P2.4: render view mounts here
-// e.g. const view = createSolarView(document.getElementById('scene'), { engine, state, assets });
-//      onResize((w, h, dpr) => view.resize(w, h, dpr)); onFrame(() => view.render());
-//      view.onNeedData((key) => loader.loadPath(key).then(requestRedraw));
-void onResize; void engine;
+// P2.4: the solar view. Surface maps for the lazy sphere renderer come from
+// v1's texture manifest, fetched after first paint (the view never fetches).
+let textures = {};
+const view = createSolarView(document.getElementById('scene'), {
+  engine, state,
+  assets: { textureSrc: (name) => (textures[name] ? '../' + textures[name].file : null) },
+});
+view.camera.setFromURL(new URLSearchParams(location.search));
+onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
+onFrame(() => view.render());
+// Paths of flights that become visible load in the background.
+view.onNeedData((keys) => {
+  for (const key of keys) loader.loadPath(key).catch((e) => console.warn('v2: path', key, e)).finally(requestRedraw);
+});
+// Canvas taps. Mission mode keeps its flight (ux-plan 3.2: taps never drop
+// the tracked flight; the lock UI and disambiguation picker are P3).
+// Otherwise the nearest hit selects: a flight opens Mission mode, a body
+// is locked.
+view.onTap(({ hits }) => {
+  if (get().mode === 'mission' || !hits.length) return;
+  const h = hits[0];
+  if (h.kind === 'flight') set({ selectedFlight: h.key, lockedBody: null, mode: 'mission' });
+  else set({ lockedBody: h.key, mode: 'body' });
+});
+setTimeout(() => fetch('../data/images/textures/manifest.json')
+  .then((r) => r.json()).then((t) => { textures = t; requestRedraw(); }).catch(() => {}), 0);
 
 requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it).
-window.__v2 = { state: get, index };
+window.__v2 = { state: get, index, view };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

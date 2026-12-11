@@ -286,10 +286,10 @@ Its API:
 | ID | Package | Depends on | Owner | Size | Status |
 |---|---|---|---|---|---|
 | P2.0 | `state.js` + `clock.js` + empty `main.js` / `index.html` skeleton | — | main | 0.25 | ☑ |
-| P2.1 | Render port: camera, bodies, orbits, flight arcs (planet_stay), markers, labels, pick, gestures; lazy sphere renderer | P2.0 | agent "render" | 2 | ☐ |
-| P2.2 | Shell: layout, sheet (snap/drag), tabs, HUD, viewer states, router/URL/back, desktop docked | P2.0 | agent "shell" | 1.5 | ☐ |
-| P2.3 | Now tab: date presets, active list with phase chips, tap to select | P2.2 | agent "shell" | 0.5 | ☐ |
-| P2.4 | Integration: shell + render + loader; boot order; onNeedData → loadPath | P2.1, P2.2 | main | 0.5 | ☐ |
+| P2.1 | Render port: camera, bodies, orbits, flight arcs (planet_stay), markers, labels, pick, gestures; lazy sphere renderer | P2.0 | agent "render" | 2 | ☑ c61fb89 |
+| P2.2 | Shell: layout, sheet (snap/drag), tabs, HUD, viewer states, router/URL/back, desktop docked | P2.0 | agent "shell" | 1.5 | ☑ f5d02da |
+| P2.3 | Now tab: date presets, active list with phase chips, tap to select | P2.2 | agent "shell" | 0.5 | ☑ f5d02da |
+| P2.4 | Integration: shell + render + loader; boot order; onNeedData → loadPath | P2.1, P2.2 | main | 0.5 | ☑ |
 | P2.5 | Service worker (shell + index cache, stale-while-revalidate data) + budget check of boot JS/CSS | P2.4 | main | 0.5 | ☐ |
 | P2.6 | Headless UI checks: `tools/check_v2_ui.py` (Playwright at 375×667, 412×915 and 1440×900; screenshots in `debug/screenshots/v2/`; boot bytes; no console errors); visual parity of the solar view against v1 at a few fixed URLs | P2.4 | agent "render" or main | 0.5 | ☐ |
 
