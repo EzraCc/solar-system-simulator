@@ -194,7 +194,8 @@ gantt
 8. **Later (data, deferred):**
    - H2' Parker refit (code PR first, then a data PR);
    - D2, D3, H4/H5, E1–E3;
-   - mission-mapping side queue §6 (M2 next) at window ends.
+   - mission-mapping side queue §6 (M2 next) at window ends;
+   - D4: launch site and launch time per flight from NSSDCA (replaces the P3.1c fallbacks).
 9. **Deferred:** licence (our own code and calculated data only), engine name.
 
 ---
@@ -586,6 +587,7 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 | D1 | Schema: source/derived layers (+ rule: code commits first, data pulls/fits in later separate commits; writers refuse a dirty engine/ or tools/), provenance fields, `engine/VERSION`; schema doc in `data/README.md`. **Decide before H2 writes anything.** | — | ☑ spec in data/README.md; tooling in H2 |
 | D1b | Schema 2 for non-Horizons sources (published elements/events as source values; calculated waypoints with generator), engine uses (fix vel for coasts, GA chain restart at fixes, checkpoints), leg `model` for E1–E3; v2 build `prov/` tier + `loadProv`; block renamed `calculated` | — | ☑ |
 | E0 | Engine: coast from last fix `vel`; GA chain restart at fixes; checkpoint readouts; `ENGINE_VERSION` export (needed before H2' writes data) | D1b | ☐ |
+| D4 | **Launch site + launch time per flight** (data, later): fill `launchSite` and launch UTC to the second for every flight from NASA NSSDCA spacecraft records (already cached by `tools/check_nssdca.py`; cite each), Siddiqi as a cross-check. Replaces P3.1c's fallbacks (`site: assumed` = agency's usual site for the era; `time: inferred` = time when the site rotates into the departure plane). Sites table: `data/catalog/launch_sites.json` (finite list, cited). | P3.1c | ☐ |
 | D2 | Incremental pull + fix history + audit spot-checks in `fit_horizons_path.py` / `refresh_check.py` (no dense archive) | D1 | ☐ |
 | D3 | `tools/reproduce.py` + check (from fixes + engine version) | D1 | ☐ |
 | E1 | Integrator in engine/ (two-body only at first; must match Kepler to numerical precision) | — | ☐ |
