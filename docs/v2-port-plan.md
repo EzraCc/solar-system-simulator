@@ -400,11 +400,18 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 ### 7.2 Checks (each with a tolerance; all reported per leg)
 1. **Position error, split three ways:** radial (toward the Sun), along the path, and cross-track. The along-path error divided by speed is reported as a **timing error** ("model 40 min ahead").
 2. **Speed** around the Sun, and relative to the planet at each flyby. A pure gravity assist should have equal arrival and departure speed relative to the planet, a built-in self-check.
-3. **Error growth since the last fix** (revised 2026-12-11; this was "total distance travelled"):
-   - Each waypoint is a real Horizons position, so error resets there and cannot accumulate across waypoints. What matters is how far the model drifts between fixes.
-   - Per leg: max error ÷ distance flown since the leg's start fix (drift rate), and path length of the leg against Horizons over the same span.
-   - A high drift rate marks where a fix is missing.
-   - The mission-total distance stays only as a readout (`cumKm`, the odometer), not as an accuracy check. In H1 Parker's whole 4.7 million km total drift came from the three Venus legs with no fixes.
+3. **Forward horizon: how long our physics holds from each fix** (revised again 2026-12-11; replaces the error ÷ distance ratio, which is noisy just after a fix where the distance is small).
+   - From each fix, take Horizons' full state (position and velocity) and propagate it forward with our model (two-body around the leg's centre). Find the time until the error first breaks a §7.1 bound: the **horizon**.
+   - **It catches problems as they start:**
+     - after a burn the velocity differs at once, so error grows linearly and the horizon is short;
+     - steady forces (sunlight pressure near perihelion) grow error with t², giving a moderate horizon;
+     - inside a planet's gravity well, two-body around the Sun fails almost at once, so the horizon collapses to hours. That marks the flyby zone automatically, to hand to a planet-centred leg.
+   - **Placement rule:** the next fix goes no later than the horizon.
+     - The stored leg stays a Lambert arc between two fixes, which pins both ends. For a steady unmodelled force, a two-ended fit's worst error is about ¼ of the forward error over the same span (a·T²/8 against a·T²/2).
+     - So spacing fixes by the forward horizon meets the bound with margin, and no velocity needs storing.
+   - **Recorded per fix:** the horizon (in days). It's published with the data, and the HUD Data layer can show it ("two-body holds 41 days after TCM-3"). Short horizons show where real forces beyond gravity act.
+   - **The same horizon spaces the checkpoints,** so jumping to any date needs at most one horizon's worth of calculation from the nearest fix.
+   - The mission-total distance stays only as the odometer readout (`cumKm`).
 4. **Events against independent published sources,** not only Horizons: closest-approach times and distances, perihelion dates and distances (e.g. NASA's Parker perihelion list), SOI entry. Each is cited.
 5. **Speed change implied at each waypoint** (the jump in velocity between the legs that meet there):
    - If it matches a documented burn (a TCM or deep-space manoeuvre), the waypoint gets the label `burn` and the source.
