@@ -91,6 +91,10 @@ Schema 2 adds three blocks to a flight file. Every schema-1 field stays as it is
   - Every `fixedPos` leg endpoint must reference a fix (`fix`), and its date must equal that fix's `t`. The check tool enforces both.
 - **Precision:** numbers are stored as received, never rounded.
 - **Anything in `derived` can be regenerated** from the source layer with the stated engine version and tool (`tools/reproduce.py`, WP D3). A change in engine or tool that alters it bumps `engine/VERSION` or is reviewed as a data change.
+- **Code first, then data, in separate commits (maintainer, 2026-12-11).** Changes to the physics engine or the data tools are committed on their own first. Data pulls and fits run afterwards from that committed code, and their output goes in a later, separate commit.
+  - `derived.tool` and `derived.engine` therefore name code that exists in the history, and anyone can check it out and reproduce the data.
+  - Writing tools refuse to `--write` when `engine/` or `tools/` has uncommitted changes, and record the HEAD commit they ran from.
+  - Never mix a physics or tool change and a data refresh in one commit.
 - **Without a source:** flights or spans with no Horizons data (calculated from published orbit figures) have no fixes. Their legs keep `"estimate": true` (drawn dashed) and cite a `publication` source.
 - **Size:** fixes add about 0.2 KB each, a few hundred per long mission. The dense Horizons download used for fitting is not stored, only its `sha256` and revision.
 - **Pulls** (plan §8.2):
