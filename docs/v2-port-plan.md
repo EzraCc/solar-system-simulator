@@ -178,7 +178,7 @@ gantt
 **Next steps** (update at end of each session):
 1. Phase 2 (§5): P2.0 by main, then agents "render" (P2.1) and "shell" (P2.2 → P2.3) in parallel, then P2.4–P2.6.
 2. WP7 when PR #49 merges: rebase on main, rebuild, re-run all `check_v2_*`.
-3. Side queue §6: one mission-mapping batch (M1 next) at a window's end, at least weekly.
+3. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
 4. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
 
 ---
@@ -329,7 +329,7 @@ gantt
 
 | Batch | Missions | Needs | Status |
 |---|---|---|---|
-| M1 | Kepler, Spitzer, MarCO-A, MarCO-B | Horizons | ☐ |
+| M1 | Kepler, Spitzer, MarCO-A, MarCO-B | Horizons | ☑ a367580 (branch map-m1, local) |
 | M2 | BioSentinel, Lunar Flashlight, LICIACube (under DART) | Horizons | ☐ |
 | M3 | IKAROS, PROCYON, Shin'en 2, DESPATCH | calculated | ☐ |
 | M4 | Luna 1, Pioneer 4, Ranger 3 | calculated | ☐ |
