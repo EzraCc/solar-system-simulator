@@ -175,26 +175,27 @@ gantt
   - Not comparable through `__VERIFY__`: destinations, endpoints, primaries, and the Phobos/Deimos/Charon positions.
 - **Phase 1 physics + data is functionally complete.** Left: WP7 (regenerate after PR #49, wrap-up).
 
-**Next steps** (update at end of each session). **Priority (maintainer, 2026-12-11): get v2 running, committed and merged first. All data work (H2 Parker refit, D2, D3, H4/H5, E1–E3) waits until v2 runs and the engine is stable.**
-1. **Phone test of Phase 2 by the maintainer**; this is the gate for pushing any v2/* branch (CLAUDE.md: LOCAL ONLY).
-   - Serve with `python3 -m http.server 8000 --bind 0.0.0.0` and open `http://<PC LAN IP>:8000/v2/` on the phone.
-   - On WSL2 this needs mirrored networking or a `netsh portproxy` rule.
-   - Service workers need HTTPS or localhost, so offline mode is skipped on a LAN IP; that is expected.
-2. **Fix what the phone test finds.**
-3. **Phase 3 minimum for a first merge:**
-   - Mission mode lock UI (🔒, exit, "locked" hint);
-   - the disambiguation picker;
-   - Missions tab list and search (from the index);
-   - system view as a lazy scope keeping the mission.
-4. **Merge prep:**
-   - v2 linked from v1 ("Try the new mobile version");
-   - findability basics for /v2/ (meta tags exist);
-   - decide minify (release-time, §5).
-5. **Later (data, deferred):**
-   - H2' Parker refit (code PR first, then a data PR: data/README.md rule);
+**Next steps** (update at end of each session). **Priority (maintainer, 2026-12-11): get v2 running, committed and merged first. All data work waits until v2 runs and the engine is stable.**
+1. **In progress:** the Earth system view (P3.1b: Moon, Sun–Earth L1/L2, Earth-orbit and L1/L2 legs; engine 0.2.0).
+2. **Maintainer test in the desktop mobile emulator** (`python3 -m http.server 8000` → `http://localhost:8000/v2/`). Then fix what it finds.
+3. **Merge to main** (v2 unlinked at `/v2/`; phone tests happen on GitHub Pages from there). This needs the CLAUDE.md flag changed for this merge, with the maintainer's go-ahead.
+4. **Small v2 items before or after the merge:**
+   - render reads the Display toggles (orbits, labels, moons, smallBodies);
+   - an engine velocity helper (replaces the finite-difference speed);
+   - `aka` in the index for search;
+   - real Body and Mission cards (currently stubs);
+   - chapter captions and findings;
+   - Bodies / Learn / More tabs (stubs).
+5. **Phase 4 (story):** Voyager 1 authored story, gravity-well gauge, mobile hodograph card.
+6. **Release prep:**
+   - a "Try the new mobile version" link from v1;
+   - the minify decision (boot code is about 160 KB gz with comments against a 100 KB budget; §5).
+7. **Engine before data:** E0 (coast from fix vel, GA restart at fixes, checkpoints, ENGINE_VERSION).
+8. **Later (data, deferred):**
+   - H2' Parker refit (code PR first, then a data PR);
    - D2, D3, H4/H5, E1–E3;
    - mission-mapping side queue §6 (M2 next) at window ends.
-6. **Deferred:** licence (our own code and derived data only), engine name.
+9. **Deferred:** licence (our own code and calculated data only), engine name.
 
 ---
 
