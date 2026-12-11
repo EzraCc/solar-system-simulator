@@ -178,7 +178,7 @@ gantt
 **Next steps** (update at end of each session):
 1. Phase 2 (§5): P2.0–P2.5 done (the code budget waits on the release-time minify decision, §5). P2.6 is mostly covered by check_v2_ui/render; add a phone visual pass against v1. Agency in the index: done. Then H1 (§7) and Phase 3.
 2. WP7 done 2026-12-11: rebased on main after #49/#50; 117 flights; all checks pass, parity 0 km.
-3. Horizons fitting §7: H1 (Parker report) right after P2.5/P2.6.
+3. Horizons fitting §7: H1 done (§7.6). Next H2 with the revised scope: time-scale fix and refit, flyby handling, Parker written.
 4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
 5. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
 
@@ -420,7 +420,7 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 
 | ID | Package | Depends on | Size | Status |
 |---|---|---|---|---|
-| H1 | `fit_horizons_path.py --report` (checks 1–3, 5) on Parker Solar Probe, the test case: how far off are we, where, and how many waypoints each bound in §7.1 costs | — | 1 | ☐ |
+| H1 ☑ | `fit_horizons_path.py --report` (checks 1–3, 5) on Parker Solar Probe, the test case: how far off are we, where, and how many waypoints each bound in §7.1 costs | — | 1 | ☑ |
 | H2 | Refine/thin + `--write`, the §7.3 fields, flight-file schema doc; Parker written and verified in v1 and v2 | H1 | 1 | ☐ |
 | H3 | Engine: binary-search lookup, GA chain restart, checkpoint readouts; parity 0 km | H2 | 0.5 | ☐ |
 | H4 | Check 4 (published events) table per flight, cited | H1 | 0.5 + per flight | ☐ |
@@ -430,3 +430,40 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 **Order:**
 - H1 and H2 come after Phase 2 closes (P2.5/P2.6) and before Phase 3's chapter work, since chapters use the same events.
 - H5 runs as window-tail batches alongside the M-batches.
+
+### 7.6 H1 findings (Parker Solar Probe, 2026-12-11; full report `docs/fit-reports/psp.md`)
+- **The physics is wrong on the flyby legs, not the waypoint legs.**
+  - The 96 tracked waypoint-to-waypoint legs have a median worst error of 36 km.
+  - The three Venus-to-Venus patched-conic legs (2018–2021, 2–3 orbits each, no waypoints) are off by 4–11 million km, worst at perihelion 2020-06-07. They passed `check_horizons` only because its flag is at 0.15 AU (22 million km).
+  - Legs pinned to Venus are off by 0.8–3.4 million km and 8–32 h, because flybys sit at midnight while the real closest approaches are 3–20 h later, and our analytic Venus is 1,500–12,000 km from JPL's.
+- **Time-scale bug, which affects every flight built with these tools:**
+  - `split_leg_horizons.py` and `extend_path.py` fetch Horizons positions in TDB (Horizons' default) and store them under UTC dates, so every waypoint is ~69 s late (~13,000 km at Parker's perihelion).
+  - The other tools already pass `TIME_TYPE=UT`.
+- **Horizons has defects of its own:**
+  - the current Parker revision returns frozen and then all-zero states from 2026-11-16 to 2027-04-05;
+  - an 88 m/s kernel seam at 2025-06-25.
+  - Data must be screened before any waypoint is written.
+- **The predicted part goes stale:** Parker's planning trajectory moved by up to 1 million km (91 min by 2029) since the 11-28 pull.
+- **`refresh_check.py` misses Parker's fit date** ("Fit to post-launch tracking data through" doesn't match its pattern).
+- **Waypoint cost** (today 175):
+  - 1e-5·r alone: 148;
+  - 60 s alone: 136;
+  - 1e-4·v: ~1,390, almost all inside Venus approaches;
+  - all three, with flyby zones handed to planet-centred legs: 350.
+- **Real burns detected:** Horizons' own track shows 12 steps (7.55 m/s); 3 match published NASA course corrections (Aug 2018, Dec 2019, May 2021).
+
+**H2 changes (replacing the original H2 scope):**
+1. Fix the time scale first:
+   - `TIME_TYPE=UT` in `split_leg_horizons.py` and `extend_path.py`;
+   - refit existing waypoints, for Parker in H2 and for every Horizons flight in H5 (the fix is in the tools; each flight's data changes when it's refit).
+2. Flybys at the hour-precise closest approach from Horizons:
+   - the legs either side pinned to Horizons' craft position, not our analytic planet;
+   - the ~0.05 AU flyby zone given to planet-centred legs, or a relaxed speed bound there.
+3. Replace multi-orbit patched legs with waypoint chains.
+4. **The predicted part** (after the fit-to-tracking date): fitted to a coarse rule only, marked as a prediction, refit whenever `refresh_check` sees a new revision.
+5. Screen the Horizons data before writing anything:
+   - skip frozen or zero rows;
+   - put waypoints at kernel seams so an arc never spans one.
+6. Default bounds: position 1e-5·r plus timing 60 s. The speed bound starts at 1e-3·v and is tuned after item 2.
+7. Fix the `refresh_check.py` fit-date pattern.
+8. `check_horizons.py` thresholds: replace the 0.05 / 0.15 AU flags with the §7.1 bounds, so this can't hide again.

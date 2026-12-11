@@ -131,6 +131,33 @@ always re-run `check_horizons.py` on the whole flight afterwards. The
 flight-profile timeline in the app merges each waypoint chain back into a
 single coast entry, so splitting doesn't clutter the UI.
 
+## `fit_horizons_path.py` — how far off, and what a tight fit costs
+
+Report only (work package H1 in `docs/v2-port-plan.md` §7); it never
+touches `data/flights/`.
+
+```sh
+tools/.venv/bin/python tools/fit_horizons_path.py psp --report               # also writes docs/fit-reports/psp.md
+tools/.venv/bin/python tools/fit_horizons_path.py psp --json /tmp/psp.json   # every number
+tools/.venv/bin/python tools/fit_horizons_path.py psp --refresh              # ignore the cache after a Horizons revision
+```
+
+Compares the engine's rendered position and velocity (run headless with
+Playwright) against dense Horizons vectors: 6-hourly, hourly within
+0.05 AU of Venus or Earth. Per leg: position error split radial /
+along-track / cross-track, timing error, speed error. Overall: distance
+travelled, stored waypoints that have moved since they were fetched, the
+velocity jump at every waypoint, manoeuvres visible in Horizons' own track,
+and the error at each perihelion. Ends with a dry-run greedy refinement
+that counts the waypoints each §7.1 bound would need. It records the
+Horizons revision, fit-to-tracking date and kernel list. It also detects
+Horizons coverage defects (all-zero or frozen states) and leaves those
+dates out. Comparisons use the TDB clock reading as the date, the
+convention the existing waypoints were built on; the report also gives the
+UTC-basis numbers. Raw responses are cached in `tools/.cache/horizons/`.
+Hand-written notes between `<!-- notes -->` markers in the markdown report
+survive a rerun.
+
 ## `extend_path.py` — paths to last contact
 
 Appends legs to a flight whose drawn path stops before the craft did: to
