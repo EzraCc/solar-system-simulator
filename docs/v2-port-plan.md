@@ -178,7 +178,7 @@ gantt
 **Next steps** (update at end of each session):
 1. Phase 2 (§5): P2.0–P2.5 done (the code budget waits on the release-time minify decision, §5). P2.6 is mostly covered by check_v2_ui/render; add a phone visual pass against v1. Agency in the index: done. Then H1 (§7) and Phase 3.
 2. WP7 done 2026-12-11: rebased on main after #49/#50; 117 flights; all checks pass, parity 0 km.
-3. Horizons fitting §7: H1 done (§7.6). Next H2 with the revised scope: time-scale fix and refit, flyby handling, Parker written.
+3. Horizons fitting §7 + provenance §8: H1 done. Next D1 (schema) and the archive decision, then H2' (Parker), D3, E1–E3.
 4. Side queue §6: one mission-mapping batch (M2 next; M1 done 2026-12-11) at a window's end, at least weekly.
 5. Deferred by the maintainer ("v2 working first"): licence, engine name, engine/data READMEs and CITATION; repo topics + homepage done 2026-12-11.
 
@@ -486,3 +486,83 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 6. Default bounds: position 1e-5·r plus timing 60 s. The speed bound starts at 1e-3·v and is tuned after item 2.
 7. Fix the `refresh_check.py` fit-date pattern.
 8. `check_horizons.py` thresholds: replace the 0.05 / 0.15 AU flags with the §7.1 bounds, so this can't hide again.
+
+---
+
+## 8. Data provenance, reproducibility, and physics upgrades (maintainer, 2026-12-11)
+
+**Principle:** the mission data set is a source for other people. Each value must say:
+- what came from JPL Horizons, with when and how it was fetched;
+- what we calculated, and with which engine version and tool version.
+
+Anyone must be able to reproduce our numbers and test our methods. Somewhat larger files are acceptable for this. This supersedes "store only what can't be calculated" (§7.3) for source data; derived values may still be recomputed.
+
+### 8.1 Two layers in each flight's data
+
+**Source layer: values as received, never altered.**
+- Every fix stores Horizons' full state at that instant: position and **velocity**, with the epoch in both TDB (Horizons' native) and UTC.
+- Each fix also records:
+  - frame (ecliptic J2000), centre, units;
+  - target ID;
+  - Horizons revision date, kernel (SPK) name, and its tracked / predicted span ("fit to tracking through ...");
+  - fetch timestamp;
+  - the exact query (API parameters).
+- Non-Horizons sources (NSSDCA orbit figures, Siddiqi, NASA SPDF for Helios) get the same treatment: the value, citation and page, fetched date.
+
+**Derived layer: values we calculated, each stamped with how.**
+- Legs, flyby elements, `cumKm`, `cumDvKms`, implied speed changes, horizons and `err`.
+- Each is stamped with:
+  - `engine` version (semver in `engine/VERSION`, bumped on any physics change);
+  - tool name and git commit;
+  - tolerance settings;
+  - the force model used (§8.3).
+
+### 8.2 Archive and reproduce
+- **Horizons serves only its current revision.** Parker's changed twice in two weeks, so old pulls can't be re-fetched and we must archive what we used.
+  - Dense pulls are stored as snapshot files with a manifest: SHA-256 checksums, revision, fetch time, query.
+  - **Where they live is an open decision:** see the questions at the end of this section.
+- **`tools/reproduce.py <flight> [--engine VERSION]`** rebuilds a flight's derived layer from the archived snapshot. It must produce identical output, or report every difference. Run it in the checks so an engine or tool change that alters data is caught, then reviewed and versioned rather than slipping in.
+- **Data set releases are versioned** (`data-YYYY.MM.DD`), each with a changelog: what was re-pulled (Horizons revisions), what was recalculated, and under which engine version.
+- **`docs/data-pulls.md`** gains per-flight Horizons revisions so a pull's effect can be traced.
+
+### 8.3 Physics engine upgrades (engine/, each behind parity checks and an engine version bump)
+1. **A numerical integrator** (`propagate(state, t, forces)`, adaptive step, e.g. RKF78 or DOP853) alongside the closed-form two-body solution, used in the build tools and on demand in the app (cached per leg).
+2. **Gravity wells:** planets as point masses perturbing heliocentric motion (n-body on top of our ephemeris), replacing patched conics where they fail (H1: Parker's Venus legs).
+   - Prerequisite: planet positions near flybys must be good enough. H1 found our analytic Venus 1,500–12,000 km from JPL's DE441.
+   - Options: higher-accuracy planet series, or Chebyshev fits of DE440 planet positions stored as source data for flyby windows.
+3. **Solar radiation pressure:** a "cannonball" model (force ∝ C_r·A/m / r²).
+   - C_r·A/m comes from a published value where one exists, otherwise from a fit to Horizons over a quiet tracked span.
+   - It is recorded as a fitted parameter with its span, so later refits are traceable.
+   - Averages hold over time, as the maintainer noted. Perihelion pushes (H1: 1.7–2.1 m/s per Parker perihelion) are where it matters most.
+4. **Optional later:** relativity (matters for Parker and Mercury orbiters), Earth–Moon detail.
+5. **Effect on the data:** better physics means longer forward horizons (§7.2, check 3), so fewer fixes are needed. Every fix, horizon and error figure says which force model produced it.
+
+### 8.4 Power-user exposure
+- **A "Data provenance" card per flight** (in the HUD Display menu's Data group, and in the mission card's Sources section). It shows:
+  - Horizons target and revision, kernels, tracked vs predicted spans, fetch date;
+  - number of fixes, worst error per leg, shortest horizons and why (burn, flyby, sunlight pressure);
+  - engine version and force model;
+  - links to the Horizons query and the archived snapshot.
+- Hidden in the Simple preset.
+
+### 8.5 Work packages
+
+| ID | Package | Depends on | Status |
+|---|---|---|---|
+| D1 | Schema: source/derived layers, provenance fields, `engine/VERSION`; schema doc in `data/README.md`. **Decide before H2 writes anything.** | — | ☐ |
+| D2 | Snapshot archive + manifest + checksums; `fit_horizons_path.py` writes snapshots | D1, archive decision | ☐ |
+| D3 | `tools/reproduce.py` + check | D1, D2 | ☐ |
+| E1 | Integrator in engine/ (two-body only at first; must match Kepler to numerical precision) | — | ☐ |
+| E2 | Planet point-mass perturbations + better planet positions near flybys | E1 | ☐ |
+| E3 | Solar radiation pressure, with fitted C_r·A/m per craft | E1 | ☐ |
+| H2' | H2 as revised (§7.6), writing the D1 schema; Parker first | D1, D2 | ☐ |
+| V1 | Data provenance card in v2 (with the HUD Display menu, H6) | D1 | ☐ |
+
+**Order:** D1 → D2 → H2' (Parker) → D3 → E1 → E2/E3, refitting with longer horizons. V1 comes with Phase 3.
+
+**Open decisions for the maintainer:**
+- **Where the dense snapshots live:**
+  - in the repo (simple; tens of MB over time);
+  - attached to GitHub Releases per data version (keeps the repo light);
+  - or Zenodo (a citable DOI per data release; permanent).
+- **Licence:** needed before the data set is offered as a source.
