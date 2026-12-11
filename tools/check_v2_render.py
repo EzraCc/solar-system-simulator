@@ -12,6 +12,16 @@ cameras, at 412x915 (phone) and 1440x900 (desktop), and checks:
   - onNeedData fires for the flights the date needs (and for the selected
     flight), and with ?noload=1 nothing is drawn for them;
   - a drag rotates the camera.
+System scope (P3.1, ?scope=system:<P>; SYSTEM_CASES):
+  - onNeedParts fires for the selected flight's 'sys' legs (or a fitted
+    orbiter's orbit year) and the data loads (registry hasPart);
+  - the moons and the craft are drawn; pick() at a moon returns it first,
+    at the craft the flight; a mouse hover over a moon highlights it;
+  - setInsets moves the primary to the visible centre, and frameBody(moon)
+    centres the moon there;
+  - mission mode changes the rendering (other flights dimmed), in the
+    system and in the solar scope;
+  - leaving the scope keeps the selection and restores the solar camera.
 Screenshots go to debug/screenshots/v2/ (render-*.png), with v1's
 index.html at the same date and camera (v1-*.png) for a visual comparison.
 
@@ -34,6 +44,132 @@ CASES = [
     ("noload-1979-03-05", "date=1979-03-05&flight=voyager_1&noload=1", None,
      {"need": ["voyager_1"], "noload": "voyager_1"}),
 ]
+
+
+# name, v2 query, v1 query, primary, moons expected, craft key (None: none at that date)
+SYSTEM_CASES = [
+    ("sys-jupiter-juno-2026-12-11", "date=2026-12-11&flight=juno&scope=system:Jupiter", "date=2026-12-11&system=Jupiter",
+     "Jupiter", ["Io", "Europa", "Ganymede", "Callisto"], "juno"),
+    ("sys-jupiter-voyager1-1979-03-05", "date=1979-03-05&flight=voyager_1&scope=system:Jupiter", "date=1979-03-05&system=Jupiter",
+     "Jupiter", ["Io", "Europa", "Ganymede", "Callisto"], "voyager_1"),
+    ("sys-saturn-cassini-2005-02-15", "date=2005-02-15&flight=cassini&scope=system:Saturn", "date=2005-02-15&system=Saturn",
+     "Saturn", ["Enceladus", "Tethys", "Dione", "Rhea", "Titan", "Iapetus"], "cassini"),
+    ("sys-mars-mro-2010-06-01", "date=2010-06-01&flight=mro&scope=system:Mars", "date=2010-06-01&system=Mars",
+     "Mars", ["Phobos", "Deimos"], "mro"),
+]
+
+
+def canvas_hash(page):
+    return page.evaluate("""() => {
+      const c = document.getElementById('scene');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let h = 0, lit = 0;
+      for (let i = 0; i < d.length; i += 4) { h = (h * 31 + d[i] + 3 * d[i + 1] + 7 * d[i + 2]) | 0; lit += d[i] + d[i + 1] + d[i + 2]; }
+      return { h, lit };
+    }""")
+
+
+def system_case(page, w, h, name, primary, moons, craft, check):
+    """Checks of one system-scope case on a settled render-test page."""
+    rt = page.evaluate("({parts: __RT__.partsLog, partsLoaded: __RT__.partsLoaded, need: __RT__.needLog})")
+    print(f"  parts {len(rt['parts'])}: {[(r['key'], r['part'], r.get('years')) for r in rt['parts']][:8]}")
+    want = [r for r in rt["parts"] if r["key"] == craft]
+    check(len(want) > 0, f"onNeedParts fired for {craft} ({[(r['part'], r.get('years')) for r in want]})")
+    check(len(rt["partsLoaded"]) == len(rt["parts"]), f"every requested part loaded ({len(rt['partsLoaded'])}/{len(rt['parts'])})")
+    part = want[0]["part"] if want else "sys"
+    has = page.evaluate("([k, p]) => __RT__.engine.hasPart(k, p)", [craft, "sys" if part == "sys" else "orbit:" + primary])
+    check(has, f"registry hasPart({craft}, {part}) after loading")
+    dup = len(rt["parts"]) != len({(r['key'], r['part'], tuple(r.get('years') or [])) for r in rt['parts']})
+    check(not dup, "each part requested once")
+    drawn = page.evaluate("() => __RT__.view.renderedBodies.map((b) => b.flightKey || b.name)")
+    check(all(m in drawn for m in moons) and primary in drawn, f"{primary} and its moons drawn ({drawn})")
+    check(craft in drawn, f"{craft} craft drawn in the system")
+    # pick: a moon (the first one clear of the others and the craft) and the craft.
+    picked = page.evaluate("""(moons) => {
+      const v = __RT__.view, out = {};
+      for (const m of moons) {
+        const b = __RT__.bodyAt(m); if (!b) continue;
+        if (b.x < 0 || b.y < 0 || b.x > innerWidth || b.y > innerHeight) continue;
+        const hits = v.pick(b.x, b.y, { touch: false });
+        if (hits[0] && hits[0].key === m) { out.moon = m; out.at = b; out.hits = hits.slice(0, 3); break; }
+        out.fail = out.fail || { m, hits: hits.slice(0, 3) };
+      }
+      return out;
+    }""", moons)
+    check("moon" in picked, f"pick() at a moon returns the moon first ({picked.get('moon')} {picked.get('hits') or picked.get('fail')})")
+    cp = page.evaluate("(k) => __RT__.bodyAt(k)", craft)
+    if cp:
+        hits = page.evaluate("([x, y]) => __RT__.view.pick(x, y, {touch: true})", [cp["x"], cp["y"]])
+        check(hits and hits[0]["kind"] == "flight" and hits[0]["key"] == craft, f"pick() at the craft returns {craft} first ({hits[:2]})")
+    # Hover (mouse, no buttons): the moon is highlighted, no state change.
+    if "moon" in picked:
+        before = page.evaluate("JSON.stringify([__RT__.state.get().selectedFlight, __RT__.state.get().lockedBody])")
+        page.mouse.move(picked["at"]["x"], picked["at"]["y"])
+        page.evaluate("__RT__.settle()")
+        hv = page.evaluate("__RT__.view.hovered")
+        after = page.evaluate("JSON.stringify([__RT__.state.get().selectedFlight, __RT__.state.get().lockedBody])")
+        check(hv and hv["key"] == picked["moon"] and before == after, f"hover highlights {picked['moon']} without a state change ({hv})")
+        page.mouse.move(2, 2); page.evaluate("__RT__.settle()")
+    # Mission dimming: same frame in 'mission' mode differs from 'explore'.
+    h0 = canvas_hash(page)
+    page.evaluate("__RT__.state.set({mode: 'mission'})"); page.evaluate("__RT__.settle()")
+    h1 = canvas_hash(page)
+    page.evaluate("__RT__.state.set({mode: 'explore'})"); page.evaluate("__RT__.settle()")
+    others = page.evaluate("(k) => __RT__.view.renderedBodies.filter((b) => b.isFlight && b.flightKey !== k).length", craft)
+    if others:
+        # (Total brightness isn't a measure: a dimmed path in front of the
+        # planet loses its dark halo, so the disc can get brighter.)
+        check(h1["h"] != h0["h"], f"mission mode changes the rendering: {others} other mission(s) dimmed (lit {h0['lit']} -> {h1['lit']})")
+    else:
+        print(f"  (no other mission in the system at this date: lit {h0['lit']} -> {h1['lit']})")
+    # Insets: the primary moves to the centre of the visible rectangle.
+    ins = page.evaluate("""async (P) => {
+      const v = __RT__.view;
+      v.camera.reset(); await __RT__.settle();
+      const a = __RT__.bodyAt(P);
+      v.setInsets({ top: 40, right: 0, bottom: Math.round(innerHeight * 0.45), left: 0 }); await __RT__.settle();
+      const b = __RT__.bodyAt(P);
+      v.setInsets({}); await __RT__.settle();
+      return { a, b };
+    }""", primary)
+    exp_y = (40 + (h - round(h * 0.45))) / 2
+    check(abs(ins["a"]["y"] - h / 2) < 1 and abs(ins["b"]["y"] - exp_y) < 1,
+          f"insets move {primary} to the visible centre (y {ins['a']['y']:.0f} -> {ins['b']['y']:.0f}, expected {exp_y:.0f})")
+    if "moon" in picked:
+        fm = page.evaluate("""async (m) => {
+          const v = __RT__.view;
+          v.setInsets({ top: 0, right: 0, bottom: Math.round(innerHeight * 0.45), left: 0 });
+          v.camera.frameBody(m); await __RT__.settle();
+          const b = __RT__.bodyAt(m), c = v.camera.state;
+          const out = { b, cx: c.centerX(), cy: c.centerY(), kmPerPx: c.sys.kmPerPx };
+          v.setInsets({}); v.camera.reset(); await __RT__.settle();
+          return out;
+        }""", picked["moon"])
+        check(fm["b"] and abs(fm["b"]["x"] - fm["cx"]) < 1 and abs(fm["b"]["y"] - fm["cy"]) < 1,
+              f"frameBody({picked['moon']}) follows it at the visible centre ({fm['b']}, centre {fm['cx']:.0f},{fm['cy']:.0f}, {fm['kmPerPx']:.0f} km/px)")
+    # Leaving the scope: selection kept, solar camera back (planets drawn).
+    lv = page.evaluate("""async () => {
+      const s = __RT__.state, c = __RT__.view.camera.state;
+      const sel = s.get().selectedFlight;
+      c.yaw += 0.3; // a rotation inside the system...
+      s.set({ scope: 'solar' }); await __RT__.settle();
+      const out = { sel: s.get().selectedFlight === sel, scope: c.scope, yaw: c.yaw,
+                    planets: __RT__.view.renderedBodies.filter((b) => b.primary === 'Sol').length };
+      return out;
+    }""")
+    check(lv["sel"] and lv["scope"] == "solar" and abs(lv["yaw"]) < 1e-9 and lv["planets"] >= 8,
+          f"leaving the scope keeps the selection and restores the solar camera ({lv})")
+    # Mission dimming in the solar scope too (other in-transit flights).
+    page.mouse.move(2, 2)
+    s0 = canvas_hash(page)
+    page.evaluate("__RT__.state.set({mode: 'mission'})"); page.evaluate("__RT__.settle()")
+    s1 = canvas_hash(page)
+    page.evaluate("__RT__.state.set({mode: 'explore'})"); page.evaluate("__RT__.settle()")
+    n_other = page.evaluate("(k) => __RT__.view.renderedPaths.filter((p) => p.flightKey && p.flightKey !== k).length", craft)
+    if n_other:
+        check(s1["h"] != s0["h"] and s1["lit"] < s0["lit"], f"solar scope: mission mode dims {n_other} other flight path(s) (lit {s0['lit']} -> {s1['lit']})")
+    else:
+        print("  (no other flight in the solar view at this date)")
 
 
 def canvas_stats(page):
@@ -187,6 +323,37 @@ def main():
                         v1.goto(f"{base}/index.html?{q1}")
                         v1.wait_for_function("window.__VERIFY__ && Object.keys(window.__VERIFY__.FLIGHTS_RAW).length > 50", timeout=120000)
                         v1.wait_for_timeout(1500)
+                        path = os.path.join(OUT, f"v1-{tag}.png")
+                        v1.screenshot(path=path); shots.append(path)
+                        v1.close()
+            # ---- system scope (P3.1)
+            for (w, h) in VIEWPORTS:
+                for name, q2, q1, primary, moons, craft in SYSTEM_CASES:
+                    tag = f"{name}-{w}x{h}"
+                    print(f"[{tag}]")
+                    page = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=1)
+                    errs = []
+                    page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+                    page.on("pageerror", lambda e: errs.append(str(e)))
+                    t0 = time.time()
+                    page.goto(f"{base}/v2/dev/render-test.html?{q2}")
+                    page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+                    page.evaluate("window.__RT__.settle()")
+                    page.wait_for_timeout(300); page.evaluate("window.__RT__.settle()")
+                    print(f"  ready in {time.time() - t0:.1f}s")
+                    path = os.path.join(OUT, f"render-{tag}.png")
+                    page.screenshot(path=path); shots.append(path)
+                    st = canvas_stats(page)
+                    check(st["drawn"] > 2000 and st["colours"] > 20, f"canvas not blank (drawn samples {st['drawn']}, colours {st['colours']})")
+                    system_case(page, w, h, name, primary, moons, craft, check)
+                    rt_err = page.evaluate("__RT__.errors")
+                    check(not errs and not rt_err, f"no console/page errors ({errs[:3]} {rt_err[:3]})")
+                    page.close()
+                    if q1:
+                        v1 = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=1)
+                        v1.goto(f"{base}/index.html?{q1}")
+                        v1.wait_for_function("window.__VERIFY__ && Object.keys(window.__VERIFY__.FLIGHTS_RAW).length > 50", timeout=120000)
+                        v1.wait_for_timeout(2500)
                         path = os.path.join(OUT, f"v1-{tag}.png")
                         v1.screenshot(path=path); shots.append(path)
                         v1.close()

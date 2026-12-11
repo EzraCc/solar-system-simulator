@@ -6,7 +6,12 @@
 //   createSolarView(canvas, { engine, state, assets }) -> {
 //     resize(w, h, dpr), render(), pick(x, y) -> [{kind, key, distPx, via}],
 //     camera: { reset(), frameBody(name), frameFlight(key), setFromURL(params) },
-//     onNeedData(fn), onTap(fn), destroy() }
+//     onNeedData(fn), onNeedParts(fn), onTap(fn), onHover(fn), setInsets(i), destroy() }
+//
+// P3.1: state.scope 'system:<Primary>' draws that planet's system
+// (./system.js, v1's PLANET SYSTEM VIEW); mode 'mission' dims the other
+// flights and hides small-body clutter; a mouse hover glows the nearest
+// pick() hit.
 //
 // Render never fetches: a visible flight whose path isn't loaded is skipped
 // and its key goes to the onNeedData callbacks; when the loader merges it
@@ -37,6 +42,10 @@ import {
   drawMultiLegArcs, ESTIMATE_DASH, drawLagrangeMarkers, drawSOIOverlay, drawSolOverlay,
   LIMB_DARKENING, drawAtmosphere, drawSaturnRingsHalf, bodyRingsForShader,
 } from './draw.js';
+import {
+  drawSystemFrame, systemNeeds, scopePrimary, defaultKmPerPx, systemFollowKm, fitSystemFlight,
+  systemBodyNames, systemBodyKey,
+} from './system.js';
 
 // v2: bodies drawn at least this big (CSS px radius) use the WebGL sphere
 // renderer, which is fetched with import() the first time one is needed.
@@ -46,6 +55,15 @@ import {
 // Pass `sphereMinPx: 4` for v1's look.
 export const SPHERE_MIN_PX = 16;
 const NEED_RETRY_MS = 10000; // ask again for a path that still hasn't arrived
+// v2 (P3.1): opacity factor for the other flights in mission mode.
+export const MISSION_DIM = 0.3;
+
+// v2 (P3.1): in mission mode the small-body clutter is off: an asteroid or
+// comet stays only when it's the locked body or the selected flight's target.
+function missionKeepsSmallBody(key, body, vs) {
+  if (!vs.mission) return true;
+  return body.name === vs.lockedBodyName || (body.targetOfFlights || []).includes(vs.selectedFlightKey);
+}
 
 export function createSolarView(canvas, { engine = E, state, assets = {}, sphereMinPx = SPHERE_MIN_PX, labels = true } = {}) {
   if (engine.getRaw !== E.getRaw) {
@@ -84,6 +102,34 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     if (out.length) for (const fn of needFns) fn(out);
   }
   onFlightChange(() => requestRedraw());
+
+  // v2 (P3.1): planet-system data requests, same dedupe and retry as paths:
+  // {key, part:'sys', primary} | {key, part:'orbit', primary, years}. The
+  // caller decides they're still missing (system.js systemNeeds), so a
+  // request is only held back while it's younger than NEED_RETRY_MS.
+  const partFns = new Set();
+  const askedParts = new Map(); // request id -> ms of the last request
+  let partsNow = new Map();
+  function needPart(req) {
+    const id = [req.key, req.part, req.primary, (req.years || []).join(',')].join('|');
+    partsNow.set(id, req);
+  }
+  function flushParts() {
+    const now = performance.now(), out = [];
+    for (const [id, req] of partsNow) {
+      const t = askedParts.get(id);
+      if (t !== undefined && now - t < NEED_RETRY_MS) continue;
+      askedParts.set(id, now); out.push(req);
+    }
+    partsNow = new Map();
+    if (out.length) for (const fn of partFns) fn(out);
+  }
+
+  // v2 (P3.1): desktop hover (v1 handleHover + the path glow in frame()):
+  // the nearest pick() hit under a mouse, drawn with a glow; no state change.
+  let hoverXY = null;   // last mouse position, CSS px (null: off the canvas)
+  let hovered = null;   // {kind, key, via} of the last frame's nearest hit
+  const hoverFns = new Set();
 
   // ---- sphere renderer, lazy (v1 8597-8925 in ./sphere.js)
   let sphereGL = null, sphereLoading = false;
@@ -328,6 +374,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // shows the dot) is not enough on its own.
     Object.entries(SMALL_BODIES).forEach(([key, body]) => {
       if (!isSmallBodyOrbitVisible(key, vs)) return;
+      if (!missionKeepsSmallBody(key, body, vs)) return; // v2: mission mode
       ctx.strokeStyle = hexWithAlpha(body.meta.color, 0.35);
       // Long-period/near-parabolic comets (crossingWindowDays set) have no
       // meaningful "whole orbit" to draw -- just the arc through their
@@ -363,6 +410,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       // v2: path not loaded yet: nothing to draw; ask for it.
       if (pathPending(getRaw(key))) { need(key); return; }
       const selected = selectedFlightKey === key;
+      // v2: mission mode draws every other flight dimmed (ux-plan 3.2).
+      const dim = vs.mission && !selected ? MISSION_DIM : 1;
       ctx.strokeStyle = flightColor(key);
       ctx.lineWidth = selected ? 1.6 : 0.9;
       let segments;
@@ -381,7 +430,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
           segments = drawMultiLegArcs(key, {
             windowStart: daysSinceEpoch - TRAJECTORY_WINDOW_DAYS,
             windowEnd: daysSinceEpoch + TRAJECTORY_WINDOW_DAYS,
-            alphaScale: 0.55,
+            alphaScale: 0.55 * dim,
           });
         }
       } else {
@@ -394,7 +443,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
         } else {
           const ws = Math.max(flight.launchDays, daysSinceEpoch - TRAJECTORY_WINDOW_DAYS);
           const we = Math.min(flight.arrivalDays, daysSinceEpoch + TRAJECTORY_WINDOW_DAYS);
-          ctx.globalAlpha = 0.55;
+          ctx.globalAlpha = 0.55 * dim;
           segments = [drawFlightArc(flight, ws, we)];
           ctx.globalAlpha = 1;
         }
@@ -474,6 +523,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // no new panel code.
     Object.entries(SMALL_BODIES).forEach(([key, body]) => {
       if (!isSmallBodyVisible(key, daysSinceEpoch, vs)) return;
+      if (!missionKeepsSmallBody(key, body, vs)) return; // v2: mission mode
       const state = computeSmallBodyState(body.elements, daysSinceEpoch);
       const [sx, sy, rz] = worldToScreen(state.pos[0], state.pos[1], state.pos[2]);
       bodies.push({
@@ -572,7 +622,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     return bodies;
   }
 
-  function drawBodiesPass(bodies, daysSinceEpoch, sphereDaysPerFrame) {
+  function drawBodiesPass(bodies, daysSinceEpoch, sphereDaysPerFrame, vsNow) {
     const viewRows = cam.viewBasisRows();
     const tNow = daysSinceEpoch;
     bodies.forEach((b) => {
@@ -622,8 +672,12 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
             scale: dpr, clip: { x0: 0, y0: 0, x1: cam.viewW, y1: cam.viewH } });
         }
       }
+      // v2: mission mode dims the other craft markers.
+      const dimMarker = b.isFlight && vsNow.mission && b.flightKey !== vsNow.selectedFlightKey;
+      if (dimMarker) { ctx.save(); ctx.globalAlpha = MISSION_DIM; }
       if (!drawn) drawBody(b.sx, b.sy, b.screenR, b.color, b.isSun, lightDirX, lightDirY);
       else drawAtmosphere(ctx, b.name, b.sx, b.sy, b.screenR);
+      if (dimMarker) ctx.restore();
       if (ringed) drawSaturnRingsHalf(ctx, "front", b.sx, b.sy, ringScale, toSol, viewRows);
       renderedBodies.push(b);
     });
@@ -671,15 +725,121 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     ctx.restore();
   }
 
+  // ---- scopes (v2, P3.1). Entering a system keeps the solar camera's
+  // zoom and pan untouched and saves its rotation, follow and hold; leaving
+  // restores them (v1 openSystemView / closeSystemView). The rotation is
+  // shared while inside, as in v1.
+  let curScope = 'solar', solarSaved = null;
+  function syncScope(s) {
+    const P = scopePrimary(s.scope);
+    const next = P ? 'system:' + P : 'solar';
+    if (next === curScope) return P;
+    if (P) {
+      if (curScope === 'solar') solarSaved = { yaw: cam.yaw, pitch: cam.pitch, hold: cam.hold, target: cam.target };
+      cam.scope = 'system';
+      cam.sys.primary = P;
+      cam.sys.kmPerPx = defaultKmPerPx(P, cam.visibleW(), cam.visibleH());
+      cam.sys.panX = 0; cam.sys.panY = 0;
+      cam.hold = false; cam.target = null;
+    } else {
+      cam.scope = 'solar';
+      cam.sys.primary = null;
+      if (solarSaved) Object.assign(cam, solarSaved);
+      solarSaved = null;
+    }
+    pendingFit = null;
+    hovered = null;
+    curScope = next;
+    return P;
+  }
+
+  // v2: the system scope's frame: data requests, follow, then v1's
+  // drawSystemFrame (./system.js). Its click targets become this frame's
+  // renderedBodies, so pick() and the hover glow work the same in both.
+  function renderSystem(P, s, vs) {
+    const t = s.days;
+    const needs = systemNeeds(P, t, vs.selectedFlightKey);
+    needs.paths.forEach(need);
+    needs.parts.forEach(needPart);
+    if (pendingFit && fitSystemFlight(cam, P, pendingFit, t)) { pendingFit = null; cam.hold = true; cam.target = null; }
+    // Follow (v1 systemFollowKm): a moon or craft from frameBody/frameFlight.
+    if (!cam.hold && cam.target) {
+      const followKm = systemFollowKm(P, cam.target, t);
+      if (followKm) {
+        const [rx, ry] = cam.rotateWorld(followKm[0], followKm[1], followKm[2]);
+        cam.sys.panX = -rx / cam.sys.kmPerPx;
+        cam.sys.panY = ry / cam.sys.kmPerPx;
+      }
+    }
+    bindFrame(ctx, cam, { days: t, selectedFlightKey: vs.selectedFlightKey });
+    const out = drawSystemFrame(ctx, cam, {
+      primary: P, t, dpr, sphereGL, wantSphere,
+      selectedFlightKey: vs.selectedFlightKey, dimOthers: vs.mission,
+      // v1's panel checkboxes "Show other missions' paths" / "Current orbit
+      // only", as display toggles (the shell's Display menu may set them).
+      showAll: !!(s.displayOpts && s.displayOpts.svShowAll),
+      currentOrbitOnly: !(s.displayOpts && s.displayOpts.svFullOrbit), labels,
+    });
+    renderedPaths = out.paths;
+    renderedBodies = out.hits.map((h) => h.kind === 'flight'
+      ? { name: getRaw(h.key) ? getRaw(h.key).name : h.key, flightKey: h.key, isFlight: true,
+          sx: h.x, sy: h.y, rz: h.rz, screenR: h.bodyR, color: flightColor(h.key) }
+      : { name: h.kind === 'primary' ? systemBodyKey(h.name) : h.name, sx: h.x, sy: h.y, rz: h.rz,
+          screenR: h.bodyR, primary: h.kind === 'primary' ? 'Sol' : P });
+  }
+
+  // v2 (P3.1): the hover glow. A path: v1's translucent 6 px stroke over
+  // this frame's live segments (v1 frame() "hoveredPathEntry" block); a
+  // body or craft: a ring just outside its disc.
+  function drawHover() {
+    if (!hoverXY || gestures.pointerType !== 'mouse') { setHovered(null); return; }
+    const h = pick(hoverXY.x, hoverXY.y, { touch: false })[0] || null;
+    setHovered(h);
+    if (!h) return;
+    ctx.save();
+    if (h.via === 'path') {
+      const liveEntry = renderedPaths.find((p) => (h.kind === 'flight' ? p.flightKey === h.key : !p.flightKey && p.name === h.key));
+      if (liveEntry) {
+        ctx.strokeStyle = hexWithAlpha(liveEntry.color, 0.35);
+        ctx.lineWidth = 6;
+        for (const seg of liveEntry.segments) {
+          if (!seg) continue;
+          // A calculated (dashed) path glows dashed too, so hovering doesn't
+          // make an estimate look like a measured path.
+          ctx.setLineDash(seg.estimate ? [12, 9] : []);
+          ctx.beginPath();
+          seg.forEach(([x, y], k) => { if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.stroke();
+        }
+      }
+    } else {
+      const b = renderedBodies.find((o) => !o.ghost && (h.kind === 'flight' ? o.flightKey === h.key : !o.isFlight && o.name === h.key));
+      if (b) {
+        ctx.strokeStyle = 'rgba(232,237,247,0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(b.sx, b.sy, Math.max(b.screenR, 3) + 5, 0, 2 * Math.PI); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function setHovered(h) {
+    const id = (x) => (x ? x.kind + ':' + x.key + ':' + x.via : '');
+    if (id(h) === id(hovered)) return;
+    hovered = h ? { kind: h.kind, key: h.key, via: h.via } : null;
+    for (const fn of hoverFns) fn(hovered && { ...hovered, x: hoverXY && hoverXY.x, y: hoverXY && hoverXY.y });
+  }
+
   // ---- the frame
   function render() {
     const s = state.get();
     const daysSinceEpoch = s.days;
-    const vs = visStateFrom(s);
+    // v2 (P3.1): mission mode flag for the dimming (MISSION_DIM).
+    const vs = visStateFrom(s, { mission: s.mode === 'mission' });
     // Simulated days per rendered frame (v1 sphereDaysPerFrame): holds a
     // fast-spinning planet's face still (iauBodyAxes, SPIN_HOLD_DEG).
     const sphereDaysPerFrame = lastDays === null || !s.playing ? 0 : Math.abs(daysSinceEpoch - lastDays);
     lastDays = daysSinceEpoch;
+    const P = syncScope(s);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cam.viewW, cam.viewH);
@@ -689,6 +849,14 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
 
     // subtle starfield (static, cheap)
     drawStars();
+
+    if (P) {
+      renderSystem(P, s, vs);
+      drawHover();
+      flushNeed();
+      flushParts();
+      return;
+    }
 
     const W = computeWorld(daysSinceEpoch, vs);
     if (pendingFit && !pathPending(getRaw(pendingFit))) { const k = pendingFit; pendingFit = null; fitFlight(k); }
@@ -705,9 +873,11 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // itself is locked
     drawSolOverlay(vs.lockedBodyName);
 
-    drawBodiesPass(collectBodies(W, daysSinceEpoch, vs), daysSinceEpoch, sphereDaysPerFrame);
+    drawBodiesPass(collectBodies(W, daysSinceEpoch, vs), daysSinceEpoch, sphereDaysPerFrame, vs);
     drawLabelsPass(vs);
+    drawHover();
     flushNeed();
+    flushParts();
   }
 
   // ---- hit testing (v1 click handler 5554-5620 and hitTestPaths 5529)
@@ -763,9 +933,32 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // (camera target, not the store's selection) and zooms so its distance
   // from the Sun (a moon: from its planet) fills about 40% of the short
   // side. frameFlight fits the whole path in view and holds the frame.
-  function shortSide() { return Math.max(1, Math.min(cam.viewW, cam.viewH)); }
+  // v2 (P3.1): framing works on the visible rectangle (setInsets).
+  function shortSide() { return Math.max(1, Math.min(cam.visibleW(), cam.visibleH())); }
+  // v2 (P3.1): in a system scope, frameBody on the primary centres it at
+  // the starting zoom; on one of its moons it follows the moon (v1
+  // setSystemFollow) zoomed so the disc reads (~5% of the short side).
+  // Other names fall through to the solar camera (used after leaving).
+  function frameSystemBody(P, name) {
+    if (!systemBodyNames(P).includes(name)) return false;
+    cam.hold = false;
+    if (name === P || name === systemBodyKey(P)) {
+      cam.target = null;
+      cam.sys.panX = 0; cam.sys.panY = 0;
+      cam.sys.kmPerPx = defaultKmPerPx(P, cam.visibleW(), cam.visibleH());
+    } else {
+      const m = OUTER_MOONS[P] && OUTER_MOONS[P].find((x) => x.name === name);
+      const rKm = m ? m.meta.radiusKm : ({ Phobos: PHOBOS_META, Deimos: DEIMOS_META, Charon: CHARON_META }[name] || {}).radiusKm || 1000;
+      cam.target = { body: name };
+      cam.zoom = 1 / (rKm / (0.05 * shortSide()));
+    }
+    requestRedraw();
+    return true;
+  }
   function frameBody(name) {
     const t = state.get().days;
+    const P = syncScope(state.get());
+    if (P && frameSystemBody(P, name)) return;
     cam.hold = false;
     cam.target = { body: name };
     if (name === 'Sol') { cam.pxPerAU = 70; requestRedraw(); return; }
@@ -803,7 +996,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     }
     if (!Number.isFinite(x0) || !raw) return;
     const bw = Math.max(x1 - x0, 0.2), bh = Math.max(y1 - y0, 0.2);
-    cam.pxPerAU = 0.9 * Math.min(cam.viewW / bw, cam.viewH / bh);
+    cam.pxPerAU = 0.9 * Math.min(cam.visibleW() / bw, cam.visibleH() / bh); // v2: visible rectangle
     cam.clampZoom();
     cam.camX = -((x0 + x1) / 2) * cam.pxPerAU;
     cam.camY = ((y0 + y1) / 2) * cam.pxPerAU;
@@ -812,6 +1005,15 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   }
   function frameFlight(key) {
     if (!getRaw(key)) return;
+    // v2 (P3.1): in a system scope, fit the flight's current revolution
+    // there (system.js fitSystemFlight); pending until its data arrives.
+    const P = syncScope(state.get());
+    if (P) {
+      if (fitSystemFlight(cam, P, key, state.get().days)) { cam.hold = true; cam.target = null; pendingFit = null; }
+      else pendingFit = key;
+      requestRedraw();
+      return;
+    }
     if (pathPending(getRaw(key))) { pendingFit = key; need(key); flushNeed(); }
     else fitFlight(key);
     requestRedraw();
@@ -821,6 +1023,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   const tapFns = new Set();
   const gestures = attachGestures(canvas, cam, {
     onChange: () => requestRedraw(),
+    onHover: (p) => { hoverXY = p; requestRedraw(); }, // v2 (P3.1)
     onTap: ({ x, y, pointerType }) => {
       const hits = pick(x, y, { touch: pointerType !== 'mouse' });
       for (const fn of tapFns) fn({ x, y, hits });
@@ -834,6 +1037,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       cam.hold = false; cam.target = null; pendingFit = null;
       requestRedraw();
     }
+    // v2 (P3.1): scope, mode and display toggles change what's drawn.
+    if (changed.has('scope') || changed.has('mode') || changed.has('displayOpts')) requestRedraw();
   });
 
   return {
@@ -849,7 +1054,15 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     render,
     pick,
     camera: {
-      reset() { cam.reset(); pendingFit = null; requestRedraw(); },
+      reset() {
+        // v2 (P3.1): in a system scope, back to v1's starting system view.
+        if (cam.scope === 'system') {
+          const P = cam.sys.primary;
+          cam.sys.kmPerPx = defaultKmPerPx(P, cam.visibleW(), cam.visibleH());
+          cam.sys.panX = 0; cam.sys.panY = 0; cam.hold = false; cam.target = null;
+        } else cam.reset();
+        pendingFit = null; requestRedraw();
+      },
       frameBody,
       frameFlight,
       setFromURL(params) { cam.setFromURL(params); requestRedraw(); },
@@ -857,10 +1070,24 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       get state() { return cam; }, // read-only use (dev page, checks)
     },
     onNeedData(fn) { needFns.add(fn); return () => needFns.delete(fn); },
+    // v2 (P3.1): arrays of {key, part:'sys', primary} | {key, part:'orbit',
+    // primary, years} the system scope needs; deduped, re-asked after 10 s.
+    onNeedParts(fn) { partFns.add(fn); return () => partFns.delete(fn); },
+    // v2 (P3.1): fn({kind, key, via, x, y} | null) when the mouse-hovered
+    // pick() hit changes (for a tooltip); the glow is drawn by the view.
+    onHover(fn) { hoverFns.add(fn); return () => hoverFns.delete(fn); },
+    get hovered() { return hovered; },
+    // v2 (P3.1): CSS px of the canvas covered by the shell (sheet, HUD).
+    // The projection centre moves to the middle of the rest, so follow,
+    // frameBody and frameFlight centre on the visible area.
+    setInsets({ top = 0, right = 0, bottom = 0, left = 0 } = {}) {
+      cam.insets = { top, right, bottom, left };
+      requestRedraw();
+    },
     onTap(fn) { tapFns.add(fn); return () => tapFns.delete(fn); },
     // Debug/test hooks: what the last frame drew.
     get renderedBodies() { return renderedBodies; },
     get renderedPaths() { return renderedPaths; },
-    destroy() { gestures.detach(); unsub(); needFns.clear(); tapFns.clear(); },
+    destroy() { gestures.detach(); unsub(); needFns.clear(); tapFns.clear(); partFns.clear(); hoverFns.clear(); },
   };
 }

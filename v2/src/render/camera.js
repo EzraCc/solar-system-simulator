@@ -27,6 +27,9 @@ export const MIN_PITCH = -(Math.PI / 2 - 0.02);
 // out past 2 opened the heliosphere view; that's a P3 scope here).
 export const MIN_PX_PER_AU = 2;
 export const MAX_PX_PER_AU = 20000;
+// v2: v1's system-view zoom clamp (app.js 3872), km per px.
+export const SYS_MIN_KM_PER_PX = 20;
+export const SYS_MAX_KM_PER_PX = 2e5;
 
 export function createCamera() {
   const cam = {
@@ -44,6 +47,15 @@ export function createCamera() {
     // {body: name} | {flight: key} | null. Never touches the app state's
     // selection (the shell owns that).
     target: null,
+    // v2: viewport insets (CSS px) covered by the shell's sheet/HUD. The
+    // projection centre is the middle of the visible rectangle, so follow,
+    // frameBody and frameFlight centre there (setInsets in solar.js).
+    insets: { top: 0, right: 0, bottom: 0, left: 0 },
+    // v2: which scope the gestures act on: 'solar' (pxPerAU, camX/camY) or
+    // 'system' (sys.kmPerPx, sys.panX/panY: v1's systemView fields). The
+    // rotation (yaw/pitch) is shared, as in v1.
+    scope: 'solar',
+    sys: { primary: null, kmPerPx: 1000, panX: 0, panY: 0 },
 
     // Rotate a world point (AU, ecliptic frame: x,y in-plane, z out-of-plane)
     // by yaw (about the world Z axis, spinning the system "in place" as seen
@@ -78,10 +90,37 @@ export function createCamera() {
 
     worldToScreen(xAU, yAU, zAU) {
       const [rx, ry, rz] = cam.rotateWorld(xAU, yAU, zAU || 0);
-      const cx = cam.viewW / 2 + cam.camX;
-      const cy = cam.viewH / 2 + cam.camY;
+      const cx = cam.centerX() + cam.camX; // v2: centre of the visible rectangle (insets)
+      const cy = cam.centerY() + cam.camY;
       return [cx + rx * cam.pxPerAU, cy - ry * cam.pxPerAU, rz];
     },
+
+    // v2: the visible rectangle (canvas minus insets), CSS px.
+    centerX() { return cam.insets.left + (cam.viewW - cam.insets.left - cam.insets.right) / 2; },
+    centerY() { return cam.insets.top + (cam.viewH - cam.insets.top - cam.insets.bottom) / 2; },
+    visibleW() { return Math.max(1, cam.viewW - cam.insets.left - cam.insets.right); },
+    visibleH() { return Math.max(1, cam.viewH - cam.insets.top - cam.insets.bottom); },
+
+    // v2: v1's svProject (app.js 9218): primary-centred km to screen px in
+    // the system scope (kmPerPx and pan from cam.sys).
+    svProject(km) {
+      const [rx, ry, rz] = cam.rotateWorld(km[0], km[1], km[2]);
+      return [cam.centerX() + cam.sys.panX + rx / cam.sys.kmPerPx,
+              cam.centerY() + cam.sys.panY - ry / cam.sys.kmPerPx, rz];
+    },
+
+    // v2: scope-independent zoom and pan for the gestures. zoom is px per
+    // unit (pxPerAU, or 1/kmPerPx in a system); v1's clamps per scope:
+    // pxPerAU [2, 20000], kmPerPx [20, 2e5].
+    get zoom() { return cam.scope === 'system' ? 1 / cam.sys.kmPerPx : cam.pxPerAU; },
+    set zoom(z) {
+      if (cam.scope === 'system') cam.sys.kmPerPx = Math.max(SYS_MIN_KM_PER_PX, Math.min(SYS_MAX_KM_PER_PX, 1 / z));
+      else { cam.pxPerAU = z; cam.clampZoom(); }
+    },
+    get panX() { return cam.scope === 'system' ? cam.sys.panX : cam.camX; },
+    set panX(v) { if (cam.scope === 'system') cam.sys.panX = v; else cam.camX = v; },
+    get panY() { return cam.scope === 'system' ? cam.sys.panY : cam.camY; },
+    set panY(v) { if (cam.scope === 'system') cam.sys.panY = v; else cam.camY = v; },
 
     // Camera basis: rows map a world vector to view space (right, up, toward
     // the viewer). rotateWorld's depth grows away from the viewer, hence -.

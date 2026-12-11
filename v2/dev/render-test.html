@@ -13,6 +13,7 @@
 <body>
 <canvas id="scene"></canvas>
 <div id="hud"></div>
+<div id="insetshade" style="position:fixed;inset:0;border:0 solid rgba(40,60,90,0.35);pointer-events:none;box-sizing:border-box"></div>
 <script type="module">
 // Dev harness for v2/src/render/solar.js (P2.1), used by
 // tools/check_v2_render.py. URL params:
@@ -23,6 +24,10 @@
 //   noload=1      log onNeedData keys but don't load anything
 //   labels=0      no canvas labels
 //   play=1        let the clock run
+//   scope=system:Jupiter   the store's scope (P3.1 system view)
+//   mode=mission  the store's mode (mission dimming)
+//   insets=top,right,bottom,left   view.setInsets (CSS px), shaded on the page
+//   svfull=1 svall=1   displayOpts {svFullOrbit, svShowAll} (v1 svorbit=full / svall=1)
 // window.__RT__ exposes the view, the store and the request log.
 import * as engine from '../../engine/index.js';
 import * as loader from '../src/data/loader.js';
@@ -31,14 +36,16 @@ import { onFrame, requestRedraw } from '../src/clock.js';
 import { createSolarView, SPHERE_MIN_PX } from '../src/render/solar.js';
 
 const q = new URLSearchParams(location.search);
-const RT = window.__RT__ = { ready: false, needLog: [], loaded: [], inflight: 0, errors: [], frames: 0 };
+const RT = window.__RT__ = { ready: false, needLog: [], loaded: [], partsLog: [], partsLoaded: [], inflight: 0, errors: [], frames: 0 };
 try {
   await loader.init();
 
   const date = q.get('date');
   let days = engine.daysSinceJ2000(new Date());
   if (date) days = engine.daysSinceJ2000(new Date(/T/.test(date) ? (date.endsWith('Z') ? date : date + 'Z') : date + 'T12:00:00Z')); // v1: a bare date is UTC midday
-  state.set({ days, playing: q.get('play') === '1', selectedFlight: q.get('flight') || null, lockedBody: q.get('body') || null });
+  state.set({ days, playing: q.get('play') === '1', selectedFlight: q.get('flight') || null, lockedBody: q.get('body') || null,
+              scope: q.get('scope') || 'solar', mode: q.get('mode') || 'explore',
+              displayOpts: (q.get('svfull') === '1' || q.get('svall') === '1') ? { svFullOrbit: q.get('svfull') === '1', svShowAll: q.get('svall') === '1' } : null });
 
   // Surface maps (v1's data/images/textures/manifest.json) for the lazy
   // sphere renderer; the view itself never fetches.
@@ -63,18 +70,37 @@ try {
         .finally(() => { RT.inflight--; requestRedraw(); });
     }
   });
+  // P3.1: planet-system data (the shell's job in the app: main.js).
+  view.onNeedParts((reqs) => {
+    RT.partsLog.push(...reqs);
+    if (q.get('noload') === '1') return;
+    for (const r of reqs) {
+      RT.inflight++;
+      const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+      p.then(() => { RT.partsLoaded.push(r); }, (err) => { RT.errors.push(String(err)); })
+        .finally(() => { RT.inflight--; requestRedraw(); });
+    }
+  });
+  view.onHover((h) => { RT.lastHover = h; });
   view.onTap(({ x, y, hits }) => { RT.lastTap = { x, y, hits }; console.info('tap', x, y, JSON.stringify(hits.slice(0, 3))); });
 
   const fit = () => view.resize(innerWidth, innerHeight, devicePixelRatio || 1);
   addEventListener('resize', fit);
   fit();
+  if (q.get('insets')) {
+    const [top, right, bottom, left] = q.get('insets').split(',').map(Number);
+    view.setInsets({ top, right, bottom, left });
+    const sh = document.getElementById('insetshade');
+    sh.style.cssText += `;border-width:${top}px ${right}px ${bottom}px ${left}px`;
+  }
   view.camera.setFromURL(q);
   onFrame(() => {
     view.render();
     RT.frames++;
     const s = state.get();
     document.getElementById('hud').textContent =
-      `${engine.dateFromDaysSinceJ2000(s.days).toISOString().slice(0, 16)}Z · ${s.selectedFlight || s.lockedBody || 'no selection'}`;
+      `${engine.dateFromDaysSinceJ2000(s.days).toISOString().slice(0, 16)}Z · ${s.selectedFlight || s.lockedBody || 'no selection'}` +
+      (s.scope !== 'solar' ? ` · ${s.scope}` : '') + (s.mode !== 'explore' ? ` · ${s.mode}` : '');
   });
 
   // Settled = no path loads in flight across a few frames.

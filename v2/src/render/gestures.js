@@ -7,7 +7,9 @@
 // v2 changes:
 //   - pointer events (mouse, touch and pen through one path), with
 //     setPointerCapture instead of v1's window-level mousemove;
-//   - the system-view and heliosphere branches are gone (P3 scopes);
+//   - v1's system-view branches (kmPerPx, panX/panY) go through the
+//     camera's scope-independent zoom/panX/panY accessors (camera.js);
+//     the heliosphere branch is gone (a later scope);
 //   - a short, still press is a tap: it's reported through onTap with the
 //     canvas-relative CSS position. Taps never change the selection here;
 //     the caller runs pick() and the shell decides.
@@ -18,13 +20,13 @@ const TAP_MAX_MOVE_PX = 8;   // v2: v1 tracked mouseDownWasDrag; this is its thr
 const TAP_MAX_MS = 500;
 const ROTATE_RAD_PER_PX = 0.006; // v1
 
-export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
+export function attachGestures(canvas, cam, { onChange, onTap, onHover } = {}) {
   const pointers = new Map(); // pointerId -> {x, y} (client px)
   let mode = null;            // 'rotate' | 'pan' | 'pinch' | null
   let dragStartX = 0, dragStartY = 0;
   let camStartX = 0, camStartY = 0;
   let yawStart = 0, pitchStart = 0;
-  let touchStartDist = null, touchStartPxPerAU = null;
+  let touchStartDist = null, touchStartZoom = null;
   let touchMidStartX = 0, touchMidStartY = 0;
   let tap = null;             // {id, x, y, t} while a press could still be a tap
   let lastPointerType = 'mouse';
@@ -38,10 +40,10 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
   function startPinch() {
     const [a, b] = [...pointers.values()];
     touchStartDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-    touchStartPxPerAU = cam.pxPerAU;
+    touchStartZoom = cam.zoom; // v2: scope-independent (camera.js)
     touchMidStartX = (a.x + b.x) / 2;
     touchMidStartY = (a.y + b.y) / 2;
-    camStartX = cam.camX; camStartY = cam.camY;
+    camStartX = cam.panX; camStartY = cam.panY; // v2: scope-independent
     mode = 'pinch';
   }
 
@@ -56,7 +58,7 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
       // Right mouse button, or left+shift, pans. Plain left drag rotates.
       if (e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey)) {
         mode = 'pan';
-        camStartX = cam.camX; camStartY = cam.camY;
+        camStartX = cam.panX; camStartY = cam.panY; // v2: scope-independent
       } else {
         mode = 'rotate';
         yawStart = cam.yaw; pitchStart = cam.pitch;
@@ -68,7 +70,16 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
   }
 
   function onMove(e) {
-    if (!pointers.has(e.pointerId)) return;
+    // v2: a mouse moving with no button down is a hover (v1 handleHover,
+    // desktop only): reported with canvas-relative CSS px, no camera change.
+    if (!pointers.has(e.pointerId)) {
+      if (e.pointerType === 'mouse' && onHover) {
+        lastPointerType = 'mouse';
+        const rect = canvas.getBoundingClientRect();
+        onHover({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      }
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > TAP_MAX_MOVE_PX) tap = null;
     if (mode === 'rotate' && pointers.size === 1) {
@@ -80,8 +91,8 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
       changed();
     } else if (mode === 'pan' && pointers.size === 1) {
       enableHoldFromPan();
-      cam.camX = camStartX + (e.clientX - dragStartX);
-      cam.camY = camStartY + (e.clientY - dragStartY);
+      cam.panX = camStartX + (e.clientX - dragStartX);
+      cam.panY = camStartY + (e.clientY - dragStartY);
       changed();
     } else if (mode === 'pinch' && pointers.size === 2 && touchStartDist) {
       // Two-finger pan+zoom. See enableFreeCameraFromPan's own comment --
@@ -90,16 +101,15 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
       // on the very next frame. Zoom (pxPerAU) always applies either way.
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
-      cam.pxPerAU = touchStartPxPerAU * (dist / touchStartDist);
-      cam.clampZoom();
+      cam.zoom = touchStartZoom * (dist / touchStartDist); // v2: clamps per scope
       const midX = (a.x + b.x) / 2;
       const midY = (a.y + b.y) / 2;
       // v2: only a real two-finger move counts as a pan (a pure pinch keeps
       // following the target, as v1's zoom did).
       if (Math.hypot(midX - touchMidStartX, midY - touchMidStartY) > TAP_MAX_MOVE_PX || cam.hold) {
         enableHoldFromPan();
-        cam.camX = camStartX + (midX - touchMidStartX);
-        cam.camY = camStartY + (midY - touchMidStartY);
+        cam.panX = camStartX + (midX - touchMidStartX);
+        cam.panY = camStartY + (midY - touchMidStartY);
       }
       changed();
     }
@@ -128,12 +138,12 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
   function onWheel(e) {
     e.preventDefault();
     const zoomFactor = Math.exp(-e.deltaY * 0.0012);
-    cam.pxPerAU *= zoomFactor;
-    cam.clampZoom();
+    cam.zoom = cam.zoom * zoomFactor; // v2: kmPerPx / zoomFactor in a system scope (v1 3872)
     changed();
   }
 
   const onContext = (e) => e.preventDefault();
+  const onLeave = (e) => { if (e.pointerType === 'mouse' && onHover) onHover(null); }; // v2
   canvas.style.touchAction = 'none'; // v2: the canvas owns every touch gesture
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
@@ -141,6 +151,7 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
   canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('contextmenu', onContext);
+  canvas.addEventListener('pointerleave', onLeave);
 
   return {
     get pointerType() { return lastPointerType; },
@@ -151,6 +162,7 @@ export function attachGestures(canvas, cam, { onChange, onTap } = {}) {
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('contextmenu', onContext);
+      canvas.removeEventListener('pointerleave', onLeave);
     },
   };
 }
