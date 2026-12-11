@@ -14,7 +14,10 @@ const state = {
   viewer: 'full',         // 'full' | 'mini' | 'closed'
   sheet: 'peek',          // 'peek' | 'half' | 'full'
   tab: 'now',             // 'now' | 'missions' | 'bodies' | 'learn' | 'more'
-  scope: 'solar',         // 'solar' (P3: 'system:<Primary>', 'helio')
+  scope: 'solar',         // 'solar' | 'system:<Primary>' (P3) | 'helio' (later)
+  chapter: null,          // index into the selected flight's chapters (P3), or null
+  display: 'simple',      // HUD Display preset: 'simple' | 'explorer' | 'power' | 'custom'
+  displayOpts: null,      // custom toggles when display === 'custom' ({key: bool}), else null
 };
 
 const subs = new Set();

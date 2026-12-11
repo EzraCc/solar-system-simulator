@@ -600,3 +600,33 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 
 **Open decisions for the maintainer:**
 - A licence for our own code and derived data (not urgent: v2 working comes first).
+
+---
+
+## 9. Phase 3: mission mode, system views, Missions tab (started 2026-12-11)
+
+**Contracts.**
+- **State** (`state.js`, added by main): `chapter`, `display`, `displayOpts`; `scope` gains `'system:<Primary>'`.
+- **Render (agent "render3"):**
+  - **System view as a scope:** when `state.scope === 'system:P'`, the view draws P's system: the primary, its moons and their orbits, and the selected flight's planet-centred legs plus fitted orbit phases. Port v1 PLANET SYSTEM VIEW (app.js ~8926–9266) and `drawSystemFrame` (10056–10398). Leaving it returns to the solar scope with the selection kept.
+  - **Data:** `onNeedParts(fn)` receives request objects `{key, part: 'sys', primary}` / `{key, part: 'orbit', primary, years}`; render still never fetches. `onNeedData` (paths) is unchanged.
+  - **Insets:** `setInsets({top, right, bottom, left})` (CSS px) so framing centres on the visible area above and beside the sheet.
+  - **Mission dimming:** in `mode === 'mission'` other flights are dimmed and the small-body clutter is off.
+  - **Desktop hover highlight:** `pick` on pointer move, with no state change.
+  - Chapter camera presets are not needed: the shell calls `camera.frameFlight` / `frameBody`.
+- **Shell (agent "shell3"):**
+  - **Mission mode lock:** a 🔒 chip in the HUD and an exit button. In mission mode a canvas tap never changes the selection: a tap near a body on the route offers "go to chapter / open card", any other tap shows a brief "🔒 locked" hint. Back exits.
+  - **Disambiguation picker** (explore mode): when `hits` has more than one candidate within the radius, show a small list, never a guess.
+  - **Chapter bar:** generated chapters per flight (launch, cruise legs, each flyby / arrival / orbit insertion, end) from the index plus engine timeline helpers (`v2/src/ui/chapters.js`), with prev/next and tap-to-jump. A flyby chapter at a primary that has system data sets `scope: 'system:P'`.
+  - **Scope chip:** shows and switches the scope (Solar System, the system of the locked body or chapter).
+  - **Missions tab:** search (name, aka, agency, target) plus filter chips (agency, target, decade, status), alphabetical, a row tap selects. From the index only.
+  - **HUD Display menu (H6, first cut):** ⚙ sheet with presets plus toggles stored in `display` / `displayOpts` and localStorage, and readouts for date, speed and distance from the Sun of the selected craft (engine positions; speed by finite difference until the engine helper exists).
+  - **Gap fixes from P2:** speed long-press slider, landscape drawer closes on outside tap.
+- **Main:** integration, `onNeedParts` → `loader.loadSystem` / `loadOrbitYears`, checks.
+
+| ID | Package | Owner | Status |
+|---|---|---|---|
+| P3.0 | state keys + contract | main | ☑ |
+| P3.1 | System view scope, onNeedParts, insets, mission dimming, hover | render3 | ☐ |
+| P3.2 | Mission lock, picker, chapter bar, scope chip, Missions tab, Display menu, P2 gaps | shell3 | ☐ |
+| P3.3 | Integration + checks | main | ☐ |
