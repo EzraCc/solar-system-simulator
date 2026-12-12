@@ -75,6 +75,36 @@ is a test hook: `tap({x, y, hits})` feeds synthetic pick hits to the shell's tap
   same flyby, the entry with a distance wins, with its date.
 - **Learn**: the 8 planned lessons, marked "coming". **More**: Sources and credits, Display options, About.
 
+## Behaviour (F-round 1, plan §9.5)
+
+"Chapter" is the code name for a **mission phase** (state key `chapter`, URL `chapter=`, `chapters.js`). All
+user-visible text says "phase(s)" (F12).
+
+- **One date (F1, F1b, F2).** The HUD date chip is the only date on screen; the UTC readout card is gone. Its
+  precision follows the speed: ≥1 d/s date only, ≥1 h/s date + hour, slower date + hh:mm, seconds only at min/s
+  scales or slower (`precisionFor` in `hud.js`). The active count is a badge on the chip (Now dispatches
+  `v2:active`); the Now heading is "N spacecraft active" and the landscape pill "N active ›", with no date.
+- **Speed select (F3).** `#hud-speed` is a native `<select>` with the presets for the scope (solar: real time,
+  1 h/s, 1 d/s, 1 yr/min, 1 mo/s, 1 yr/s; systems: real time, 1/10 min/s, 1/6 h/s, 1 d/s, 1 wk/s). A non-preset
+  speed (URL) shows as an extra option. The long-press slider is gone.
+- **Speed follows scope (F4).** Entering a system (menu, phase jump, URL) sets v1's `SYSTEM_DEFAULT_SPEED`
+  (render/system.js, read-only); returning to solar restores the solar speed the user had.
+- **Scope chip (F5)** always opens a menu: Solar System, the systems on the followed route ("On this route"), then
+  every planet system.
+- **Panel buttons (F5b).** Phone/landscape: ^ (expand one step) and × (minimize to peek) sit in the sheet header;
+  the viewer-corner buttons are hidden there. Desktop keeps the × in the viewer (closes the 3D view); `viewer=mini`
+  / `closed` still work from the URL and the FAB.
+- **Date sheet (F6)** is only a native `<input type="date">` (+ Close). This supersedes the earlier ISO exact-entry
+  rule for v2: the native picker is the entry; a typed ISO date still works via `?date=`.
+- **Hints (F7, `hints.js`).** First-run tips replace the tutorial cards: one at a time, a pulse ring on an unused
+  control (follow a spacecraft, date chip, Missions tab, scope chip), non-blocking, dismissible, static ring under
+  reduced motion. Used/dismissed ids live in `localStorage['v2.hints']`; `?hints=reset` clears them.
+- **Now (F7–F9):** no entry cards, no featured list; decade chips are behind `SHOW_DECADES` (false) in `now.js`.
+- **Phase bar (F10, F11).** Chips are 30 px rectangles (6 px corners) whose `::before` extends the hit area to
+  44 px; the bar is 66 px tall at 375×667 and 844×390 (was 88). A one-line title row (colour dot + flight name,
+  ellipsis; current phase caption beside it; ×) heads the bar; the name opens the Mission card. The sheet's
+  selection strip hides while the bar shows the title (it returns with the viewer closed).
+
 ## For render: Display toggles to support
 
 Read them with `displayOptions(state.get())` from `ui/display.js` (or the same rule: `PRESETS[display]`, or
@@ -86,7 +116,7 @@ current-orbit-only, true sizes).
 
 ## Status (2026-12-11)
 
-Done: P2.2, P2.3, P3.2, P4b. `tools/check_v2_ui.py`: 307/307 checks at 375×667, 412×915, 1440×900, 844×390 landscape
+Done: P2.2, P2.3, P3.2, P4b, F-round 1 (F1–F12). `tools/check_v2_ui.py`: 355/355 checks at 375×667, 412×915, 1440×900, 844×390 landscape
 and a plain `/v2/` boot (P3 checks in `run_p3`, P4b in `run_p4b`; screenshots `debug/screenshots/v2/p3-*.png`, `p4b-*.png`).
 
 Gaps:
@@ -98,5 +128,6 @@ Gaps:
   readouts don't grey out per scope (speed relative to the primary in a system view is not done).
 - Readout speed uses a finite difference; swap for an engine velocity helper when one exists.
 - `view.onNeedParts` is left for the main agent to wire (`loader.loadSystem` / `loadOrbitYears`).
-- No coach-mark tour (§3.8), no "entry cards seen" memory; the landscape drawer has no swipe-to-close.
+- Hints cover four controls only (no full coach-mark tour, §3.8); the landscape drawer has no swipe-to-close.
+- The touch audit counts an overhanging absolute `::before` as hit area (phase chips, title row).
 - The boot JS/CSS budget is still over (see P2.5); P3 adds ~16 KB gz of shell code.

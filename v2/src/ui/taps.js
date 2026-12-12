@@ -165,7 +165,7 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
     const dot = el('span', 'dot');
     dot.style.background = bodyColor(body);
     title.append(dot, ` ${ci >= 0 ? chs[ci].title : name}`);
-    const go = el('button', 'menu-item', ci >= 0 ? 'Go to chapter' : 'No chapter here yet');
+    const go = el('button', 'menu-item', ci >= 0 ? 'Go to this phase' : 'No phase here yet');
     go.type = 'button';
     go.disabled = ci < 0;
     go.addEventListener('click', () => { closeAll(); chapters.jump(ci); });

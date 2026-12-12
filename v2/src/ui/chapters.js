@@ -1,4 +1,5 @@
-// Chapter bar (P3.2, docs/ux-plan.md 3.3): a flight's journey cut into
+// Chapter bar (P3.2, docs/ux-plan.md 3.3). "Chapter" is the code name; the UI
+// calls them mission phases (F12). A flight's journey cut into
 // chapters (Launch, Cruise -> X, X flyby, At X, ..., end), a track with a
 // playhead at state.days, chips, prev/next. Tapping a chip jumps: it sets
 // days, chapter and scope ('system:<P>' for a flyby/orbit chapter at a
@@ -170,7 +171,7 @@ function el(tag, cls, text) {
 
 // Chapter bar. Returns {chapters(), jump(i), chapterForBody(name)}.
 // ensure(key) is called when a selected flight needs its path/info loaded.
-export function mountChapters(index, { ensure } = {}) {
+export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
   const bar = document.getElementById('chapbar');
   const track = document.getElementById('chap-track');
   const fill = document.getElementById('chap-fill');
@@ -180,6 +181,12 @@ export function mountChapters(index, { ensure } = {}) {
   const next = document.getElementById('chap-next');
   const status = document.getElementById('chap-status');
   const cap = document.getElementById('chap-cap');
+  // F11: the followed mission's name heads the bar (tap: Mission card).
+  const nameBtn = document.getElementById('chap-name');
+  const nameEl = document.getElementById('chap-flight');
+  const dotEl = document.getElementById('chap-dot');
+  nameBtn.addEventListener('click', () => { if (key && onTitle) onTitle(key); });
+  document.getElementById('chap-exit').addEventListener('click', () => onExit && onExit());
   const app = document.getElementById('app');
 
   let key = null, chs = [], cur = null, range = [0, 1];
@@ -233,10 +240,16 @@ export function mountChapters(index, { ensure } = {}) {
     chips.replaceChildren();
     if (!rec) return;
     bar.style.setProperty('--flight', flightColor(key));
+    nameEl.textContent = rec.name;
+    dotEl.style.background = flightColor(key);
+    nameBtn.setAttribute('aria-label', `${rec.name}: open the mission card`);
+    document.getElementById('chap-exit').setAttribute('aria-label', `Exit mission: ${rec.name}`);
     cap.hidden = true;
     if (!chaptersReady(key)) {
-      status.hidden = false;
-      status.textContent = 'Loading chapters…';
+      status.hidden = true;
+      status.textContent = 'Loading phases…';
+      cap.hidden = false;
+      cap.textContent = 'Loading phases…';
       track.hidden = true;
       if (ensure) ensure(key);
       return;
@@ -252,7 +265,7 @@ export function mountChapters(index, { ensure } = {}) {
       const b = el('button', 'chip chap-chip ' + c.kind, c.title);
       b.type = 'button';
       b.dataset.ch = i;
-      b.setAttribute('aria-label', `Chapter ${i + 1} of ${chs.length}: ${c.title}. ${c.caption}`);
+      b.setAttribute('aria-label', `Phase ${i + 1} of ${chs.length}: ${c.title}. ${c.caption}`);
       b.title = c.caption;
       frag.append(b);
       // Tick on the track.

@@ -175,7 +175,7 @@ export function mountCards(index, { chapters } = {}) {
     // Chapters of the selected flight (with captions), each a jump.
     const chs = chapters && get().selectedFlight === key ? chapters.chapters() : [];
     if (chs.length) {
-      const [cd, cB] = acc('Chapters');
+      const [cd, cB] = acc('Phases');
       const ol = el('ol', 'card-list chap-list');
       chs.forEach((c, i) => {
         const li = el('li');
@@ -324,7 +324,8 @@ export function mountCards(index, { chapters } = {}) {
     card.dataset.ready = '1';
   }
 
-  card.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) { e.preventDefault(); e.stopPropagation(); const was = current; close(); focusAfterClose(was); } });
+  // Escape anywhere in the sheet closes the card first (capture: before the sheet's own Escape).
+  document.getElementById('sheet').addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) { e.preventDefault(); e.stopPropagation(); const was = current; close(); focusAfterClose(was); } }, true);
   // A tab tap (even the open tab) shows the list again.
   document.getElementById('tabs').addEventListener('click', (e) => { if (e.target.closest('[role="tab"]')) close(); });
   subscribe((s, ch) => {

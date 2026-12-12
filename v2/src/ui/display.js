@@ -1,18 +1,18 @@
 // HUD Display menu, first cut (P3.2; docs/ux-plan.md 3.1 "HUD"): presets
 // Simple / Explorer / Power plus grouped toggles (Readouts, Layers, Data),
 // stored in state.display / state.displayOpts and in localStorage; and the
-// readout cards on the viewer for the selected craft (date, speed, distance
-// from the Sun, one-way light time to Earth).
+// readout cards on the viewer for the selected craft (speed, distance from
+// the Sun, one-way light time to Earth). F1: no date card; the HUD date chip
+// is the only date display and shows the time of day when the speed is slow.
 //
 // Render reads the layer toggles through displayOptions(state) (they're only
 // stored for now; see v2/src/ui/README.md for the list render must support).
-import { flightPositionAt, getBodyPositionAtDays, AU_KM, dateFromDaysSinceJ2000 } from '../../../engine/index.js';
+import { flightPositionAt, getBodyPositionAtDays, AU_KM } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
 import { layout } from './layout.js';
 
 export const DISPLAY_GROUPS = [
   { id: 'readouts', title: 'Readouts', items: [
-    ['date', 'Date and time', 'The simulation date and time in UTC'],
     ['speed', 'Speed', 'How fast the selected craft moves relative to the Sun'],
     ['sunDist', 'Distance from the Sun', 'In astronomical units (AU) and kilometres'],
     ['lightTime', 'Light time to Earth', 'How long a radio signal takes to reach Earth, one way'],
@@ -192,7 +192,6 @@ export function mountReadouts(index) {
     box.append(c);
     cards[k] = { c, v };
   };
-  make('date', 'UTC');
   make('speed', 'Speed');
   make('sunDist', 'From the Sun');
   make('lightTime', 'Light time to Earth');
@@ -205,10 +204,6 @@ export function mountReadouts(index) {
     const o = displayOptions(s);
     const key = s.selectedFlight;
     const r = key ? craftReadouts(key, s.days) : null;
-    const d = dateFromDaysSinceJ2000(s.days);
-    const iso = isNaN(d) ? '–' : d.toISOString().slice(0, 16).replace('T', ' ');
-    cards.date.v.textContent = iso;
-    cards.date.c.hidden = !o.date;
     for (const k of ['speed', 'sunDist', 'lightTime']) cards[k].c.hidden = !o[k] || !key;
     if (key) {
       const na = !r;

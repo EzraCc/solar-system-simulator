@@ -1,4 +1,7 @@
 // Viewer panel (P2.2): full / mini (~30 vh) / closed, plus the reopen FAB.
+// F5b: the phone has no viewer buttons any more (the panel's own ^ and ×
+// are in the sheet header); mini and closed stay reachable by URL, and the
+// desktop keeps the × that closes the 3D view.
 // It owns the canvas size (device pixels) and tells listeners on resize;
 // the renderer (P2.4) subscribes with onResize. A closed viewer is
 // display:none and the clock stops (clock.js), so it costs nothing.
@@ -19,11 +22,9 @@ export function mountViewer() {
   const app = document.getElementById('app');
   const viewer = document.getElementById('viewer');
   const canvas = document.getElementById('scene');
-  const sizeBtn = document.getElementById('viewer-size');
   const closeBtn = document.getElementById('viewer-close');
   const fab = document.getElementById('viewer-fab');
 
-  sizeBtn.addEventListener('click', () => set({ viewer: get().viewer === 'mini' ? 'full' : 'mini' }));
   closeBtn.addEventListener('click', () => set({ viewer: 'closed' }));
   fab.addEventListener('click', () => { set({ viewer: 'full' }); closeBtn.focus(); });
 
@@ -34,7 +35,6 @@ export function mountViewer() {
     const v = effective(s.viewer);
     app.dataset.viewer = v;
     fab.hidden = v !== 'closed';
-    sizeBtn.setAttribute('aria-label', v === 'mini' ? 'Enlarge view' : 'Shrink view');
     if (v === 'closed' && viewer.contains(document.activeElement)) fab.focus();
   }
 

@@ -21,6 +21,7 @@ import { mountBodies } from './ui/bodies.js';
 import { mountDisplay, mountReadouts } from './ui/display.js';
 import { watchInsets } from './ui/insets.js';
 import { layout } from './ui/layout.js';
+import { mountHints } from './ui/hints.js';
 
 const index = await loader.init();
 
@@ -38,6 +39,7 @@ const display = mountDisplay({ closeOthers });
 closers.hud = (w) => hud.close(w);
 closers.display = display.close;
 const readouts = mountReadouts(index);
+const hints = mountHints();
 
 // A selected flight's chapters need its path and info (tier 1, by intent).
 const ensure = (key) => {
@@ -45,7 +47,7 @@ const ensure = (key) => {
     load(key).catch((e) => console.warn('v2: load', key, e)).finally(requestRedraw);
   }
 };
-const chapters = mountChapters(index, { ensure });
+const chapters = mountChapters(index, { ensure, onTitle: (k) => cards.openMission(k), onExit: exitMission });
 // Cards in the sheet (P4b): mission (info file) and body (bodies catalog).
 const cards = mountCards(index, { chapters });
 mountMissions(index, { cards });
@@ -117,5 +119,5 @@ requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
 // tap feeds synthetic pick hits to the shell's tap handler).
-window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards };
+window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

@@ -1,6 +1,6 @@
-// Now tab (P2.3, docs/ux-plan.md 3.4 and 3.8): big date chip with an
-// exact-entry form, date presets, and the list of spacecraft active on the
-// sim date with a phase chip each. Everything comes from the index
+// Now tab (P2.3; F-round 1): what's active on the sim date. A native date
+// picker opened from the HUD date chip (F6), Today / +-1 yr, and the list of
+// spacecraft active on the sim date with a phase chip each. Everything comes from the index
 // (derived.span / endpoints / primaries) and needs no path files.
 import {
   flightActiveSpan, flightColor, resolveBodyKeyName, PLANET_ORDER, HELIO_CROSSINGS,
@@ -12,14 +12,8 @@ import { setBadge } from './tabs.js';
 import { layout } from './layout.js';
 import { selectFlight, exitMission } from './taps.js';
 
-const NOTABLE = [
-  ['1977-09-05', 'Voyager 1 launch'],
-  ['1979-03-05', 'Voyager 1 at Jupiter'],
-  ['1989-08-25', 'Voyager 2 at Neptune'],
-  ['2004-07-01', 'Cassini reaches Saturn'],
-  ['2012-08-06', 'Curiosity lands'],
-  ['2015-07-14', 'New Horizons at Pluto'],
-];
+// F8: decade chips are hidden until the decade summary exists (later feature).
+const SHOW_DECADES = false;
 const DECADES = [1960, 1970, 1980, 1990, 2000, 2010, 2020, 2030];
 
 // [start, end] in sim days; end Infinity while still operating.
@@ -102,18 +96,17 @@ function el(tag, cls, text) {
 
 export function mountNow(index) {
   const countEl = document.getElementById('now-count');
-  const chip = document.getElementById('now-date');
   const form = document.getElementById('date-form');
   const native = document.getElementById('date-native');
-  const text = document.getElementById('date-text');
-  const err = document.getElementById('date-err');
+  const closeBtn = document.getElementById('date-close');
   const presets = document.getElementById('presets');
   const list = document.getElementById('active-list');
   const body = document.getElementById('sheet-body');
   const pill = document.getElementById('peek-pill');
   pill.addEventListener('click', () => set({ tab: 'now', sheet: 'half' }));
 
-  // ---- date entry ----
+  // ---- F6: the date sheet is one native date input (the device's locale
+  // decides how dates are typed); it applies on change. ----
   function goTo(days) {
     if (days === null || !Number.isFinite(days)) return false;
     set({ days, playing: false });
@@ -121,34 +114,23 @@ export function mountNow(index) {
   }
   function showForm(open, focus) {
     form.hidden = !open;
-    chip.setAttribute('aria-expanded', open);
-    err.hidden = true;
     if (open) {
       const d = formatDate(get().days);
-      text.value = d;
       native.value = /^\d{4}-/.test(d) ? d : '';
-      if (focus) { text.focus(); text.select(); }
+      if (focus) {
+        native.focus();
+        try { native.showPicker && native.showPicker(); } catch (e) { /* needs a user gesture; the field is focused anyway */ }
+      }
     }
   }
-  chip.addEventListener('click', () => showForm(form.hidden, true));
-  native.addEventListener('change', () => {
-    if (!native.value) return;
-    text.value = native.value;
-    goTo(parseDate(native.value));
-  });
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const d = parseDate(text.value);
-    if (d === null) { err.hidden = false; text.focus(); return; }
-    goTo(d);
-    showForm(false);
-    chip.focus();
-  });
+  native.addEventListener('change', () => { if (native.value) goTo(parseDate(native.value)); });
+  closeBtn.addEventListener('click', () => { showForm(false); document.getElementById('hud-date').focus(); });
+  form.addEventListener('submit', (e) => e.preventDefault());
   form.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); showForm(false); chip.focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); showForm(false); document.getElementById('hud-date').focus(); }
   });
 
-  // ---- presets ----
+  // ---- presets: Today and +-1 year (decades behind SHOW_DECADES) ----
   const addChip = (label, aria, fn, cls) => {
     const b = el('button', 'chip' + (cls ? ' ' + cls : ''), label);
     b.type = 'button';
@@ -165,25 +147,10 @@ export function mountNow(index) {
   addChip('Today', 'Go to today', () => goTo(daysSinceJ2000(new Date())));
   addChip('−1 yr', 'Back one year', () => shiftYears(-1));
   addChip('+1 yr', 'Forward one year', () => shiftYears(1));
-  presets.appendChild(el('span', 'sep'));
-  for (const y of DECADES) addChip(`${y}s`, `Go to ${y}-01-01`, () => goTo(parseDate(`${y}-01-01`)));
-  presets.appendChild(el('span', 'sep'));
-  for (const [d, label] of NOTABLE) {
-    const b = addChip(label, `${label}, ${d}`, () => goTo(parseDate(d)), 'note');
-    b.dataset.date = d;
+  if (SHOW_DECADES) {
+    presets.appendChild(el('span', 'sep'));
+    for (const y of DECADES) addChip(`${y}s`, `Go to ${y}-01-01`, () => goTo(parseDate(`${y}-01-01`)), 'decade');
   }
-
-  // ---- entry cards (first-run payoff) ----
-  document.getElementById('entry-cards').addEventListener('click', (e) => {
-    const c = e.target.closest('[data-entry]');
-    if (!c) return;
-    const where = c.dataset.entry;
-    const open = layout() === 'desktop' ? {} : { sheet: get().sheet === 'peek' ? 'half' : get().sheet };
-    if (where === 'now') {
-      set(open);
-      requestAnimationFrame(() => document.getElementById('active-title').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
-    } else set({ ...open, tab: where });
-  });
 
   // ---- active list ----
   let sig = '';
@@ -191,16 +158,16 @@ export function mountNow(index) {
     const t = s.days;
     const act = activeFlights(index, t);
     const dateStr = formatDate(t);
-    const today = dateStr === formatDate(daysSinceJ2000(new Date()));
-    chip.textContent = dateStr;
-    chip.setAttribute('aria-label', `Date ${dateStr}, change`);
     const nsig = act.map((a) => a.key + ':' + a.phase[0]).join('|') + '#' + dateStr;
     if (nsig === sig) return;
     sig = nsig;
     countEl.innerHTML = '';
-    countEl.append(el('b', null, String(act.length)), ` spacecraft active ${today ? 'today' : 'on this date'}`);
+    // F1b: no date here (the HUD chip is the only date); the count also
+    // shows on the HUD date chip (event 'v2:active').
+    countEl.append(el('b', null, String(act.length)), ' spacecraft active');
     countEl.dataset.count = act.length;
-    pill.replaceChildren(el('b', null, String(act.length)), ` active ${today ? 'today' : 'on ' + dateStr} ›`);
+    pill.replaceChildren(el('b', null, String(act.length)), ' active ›');
+    document.dispatchEvent(new CustomEvent('v2:active', { detail: act.length }));
     setBadge('now', act.length, `${act.length} spacecraft active`);
     list.dataset.count = act.length;
 
@@ -224,7 +191,7 @@ export function mountNow(index) {
       li.append(b);
       frag.append(li);
     }
-    if (!act.length) frag.append(el('li', 'empty', 'No spacecraft were flying on this date. Try a decade chip above.'));
+    if (!act.length) frag.append(el('li', 'empty', 'No spacecraft were flying on this date. Pick a later date or Today.'));
     list.replaceChildren(frag);
   }
   list.addEventListener('click', (e) => {
@@ -249,8 +216,7 @@ export function mountNow(index) {
       const patch = { tab: 'now' };
       if (layout() !== 'desktop' && s.sheet === 'peek') patch.sheet = 'half';
       set(patch);
-      body.scrollTop = 0;
-      showForm(true, true);
+      if (form.hidden) { body.scrollTop = 0; showForm(true, true); } else showForm(false);
     },
   };
 }

@@ -5,7 +5,7 @@
 // handle uses pointer events and snaps to the nearest point on release
 // (a fast flick goes one step in its direction).
 import { get, set, subscribe } from '../state.js';
-import { layout } from './layout.js';
+import { layout, onLayoutChange } from './layout.js';
 
 export const SNAPS = ['peek', 'half', 'full'];
 let closedByOutsideTap = -1e9;
@@ -41,6 +41,13 @@ export function mountSheet(root = document.getElementById('sheet')) {
     set({ sheet: SNAPS[j] });
   }
 
+  // F5b: the panel's own controls, in its header: ^ expands one step,
+  // × minimizes to peek (closes the landscape drawer).
+  const up = root.querySelector('#sheet-up');
+  const min = root.querySelector('#sheet-min');
+  up.addEventListener('click', () => step(1));
+  min.addEventListener('click', () => { set({ sheet: 'peek' }); if (layout() === 'phone') handle.focus(); });
+
   // Tap cycles: peek -> half -> full -> peek.
   let suppressClick = false;
   handle.addEventListener('click', () => {
@@ -67,7 +74,7 @@ export function mountSheet(root = document.getElementById('sheet')) {
   // Landscape: the side drawer closes on a tap outside it (and the rail).
   document.addEventListener('pointerdown', (e) => {
     if (layout() !== 'landscape' || get().sheet === 'peek' || get().viewer === 'closed') return;
-    if (root.contains(e.target) || e.target.closest('#tabs, .pop, #hud')) return;
+    if (root.contains(e.target) || e.target.closest('#tabs, .pop, #hud, #chapbar, .hint')) return;
     closedByOutsideTap = performance.now();
     set({ sheet: 'peek' });
   }, true);
@@ -125,6 +132,10 @@ export function mountSheet(root = document.getElementById('sheet')) {
     const next = SNAPS[(SNAPS.indexOf(s.sheet) + 1) % SNAPS.length];
     handle.setAttribute('aria-label', `Panel size: ${LABEL[s.sheet]}. ${next === 'peek' ? 'Collapse' : 'Expand'}`);
     if (s.sheet === 'peek') body.scrollTop = 0;
+    const lay = layout();
+    up.hidden = lay !== 'phone' || s.sheet === 'full';
+    min.hidden = lay === 'desktop' || s.sheet === 'peek';
+    up.setAttribute('aria-label', s.sheet === 'peek' ? 'Expand the panel to half' : 'Expand the panel to full');
   }
   // --sheet-px: the sheet's live height, for things that ride on top of it
   // (the chapter bar on a phone), drags included.
@@ -132,4 +143,5 @@ export function mountSheet(root = document.getElementById('sheet')) {
 
   render(get());
   subscribe((s, ch) => { if (ch.has('sheet')) render(s); });
+  onLayoutChange(() => render(get()));
 }

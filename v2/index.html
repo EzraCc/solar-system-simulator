@@ -24,20 +24,16 @@
       <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
       <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
     </button>
-    <button type="button" class="chip hud-chip" id="hud-date" aria-label="Date, change">----------</button>
-    <button type="button" class="chip hud-chip" id="hud-speed" aria-label="Speed, tap to change">1 yr/min</button>
-    <button type="button" class="chip hud-chip hud-scope" id="hud-scope" aria-label="View scope: Solar System" aria-haspopup="menu" aria-expanded="false" aria-controls="scope-menu"><svg class="sc-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z"/></svg><span class="sc-name">Solar</span><span class="sc-suffix"> System</span></button>
+    <button type="button" class="chip hud-chip" id="hud-date" aria-label="Date, change"><span class="d-text" id="hud-date-text">----------</span><span class="d-count" id="hud-count" hidden></span></button>
+    <label class="vh" for="hud-speed">Simulation speed</label>
+    <select class="chip hud-chip hud-select" id="hud-speed"></select>
+    <button type="button" class="chip hud-chip hud-scope" id="hud-scope" aria-label="View scope: Solar System" aria-haspopup="menu" aria-expanded="false" aria-controls="scope-menu"><svg class="sc-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z"/></svg><span class="sc-name">Solar</span><span class="sc-suffix"> System</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
     <button type="button" class="hud-btn" id="hud-display" aria-label="Display options" aria-haspopup="dialog" aria-expanded="false" aria-controls="display-menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
     </button>
   </header>
 
   <div class="pop menu" id="scope-menu" role="menu" aria-label="View scope" hidden></div>
-  <div class="pop speed-pop" id="speed-pop" role="dialog" aria-label="Simulation speed" hidden>
-    <label for="speed-range" class="pop-title">Speed <output id="speed-out">1 yr/min</output></label>
-    <input type="range" id="speed-range" min="0" max="1000" step="1" aria-describedby="speed-out">
-    <div class="speed-marks" id="speed-marks"></div>
-  </div>
   <div class="pop display-menu" id="display-menu" role="dialog" aria-modal="false" aria-labelledby="display-title" hidden>
     <div class="dm-head"><h2 id="display-title">Display</h2>
       <button type="button" class="icon-btn small" id="display-close" aria-label="Close display options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button>
@@ -53,23 +49,24 @@
     <div class="pop pick" id="pick" role="menu" aria-label="Choose what you tapped" hidden></div>
     <div class="lock-hint" id="lock-hint" role="status" hidden></div>
     <div class="viewer-ctrls">
-      <button type="button" class="icon-btn" id="viewer-size" aria-label="Shrink view">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-shrink" d="M6 15l6-6 6 6"/><path class="i-grow" d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <button type="button" class="icon-btn" id="viewer-close" aria-label="Close view">
+      <button type="button" class="icon-btn" id="viewer-close" aria-label="Close the 3D view">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
       </button>
     </div>
   </main>
 
-  <section class="chapbar" id="chapbar" aria-label="Mission chapters" hidden>
+  <section class="chapbar" id="chapbar" aria-label="Mission phases" hidden>
+    <div class="chap-title">
+      <button type="button" class="chap-name" id="chap-name" aria-label="Mission card"><span class="dot" id="chap-dot"></span><b id="chap-flight"></b></button>
+      <p class="chap-cap" id="chap-cap" hidden></p>
+      <button type="button" class="icon-btn small chap-exit" id="chap-exit" aria-label="Exit mission"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button>
+    </div>
     <div class="chap-row">
-      <button type="button" class="icon-btn small chap-nav" id="chap-prev" aria-label="Previous chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg></button>
-      <div class="chap-chips" id="chap-chips" role="group" aria-label="Chapters"></div>
-      <button type="button" class="icon-btn small chap-nav" id="chap-next" aria-label="Next chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 6.4 10 5l7 7-7 7-1.4-1.4 5.6-5.6z"/></svg></button>
+      <button type="button" class="icon-btn small chap-nav" id="chap-prev" aria-label="Previous phase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg></button>
+      <div class="chap-chips" id="chap-chips" role="group" aria-label="Phases"></div>
+      <button type="button" class="icon-btn small chap-nav" id="chap-next" aria-label="Next phase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 6.4 10 5l7 7-7 7-1.4-1.4 5.6-5.6z"/></svg></button>
     </div>
     <div class="chap-track" id="chap-track" aria-hidden="true"><span class="chap-fill" id="chap-fill"></span><span class="chap-head" id="chap-head"></span></div>
-    <p class="chap-cap" id="chap-cap" hidden></p>
     <p class="chap-status" id="chap-status" hidden></p>
   </section>
 
@@ -80,7 +77,17 @@
   <button type="button" id="peek-pill" class="chip peek-pill" aria-label="Open the list of active spacecraft"></button>
 
   <section id="sheet" aria-label="Panel">
-    <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Panel size: small. Expand" aria-expanded="false"><span class="grip"></span></button>
+    <div class="sheet-head">
+      <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Panel size: small. Expand" aria-expanded="false"><span class="grip"></span></button>
+      <div class="sheet-btns">
+        <button type="button" class="icon-btn small" id="sheet-up" aria-label="Expand the panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 6 14l6-6 6 6-1.4 1.4-4.6-4.6z"/></svg>
+        </button>
+        <button type="button" class="icon-btn small" id="sheet-min" aria-label="Minimize the panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
+        </button>
+      </div>
+    </div>
     <div class="sheet-sel" id="sheet-sel" hidden>
       <span class="dot" id="sel-dot"></span><span class="sel-name" id="sel-name"></span>
       <button type="button" class="icon-btn small" id="sel-info" aria-label="Mission card">
@@ -95,18 +102,10 @@
       <div class="panel" id="panel-now" role="tabpanel" aria-labelledby="tab-now">
         <div class="now-head">
           <h1 class="now-count" id="now-count">Spacecraft active today</h1>
-          <button type="button" class="chip date-big" id="now-date" aria-expanded="false" aria-controls="date-form" aria-label="Change date">----------</button>
-        </div>
-        <div class="entry-cards" id="entry-cards">
-          <button type="button" class="entry-card" data-entry="now"><b>What's flying now</b><span>Every active probe</span></button>
-          <button type="button" class="entry-card" data-entry="missions"><b>Follow a spacecraft</b><span>One journey, step by step</span></button>
-          <button type="button" class="entry-card" data-entry="learn"><b>Learn how it works</b><span>Orbits and flybys</span></button>
         </div>
         <form class="date-form" id="date-form" hidden novalidate>
-          <label class="field"><span>Pick</span><input type="date" id="date-native" min="1957-01-01" max="2099-12-31"></label>
-          <label class="field"><span>Exact</span><input type="text" id="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" autocomplete="off" spellcheck="false"></label>
-          <button type="submit" class="btn">Go</button>
-          <p class="date-err" id="date-err" role="alert" hidden>Use YYYY-MM-DD, e.g. 1977-09-05</p>
+          <label class="field"><span>Go to date</span><input type="date" id="date-native" min="1957-01-01" max="2099-12-31"></label>
+          <button type="button" class="icon-btn small" id="date-close" aria-label="Close the date picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button>
         </form>
         <div class="presets" id="presets" aria-label="Date presets"></div>
         <h2 class="sec-title" id="active-title">Active spacecraft</h2>
@@ -151,7 +150,7 @@
           <li><a href="../index.html">Open the classic version (v1)</a></li>
         </ul>
         <h2 class="sec-title">About</h2>
-        <p class="about">A solar system simulator and live spacecraft tracker: pick any date and see where every interplanetary probe, orbiter, lander and rover was, on trajectories built from orbital mechanics (astrodynamics, celestial mechanics) and checked against JPL Horizons ephemerides. Follow a mission chapter by chapter through its gravity assists (flybys, slingshots, swing-bys), transfer orbits and arrivals, from Voyager in interstellar space to Juno at Jupiter.</p>
+        <p class="about">A solar system simulator and live spacecraft tracker: pick any date and see where every interplanetary probe, orbiter, lander and rover was, on trajectories built from orbital mechanics (astrodynamics, celestial mechanics) and checked against JPL Horizons ephemerides. Follow a mission phase by phase through its gravity assists (flybys, slingshots, swing-bys), transfer orbits and arrivals, from Voyager in interstellar space to Juno at Jupiter.</p>
         <p class="muted">Rockets, agencies and settings are coming here.</p>
       </div>
     </div>
@@ -182,6 +181,7 @@
     </div>
   </nav>
 </div>
+<div class="hint" id="hint" role="status" hidden><span class="hint-text" id="hint-text"></span><button type="button" class="icon-btn small" id="hint-close" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></div>
 <noscript><p style="padding:1em">This solar system simulator needs JavaScript to show spacecraft positions.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>

@@ -121,7 +121,7 @@ def touch_target_audit(page):
     """Visible interactive elements smaller than 44x44 CSS px."""
     return page.evaluate("""() => {
       const bad = [];
-      for (const e of document.querySelectorAll('button, a, input, [role=tab]')) {
+      for (const e of document.querySelectorAll('button, a, input, select, [role=tab]')) {
         const r = e.getBoundingClientRect();
         if (!r.width || !r.height) continue;
         const cs = getComputedStyle(e);
@@ -129,9 +129,15 @@ def touch_target_audit(page):
         // Inline text links in captions and credits (WCAG 2.5.8 inline exception).
         if (e.closest('figcaption, .tl-label, .acc-body p')) continue;
         if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
-        // The sheet handle's hit strip is extended to 44 px by ::before.
-        const minH = e.classList.contains('sheet-handle') ? 28 : 44;
-        if (r.width < 43.5 || r.height < minH - 0.5) bad.push(`${e.id || e.className || e.tagName}:${Math.round(r.width)}x${Math.round(r.height)}`);
+        // A ::before that overhangs the box (absolute, negative insets)
+        // extends the hit area: count it (chapter chips, F10).
+        let h = r.height, w = r.width;
+        const b = getComputedStyle(e, '::before');
+        if (b.content !== 'none' && b.position === 'absolute' && b.display !== 'none') {
+          h += Math.max(0, -parseFloat(b.top) || 0) + Math.max(0, -parseFloat(b.bottom) || 0);
+          w += Math.max(0, -parseFloat(b.left) || 0) + Math.max(0, -parseFloat(b.right) || 0);
+        }
+        if (w < 43.5 || h < 43.5) bad.push(`${e.id || e.className || e.tagName}:${Math.round(r.width)}x${Math.round(r.height)}`);
       }
       return bad;
     }""")
@@ -184,6 +190,7 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-boot.png"))
     small = touch_target_audit(page)
     ck.check(vp, "touch targets >= 44px (boot)", not small, ", ".join(small))
+    run_f_checks(page, base, vp, kind, ck)
 
     # Layout specifics.
     sheet_box = page.locator("#sheet").bounding_box()
@@ -220,24 +227,24 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     elif kind == "landscape":
         ck.check(vp, "landscape: drawer stays open after Back", state(page)["sheet"] == "half")
 
-    # Date preset.
-    page.click('#presets [data-date="1977-09-05"]')
+    # Date sheet (F6): the HUD date chip opens a single native date picker.
+    page.click("#hud-date")
+    form = page.locator("#date-form")
+    ck.check(vp, "date sheet: only the native picker", form.is_visible() and form.locator("input").count() == 1
+             and form.locator('input[type="date"]').count() == 1 and page.locator("#date-text").count() == 0)
+    page.fill("#date-native", "1977-09-05")
     s = state(page)
     exp77 = expected_active(index, "1977-09-05")
     got77 = int(page.get_attribute("#now-count", "data-count"))
-    ck.check(vp, "date preset -> state + URL", url_date(page) == "1977-09-05" and abs(s["days"] - sim_days("1977-09-05")) < 1e-6 and not s["playing"],
+    ck.check(vp, "date picker -> state + URL", url_date(page) == "1977-09-05" and abs(s["days"] - sim_days("1977-09-05")) < 1e-6 and not s["playing"],
              f"date={url_date(page)} count={got77} python={exp77}")
     ck.check(vp, "active count 1977-09-05", got77 == exp77)
 
-    # Exact entry back to the boot date (via the big date chip).
-    page.click("#now-date")
-    page.fill("#date-text", "1977-13-40")
-    page.press("#date-text", "Enter")
-    ck.check(vp, "bad date rejected", page.locator("#date-err").is_visible() and url_date(page) == "1977-09-05")
-    page.fill("#date-text", BOOT_DATE)
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-date.png"))
-    page.press("#date-text", "Enter")
-    ck.check(vp, "exact YYYY-MM-DD entry", url_date(page) == BOOT_DATE and int(page.get_attribute("#now-count", "data-count")) == exp)
+    page.fill("#date-native", BOOT_DATE)
+    ck.check(vp, "date picker back to the boot date", url_date(page) == BOOT_DATE and int(page.get_attribute("#now-count", "data-count")) == exp)
+    page.click("#date-close")
+    ck.check(vp, "date sheet closes", not form.is_visible())
 
     # Tap an active row -> flight in the URL; Back clears it.
     row = page.locator("#active-list [data-flight]").nth(1)
@@ -245,7 +252,7 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     row.click()
     s = state(page)
     ck.check(vp, "row tap -> flight in URL", qs(page).get("flight") == [key] and s["selectedFlight"] == key and s["mode"] == "mission", key)
-    ck.check(vp, "selection strip shown", page.locator("#sheet-sel").is_visible())
+    ck.check(vp, "selection shown (phase bar title or strip)", page.locator("#sheet-sel").is_visible() or page.locator("#chap-name").is_visible())
     page.wait_for_timeout(250)
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-selected.png"))
     page.go_back()
@@ -300,14 +307,39 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
         page.wait_for_timeout(300)
         ck.check(vp, "flick down snaps to peek", state(page)["sheet"] == "peek", state(page)["sheet"])
 
-        # Viewer mini.
-        page.click("#viewer-size")
+        # F5b: the panel's ^ and × live in its header; × minimizes.
+        ck.check(vp, "panel header: ^ shown, × hidden at peek", page.locator("#sheet-up").is_visible() and not page.locator("#sheet-min").is_visible()
+                 and not page.locator(".viewer-ctrls").is_visible())
+        page.click("#sheet-up")
+        ck.check(vp, "panel ^ expands (peek -> half)", state(page)["sheet"] == "half")
+        page.click("#sheet-up")
+        ck.check(vp, "panel ^ expands (half -> full)", state(page)["sheet"] == "full" and not page.locator("#sheet-up").is_visible())
         page.wait_for_timeout(300)
-        vb = page.locator("#viewer").bounding_box()
-        ck.check(vp, "viewer mini (~30vh) -> URL", qs(page).get("viewer") == ["mini"] and abs(vb["height"] - 0.3 * vh) < 3, f"{vb['height']:.0f}px")
-        page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-mini.png"))
+        page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-panel-full.png"))
+        page.click("#sheet-min")
+        ck.check(vp, "panel × minimizes (full -> peek)", state(page)["sheet"] == "peek")
+        page.wait_for_timeout(300)
+    if kind == "landscape":
+        page.click("#tab-missions")
+        page.wait_for_timeout(350)
+        page.click("#sheet-min")
+        page.wait_for_timeout(350)
+        ck.check(vp, "landscape: panel × closes the drawer", state(page)["sheet"] == "peek" and not page.locator(".viewer-ctrls").is_visible())
+        page.click("#tab-now")
+        page.wait_for_timeout(350)
+        page.click("#sheet-min")
+        page.wait_for_timeout(350)
+    if kind != "desktop":
+        page.goto(f"{base}/v2/?date={BOOT_DATE}&viewer=closed", wait_until="load")
+        page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+        ck.check(vp, "viewer=closed -> FAB", page.locator("#viewer-fab").is_visible() and not page.locator("#viewer").is_visible())
+        page.click("#viewer-fab")
+        ck.check(vp, "FAB reopens the viewer", state(page)["viewer"] == "full" and page.locator("#viewer").is_visible())
+        speed_and_errors(page, vp, ck, errors)
+        ctx.browser.close()
+        return
 
-    # Viewer closed -> FAB.
+    # Viewer closed -> FAB (desktop: the × in the viewer closes the 3D view).
     page.click("#viewer-close")
     page.wait_for_timeout(300)
     ck.check(vp, "viewer closed -> FAB visible", qs(page).get("viewer") == ["closed"] and page.locator("#viewer-fab").is_visible() and not page.locator("#viewer").is_visible())
@@ -321,16 +353,113 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     page.click("#viewer-fab")
     ck.check(vp, "FAB reopens the viewer", state(page)["viewer"] == "full" and page.locator("#viewer").is_visible())
 
-    # Speed chip cycles; play toggles.
-    sp0 = page.text_content("#hud-speed")
-    page.click("#hud-speed")
-    sp1 = page.text_content("#hud-speed")
-    page.click("#hud-play")
-    ck.check(vp, "speed chip cycles, play toggles", sp0 != sp1 and state(page)["playing"] is True, f"{sp0} -> {sp1}")
-    page.click("#hud-play")
-
-    ck.check(vp, "no console errors", not errors, " | ".join(errors[:3]))
+    speed_and_errors(page, vp, ck, errors)
     ctx.browser.close()
+
+
+def no_chapter_text(page):
+    """User-visible text or labels that still say 'chapter' (F12)."""
+    return page.evaluate("""() => {
+      const bad = [];
+      const vis = (el) => { const r = el.getBoundingClientRect(); return r.width && r.height && !el.closest('[hidden]'); };
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const n = walker.currentNode;
+        if (/chapter/i.test(n.textContent) && n.parentElement && n.parentElement.closest('body') && !n.parentElement.closest('script, noscript')) bad.push(n.textContent.trim().slice(0, 60));
+      }
+      for (const el of document.querySelectorAll('[aria-label], [title]')) {
+        const t = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
+        if (/chapter/i.test(t)) bad.push('label: ' + t.trim().slice(0, 60));
+      }
+      return bad.join(' | ');
+    }""")
+
+
+def date_count(page):
+    """How many times the sim date (YYYY-MM-DD) is shown on screen."""
+    return page.evaluate("""() => {
+      const d = window.__v2.state().days;
+      const t = new Date(Date.UTC(2000, 0, 1, 12) + d * 864e5).toISOString().slice(0, 10);
+      let n = 0;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode, el = node.parentElement;
+        if (!node.textContent.includes(t) || !el) continue;
+        const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+        if (!r.width || !r.height || cs.visibility === 'hidden' || el.closest('[hidden]')) continue;
+        if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
+        n += node.textContent.split(t).length - 1;
+      }
+      return n;
+    }""")
+
+
+def run_f_checks(page, base, vp, kind, ck):
+    """Maintainer feedback round 1 (plan 9.5): F1/F1b, F5, F7, F8, F9."""
+    n = date_count(page)
+    ck.check(vp, "F1: the date appears once on screen (boot)", n == 1, f"{n}x")
+    badge = page.locator("#hud-count")
+    ck.check(vp, "F1b: active count on the HUD date chip", badge.is_visible() and badge.text_content() == page.get_attribute("#now-count", "data-count")
+             and "on " not in page.text_content("#now-count"), f"badge={badge.text_content()} heading={page.text_content('#now-count')}")
+    if kind != "desktop":
+        page.click("#tab-now")
+        page.wait_for_timeout(350)
+        n = date_count(page)
+        ck.check(vp, "F1: the date appears once with the panel open", n == 1, f"{n}x")
+        page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-f-panel.png"))
+        page.click("#sheet-min")
+        page.wait_for_timeout(350)
+    now = page.locator("#panel-now")
+    ck.check(vp, "F7/F8/F9: Now has no tutorial cards, decade chips or featured list",
+             now.locator(".entry-card").count() == 0 and "1960s" not in now.inner_text() and now.locator("[data-date]").count() == 0
+             and "Voyager 1 launch" not in now.inner_text())
+    # F5: the scope chip always opens a working menu.
+    page.click("#hud-scope")
+    items = page.locator("#scope-menu [data-value]").all_text_contents()
+    ck.check(vp, "F5: scope chip with nothing selected lists every system", page.locator("#scope-menu").is_visible()
+             and "Solar System" in items and "Jupiter system" in items and "Earth system" in items and len(items) >= 10, f"{len(items)} items")
+    page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-scope-menu.png"))
+    page.keyboard.press("Escape")
+    # F7: first-run hint, cleared once used (or dismissed).
+    page.wait_for_timeout(400)
+    page.wait_for_selector("#hint:not([hidden])", timeout=5000)
+    hid = page.get_attribute("#hint", "data-hint")
+    page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-hint.png"))
+    pulsing = page.locator(".hint-target").count() == 1
+    if hid == "date":
+        page.click("#hud-date"); page.click("#date-close")
+    elif hid == "missions":
+        page.click("#tab-missions"); page.go_back()
+    else:
+        page.click("#hint-close")
+    page.wait_for_timeout(200)
+    stored = page.evaluate("JSON.parse(localStorage.getItem('v2.hints') || '{}')")
+    ck.check(vp, "F7: a hint shows on first run and clears after use", pulsing and stored.get(hid) is True
+             and (page.get_attribute("#hint", "data-hint") != hid or not page.locator("#hint").is_visible()), f"hint={hid}")
+    if kind != "desktop" and state(page)["sheet"] != "peek":
+        page.click("#sheet-min")
+        page.wait_for_timeout(350)
+
+
+def speed_and_errors(page, vp, ck, errors):
+    """F3 speed select, F2 date precision, play toggle, console errors."""
+    page.select_option("#hud-speed", label="1 d/s")
+    ck.check(vp, "speed select -> 1 d/s", abs(state(page)["speed"] - 1) < 1e-9)
+    page.click("#hud-play")
+    ck.check(vp, "play toggles", state(page)["playing"] is True)
+    page.click("#hud-play")
+    page.fill("#date-native", BOOT_DATE) if page.locator("#date-native").is_visible() else None
+    d1 = page.text_content("#hud-date-text")
+    page.select_option("#hud-speed", label="1 h/s")
+    d2 = page.text_content("#hud-date-text")
+    page.select_option("#hud-speed", label="real time")
+    d3 = page.text_content("#hud-date-text")
+    page.select_option("#hud-speed", label="1 yr/min")
+    d4 = page.text_content("#hud-date-text")
+    import re
+    ck.check(vp, "date precision follows the speed", re.fullmatch(r"\d{4}-\d\d-\d\d", d1) and re.fullmatch(r"\d{4}-\d\d-\d\d \d\dh", d2)
+             and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", d3) and re.fullmatch(r"\d{4}-\d\d-\d\d", d4), f"{d1} | {d2} | {d3} | {d4}")
+    ck.check(vp, "no console errors", not errors, " | ".join(errors[:3]))
 
 
 def run_p3(p, base, vp, ctx_opts, kind, index, ck):
@@ -338,6 +467,7 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     print(f"[{vp} P3]")
     browser = p.chromium.launch()
     ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script("localStorage.setItem('v2.hints', JSON.stringify({row: true, date: true, missions: true, scope: true}))")
     page = ctx.new_page()
     errors = []
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -367,9 +497,9 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     shot("lock-hint")
     r = page.evaluate("window.__v2.tap({x: 140, y: 180, hits: [{kind: 'body', key: 'Jupiter', distPx: 1}]})")
     ck.check(vp, "mission: route body opens the popover", r == "route" and page.locator("#tap-pop").is_visible()
-             and "chapter" in page.text_content("#tap-pop").lower() and state(page)["selectedFlight"] == "voyager_1")
+             and "phase" in page.text_content("#tap-pop").lower() and state(page)["selectedFlight"] == "voyager_1")
     shot("route-popover")
-    page.locator("#tap-pop button", has_text="Go to chapter").click()
+    page.locator("#tap-pop button", has_text="Go to this phase").click()
     s = state(page)
     chs = page.evaluate("window.__v2.chapters()")
     c = chs[s["chapter"]] if s["chapter"] is not None else {}
@@ -489,19 +619,18 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     small = touch_target_audit(page)
     ck.check(vp, "touch targets >= 44px (mission)", not small, ", ".join(small))
 
-    # Speed long-press opens the slider.
-    b = page.locator("#hud-speed").bounding_box()
-    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
-    page.mouse.down()
-    page.wait_for_timeout(700)
-    page.mouse.up()
-    vis = page.locator("#speed-pop").is_visible()
-    sp0 = state(page)["speed"]
-    page.evaluate("(() => { const r = document.getElementById('speed-range'); r.value = 300; r.dispatchEvent(new Event('input', {bubbles: true})); })()")
-    ck.check(vp, "speed long-press -> slider", vis and state(page)["speed"] != sp0, f"{sp0:.4g} -> {state(page)['speed']:.4g}")
+    # F4: speed follows the scope (v1 system speeds; solar speed restored).
+    page.select_option("#hud-speed", label="1 mo/s")
+    page.click("#hud-scope")
+    page.click('#scope-menu [data-value="system:Jupiter"]')
+    s = state(page)
+    labels = page.locator("#hud-speed option").all_text_contents()
+    ck.check(vp, "Jupiter system -> 0.25 d/s, system speed list", abs(s["speed"] - 0.25) < 1e-9 and "6 h/s" in labels and "1 min/s" in labels
+             and page.locator("#hud-speed option:checked").text_content() == "6 h/s", " | ".join(labels))
     shot("speed")
-    page.keyboard.press("Escape")
-    page.mouse.click(5, vb["y"] + vb["height"] - 5) if kind == "desktop" else None
+    page.click("#hud-scope")
+    page.click('#scope-menu [data-value="solar"]')
+    ck.check(vp, "back to solar restores the solar speed", abs(state(page)["speed"] - 30.4375) < 1e-9 and "1 yr/min" in page.locator("#hud-speed option").all_text_contents())
 
     if kind == "landscape":
         sel0 = state(page)["selectedFlight"]
@@ -521,7 +650,9 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     """P4b: aka search, mission card, Bodies tab and body card, captions."""
     print(f"[{vp} P4b]")
     browser = p.chromium.launch()
-    page = browser.new_context(**ctx_opts).new_page()
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script("localStorage.setItem('v2.hints', JSON.stringify({row: true, date: true, missions: true, scope: true}))")
+    page = ctx.new_page()
     errors = []
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -566,10 +697,13 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     page.keyboard.press("Escape")
     ck.check(vp, "Escape closes the card", not page.locator("#card").is_visible() and page.locator("#panel-missions").is_visible())
 
-    # Selection strip info button -> mission card of the selected flight.
-    page.click("#sel-info")
+    # F11: the mission title on the phase bar opens the mission card.
+    ck.check(vp, "F11: phase bar title shows the followed mission", page.locator("#chap-name").is_visible()
+             and page.text_content("#chap-flight") == "Voyager 1" and not page.locator("#sheet-sel").is_visible())
+    page.click("#chap-name")
     page.wait_for_selector('#card[data-ready="1"][data-id="voyager_1"]', timeout=10000)
-    ck.check(vp, "selection strip opens the mission card", page.locator("#card summary", has_text="Chapters").count() == 1)
+    ck.check(vp, "F11: title opens the mission card (with Phases)", page.locator("#card summary", has_text="Phases").count() == 1)
+    ck.check(vp, "F12: no user-visible 'chapter'", not no_chapter_text(page), no_chapter_text(page))
 
     # Bodies tab.
     page.click("#tab-bodies")

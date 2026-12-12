@@ -1,36 +1,75 @@
-// HUD (P2.2, P3.2): play/pause, date chip (opens the date entry), speed chip
-// (tap cycles; long-press or ArrowUp/Down opens a slider), scope chip (shows
-// the scope, with a 🔒 in Mission mode; opens a menu: exit mission, Solar
-// System, the systems relevant now) and the ⚙ Display button (display.js).
-import { SYSTEM_VIEW_PRIMARIES } from '../../../engine/index.js';
+// HUD (P2.2, P3.2, F-round 1): play/pause; the date chip (the only date
+// display; its precision follows the speed, F1/F2) opens the date picker;
+// the speed select (native <select>, presets for the current scope, F3);
+// the scope chip (a menu: Exit mission, Solar System and every planet
+// system, the relevant ones first, F5), with a lock icon in Mission mode;
+// the ⚙ Display button (display.js). Entering a system view sets v1's
+// system speed and returning to the Solar System restores the user's solar
+// speed (F4).
+import { SYSTEM_VIEW_PRIMARIES, dateFromDaysSinceJ2000 } from '../../../engine/index.js';
+import { SYSTEM_DEFAULT_SPEED } from '../render/system.js';
 import { get, set, subscribe } from '../state.js';
 import { formatDate } from './router.js';
 
-// Days per real second, slowest first. 365.25/60 (1 yr/min) is v1's default.
-export const SPEEDS = [
+// Days per real second, slowest first.
+const MIN = 1 / 1440, HOUR = 1 / 24;
+export const SOLAR_SPEEDS = [
   [1 / 86400, 'real time'],
-  [1 / 24, '1 h/s'],
+  [HOUR, '1 h/s'],
   [1, '1 d/s'],
   [365.25 / 60, '1 yr/min'],
   [30.4375, '1 mo/s'],
   [365.25, '1 yr/s'],
 ];
-const LOG_MIN = Math.log(SPEEDS[0][0]), LOG_MAX = Math.log(SPEEDS[SPEEDS.length - 1][0]);
+export const SYSTEM_SPEEDS = [
+  [1 / 86400, 'real time'],
+  [MIN, '1 min/s'],
+  [10 * MIN, '10 min/s'],
+  [HOUR, '1 h/s'],
+  [0.25, '6 h/s'],
+  [1, '1 d/s'],
+  [7, '1 wk/s'],
+];
+export const SPEEDS = SOLAR_SPEEDS; // P2/P3 name
+const ALL = [...SYSTEM_SPEEDS, ...SOLAR_SPEEDS];
 
 export function speedLabel(v) {
-  const hit = SPEEDS.find(([d]) => Math.abs(d - v) / d < 1e-6);
+  const hit = ALL.find(([d]) => Math.abs(d - v) / d < 2e-3);
   if (hit) return hit[1];
-  if (v < 1 / 24) return `${+(v * 86400).toPrecision(2)}× real`;
+  if (v < MIN) return `${+(v * 86400).toPrecision(2)}× real`;
+  if (v < HOUR) return `${+(v * 1440).toPrecision(2)} min/s`;
   if (v < 1) return `${+(v * 24).toPrecision(2)} h/s`;
   if (v < 30) return `${+v.toPrecision(2)} d/s`;
   return `${+(v / 30.4375).toPrecision(2)} mo/s`;
+}
+
+// F2: the date at the precision the speed makes readable (UTC):
+// >= 1 d/s date only; >= 1 h/s date + hour; faster than 1 min/s date +
+// hh:mm; 1 min/s or slower date + hh:mm:ss.
+export function precisionFor(speed) {
+  if (speed >= 1 - 1e-9) return 'day';
+  if (speed >= HOUR - 1e-12) return 'hour';
+  if (speed > MIN * (1 + 1e-6)) return 'minute';
+  return 'second';
+}
+export function formatDateTime(days, speed) {
+  const p = precisionFor(speed);
+  const d = formatDate(days);
+  if (p === 'day') return d;
+  const t = dateFromDaysSinceJ2000(days);
+  if (isNaN(t)) return d;
+  const hh = String(t.getUTCHours()).padStart(2, '0');
+  if (p === 'hour') return `${d} ${hh}h`;
+  const mm = String(t.getUTCMinutes()).padStart(2, '0');
+  if (p === 'minute') return `${d} ${hh}:${mm}`;
+  return `${d} ${hh}:${mm}:${String(t.getUTCSeconds()).padStart(2, '0')}`;
 }
 
 export function scopeName(scope) {
   return scope && scope.startsWith('system:') ? scope.slice(7) + ' system' : 'Solar System';
 }
 
-// Systems worth offering: the locked body's, and the selected flight's
+// Systems relevant now: the locked body's, and the selected flight's
 // primaries (derived.primaries plus any files.sys entry).
 export function relevantSystems(s, index) {
   const out = [];
@@ -45,79 +84,65 @@ export function relevantSystems(s, index) {
   return out;
 }
 
+export function systemSpeed(P) {
+  return SYSTEM_DEFAULT_SPEED[P] || 0.25;
+}
+
 export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
   const play = document.getElementById('hud-play');
   const date = document.getElementById('hud-date');
+  const dateText = document.getElementById('hud-date-text');
+  const count = document.getElementById('hud-count');
   const speed = document.getElementById('hud-speed');
   const scope = document.getElementById('hud-scope');
   const menu = document.getElementById('scope-menu');
-  const pop = document.getElementById('speed-pop');
-  const range = document.getElementById('speed-range');
-  const out = document.getElementById('speed-out');
-  const marks = document.getElementById('speed-marks');
 
   play.addEventListener('click', () => set({ playing: !get().playing }));
   date.addEventListener('click', () => onDateChip && onDateChip());
 
-  // ---- speed: tap cycles, long-press opens the slider ----
-  let pressTimer = 0, longPressed = false;
-  speed.addEventListener('click', () => {
-    if (longPressed) { longPressed = false; return; }
-    const v = get().speed;
-    const i = SPEEDS.findIndex(([d]) => d > v * (1 + 1e-6));
-    set({ speed: SPEEDS[i < 0 ? 0 : i][0] });
-  });
-  speed.addEventListener('pointerdown', (e) => {
-    if (e.button) return;
-    longPressed = false;
-    clearTimeout(pressTimer);
-    pressTimer = setTimeout(() => { longPressed = true; openSlider(true); }, 500);
-  });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) speed.addEventListener(ev, () => clearTimeout(pressTimer));
-  speed.addEventListener('contextmenu', (e) => e.preventDefault());
-  speed.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); openSlider(true, true); }
-  });
-  const toSlider = (v) => Math.round(1000 * (Math.log(v) - LOG_MIN) / (LOG_MAX - LOG_MIN));
-  const fromSlider = (x) => {
-    const v = Math.exp(LOG_MIN + (x / 1000) * (LOG_MAX - LOG_MIN));
-    // Snap to a named speed when close (2% of the track).
-    for (const [d] of SPEEDS) if (Math.abs(toSlider(d) - x) <= 20) return d;
-    return v;
-  };
-  for (const [d, l] of SPEEDS) {
-    const m = document.createElement('button');
-    m.type = 'button';
-    m.className = 'chip speed-mark';
-    m.textContent = l;
-    m.dataset.v = d;
-    marks.append(m);
-  }
-  marks.addEventListener('click', (e) => {
-    const m = e.target.closest('[data-v]');
-    if (m) set({ speed: +m.dataset.v });
-  });
-  range.addEventListener('input', () => set({ speed: fromSlider(+range.value) }));
-  function openSlider(on, focus) {
-    if (on && closeOthers) closeOthers('speed');
-    pop.hidden = !on;
-    if (on) {
-      const r = speed.getBoundingClientRect();
-      pop.style.left = `${Math.max(8, Math.min(innerWidth - 288, r.left))}px`;
-      pop.style.top = `${r.bottom + 6}px`;
-      range.value = toSlider(get().speed);
-      if (focus) range.focus();
+  // ---- F3: speed select ----
+  let optsFor = '';
+  function fillSpeeds(s) {
+    const list = s.scope.startsWith('system:') ? SYSTEM_SPEEDS : SOLAR_SPEEDS;
+    const v = s.speed;
+    const known = list.some(([d]) => Math.abs(d - v) / d < 2e-3);
+    const sig = `${s.scope}|${known ? '' : v}`;
+    if (sig !== optsFor) {
+      optsFor = sig;
+      const opts = list.map(([d, l]) => new Option(l, String(d)));
+      if (!known) {
+        const o = new Option(speedLabel(v), String(v));
+        const i = list.findIndex(([d]) => d > v);
+        opts.splice(i < 0 ? opts.length : i, 0, o);
+      }
+      speed.replaceChildren(...opts);
     }
+    for (const o of speed.options) o.selected = Math.abs(+o.value - v) / v < 2e-3;
+    speed.setAttribute('aria-label', `Speed: ${speedLabel(v)}`);
   }
-  pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); openSlider(false); speed.focus(); } });
+  speed.addEventListener('change', () => set({ speed: +speed.value }));
 
-  // ---- scope chip + menu ----
-  function item(label, value, checked) {
+  // ---- F4: speed follows the scope ----
+  let solarSpeed = get().scope === 'solar' ? get().speed : SOLAR_SPEEDS[3][0];
+  let lastScope = get().scope;
+  function onScope(s) {
+    const from = lastScope, to = s.scope;
+    lastScope = to;
+    if (from === to) return;
+    if (from === 'solar') solarSpeed = s.speed;
+    if (to.startsWith('system:')) set({ speed: systemSpeed(to.slice(7)) });
+    else set({ speed: solarSpeed });
+  }
+  // A URL that boots into a system view gets its speed too.
+  if (lastScope.startsWith('system:')) set({ speed: systemSpeed(lastScope.slice(7)) });
+
+  // ---- F5: scope chip + menu (never dead: every system is listed) ----
+  function item(label, value, checked, extra) {
     const b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('role', value === 'exit' ? 'menuitem' : 'menuitemradio');
     if (value !== 'exit') b.setAttribute('aria-checked', checked);
-    b.className = 'menu-item' + (value === 'exit' ? ' exit' : '');
+    b.className = 'menu-item' + (value === 'exit' ? ' exit' : '') + (extra ? ' ' + extra : '');
     b.dataset.value = value;
     b.textContent = label;
     return b;
@@ -134,12 +159,23 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
       items.push(item(`Exit mission${rec ? ': ' + rec.name : ''}`, 'exit'));
     }
     items.push(item('Solar System', 'solar', s.scope === 'solar'));
-    for (const p of relevantSystems(s, index)) items.push(item(`${p} system`, 'system:' + p, s.scope === 'system:' + p));
+    const rel = relevantSystems(s, index);
+    const sep = (t) => { const p = document.createElement('p'); p.className = 'menu-sep'; p.textContent = t; p.setAttribute('role', 'presentation'); return p; };
+    if (rel.length) {
+      items.push(sep(s.selectedFlight ? 'On this route' : 'Here'));
+      for (const p of rel) items.push(item(`${p} system`, 'system:' + p, s.scope === 'system:' + p, 'rel'));
+    }
+    const rest = SYSTEM_VIEW_PRIMARIES.filter((p) => !rel.includes(p));
+    if (rest.length) {
+      items.push(sep(rel.length ? 'Other planet systems' : 'Planet systems'));
+      for (const p of rest) items.push(item(`${p} system`, 'system:' + p, s.scope === 'system:' + p));
+    }
     menu.replaceChildren(...items);
     const r = scope.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(innerWidth - 248, r.left))}px`;
     menu.style.top = `${r.bottom + 6}px`;
-    (menu.querySelector('[aria-checked="true"]') || menu.firstChild).focus();
+    menu.style.maxHeight = `${innerHeight - r.bottom - 16}px`;
+    (menu.querySelector('[aria-checked="true"]') || menu.querySelector('[data-value]')).focus();
   }
   scope.addEventListener('click', () => openMenu(menu.hidden));
   menu.addEventListener('click', (e) => {
@@ -157,31 +193,27 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (d && i >= 0) { e.preventDefault(); its[(i + d + its.length) % its.length].focus(); }
   });
-
-  // Outside taps close the popovers.
   document.addEventListener('pointerdown', (e) => {
     if (!menu.hidden && !menu.contains(e.target) && !scope.contains(e.target)) openMenu(false);
-    if (!pop.hidden && !pop.contains(e.target) && !speed.contains(e.target)) openSlider(false);
   }, true);
 
   let lastDate = '';
+  const label = () => date.setAttribute('aria-label', `Date ${lastDate} UTC${count.hidden ? '' : `, ${count.textContent} spacecraft active`}. Change date`);
   function render(s, ch) {
     if (!ch || ch.has('playing')) {
       play.setAttribute('aria-pressed', s.playing);
       play.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
     }
-    if (!ch || ch.has('days')) {
-      const t = formatDate(s.days);
-      if (t !== lastDate) { lastDate = t; date.textContent = t; date.setAttribute('aria-label', `Date ${t}, change`); }
+    if (!ch || ch.has('days') || ch.has('speed')) {
+      const t = formatDateTime(s.days, s.speed);
+      if (t !== lastDate) {
+        lastDate = t;
+        dateText.textContent = t;
+        date.dataset.precision = precisionFor(s.speed);
+        label();
+      }
     }
-    if (!ch || ch.has('speed')) {
-      const l = speedLabel(s.speed);
-      speed.textContent = l;
-      speed.setAttribute('aria-label', `Speed ${l}. Tap to change, long-press for a slider`);
-      out.textContent = l;
-      if (!pop.hidden && document.activeElement !== range) range.value = toSlider(s.speed);
-      for (const m of marks.children) m.setAttribute('aria-pressed', Math.abs(+m.dataset.v - s.speed) / s.speed < 1e-6);
-    }
+    if (!ch || ch.has('speed') || ch.has('scope')) fillSpeeds(s);
     if (!ch || ch.has('scope') || ch.has('mode') || ch.has('selectedFlight')) {
       const name = scopeName(s.scope);
       const locked = s.mode === 'mission' && !!s.selectedFlight;
@@ -190,12 +222,21 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
       scope.querySelector('.sc-suffix').textContent = b;
       scope.classList.toggle('locked', locked);
       const rec = locked && index && index.flights[s.selectedFlight];
-      scope.setAttribute('aria-label', `View scope: ${name}${rec ? `. Locked to ${rec.name}` : ''}. Open menu`);
+      scope.setAttribute('aria-label', `View: ${name}${rec ? `. Locked to ${rec.name}` : ''}. Choose a view`);
     }
   }
   render(get());
-  subscribe(render);
+  const setCount = (n) => { count.hidden = n === null || n === undefined; count.textContent = n ?? ''; label(); };
+  const nc = document.getElementById('now-count');
+  if (nc && nc.dataset.count) setCount(+nc.dataset.count);
+  document.addEventListener('v2:active', (e) => setCount(e.detail));
+  subscribe((s, ch) => {
+    if (ch.has('scope')) onScope(s); // may set speed (a nested set renders it)
+    render(s, ch);
+  });
   return {
-    close() { if (!menu.hidden) openMenu(false); if (!pop.hidden) openSlider(false); },
+    close() { if (!menu.hidden) openMenu(false); },
+    // F1b: the active count sits on the date chip (set by the Now tab).
+    setCount,
   };
 }
