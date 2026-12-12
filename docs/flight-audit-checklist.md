@@ -5,7 +5,7 @@ The plan for the **full audit** (maintainer, 2026-12-11): a deeper research pass
 Rules that apply throughout:
 - Source values are never overwritten; replaced values go to history (data/README.md, schema 2).
 - Engine and tool changes are committed before the data they produce, in separate commits and PRs.
-- Every value has a source: cited in the flight file and in docs/CREDITS.md.
+- Every value has a source: cited in the flight file and in docs/CREDITS.md, as structured fields (authors, year, title, venue, DOI / ADS bibcode, URL, accessed date) rendered in AAS style (plan §9.5 F14).
 - Borrowed material keeps its owner's terms. Images are small previews with credit and a link; a text-only link where reuse isn't permitted.
 - Findings are reported as findings of their time (what was learned then, and when).
 
