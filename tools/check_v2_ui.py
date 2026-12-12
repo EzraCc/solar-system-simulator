@@ -27,6 +27,10 @@ Phase 3 (P3.2), per viewport in a fresh context (run_p3):
   - Display menu: presets, a toggle makes 'custom', persists across reload;
     readout cards show for the selected craft;
   - speed long-press slider; landscape drawer closes on an outside tap.
+P4b (run_p4b): Missions search by aka (Mariner IV, MASCOT); the mission card
+(info file) with image credits; the Bodies tab lists the Sun and planets; the
+Saturn card has "Missions here" with Cassini and opens the Saturn system
+view; chapter captions; Learn and More content; no console errors.
 Screenshots go to debug/screenshots/v2/ui-<viewport>-<state>.png. The boot
 transfer (all responses until the load event) is printed, raw and as a
 gzip -9 estimate of the same files.
@@ -122,6 +126,8 @@ def touch_target_audit(page):
         if (!r.width || !r.height) continue;
         const cs = getComputedStyle(e);
         if (cs.visibility === 'hidden' || e.closest('[hidden]')) continue;
+        // Inline text links in captions and credits (WCAG 2.5.8 inline exception).
+        if (e.closest('figcaption, .tl-label, .acc-body p')) continue;
         if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
         // The sheet handle's hit strip is extended to 44 px by ::before.
         const minH = e.classList.contains('sheet-handle') ? 28 : 44;
@@ -511,6 +517,109 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     browser.close()
 
 
+def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
+    """P4b: aka search, mission card, Bodies tab and body card, captions."""
+    print(f"[{vp} P4b]")
+    browser = p.chromium.launch()
+    page = browser.new_context(**ctx_opts).new_page()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    shot = lambda name: page.screenshot(path=os.path.join(SHOTS, f"p4b-{vp}-{name}.png"))
+    page.goto(f"{base}/v2/?nosw=1&date=1979-02-20&flight=voyager_1", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+
+    # Chapter captions.
+    caps = page.evaluate("window.__v2.chapters().map(c => c.caption)")
+    cap_line = page.text_content("#chap-cap") or ""
+    titles = page.evaluate("window.__v2.chapters().map(c => c.title)")
+    jup = caps[titles.index("Jupiter flyby")]
+    ck.check(vp, "chapter captions", all(caps) and page.locator("#chap-cap").is_visible() and "Titan IIIE" in caps[0] and "1979-03" in jup
+             and any("Heliopause at 121.6 AU" in c for c in caps),
+             f"now: {cap_line} | launch: {caps[0]} | flyby: {jup}")
+
+    # Missions search by aka.
+    page.click("#tab-missions")
+    page.wait_for_timeout(300)
+    for q, key in (("Mariner IV", "mariner_4"), ("MASCOT", "hayabusa2")):
+        page.fill("#ms-q", q)
+        first = page.locator("#ms-list [data-flight]").first.get_attribute("data-flight")
+        akas = page.locator("#ms-list .row-aka").first.text_content() if page.locator("#ms-list .row-aka").count() else ""
+        ck.check(vp, f"missions: aka search '{q}' -> {key} first", first == key, f"first={first} {akas}")
+    shot("aka-search")
+
+    # Mission card from the row's info button.
+    page.click('#ms-list [data-info="hayabusa2"]')
+    page.wait_for_selector('#card[data-ready="1"][data-id="hayabusa2"]', timeout=10000)
+    ck.check(vp, "mission card opens (info file)", page.locator("#card").is_visible() and not page.locator("#panel-missions").is_visible()
+             and len(page.text_content("#card .card-summary")) > 40 and "MASCOT" in page.text_content("#card .card-aka"))
+    page.locator("#card summary", has_text="Images").click()
+    figs = page.locator("#card figure").count()
+    credits = page.locator("#card figure .credit").all_text_contents()
+    links = page.locator("#card figure .credit a").count()
+    ck.check(vp, "mission card: images with credits and source links", figs >= 1 and len(credits) == figs
+             and all("Credit:" in c and "unknown" not in c for c in credits) and links >= figs, f"figs={figs} links={links} {credits[:1]}")
+    page.locator("#card summary", has_text="Sources").click()
+    ck.check(vp, "mission card: sources", page.locator("#card .links a[href^='http']").count() >= 1)
+    page.wait_for_timeout(300)
+    shot("mission-card")
+    page.keyboard.press("Escape")
+    ck.check(vp, "Escape closes the card", not page.locator("#card").is_visible() and page.locator("#panel-missions").is_visible())
+
+    # Selection strip info button -> mission card of the selected flight.
+    page.click("#sel-info")
+    page.wait_for_selector('#card[data-ready="1"][data-id="voyager_1"]', timeout=10000)
+    ck.check(vp, "selection strip opens the mission card", page.locator("#card summary", has_text="Chapters").count() == 1)
+
+    # Bodies tab.
+    page.click("#tab-bodies")
+    page.wait_for_selector("#bodies-list[data-count]", timeout=10000)
+    names = page.locator("#bodies-list .row-name").all_text_contents()
+    planets = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
+    order_ok = all(n in names for n in planets) and names[0] == "Sun" and [n for n in names if n in planets] == planets \
+        and names.index("Titan") > names.index("Saturn") and names.index("Titan") < names.index("Uranus")
+    ck.check(vp, "Bodies tab: Sun, planets with their moons, small bodies", order_ok and "Pluto" in names, f"{len(names)} bodies")
+    shot("bodies")
+    page.click('#bodies-list [data-body="Saturn"]')
+    page.wait_for_selector('#card[data-ready="1"][data-id="Saturn"]', timeout=10000)
+    here = page.locator("#card .missions-here [data-flight]")
+    keys = [here.nth(i).get_attribute("data-flight") for i in range(here.count())]
+    exp = [k for k in index["order"] if "Saturn" in index["flights"][k]["derived"]["destinations"] or "Saturn" in index["flights"][k]["derived"]["primaries"]]
+    ck.check(vp, "Saturn card: Missions here incl. cassini", "cassini" in keys and sorted(keys) == sorted(exp), f"{keys}")
+    page.locator("#card summary", has_text="Images").click()
+    ck.check(vp, "Saturn card: image with credit", page.locator("#card figure .credit").count() == 1)
+    page.wait_for_timeout(300)
+    shot("saturn-card")
+    small = touch_target_audit(page)
+    ck.check(vp, "touch targets >= 44px (body card)", not small, ", ".join(small))
+    page.click('#card [data-system="Saturn"]')
+    ck.check(vp, "Saturn card opens the system view", state(page)["scope"] == "system:Saturn" and qs(page).get("scope") == ["Saturn"])
+    page.wait_for_timeout(600)
+    shot("saturn-system")
+    # Earth has a system view too.
+    page.evaluate("window.__v2.cards.openBody('Earth')")
+    page.wait_for_selector('#card[data-ready="1"][data-id="Earth"]', timeout=10000)
+    ck.check(vp, "Earth card offers the Earth system view", page.locator('#card [data-system="Earth"]').count() == 1)
+
+    # Route popover "open card" -> body card.
+    r = page.evaluate("window.__v2.tap({x: 140, y: 180, hits: [{kind: 'body', key: 'Jupiter', distPx: 1}]})")
+    page.locator("#tap-pop button", has_text="card").click()
+    page.wait_for_selector('#card[data-ready="1"][data-id="Jupiter"]', timeout=10000)
+    ck.check(vp, "route popover opens the body card", r == "route" and state(page)["selectedFlight"] == "voyager_1")
+
+    # Learn and More.
+    page.click("#tab-learn")
+    ck.check(vp, "Learn: planned lessons marked coming", page.locator(".lessons li").count() == 8 and page.locator(".lessons em").first.text_content() == "coming")
+    page.click("#tab-more")
+    ck.check(vp, "More: sources link, Display button, About", page.locator('#panel-more a[href="../sources.html"]').count() == 1
+             and "orbital mechanics" in page.text_content("#panel-more .about"))
+    page.click("#more-display")
+    ck.check(vp, "More: Display options opens the menu", page.locator("#display-menu").is_visible())
+    shot("more")
+    ck.check(vp, "P4b no console errors", not errors, " | ".join(errors[:3]))
+    browser.close()
+
+
 def run_plain_boot(p, base, ck):
     """/v2/ with no parameters: boots at today, playing; URL gets a date."""
     print("[plain /v2/]")
@@ -560,6 +669,10 @@ def main():
                     run_p3(p, base, vp, opts, kind, index, ck)
                 except Exception as e:
                     ck.check(vp, "P3 ran without exceptions", False, repr(e)[:300])
+                try:
+                    run_p4b(p, base, vp, opts, kind, index, ck)
+                except Exception as e:
+                    ck.check(vp, "P4b ran without exceptions", False, repr(e)[:300])
     finally:
         srv.terminate()
         srv.wait()

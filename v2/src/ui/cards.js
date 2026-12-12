@@ -1,0 +1,335 @@
+// Mission and body cards (P4b, docs/ux-plan.md 3.5): shown in the sheet
+// over the tab panels, summary first, then accordions (<details>). Text,
+// images, credits and sources come only from data we already have:
+//   mission: the index record + the info file (loader.loadInfo): significance,
+//     statusNote, payload, timeline, milestones, assets (images, galleryLinks),
+//     dataSources, lastContactSource / operatingSource;
+//   body: the bodies catalog (loader.loadBodies) + engine facts + the index.
+// Every image carries its credit and licence from the credits catalog
+// (loader.loadCredits) and a link to its source; a source without a URL
+// stays plain text.
+import { flightColor, dateFromDaysSinceJ2000, TL_KINDS } from '../../../engine/index.js';
+import * as loader from '../data/loader.js';
+import { get, set, subscribe } from '../state.js';
+import { layout } from './layout.js';
+import { selectFlight, bodyColor, bodyKind } from './taps.js';
+import { statusGroup, targetsOf } from './missions.js';
+import { bodyFacts, missionsAt, systemFor, displayName } from './bodies.js';
+
+const IMG_BASE = new URL('../../../data/', import.meta.url).href; // repo data/ (v1 images)
+
+// Text from the data files may hold HTML entities (&deg;) and inline tags:
+// show it as plain text.
+const parser = new DOMParser();
+export function plain(s) {
+  if (!s) return '';
+  return parser.parseFromString(String(s), 'text/html').body.textContent.trim();
+}
+function summary(text, n = 2) {
+  const t = plain(text);
+  const parts = t.match(/[^.!?]+[.!?]+(\s|$)/g);
+  if (!parts || parts.length <= n) return t;
+  return parts.slice(0, n).join('').trim();
+}
+const isUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u);
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function link(text, url) {
+  if (!isUrl(url)) return el('span', null, text);
+  const a = el('a', null, text);
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
+function acc(title, open = false) {
+  const d = el('details', 'acc');
+  d.open = open;
+  d.append(el('summary', null, title));
+  const body = el('div', 'acc-body');
+  d.append(body);
+  return [d, body];
+}
+
+// <figure> with the image, its caption, and credit + licence + source.
+function figure(asset, credits, alt) {
+  const fig = el('figure', 'card-fig');
+  const img = el('img');
+  img.src = IMG_BASE + asset.localImage;
+  img.alt = alt || asset.title || '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  fig.append(img);
+  const cap = el('figcaption');
+  cap.append(link(asset.title || 'Image', asset.infoUrl));
+  const c = credits && credits[asset.localImage];
+  const cr = el('span', 'credit');
+  if (c) {
+    cr.append('Credit: ', c.credit || 'unknown');
+    if (c.license) { cr.append(' · '); cr.append(link(c.license, c.licenseUrl)); }
+    if (c.sourcePage) { cr.append(' · '); cr.append(link('source', c.sourcePage)); }
+  } else cr.append('Credit: see the source page');
+  cap.append(cr);
+  fig.append(cap);
+  return fig;
+}
+
+export function mountCards(index, { chapters } = {}) {
+  const card = document.getElementById('card');
+  const app = document.getElementById('app');
+  const body = document.getElementById('sheet-body');
+  let credits = null;
+  const creditsP = () => credits ? Promise.resolve(credits) : loader.loadCredits().then((c) => (credits = c)).catch(() => ({}));
+  let current = null; // {kind, id}
+  let token = 0;
+
+  function show(kind, id) {
+    current = { kind, id };
+    card.hidden = false;
+    card.dataset.kind = kind;
+    card.dataset.id = id;
+    app.dataset.card = 'on';
+    const patch = {};
+    if (layout() !== 'desktop' && get().sheet === 'peek') patch.sheet = 'half';
+    set(patch);
+    body.scrollTop = 0;
+  }
+  function close() {
+    if (!current) return;
+    current = null;
+    card.hidden = true;
+    app.dataset.card = 'off';
+    card.replaceChildren();
+  }
+
+  function header(dotColor, title, sub, aka) {
+    const top = el('div', 'card-top');
+    const back = el('button', 'icon-btn small card-back');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Close card');
+    back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg>';
+    back.addEventListener('click', () => { const was = current; close(); focusAfterClose(was); });
+    const h = el('h2', 'card-title');
+    h.id = 'card-title';
+    const dot = el('span', 'dot');
+    dot.style.background = dotColor;
+    h.append(dot, ' ', title);
+    top.append(back, h);
+    card.append(top);
+    if (aka) card.append(el('p', 'card-aka', aka));
+    if (sub) card.append(el('p', 'card-sub', sub));
+  }
+  function focusAfterClose(was) {
+    if (!was) return;
+    const sel = was.kind === 'mission' ? `[data-flight="${CSS.escape(was.id)}"]` : `[data-body="${CSS.escape(was.id)}"]`;
+    const t = document.querySelector(`.panel:not([hidden]) ${sel}`);
+    if (t) t.focus({ preventScroll: false });
+  }
+
+  // ---- mission card ----
+  async function openMission(key) {
+    const rec = index.flights[key];
+    if (!rec) return;
+    const my = ++token;
+    card.replaceChildren();
+    show('mission', key);
+    const year = dateFromDaysSinceJ2000(rec.derived.launchDays).getUTCFullYear();
+    const agencies = (rec.agencies || []).join(' / ');
+    const aka = rec.aka && rec.aka.length ? `Also known as ${rec.aka.join(', ')}` : '';
+    header(flightColor(key), rec.name, [agencies, `launched ${year}`, rec.status, rec.rocket].filter(Boolean).join(' · '), aka);
+    const sumP = el('p', 'card-summary', 'Loading…');
+    card.append(sumP);
+    const actions = el('div', 'card-actions');
+    if (get().selectedFlight !== key) {
+      const follow = el('button', 'btn', 'Follow this mission');
+      follow.type = 'button';
+      follow.addEventListener('click', () => { selectFlight(key, { jumpIfInactive: true }); follow.remove(); });
+      actions.append(follow);
+    }
+    const targets = targetsOf(rec);
+    if (targets.length) actions.append(el('span', 'card-meta', `Target: ${targets.map(displayName).join(', ')} · ${statusGroup(rec)}`));
+    card.append(actions);
+
+    let info;
+    try { info = await loader.loadInfo(key); } catch (e) { if (my === token) sumP.textContent = 'Could not load this mission’s details.'; return; }
+    const cr = await creditsP();
+    if (my !== token) return;
+    sumP.textContent = summary(info.significance);
+
+    const [why, whyB] = acc('Why it matters');
+    for (const para of plain(info.significance).split(/\n+/)) whyB.append(el('p', null, para));
+    card.append(why);
+
+    if (info.statusNote || info.payload) {
+      const [notes, nB] = acc('Mission notes');
+      if (info.payload) nB.append(el('p', 'card-meta', `Payload: ${plain(info.payload)}`));
+      if (info.statusNote) nB.append(el('p', null, plain(info.statusNote)));
+      card.append(notes);
+    }
+
+    // Chapters of the selected flight (with captions), each a jump.
+    const chs = chapters && get().selectedFlight === key ? chapters.chapters() : [];
+    if (chs.length) {
+      const [cd, cB] = acc('Chapters');
+      const ol = el('ol', 'card-list chap-list');
+      chs.forEach((c, i) => {
+        const li = el('li');
+        const b = el('button', 'row chap-row-btn');
+        b.type = 'button';
+        b.append(el('span', 'row-main'));
+        b.firstChild.append(el('span', 'row-name', c.title), el('span', 'row-sub', c.caption || ''));
+        b.addEventListener('click', () => chapters.jump(i));
+        li.append(b);
+        ol.append(li);
+      });
+      cB.append(ol);
+      card.append(cd);
+    }
+
+    const events = [];
+    for (const e of info.timeline || []) {
+      events.push({ d: String(e.start).slice(0, 10), end: e.end ? String(e.end).slice(0, 10) : (e.ongoing ? 'now' : ''), what: [TL_KINDS[e.kind] ? TL_KINDS[e.kind].label : e.kind, e.body].filter(Boolean).join(': '), label: plain(e.label) });
+    }
+    for (const m of info.milestones || []) events.push({ d: String(m.date).slice(0, 10), what: plain(m.label), label: plain(m.text) });
+    if (events.length) {
+      events.sort((a, b) => a.d.localeCompare(b.d));
+      const [td, tB] = acc('Timeline');
+      const ul = el('ul', 'card-list tl-list');
+      for (const e of events) {
+        const li = el('li');
+        li.append(el('span', 'tl-date', e.end ? `${e.d} – ${e.end}` : e.d), el('b', null, e.what));
+        if (e.label) li.append(el('span', 'tl-label', e.label));
+        ul.append(li);
+      }
+      tB.append(ul);
+      card.append(td);
+    }
+
+    const assets = info.assets || {};
+    const imgs = Object.entries(assets).filter(([, a]) => a && a.localImage);
+    const gallery = assets.galleryLinks || info.galleryLinks || [];
+    if (imgs.length || gallery.length) {
+      const [id, iB] = acc('Images');
+      for (const [k, a] of imgs) iB.append(figure(a, cr, `${rec.name}: ${k}`));
+      if (gallery.length) {
+        iB.append(el('p', 'card-meta', 'More images:'));
+        const ul = el('ul', 'card-list links');
+        for (const g of gallery) { const li = el('li'); li.append(link(g.title || g.url, g.url)); ul.append(li); }
+        iB.append(ul);
+      }
+      card.append(id);
+    }
+
+    const srcs = info.dataSources || [];
+    const extra = [info.lastContactSource && ['Last contact', info.lastContactSource], info.operatingSource && ['Still operating', info.operatingSource]].filter(Boolean);
+    if (srcs.length || extra.length) {
+      const [sd, sB] = acc('Sources');
+      const ul = el('ul', 'card-list links');
+      for (const s of srcs) {
+        const li = el('li');
+        li.append(link(s.title || s.url || 'Source', s.url));
+        if (s.note) li.append(el('span', 'tl-label', plain(s.note)));
+        ul.append(li);
+      }
+      for (const [what, s] of extra) {
+        const li = el('li');
+        li.append(el('b', null, `${what}: `));
+        li.append(isUrl(s) ? link(s, s) : plain(typeof s === 'string' ? s : s.title || ''));
+        ul.append(li);
+      }
+      sB.append(ul);
+      card.append(sd);
+    }
+    card.dataset.ready = '1';
+  }
+
+  // ---- body card ----
+  async function openBody(name) {
+    const my = ++token;
+    card.replaceChildren();
+    show('body', name);
+    const kind = name === 'Sol' ? 'star' : name === 'Pluto and Charon' ? 'dwarf planet' : bodyKind(name);
+    header(bodyColor(name), displayName(name), kind);
+    const sumP = el('p', 'card-summary', 'Loading…');
+    card.append(sumP);
+    const facts = bodyFacts(name);
+    if (facts.length) {
+      const dl = el('dl', 'facts');
+      for (const [k, v] of facts) dl.append(el('dt', null, k), el('dd', null, v));
+      card.append(dl);
+    }
+    const actions = el('div', 'card-actions');
+    const P = name === 'Sol' ? null : systemFor(name);
+    if (P) {
+      const b = el('button', 'btn', `Open ${P} system view`);
+      b.type = 'button';
+      b.dataset.system = P;
+      b.addEventListener('click', () => {
+        const patch = { scope: 'system:' + P };
+        if (get().viewer === 'closed') patch.viewer = 'full';
+        if (layout() === 'phone' && get().sheet === 'full') patch.sheet = 'half';
+        set(patch);
+      });
+      actions.append(b);
+    }
+    card.append(actions);
+
+    const ms = missionsAt(name, index);
+    const [md, mB] = acc(`Missions here (${ms.length})`, true);
+    md.classList.add('missions-here');
+    if (!ms.length) mB.append(el('p', 'muted', name === 'Earth' ? 'No missions that stay near Earth are in the catalog yet.' : 'No mission in the catalog went here directly. Flybys inside a planet’s tour show on the planet’s card.'));
+    else {
+      const ul = el('ul', 'active-list');
+      for (const k of ms) {
+        const r = index.flights[k];
+        const li = el('li');
+        const b = el('button', 'row');
+        b.type = 'button';
+        b.dataset.flight = k;
+        const dot = el('span', 'dot');
+        dot.style.background = flightColor(k);
+        const main = el('span', 'row-main');
+        main.append(el('span', 'row-name', r.name), el('span', 'row-sub', [(r.agencies || []).join(' / '), dateFromDaysSinceJ2000(r.derived.launchDays).getUTCFullYear()].join(' · ')));
+        b.append(dot, main, el('span', 'row-go', '›'));
+        b.setAttribute('aria-label', `${r.name}. Open mission card`);
+        b.addEventListener('click', () => openMission(k));
+        li.append(b);
+        ul.append(li);
+      }
+      mB.append(ul);
+    }
+
+    let info = null;
+    try { info = (await loader.loadBodies())[name]; } catch (e) { info = null; }
+    const cr = await creditsP();
+    if (my !== token) return;
+    sumP.textContent = info ? summary(info.significance) : '';
+    card.insertBefore(md, null);
+    if (info && info.significance) {
+      const [ov, oB] = acc('Overview');
+      oB.append(el('p', null, plain(info.significance)));
+      card.insertBefore(ov, md);
+    }
+    const img = info && info.assets && info.assets.image;
+    if (img && img.localImage) {
+      const [id, iB] = acc('Images');
+      iB.append(figure(img, cr, displayName(name)));
+      card.append(id);
+    }
+    card.dataset.ready = '1';
+  }
+
+  card.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) { e.preventDefault(); e.stopPropagation(); const was = current; close(); focusAfterClose(was); } });
+  // A tab tap (even the open tab) shows the list again.
+  document.getElementById('tabs').addEventListener('click', (e) => { if (e.target.closest('[role="tab"]')) close(); });
+  subscribe((s, ch) => {
+    // The mission card's Follow button / chapters depend on the selection.
+    if (ch.has('selectedFlight') && current && current.kind === 'mission' && current.id === s.selectedFlight) openMission(s.selectedFlight);
+  });
+  return { openMission, openBody, close, current: () => current };
+}

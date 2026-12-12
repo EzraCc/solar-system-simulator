@@ -16,6 +16,8 @@ import { mountNow, mountSelection } from './ui/now.js';
 import { mountTaps, exitMission } from './ui/taps.js';
 import { mountChapters } from './ui/chapters.js';
 import { mountMissions } from './ui/missions.js';
+import { mountCards } from './ui/cards.js';
+import { mountBodies } from './ui/bodies.js';
 import { mountDisplay, mountReadouts } from './ui/display.js';
 import { watchInsets } from './ui/insets.js';
 import { layout } from './ui/layout.js';
@@ -35,7 +37,6 @@ const hud = mountHud({ onDateChip: () => now.openDateEntry(), index, exitMission
 const display = mountDisplay({ closeOthers });
 closers.hud = (w) => hud.close(w);
 closers.display = display.close;
-mountMissions(index);
 const readouts = mountReadouts(index);
 
 // A selected flight's chapters need its path and info (tier 1, by intent).
@@ -45,6 +46,12 @@ const ensure = (key) => {
   }
 };
 const chapters = mountChapters(index, { ensure });
+// Cards in the sheet (P4b): mission (info file) and body (bodies catalog).
+const cards = mountCards(index, { chapters });
+mountMissions(index, { cards });
+mountBodies(index, { cards });
+document.getElementById('sel-info').addEventListener('click', () => { const k = get().selectedFlight; if (k) cards.openMission(k); });
+document.getElementById('more-display').addEventListener('click', () => document.getElementById('hud-display').click());
 
 // P2.4: the solar view. Surface maps for the lazy sphere renderer come from
 // v1's texture manifest, fetched after first paint (the view never fetches).
@@ -76,11 +83,8 @@ view.onNeedParts((reqs) => {
 if (view.setInsets) watchInsets((i) => { view.setInsets(i); requestRedraw(); });
 
 // Canvas taps: mission lock, route popover, disambiguation picker (ui/taps.js).
-// "Open card" is a stub until body cards exist: it opens the Bodies tab.
-const taps = mountTaps(view, index, {
-  chapters,
-  openCard: () => set({ tab: 'bodies', ...(layout() !== 'desktop' && get().sheet === 'peek' ? { sheet: 'half' } : {}) }),
-});
+// "Open card" from the route popover opens the body card.
+const taps = mountTaps(view, index, { chapters, openCard: (body) => cards.openBody(body) });
 
 // A chapter jump frames the view: the system primary, else the whole path.
 let lastChapterJump = null;
@@ -113,5 +117,5 @@ requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
 // tap feeds synthetic pick hits to the shell's tap handler).
-window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters() };
+window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

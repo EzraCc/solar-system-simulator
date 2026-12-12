@@ -69,6 +69,7 @@
       <button type="button" class="icon-btn small chap-nav" id="chap-next" aria-label="Next chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 6.4 10 5l7 7-7 7-1.4-1.4 5.6-5.6z"/></svg></button>
     </div>
     <div class="chap-track" id="chap-track" aria-hidden="true"><span class="chap-fill" id="chap-fill"></span><span class="chap-head" id="chap-head"></span></div>
+    <p class="chap-cap" id="chap-cap" hidden></p>
     <p class="chap-status" id="chap-status" hidden></p>
   </section>
 
@@ -82,11 +83,15 @@
     <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Panel size: small. Expand" aria-expanded="false"><span class="grip"></span></button>
     <div class="sheet-sel" id="sheet-sel" hidden>
       <span class="dot" id="sel-dot"></span><span class="sel-name" id="sel-name"></span>
+      <button type="button" class="icon-btn small" id="sel-info" aria-label="Mission card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 7v6h2v-6zm0-4v2h2V7z"/></svg>
+      </button>
       <button type="button" class="icon-btn small" id="sel-clear" aria-label="Exit mission">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
       </button>
     </div>
     <div class="sheet-body" id="sheet-body">
+      <article class="card" id="card" aria-labelledby="card-title" hidden></article>
       <div class="panel" id="panel-now" role="tabpanel" aria-labelledby="tab-now">
         <div class="now-head">
           <h1 class="now-count" id="now-count">Spacecraft active today</h1>
@@ -120,18 +125,33 @@
       </div>
       <div class="panel" id="panel-bodies" role="tabpanel" aria-labelledby="tab-bodies" hidden>
         <h1>Bodies</h1>
-        <p class="muted">Planets, moons, asteroids and comets, with the missions that visited each. Coming soon.</p>
+        <p class="muted small-intro">The Sun, planets and their moons, dwarf planets, asteroids and comets, with the spacecraft that visited each.</p>
+        <p class="muted" id="bodies-status" role="status" hidden></p>
+        <div id="bodies-list"></div>
       </div>
       <div class="panel" id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
         <h1>Learn</h1>
-        <p class="muted">Short lessons on how spacecraft travel: Kepler orbits, Hohmann transfers, launch windows, gravity assists, Lagrange points. Coming soon.</p>
+        <p class="muted">Short lessons on how spacecraft travel, each with one idea, a picture you can move, and a real mission that used it.</p>
+        <ol class="lessons" aria-label="Planned lessons">
+          <li><b>Kepler orbits</b><span>Why planets and probes move on ellipses</span><em>coming</em></li>
+          <li><b>Hohmann transfers and launch windows</b><span>The cheapest way between two orbits, and when to leave</span><em>coming</em></li>
+          <li><b>Lambert's problem</b><span>Finding the path between two points in a given time</span><em>coming</em></li>
+          <li><b>Gravity assists</b><span>How a flyby (slingshot, swing-by) changes a craft's speed</span><em>coming</em></li>
+          <li><b>Hodographs</b><span>Velocity as a circle: reading an orbit from its speeds</span><em>coming</em></li>
+          <li><b>Lagrange points</b><span>L1, L2 and halo orbits where gravity balances</span><em>coming</em></li>
+          <li><b>Parking orbits and ion engines</b><span>Waiting in orbit, and thrusting gently for years</span><em>coming</em></li>
+          <li><b>The Grand Tour</b><span>Voyager 2's once-in-176-years line-up of the outer planets</span><em>coming</em></li>
+        </ol>
       </div>
       <div class="panel" id="panel-more" role="tabpanel" aria-labelledby="tab-more" hidden>
         <h1>More</h1>
         <ul class="link-list">
-          <li><a href="../index.html">Open the classic version (v1)</a></li>
           <li><a href="../sources.html">Sources and credits</a></li>
+          <li><button type="button" class="linklike" id="more-display">Display options</button></li>
+          <li><a href="../index.html">Open the classic version (v1)</a></li>
         </ul>
+        <h2 class="sec-title">About</h2>
+        <p class="about">A solar system simulator and live spacecraft tracker: pick any date and see where every interplanetary probe, orbiter, lander and rover was, on trajectories built from orbital mechanics (astrodynamics, celestial mechanics) and checked against JPL Horizons ephemerides. Follow a mission chapter by chapter through its gravity assists (flybys, slingshots, swing-bys), transfer orbits and arrivals, from Voyager in interstellar space to Juno at Jupiter.</p>
         <p class="muted">Rockets, agencies and settings are coming here.</p>
       </div>
     </div>

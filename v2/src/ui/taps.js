@@ -22,14 +22,14 @@ function el(tag, cls, text) {
   return e;
 }
 
-function bodyColor(name) {
+export function bodyColor(name) {
   if (name === 'Sun' || name === 'Sol') return SUN_COLOR;
   if (PLANET_META[name]) return PLANET_META[name].color;
   const sb = Object.values(SMALL_BODIES).find((b) => b.name === name);
   if (sb && sb.color) return sb.color;
   return '#9aa4b8';
 }
-function bodyKind(name) {
+export function bodyKind(name) {
   if (name === 'Sun' || name === 'Sol') return 'star';
   if (PLANET_META[name]) return 'planet';
   if (resolveLockedMoonElements(name)) return 'moon';
@@ -87,7 +87,7 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
       const n = document.getElementById(id);
       const r = n.getBoundingClientRect();
       if (!r.width || !r.height || getComputedStyle(n).visibility === 'hidden') continue;
-      if (r.width >= v.width * 0.9 && r.top > v.top && r.top < v.bottom) h = Math.min(h, r.top - v.top);
+      if ((r.width >= v.width * 0.9 || (id === 'chapbar' && r.bottom >= v.bottom - 1)) && r.top > v.top && r.top < v.bottom) h = Math.min(h, r.top - v.top);
       else if (r.left <= v.left + 1 && r.right > v.left && r.top < v.bottom) x0 = Math.max(x0, r.right - v.left);
     }
     const w = viewer.clientWidth;
@@ -96,7 +96,8 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
     // Prefer below-right of the finger; flip to stay inside the viewer.
     let left = x + 12, top = y + 12;
     if (left + nw > w - 8) left = Math.max(x0 + 8, x - nw - 12);
-    if (top + nh > h - 8) top = Math.max(8, y - nh - 12);
+    if (top + nh > h - 8) top = y - nh - 12;
+    top = Math.max(8, Math.min(top, h - nh - 8));
     node.style.left = `${left}px`;
     node.style.top = `${top}px`;
   }

@@ -32,9 +32,10 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
+const INFO_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 7v6h2v-6zm0-4v2h2V7z"/></svg>';
 const shortName = (n) => String(n).replace(/ and Charon$/, '');
 
-export function mountMissions(index) {
+export function mountMissions(index, { cards } = {}) {
   const q = document.getElementById('ms-q');
   const sortBtn = document.getElementById('ms-sort');
   const filters = document.getElementById('ms-filters');
@@ -50,6 +51,7 @@ export function mountMissions(index) {
     const aka = [].concat(rec.aka || []);
     return {
       key, rec, launch, year, agencies, targets, status: statusGroup(rec),
+      names: [rec.name, ...aka].map(fold),
       decade: Math.floor(year / 10) * 10,
       hay: fold([rec.name, ...aka, ...agencies, ...targets, ...(rec.derived.destinations || []), rec.rocket].join(' ')),
     };
@@ -103,6 +105,15 @@ export function mountMissions(index) {
     const hit = rows.filter((r) => terms.every((t) => r.hay.includes(t)) &&
       GROUPS.every((g) => active[g.id] === null || g.get(r).map(String).includes(active[g.id])));
     hit.sort(sort === 'az' ? (a, b) => a.rec.name.localeCompare(b.rec.name, 'en', { sensitivity: 'base' }) : (a, b) => a.launch - b.launch);
+    // With a query, name / aka matches come first (whole phrase, then a
+    // name that starts with it), then the rest in the chosen order.
+    const phrase = terms.join(' ');
+    if (phrase) {
+      const rank = (r) => (r.names.some((n) => n === phrase) ? 0 : r.names.some((n) => n.startsWith(phrase)) ? 1 : r.names.some((n) => n.includes(phrase)) ? 2 : 3);
+      const ranked = hit.map((r, i) => [rank(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      hit.length = 0;
+      for (const x of ranked) hit.push(x[2]);
+    }
     const sel = get().selectedFlight;
     const frag = document.createDocumentFragment();
     for (const r of hit) {
@@ -115,11 +126,20 @@ export function mountMissions(index) {
       dot.style.background = flightColor(r.key);
       const main = el('span', 'row-main');
       main.append(el('span', 'row-name', r.rec.name));
+      // Show the alternate name that matched the search, if any.
+      const akaHit = phrase && !fold(r.rec.name).includes(phrase) && (r.rec.aka || []).find((a) => fold(a).includes(phrase));
+      if (akaHit) main.append(el('span', 'row-aka', `also ${akaHit}`));
       main.append(el('span', 'row-sub', [r.agencies.join(' / '), r.year, r.targets.join(', ')].filter(Boolean).join(' · ')));
       const st = el('span', `phase ${r.status === 'Active' ? 'cruise' : r.status === 'Success' ? 'orbit' : 'deep'}`, r.status);
       b.append(dot, main, st);
-      b.setAttribute('aria-label', `${r.rec.name}, ${r.agencies.join(' / ')}, launched ${r.year}, ${r.status}`);
-      li.append(b);
+      b.setAttribute('aria-label', `${r.rec.name}, ${r.agencies.join(' / ')}, launched ${r.year}, ${r.status}. Follow`);
+      const info = el('button', 'icon-btn small row-info');
+      info.type = 'button';
+      info.dataset.info = r.key;
+      info.setAttribute('aria-label', `${r.rec.name}: mission card`);
+      info.innerHTML = INFO_SVG;
+      li.className = 'has-info';
+      li.append(b, info);
       frag.append(li);
     }
     if (!hit.length) frag.append(el('li', 'empty', 'No missions match. Clear a filter or the search.'));
@@ -128,6 +148,8 @@ export function mountMissions(index) {
     count.textContent = `${hit.length} of ${rows.length} missions`;
   }
   list.addEventListener('click', (e) => {
+    const i = e.target.closest('[data-info]');
+    if (i) { cards && cards.openMission(i.dataset.info); return; }
     const b = e.target.closest('[data-flight]');
     if (b) selectFlight(b.dataset.flight, { jumpIfInactive: true });
   });

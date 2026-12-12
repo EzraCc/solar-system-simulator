@@ -1,4 +1,4 @@
-# v2/src/ui: the app shell (P2.2, P2.3, P3.2)
+# v2/src/ui: the app shell (P2.2, P2.3, P3.2, P4b)
 
 Mobile-first shell for the v2 solar system simulator, a spacecraft tracker built on
 orbital mechanics. Plain ES modules, no framework, no build step. Contract:
@@ -15,6 +15,8 @@ orbital mechanics. Plain ES modules, no framework, no build step. Contract:
 | `taps.js` | Canvas tap handler (`view.onTap`): Mission lock, route popover, lock hint, disambiguation picker; `selectFlight`, `exitMission`, `routeBodies` |
 | `chapters.js` | `buildChapters(key)`, `chapterAt`, `jumpPatch`; the chapter bar (chips, ◀ ▶, track with ticks and playhead, tap the track to scrub) |
 | `missions.js` | Missions tab: search, filter chips (agency, target, decade, status), A–Z / launch sort, row tap selects |
+| `cards.js` | Mission card (index + info file: summary, Why it matters, Mission notes, Chapters, Timeline, Images with credits, Sources) and body card (bodies catalog + engine facts + Missions here + Open system view), shown in the sheet over the panels; `plain()` turns data text (entities, inline tags) into plain text |
+| `bodies.js` | Bodies tab (Sun, planets each followed by its moons, then dwarf planets / asteroids / comets with their moons), `bodyFacts`, `missionsAt`, `systemFor` |
 | `insets.js` | `watchInsets(fn)`: the part of the viewer covered by the sheet, chapter bar or drawer, for `view.setInsets` |
 | `viewer.js` | full / mini (30 dvh) / closed + reopen FAB; canvas device-pixel sizing; `onResize(fn)` |
 | `sheet.js` | Snap points peek/half/full; handle tap cycles, keys, drag with flick; landscape drawer closes on an outside tap (`drawerClosedAt()` lets taps.js ignore that tap) |
@@ -52,6 +54,27 @@ is a test hook: `tap({x, y, hits})` feeds synthetic pick hits to the shell's tap
 - **Readouts** for the selected craft: speed = central difference of `flightPositionAt` over ±1 h; distance from
   the Sun = |pos| in AU (km in the tooltip); light time = |pos − Earth| / c. "not flying" outside the path.
 
+## Behaviour (P4b)
+
+- **Search** also matches `aka` (alternate names and sub-craft, e.g. MASCOT → Hayabusa2). With a query, name/aka
+  matches rank first (whole phrase, then prefix, then contains); a matching aka shows under the row name.
+- **Mission card**: from a Missions row's ⓘ button, the selection strip's ⓘ, or a body card's "Missions here".
+  Summary = first two sentences of `significance`; accordions: Why it matters, Mission notes (payload,
+  statusNote), Chapters (selected flight only; each row jumps), Timeline (info timeline + milestones), Images
+  (each `assets.*.localImage` as a figure with title link, credit, licence link and source link from the credits
+  catalog; `galleryLinks` as links), Sources (`dataSources`, last-contact / operating sources; no URL = plain text).
+  Escape, the ‹ button or any tab tap closes it.
+- **Body card**: from a Bodies row (outside Mission mode the row also locks the body) or the route popover's
+  "Open ‹Body› card". Summary + facts (radius, distance, year or moon orbit, from the engine tables), "Open ‹P›
+  system view" (planets incl. Earth, Pluto, and moons → their planet), Overview, Missions here (index:
+  destinations/primaries; Earth: flights that stay near Earth; Sun: "solar orbit" destinations), Images with credit.
+- **Chapter captions** (`caption` on each chapter, shown under the track and in the chip tooltip/label): launch
+  date + rocket; cruise dates + length; the event's timeline label (explicit info labels such as "Closest
+  approach at 4.89 RJ", or the gravity-assist periapsis "Gravity assist · 284 km") + date; orbit spans; crossing
+  distances; end date / operatingAsOf; milestones inside the chapter. When a GA leg and a planet stay describe the
+  same flyby, the entry with a distance wins, with its date.
+- **Learn**: the 8 planned lessons, marked "coming". **More**: Sources and credits, Display options, About.
+
 ## For render: Display toggles to support
 
 Read them with `displayOptions(state.get())` from `ui/display.js` (or the same rule: `PRESETS[display]`, or
@@ -63,18 +86,17 @@ current-orbit-only, true sizes).
 
 ## Status (2026-12-11)
 
-Done: P2.2, P2.3, P3.2. `tools/check_v2_ui.py`: 231/231 checks at 375×667, 412×915, 1440×900, 844×390 landscape
-and a plain `/v2/` boot (P3 checks in `run_p3`; screenshots `debug/screenshots/v2/p3-*.png`).
+Done: P2.2, P2.3, P3.2, P4b. `tools/check_v2_ui.py`: 307/307 checks at 375×667, 412×915, 1440×900, 844×390 landscape
+and a plain `/v2/` boot (P3 checks in `run_p3`, P4b in `run_p4b`; screenshots `debug/screenshots/v2/p3-*.png`, `p4b-*.png`).
 
 Gaps:
-- Body cards don't exist: "Open card" only switches to the Bodies tab (still a stub). Mission cards (Overview,
-  Chapters, Findings …) are not built either.
-- Chapters have no captions/findings and no hand-authored stories; no "play chapter" button; no gravity-well gauge.
+- Cards are not in the URL or the Back stack (Back leaves the view, not the card).
+- Moons have almost no "Missions here" from the index (flybys inside tours need the info timelines of every flight).
+- Chapters have no findings or hand-authored stories; no "play chapter" button; no gravity-well gauge.
 - The scope doesn't switch automatically when the playhead enters a flyby chapter (only on a jump or from the menu).
 - The Display menu has no "i" glossary links, no Lagrange/other-flights/true-size toggles, no `hud=` share key; the
   readouts don't grey out per scope (speed relative to the primary in a system view is not done).
 - Readout speed uses a finite difference; swap for an engine velocity helper when one exists.
 - `view.onNeedParts` is left for the main agent to wire (`loader.loadSystem` / `loadOrbitYears`).
-- The index has no `aka` field yet, so search can't match alternate names; agencies are in the index now.
 - No coach-mark tour (§3.8), no "entry cards seen" memory; the landscape drawer has no swipe-to-close.
 - The boot JS/CSS budget is still over (see P2.5); P3 adds ~16 KB gz of shell code.

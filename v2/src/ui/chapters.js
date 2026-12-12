@@ -61,13 +61,16 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
         (last.kind === 'orbit' || last.kind === 'arrival') && e.t0 <= last.end + POINT) {
       last.end = Math.max(last.end, end); last.kind = 'orbit'; continue;
     }
-    if (last && last.body === e.body && last.kind === e.kind && Math.abs(e.t0 - last.t0) < 5) continue; // a GA leg and its planet stay
+    if (last && last.body === e.body && last.kind === e.kind && Math.abs(e.t0 - last.t0) < 5) { // a GA leg and its planet stay
+      if (/\d/.test(e.label || "") && !/\d/.test(last.label || "")) { last.label = e.label; last.t0 = e.t0; last.end = Math.max(end, e.t0); } // keep the one with a distance (and its date)
+      continue;
+    }
     ev.push({ body: e.body, kind: e.kind, t0: e.t0, end, label: e.label });
   }
   for (const c of HELIO_CROSSINGS) {
     if (c.flight !== key) continue;
     const t = daysSinceJ2000(parseFlightDate(c.date));
-    ev.push({ body: null, kind: c.kind, t0: t, end: t, label: c.label });
+    ev.push({ body: null, kind: c.kind, t0: t, end: t, label: `${c.label} at ${c.au} AU` });
   }
   ev.sort((a, b) => a.t0 - b.t0);
 
@@ -97,7 +100,7 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
       case 'ts': case 'hp': c = { title: e.kind === 'hp' ? 'Interstellar space' : 'Termination shock', start: e.t0, end: e.kind === 'hp' ? Infinity : e.t0 + POINT, at: e.t0 }; break;
       default: c = { title: `${name}`, start: e.t0, end: e.end, at: e.t0 };
     }
-    add({ kind: e.kind, body: e.body, scope: e.kind === 'flyby' || e.kind === 'orbit' || e.kind === 'arrival' ? scope : 'solar', ...c });
+    add({ kind: e.kind, body: e.body, label: e.label, t: e.t0, scope: e.kind === 'flyby' || e.kind === 'orbit' || e.kind === 'arrival' ? scope : 'solar', ...c });
     if (Number.isFinite(c.end)) cursor = Math.max(cursor, c.end);
     else cursor = Infinity;
   }
@@ -106,7 +109,37 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
   }
   const endTitle = ongoing ? 'Ongoing' : lc !== null ? 'Last contact' : 'End of mission';
   add({ title: endTitle, kind: 'end', body: null, start: endAt - (ongoing ? POINT : 0), end: endAt + POINT, at: endAt, scope: 'solar', ongoing });
+  addCaptions(ch, rec, getRaw(key));
   return ch;
+}
+
+// One-line captions from data already loaded (P4b): the launch date and
+// rocket, cruise dates and length, the timeline label of an event (gravity
+// assist periapsis, "Orbit tour", landing text), crossing distances, the end
+// date or operatingAsOf, and any milestone inside the chapter.
+const day = (t) => formatDate(t);
+function span(d) {
+  return d >= 730 ? `${(d / 365.25).toFixed(1)} years` : `${Math.round(d)} days`;
+}
+function addCaptions(ch, rec, raw) {
+  const ms = ((raw && raw.milestones) || []).map((m) => ({ t: daysSinceJ2000(parseFlightDate(m.date)), label: m.label }));
+  for (const c of ch) {
+    const parts = [];
+    if (c.kind === 'launch') parts.push(day(c.at), rec.rocket);
+    else if (c.kind === 'cruise') parts.push(`${day(c.start)} → ${day(c.end)}`, span(c.end - c.start));
+    else if (c.kind === 'end') {
+      if (c.ongoing) parts.push(raw && raw.operatingAsOf ? `operating as of ${String(raw.operatingAsOf).slice(0, 10)}` : `still flying, ${day(c.at)}`);
+      else parts.push(day(c.at));
+    } else if (c.kind === 'orbit' || c.kind === 'ground') {
+      if (c.label) parts.push(c.label);
+      parts.push(`${day(c.start)} – ${Number.isFinite(c.end) ? day(c.end) : 'now'}`);
+    } else {
+      if (c.label) parts.push(c.label);
+      parts.push(day(c.t !== undefined ? c.t : c.at));
+    }
+    for (const m of ms) if (m.t >= c.start && m.t <= c.end && c.kind !== 'end') parts.push(`${m.label} (${day(m.t)})`);
+    c.caption = parts.filter(Boolean).join(' · ');
+  }
 }
 
 // Index of the chapter at sim day t (the latest-starting one that contains
@@ -146,6 +179,7 @@ export function mountChapters(index, { ensure } = {}) {
   const prev = document.getElementById('chap-prev');
   const next = document.getElementById('chap-next');
   const status = document.getElementById('chap-status');
+  const cap = document.getElementById('chap-cap');
   const app = document.getElementById('app');
 
   let key = null, chs = [], cur = null, range = [0, 1];
@@ -199,6 +233,7 @@ export function mountChapters(index, { ensure } = {}) {
     chips.replaceChildren();
     if (!rec) return;
     bar.style.setProperty('--flight', flightColor(key));
+    cap.hidden = true;
     if (!chaptersReady(key)) {
       status.hidden = false;
       status.textContent = 'Loading chapters…';
@@ -217,7 +252,8 @@ export function mountChapters(index, { ensure } = {}) {
       const b = el('button', 'chip chap-chip ' + c.kind, c.title);
       b.type = 'button';
       b.dataset.ch = i;
-      b.setAttribute('aria-label', `Chapter ${i + 1} of ${chs.length}: ${c.title}, ${formatDate(c.at)}`);
+      b.setAttribute('aria-label', `Chapter ${i + 1} of ${chs.length}: ${c.title}. ${c.caption}`);
+      b.title = c.caption;
       frag.append(b);
       // Tick on the track.
     });
@@ -254,6 +290,8 @@ export function mountChapters(index, { ensure } = {}) {
           chips.scrollTo({ left, behavior });
         }
       }
+      cap.hidden = i === null;
+      if (i !== null) { cap.textContent = chs[i].caption; cap.dataset.ch = i; }
       prev.disabled = i === null || (i === 0 && t <= chs[0].at + 1);
       next.disabled = i !== null && i >= chs.length - 1;
       // The playhead follows into the next chapter: keep state.chapter in
