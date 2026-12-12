@@ -854,6 +854,11 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // subtle starfield (static, cheap)
     drawStars();
 
+    // PL1: planet-fix chunks around the date (current ±365 d); the shell
+    // loads them (onNeedParts, part 'planets'); analytic planets meanwhile.
+    const pfMissing = E.planetFixesMissing ? E.planetFixesMissing(daysSinceEpoch) : [];
+    if (pfMissing.length) needPart({ key: '', part: 'planets', years: pfMissing });
+
     if (P) {
       renderSystem(P, s, vs);
       drawHover();
@@ -1080,6 +1085,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     onNeedData(fn) { needFns.add(fn); return () => needFns.delete(fn); },
     // v2 (P3.1): arrays of {key, part:'sys', primary} | {key, part:'orbit',
     // primary, years} the system scope needs; deduped, re-asked after 10 s.
+    // PL1: also {key:'', part:'planets', years:[chunk ids]} (planet fixes).
     onNeedParts(fn) { partFns.add(fn); return () => partFns.delete(fn); },
     // v2 (P3.1): fn({kind, key, via, x, y} | null) when the mouse-hovered
     // pick() hit changes (for a tooltip); the glow is drawn by the view.

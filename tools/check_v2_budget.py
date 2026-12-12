@@ -7,7 +7,7 @@
     any info file         <= 10 KB
     any sys legs file     <= 80 KB
     any orbit-year file   <= 40 KB
-    planet fixes          <= 150 KB (PL1, proposed)
+    any planet chunk      <= 25 KB (PL1, one decade; lazy)
 
 Reads v2/data/manifest.json, follows it to the index and every file the index
 names, and prints one row per category (file count, total and largest gzip
@@ -37,12 +37,11 @@ BUDGETS = {
     "info": (10, "each"),
     "sys legs": (80, "each"),
     "orbit-year": (40, "each"),
-    # PL1 planet fixes, fetched at startup with the index (engine 0.7.0).
-    # Proposed limit; the file is ~135 KB gzip for 1955-2041 at the §7.1
-    # bounds (docs/fit-reports/planets.md).
-    "planets": (150, "each"),
+    # PL1 planet fixes, one chunk per decade, fetched lazily around the
+    # view's date (boot: one or two; check_v2_ui.py checks that).
+    "planet chunk": (25, "each"),
 }
-ORDER = ["manifest+index", "planets", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
+ORDER = ["manifest+index", "planet chunk", "planet meta", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
 
 
 def read(rel):
@@ -60,8 +59,9 @@ def referenced_files(index_rel, index):
     cats["manifest+index"] = ["manifest.json", index_rel]
     for c in ("helio", "bodies", "credits"):
         cats[c].append(index[c])
-    if index.get("planets"):  # PL1 planet fixes (optional)
-        cats["planets"].append(index["planets"])
+    if index.get("planets"):  # PL1 planet fixes (optional), lazy chunks + provenance
+        cats["planet meta"].append(index["planets"]["meta"])
+        cats["planet chunk"].extend(c["file"] for c in index["planets"]["chunks"])
     for key in index["order"]:
         files = index["flights"][key]["files"]
         if "path" in files:

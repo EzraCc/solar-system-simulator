@@ -2,7 +2,7 @@
 // in docs/v2-port-plan.md §1.2) and registers it into the core registry.
 // Semantics are documented in ./README.md. No DOM beyond fetch.
 import { registerFlight, mergeFlightPart, hasPart } from '../../../engine/registry.js';
-import { setPlanetFixes } from '../../../engine/planetfixes.js';
+import { declarePlanetFixChunks, addPlanetFixChunk } from '../../../engine/planetfixes.js';
 
 let base = null;          // URL of v2/data/
 let index = null;
@@ -33,22 +33,34 @@ function files(key) {
   return rec.files;
 }
 
-// opts.planetFixes (default true): load the planet fixes (index.planets,
-// engine 0.7.0, PL1) into the engine before any flight is registered, so
-// every planet position, and every Lambert leg ending at a planet, uses
-// them from the start. false keeps v1's analytic planets (the parity check).
+// opts.planetFixes (default true): tell the engine which planet-fix chunks
+// exist (index.planets.chunks, engine 0.7.0, PL1); nothing is fetched here.
+// The view asks for the chunks around its date (onNeedParts, part
+// 'planets'); until one arrives the engine uses the analytic planets for
+// its dates. false keeps v1's analytic planets (the parity check).
 export function init(baseUrl = new URL('../../data/', import.meta.url), { planetFixes = true } = {}) {
   if (initPromise) return initPromise;
   base = new URL(baseUrl, import.meta.url);
   initPromise = (async () => {
     const manifest = await fetchJson('manifest.json', { cache: 'no-cache' });
     index = await fetchJson(manifest.index);
-    if (planetFixes && index.planets) setPlanetFixes(await fetchJson(index.planets));
+    if (planetFixes && index.planets && index.planets.chunks) declarePlanetFixChunks(index.planets.chunks, { meta: index.planets.meta });
     for (const key of index.order) registerFlight(key, index.flights[key]);
     return index;
   })();
   initPromise.catch(() => { initPromise = null; });
   return initPromise;
+}
+
+// Planet-fix chunks by id (engine.planetFixesMissing(t) names them); each
+// is installed as it lands (the engine clears its caches).
+export async function loadPlanetFixes(ids) {
+  if (!index) throw new Error('loader: call init() first');
+  const table = (index.planets && index.planets.chunks) || [];
+  await Promise.all(ids.map(String).map((id) => {
+    const c = table.find((x) => x.id === id);
+    return c ? fetchJson(c.file).then((chunk) => { addPlanetFixChunk(chunk); }) : null;
+  }));
 }
 
 export async function loadPath(key) {

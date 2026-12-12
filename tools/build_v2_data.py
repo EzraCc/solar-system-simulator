@@ -145,6 +145,35 @@ class Writer:
 
 # ---------------------------------------------------------------- splitting
 
+PLANET_CHUNK_YEARS = list(range(1960, 2040, 10))  # chunk edges; first and last chunks are open-ended
+
+
+def split_planet_fixes(w, src):
+    """data/bodies/planet_fixes.json -> planets/meta (sources, calculated:
+    provenance, never fetched at boot) and one planets/<decade> file per
+    decade, fixes unaltered. Each chunk covers [from, to) in days since
+    J2000 (UT; null = open) and carries every fix inside plus the nearest
+    one beyond each edge, so the engine interpolates there exactly as from
+    the whole file (both methods use only the two bracketing fixes)."""
+    edges = [(dt.date(y, 1, 1) - dt.date(2000, 1, 1)).days - 0.5 for y in PLANET_CHUNK_YEARS]
+    bounds = list(zip([None] + edges, edges + [None]))
+    ids = [str(PLANET_CHUNK_YEARS[0] - 10)] + [str(y) for y in PLANET_CHUNK_YEARS]
+    meta = {k: v for k, v in src.items() if k != "bodies"}
+    meta["bodies"] = {n: {k: v for k, v in b.items() if k != "fixes"} for n, b in src["bodies"].items()}
+    out = {"meta": w.add("planets/meta", meta), "chunks": []}
+    for cid, (lo, hi) in zip(ids, bounds):
+        bodies = {}
+        for name, b in src["bodies"].items():
+            rows = sorted(b["fixes"], key=lambda r: r[0])
+            ts = [r[0] - 2451545.0 for r in rows]
+            i0 = 0 if lo is None else max(0, max([i for i, t in enumerate(ts) if t < lo], default=0))
+            i1 = len(rows) - 1 if hi is None else min(len(rows) - 1, min([i for i, t in enumerate(ts) if t >= hi], default=len(rows) - 1))
+            bodies[name] = {"method": b.get("method", "hermite"), "fixes": rows[i0:i1 + 1]}
+        chunk = {"id": cid, "from": lo, "to": hi, "fixColumns": src["fixColumns"], "bodies": bodies}
+        out["chunks"].append({"id": cid, "from": lo, "to": hi, "file": w.add(f"planets/{cid}", chunk)})
+    return out
+
+
 def planet_runs(legs):
     """Maximal runs of consecutive planetocentric legs with one primary:
     list of (i0, i1 inclusive, primaryBody)."""
@@ -394,10 +423,10 @@ def build(derived_override=None, run_derive=True):
         "credits": w.add("credits", load_json(SRC_CREDITS)),
         "helio": w.add("helio", helio),
     }
-    # PL1: planet fixes, as received (the source layer is never altered);
-    # the loader applies them at init. Absent file: no key, v1's planets.
+    # PL1: planet fixes, lazily by decade (tier 0 stays small). Absent
+    # file: no key, v1's analytic planets.
     if os.path.exists(SRC_PLANET_FIXES):
-        index["planets"] = w.add("planets", load_json(SRC_PLANET_FIXES))
+        index["planets"] = split_planet_fixes(w, load_json(SRC_PLANET_FIXES))
     index_rel = w.add("index", index)
     generated = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     w.add("manifest", {"schema": SCHEMA, "generated": generated, "index": index_rel}, hashed=False)

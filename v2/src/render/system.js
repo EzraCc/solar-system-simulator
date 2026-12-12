@@ -32,7 +32,7 @@ import {
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, SMALL_BODIES, AU_KM, SYSTEM_VIEW_PRIMARIES,
   // v2 (P3.1b): the Earth system
-  isMultiLeg, getFlightDates, getVersion, flightPositionAt, lastContactDays, computeStateVector,
+  isMultiLeg, getFlightDates, getVersion, planetFixesGeneration, flightPositionAt, lastContactDays, computeStateVector,
   sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
   getDepartureModel, // v2 (P3.1c): physical Earth departures (engine/departure.js)
 } from '../../../engine/index.js';
@@ -828,7 +828,7 @@ export function earthCraftKm(key, t) {
 // getPlanetTours refinement); far from Earth nothing is refined or kept.
 const _earthPathCache = {};
 export function earthPath(key) {
-  const v = getVersion(key);
+  const v = getVersion(key) + ':' + planetFixesGeneration(); // planet-fix chunks move Earth (PL1)
   const c = _earthPathCache[key];
   if (c && c.v === v && c.table === launchTable) return c;
   const raw = getRaw(key);

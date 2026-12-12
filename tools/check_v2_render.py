@@ -74,7 +74,7 @@ EARTH_CASES = [
 
 def earth_case(page, w, h, name, craft, where, zoom_out, check, shots):
     """Checks of one Earth-system case on a settled render-test page."""
-    rt = page.evaluate("({parts: __RT__.partsLog, need: __RT__.needLog, loaded: __RT__.loaded})")
+    rt = page.evaluate("({parts: __RT__.partsLog.filter((r) => r.part !== 'planets'), need: __RT__.needLog, loaded: __RT__.loaded})")
     check(craft in rt["need"] and craft in rt["loaded"], f"onNeedData fired for {craft} and its path loaded")
     check(not rt["parts"], f"no sys/orbit parts for the Earth system ({rt['parts'][:3]})")
     drawn = page.evaluate("() => __RT__.view.renderedBodies.map((b) => b.flightKey || b.name)")
@@ -315,7 +315,51 @@ PLANET_FIX_JS = """(cases) => {
 }"""
 
 
+# Chunked planet fixes (lazy, by decade) against the whole file: for each
+# chunk alone, then all chunks, every planet's position at the chunk's
+# edges (and just inside them) must equal the single-file engine's to
+# 1e-9 AU (velocity 1e-9 AU/day); a date no loaded chunk covers must be
+# the analytic model exactly.
+CHUNK_EQ_JS = """async () => {
+  const E = await import('/engine/index.js');
+  const man = await (await fetch('/v2/data/manifest.json')).json();
+  const index = await (await fetch('/v2/data/' + man.index)).json();
+  const table = index.planets.chunks;
+  const chunks = await Promise.all(table.map(async (c) => (await (await fetch('/v2/data/' + c.file)).json())));
+  const whole = await (await fetch('/data/bodies/planet_fixes.json')).json();
+  const names = E.PLANET_FIX_BODIES;
+  const st = (n, t) => n === 'Pluto' ? E.computeSmallBodyState(E.SMALL_BODIES.pluto.elements, t) : E.computeStateVector(E.PLANET_ELEMENTS[n], t);
+  const an = (n, t) => n === 'Pluto' ? E.computeSmallBodyStateAnalytic(E.SMALL_BODIES.pluto.elements, t) : E.computeStateVectorAnalytic(E.PLANET_ELEMENTS[n], t);
+  const datesOf = (c) => { const d = []; const lo = c.from, hi = c.to;
+    if (lo != null) d.push(lo, lo + 1e-3, lo + 0.5, lo + 40); if (hi != null) d.push(hi - 1e-3, hi - 0.5, hi - 40);
+    if (lo == null) d.push(hi - 4000, -20000); if (hi == null) d.push(lo + 4000, 16000); return d; };
+  const ref = {};
+  E.setPlanetFixes(whole);
+  for (const c of table) for (const t of datesOf(c)) for (const n of names) ref[n + '|' + t] = st(n, t);
+  let worstP = 0, worstV = 0, n = 0, analyticOff = 0;
+  const cmp = (c) => { for (const t of datesOf(c)) for (const nm of names) { const a = st(nm, t), b = ref[nm + '|' + t]; n++;
+    worstP = Math.max(worstP, Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]));
+    worstV = Math.max(worstV, Math.hypot(a.vel[0] - b.vel[0], a.vel[1] - b.vel[1], a.vel[2] - b.vel[2])); } };
+  for (let k = 0; k < table.length; k++) {
+    E.declarePlanetFixChunks(table); E.addPlanetFixChunk(chunks[k]); cmp(table[k]);
+    // a date in another chunk: analytic, exactly
+    const other = table[(k + 2) % table.length], t = other.from != null ? other.from + 100 : other.to - 100;
+    for (const nm of names) { const a = st(nm, t), b = an(nm, t); analyticOff = Math.max(analyticOff, Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2])); }
+  }
+  E.declarePlanetFixChunks(table); for (const c of chunks) E.addPlanetFixChunk(c);
+  for (const c of table) cmp(c);
+  E.setPlanetFixes(null);
+  return { chunks: table.length, n, worstP, worstV, analyticOff };
+}"""
+
+
 def planet_fix_checks(page, check):
+    rt = page.evaluate("""() => ({ asked: window.__RT__.partsLog.filter((r) => r.part === 'planets').map((r) => r.years),
+                                   info: window.__RT__.engine.planetFixesInfo().chunks })""")
+    check(rt["info"]["loaded"] == ["2000"] and rt["asked"] == [["2000"]],
+          f"the view asked for and got only the planet chunk covering its date ±365 d (2004-07-01: asked {rt['asked']}, loaded {rt['info']['loaded']} of {len(rt['info']['declared'])})")
+    # The Horizons dates below fall in other decades: load them like the app would.
+    page.evaluate("async () => { await window.__RT__.loader.loadPlanetFixes(['1980', '2010']); }")
     d = page.evaluate(PLANET_FIX_JS, SATURN_HZ)
     if not check(d["enabled"] and d["saturn"], f"planet fixes loaded by the loader ({d['saturn']})"):
         return
@@ -728,6 +772,14 @@ def main():
             page.goto(f"{base}/v2/dev/render-test.html?date=2004-07-01")
             page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
             planet_fix_checks(page, check)
+            page.close()
+            page = b.new_page()
+            page.goto(f"{base}/engine/README.md")
+            e = page.evaluate(CHUNK_EQ_JS)
+            check(e["worstP"] <= 1e-9 and e["worstV"] <= 1e-9,
+                  f"planet chunks equal the single file at chunk edges ({e['chunks']} chunks, alone and all together, {e['n']} states: "
+                  f"max {e['worstP']:.1e} AU, {e['worstV']:.1e} AU/day)")
+            check(e["analyticOff"] == 0, f"dates no loaded chunk covers use the analytic planets (max diff {e['analyticOff']:.1e} AU)")
             page.close()
             print("[velocity]")
             for pass_name in ("placeholders", "sys"):

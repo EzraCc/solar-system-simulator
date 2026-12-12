@@ -78,7 +78,8 @@ view.onNeedData((keys) => {
 // orbit years, requested by the view, loaded here (render never fetches).
 view.onNeedParts((reqs) => {
   for (const r of reqs) {
-    const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+    const p = r.part === 'planets' ? loader.loadPlanetFixes(r.years)
+      : r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
     p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);
   }
 });

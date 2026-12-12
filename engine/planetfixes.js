@@ -177,50 +177,132 @@ function makeKeplerArcs(ts, fx) {
   };
 }
 
+// ---- installed fixes, whole file or lazily by chunk
+// Fixes arrive either as the whole file (setPlanetFixes) or in chunks
+// (addPlanetFixChunk: the v2 build's planets/<decade> files, each with one
+// overlapping fix beyond either edge). Per body the fixes of every loaded
+// chunk are merged; a date is corrected only when a loaded chunk covers it
+// [from, to), otherwise the analytic model is used. Interpolation at t
+// uses only the two fixes bracketing t (Hermite and two-body arcs alike),
+// and a chunk carries both for every t it covers, so a chunk's positions
+// equal the whole file's there.
 const _installed = {}; // name -> { count, first, last, method }
+const _fixRows = {};   // name -> Map(jdUt -> row)
+const _method = {};    // name -> 'hermite' | 'kepler'
+let _covered = [];     // loaded [from, to) in days since J2000 (UT)
+let _declared = [];    // chunk table: {id, from, to} (from/to null = open)
+const _loadedIds = new Set();
 let _source = null;
 
-// Load planet fixes (the parsed data/bodies/planet_fixes.json), or null to
-// go back to the analytic model. Clears every engine cache: Lambert legs,
-// the gravity-assist chain and Lagrange points depend on planet positions.
-export function setPlanetFixes(data) {
-  for (const name of Object.keys(_installed)) { delete elementsOf(name)._fix; delete _installed[name]; }
-  _source = null;
-  if (data && data.bodies) {
-    _source = { generated: data.calculated && data.calculated.generated, engine: data.calculated && data.calculated.engine };
-    for (const [name, body] of Object.entries(data.bodies)) {
-      const el = elementsOf(name);
-      if (!el || !body.fixes || !body.fixes.length) continue;
-      // fixes as rows [jdUt, x, y, z, vx, vy, vz] (data/bodies/planet_fixes.json "fixColumns")
-      const fx = body.fixes.map((r) => ({ jdUt: r[0], pos: [r[1], r[2], r[3]], vel: [r[4], r[5], r[6]] }))
-        .sort((a, b) => a.jdUt - b.jdUt);
-      const ts = fx.map((f) => f.jdUt - 2451545.0);
-      const dp = [], dv = [];
-      fx.forEach((f, k) => {
-        const b = planetBaseState(name, ts[k]);
-        dp.push([0, 1, 2].map((j) => f.pos[j] - b.pos[j]));
-        dv.push([0, 1, 2].map((j) => f.vel[j] - b.vel[j]));
-      });
-      const corr = makeCorrection(ts, dp, dv); // hermite; outside the fixes (both methods): held correction
-      const arcs = body.method === 'kepler' ? makeKeplerArcs(ts, fx) : null;
-      const t0 = ts[0], t1 = ts[ts.length - 1];
-      const analytic = name === 'Pluto' ? computeSmallBodyStateAnalytic : computeStateVectorAnalytic;
-      el._fix = (t) => {
-        // a, e, i, ... stay the analytic elements' (panels read them).
-        if (arcs && t > t0 && t < t1) return { ...analytic(el, t), ...arcs(t) };
-        const b = planetBaseState(name, t), c = corr(t);
-        return { ...analytic(el, t), pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j]) };
-      };
-      _installed[name] = { count: fx.length, first: t0, last: t1, method: body.method || 'hermite' };
-    }
+function covers(t) {
+  for (const [a, b] of _covered) if (t >= a && t < b) return true;
+  return false;
+}
+
+function rebuild(name) {
+  const el = elementsOf(name);
+  const fx = [..._fixRows[name].values()].sort((a, b) => a[0] - b[0])
+    .map((r) => ({ jdUt: r[0], pos: [r[1], r[2], r[3]], vel: [r[4], r[5], r[6]] }));
+  const ts = fx.map((f) => f.jdUt - 2451545.0);
+  const dp = [], dv = [];
+  fx.forEach((f, k) => {
+    const b = planetBaseState(name, ts[k]);
+    dp.push([0, 1, 2].map((j) => f.pos[j] - b.pos[j]));
+    dv.push([0, 1, 2].map((j) => f.vel[j] - b.vel[j]));
+  });
+  const corr = makeCorrection(ts, dp, dv); // hermite; outside the fixes (both methods): held correction
+  const arcs = _method[name] === 'kepler' ? makeKeplerArcs(ts, fx) : null;
+  const t0 = ts[0], t1 = ts[ts.length - 1];
+  const analytic = name === 'Pluto' ? computeSmallBodyStateAnalytic : computeStateVectorAnalytic;
+  el._fix = (t) => {
+    // a, e, i, ... stay the analytic elements' (panels read them).
+    if (!covers(t)) return analytic(el, t);
+    if (arcs && t > t0 && t < t1) return { ...analytic(el, t), ...arcs(t) };
+    const b = planetBaseState(name, t), c = corr(t);
+    return { ...analytic(el, t), pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j]) };
+  };
+  _installed[name] = { count: fx.length, first: t0, last: t1, method: _method[name] || 'hermite' };
+}
+
+function addBodies(bodies) {
+  const touched = [];
+  for (const [name, body] of Object.entries(bodies || {})) {
+    if (!elementsOf(name) || !body.fixes || !body.fixes.length) continue;
+    if (!_fixRows[name]) _fixRows[name] = new Map();
+    // rows [jdUt, x, y, z, vx, vy, vz] ("fixColumns")
+    for (const r of body.fixes) _fixRows[name].set(r[0], r);
+    _method[name] = body.method || 'hermite';
+    touched.push(name);
   }
+  for (const name of touched) rebuild(name);
+}
+
+function resetFixes() {
+  for (const name of Object.keys(_installed)) { delete elementsOf(name)._fix; delete _installed[name]; }
+  for (const name of Object.keys(_fixRows)) { delete _fixRows[name]; delete _method[name]; }
+  _covered = []; _declared = []; _loadedIds.clear(); _source = null;
+}
+
+let _generation = 0;
+// Bumped whenever the planets change (fixes set, chunk added): for caches
+// outside the engine that hold planet-dependent results.
+export function planetFixesGeneration() { return _generation; }
+
+function cachesChanged() {
+  _generation++;
   clearLagrangeCache();
   clearCaches();
 }
 
-// Which planets are corrected, with how many fixes and over which span.
+// Load planet fixes (the parsed data/bodies/planet_fixes.json, all dates),
+// or null to go back to the analytic model. Clears every engine cache:
+// Lambert legs, the gravity-assist chain and Lagrange points depend on
+// planet positions.
+export function setPlanetFixes(data) {
+  resetFixes();
+  if (data && data.bodies) {
+    _source = { generated: data.calculated && data.calculated.generated, engine: data.calculated && data.calculated.engine };
+    _covered = [[-Infinity, Infinity]];
+    addBodies(data.bodies);
+  }
+  cachesChanged();
+}
+
+// Lazy loading. declarePlanetFixChunks(table, source?) resets to the
+// analytic model and records the chunks that exist ({id, from, to}, days
+// since J2000 UT; null = open-ended); planetFixesMissing(t) names the
+// declared chunks not yet loaded within marginDays of t; addPlanetFixChunk
+// installs one ({id, from, to, bodies}) and clears the caches.
+export function declarePlanetFixChunks(table, source = null) {
+  resetFixes();
+  _declared = (table || []).map((c) => ({ id: c.id, from: c.from == null ? -Infinity : c.from, to: c.to == null ? Infinity : c.to }));
+  _source = source;
+  cachesChanged();
+}
+
+export function planetFixesMissing(t, marginDays = 365) {
+  const out = [];
+  for (const c of _declared) {
+    if (_loadedIds.has(c.id)) continue;
+    if (c.to > t - marginDays && c.from <= t + marginDays) out.push(c.id);
+  }
+  return out;
+}
+
+export function addPlanetFixChunk(chunk) {
+  if (!chunk || _loadedIds.has(chunk.id)) return false;
+  _loadedIds.add(chunk.id);
+  _covered.push([chunk.from == null ? -Infinity : chunk.from, chunk.to == null ? Infinity : chunk.to]);
+  addBodies(chunk.bodies);
+  cachesChanged();
+  return true;
+}
+
+// Which planets are corrected, with how many fixes and over which span;
+// chunks: the declared and loaded chunk ids (lazy loading).
 export function planetFixesInfo() {
-  return { enabled: Object.keys(_installed).length > 0, source: _source, bodies: { ..._installed } };
+  return { enabled: Object.keys(_installed).length > 0, source: _source, bodies: { ..._installed },
+           chunks: { declared: _declared.map((c) => c.id), loaded: [..._loadedIds] } };
 }
 
 export const PLANET_FIX_BODIES = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];

@@ -37,6 +37,7 @@ view.camera.reset() / frameBody(name) / frameFlight(key) / setFromURL(params) / 
 view.onNeedData((keys) => ...)   // flight keys whose path the view needs; returns an unsubscribe
 view.onTap(({x, y, hits}) => ...) // a tap on the canvas, with pick() hits; returns an unsubscribe
 view.onNeedParts((reqs) => ...)  // P3.1: [{key, part:'sys', primary} | {key, part:'orbit', primary, years:[Y]}]
+                                 // PL1: | {key:'', part:'planets', years:[chunk ids]} (engine.planetFixesMissing(t), both scopes)
 view.onHover((h) => ...)         // P3.1: {kind, key, via, x, y} | null when the mouse-hovered hit changes
 view.hovered                     // P3.1: the current hover hit, or null
 view.setInsets({top, right, bottom, left}) // P3.1: CSS px covered by the shell
