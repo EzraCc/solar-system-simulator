@@ -256,6 +256,21 @@ AGENCY_ALIASES = {
 AGENCY_FALLBACK = {"marco_a": "NASA", "marco_b": "NASA"}  # blank in the list's source
 
 
+def flight_aka():
+    """key -> alternate names from the mission list (for search), plus the
+    list entry's own name when it differs from the flight name."""
+    path = os.path.join(REPO_ROOT, "data", "catalog", "missions.json")
+    out = {}
+    for m in load_json(path)["missions"]:
+        names = [n for n in ([m.get("name")] + list(m.get("aka") or [])) if n]
+        for key in m.get("flights") or []:
+            out.setdefault(key, [])
+            for n in names:
+                if n not in out[key]:
+                    out[key].append(n)
+    return out
+
+
 def flight_agencies():
     """key -> list of normalized agency names, from the mission list."""
     path = os.path.join(REPO_ROOT, "data", "catalog", "missions.json")
@@ -280,6 +295,7 @@ def build(derived_override=None, run_derive=True):
     stats = {"runs": 0, "orbit_years": 0, "phases": 0}
 
     agencies = flight_agencies()
+    akas = flight_aka()
     for key in order:
         raw = load_json(os.path.join(SRC_FLIGHTS, key + ".json"))
         if raw.get("key", key) != key:
@@ -291,6 +307,9 @@ def build(derived_override=None, run_derive=True):
         if not names:
             raise SystemExit(f"build_v2_data: no agency for {key} in data/catalog/missions.json")
         record["agencies"] = names
+        aka = [n for n in akas.get(key, []) if n != raw.get("name")]
+        if aka:
+            record["aka"] = aka  # search only; from data/catalog/missions.json
         files = {}
 
         # tier 0b + tier 2 legs
