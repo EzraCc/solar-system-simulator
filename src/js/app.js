@@ -2360,18 +2360,19 @@
       yd =  el.a * Math.sqrt(1 - el.e * el.e) * Math.cos(E) * Edot;
     } else {
       // Hyperbolic twin of the above -- see computeFlightPosition's
-      // comment for the a<0/|a|^3 convention. Perifocal position here is
-      // x=a(cosh(H)-e), y=a*sqrt(e^2-1)*sinh(H) (verified consistent with
-      // this file's r/nu-based position formula: at H=0, both give
-      // x=a(1-e), y=0, i.e. periapsis); differentiating those directly
-      // gives xd/yd below, the hyperbolic analog of the elliptical Edot
-      // terms above.
+      // comment for the a<0/|a|^3 convention. With a<0, the perifocal
+      // position matching computeFlightPosition's r/nu formula is
+      // x=a(cosh(H)-e), y=-a*sqrt(e^2-1)*sinh(H) (y>0 after periapsis,
+      // i.e. prograde); differentiating gives xd/yd below. (Before
+      // 2026-12-11 yd lacked the minus sign, flipping one velocity
+      // component on every hyperbolic leg, which bent the gravity-assist
+      // chain after Jupiter for Pioneer 10/11, Voyager 1/2, New Horizons.)
       const n    = Math.sqrt(GM_SUN_AU3_DAY2 / (-el.a * -el.a * -el.a));
       const M    = el.M0 + n * (t - el.epochDays);
       const H    = solveKeplerHyperbolic(M, el.e);
       const Hdot = n / (el.e * Math.cosh(H) - 1);
       xd = el.a * Math.sinh(H) * Hdot;
-      yd = el.a * Math.sqrt(el.e * el.e - 1) * Math.cosh(H) * Hdot;
+      yd = -el.a * Math.sqrt(el.e * el.e - 1) * Math.cosh(H) * Hdot;
     }
 
     const cosOm = Math.cos(el.Om), sinOm = Math.sin(el.Om);
