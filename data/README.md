@@ -106,28 +106,28 @@ Schema 2 adds three blocks to a flight file: `sources` and `fixes` (the source l
 - **A source in another frame** carries its own `frame` block, which overrides the top-level `frame` for its fixes. Planet-centred Horizons pulls (`CENTER` `500@699` for Saturn, `500@606` for Titan) are stored as received in km and km/s:
   `{ "id": "hz-82-saturn-…", "type": "horizons", "target": "-82", …, "frame": { "centre": "Saturn", "plane": "ecliptic", "epoch": "J2000", "posUnit": "km", "velUnit": "km/s", "time": "UTC" } }`.
 - **Planetocentric legs** reference their fixes the same way: `{ "relPos": [km], "fix": "s001" }`, where `relPos` equals the fix's `pos` exactly and the fix's source is centred on the leg's `primaryBody`. The engine draws these around its own analytic planet, so a planet-centred fix is exact in the planet's frame; the planet's own ephemeris error is reported in the flight's fit report.
-- **Sub-craft fixes** (a probe's own Horizons trajectory, e.g. Huygens `-150`) carry `"craft": "<craft key>"` and live in the same `fixes` list. A sub-craft with no drawable legs yet keeps only its fixes and events.
+- **Sub-craft fixes** (a probe's own Horizons trajectory, e.g. Huygens `-150`) carry `"craft": "<craft key>"` and live in the same `fixes` list. Path legs between them go on the sub-craft's `craft[]` entry, not in the flight's `legs`.
 - **`source` on events:** `milestones[]`, `timeline[]` and `craft[]` entries (and their `events[]`) may name a `sources[]` id, or a list of ids, in `source`; the check tool resolves them.
 - **`calculated.fixes[id]`** may add `centre` (planet-centred fixes), `cumKmInFrame`, and `impliedDvMs` (the velocity jump between the two Lambert arcs meeting at the fix). **`calculated.legs[i].err`** adds `maxRel` (max |Δr|/r), `n` (truth samples scored), `ratio` (worst bound ratio; ≤ 1 meets every bound) and `speedRelaxed` where the speed bound was not applied (planet zones, burns, launch).
 
-**`craft[]`** (`docs/ux-plan.md` §3.9; additive, v1 ignores it, the v2 build puts it in the info tier):
+**`craft[]`** — *first case (Cassini > Huygens only); to be finalized in the full catalog audit.* Additive: v1 ignores it, the v2 build puts it in the info tier, `engine/subcraft.js` (engine 0.6.1) reads it. Only Cassini has it; no other flight gets one until that audit.
 
 ```jsonc
 "craft": [
-  { "key": "cassini", "name": "Cassini orbiter", "role": "primary", "kind": "orbiter",
-    "agencies": [ { "name": "NASA", "role": "built and operated the orbiter (JPL)" },
-                  { "name": "ASI", "role": "high-gain antenna and parts of three instruments" } ],
-    "end": { "type": "entry", "t": "2017-09-15T10:31:00Z", "body": "Saturn" },
-    "track": "legs",                                     // drawn from the flight's legs
-    "source": ["…"] },
-  { "key": "huygens", "name": "Huygens probe", "role": "sub-craft", "parent": "cassini", "kind": "probe",
-    "agencies": [ { "name": "ESA", "role": "built and operated the probe" } ],
-    "separation": "2004-12-25T02:00:00Z",
-    "end": { "type": "landing", "t": "2005-01-14T11:38:11Z", "body": "Titan" },
-    "track": "fixes",                                    // fixes only; drawing pending
-    "events": [ { "type": "landing", "t": "…", "body": "Titan", "latDeg": -10.573, "lonDegW": 192.335, "source": "…" } ] }
+  { "key": "cassini", "name": "Cassini", "role": "primary",       // drawn from the flight's legs
+    "agencies": [ { "name": "NASA/JPL", "role": "…" }, { "name": "ASI", "role": "…" } ], "source": ["…"] },
+  { "key": "huygens", "name": "Huygens", "role": "sub-craft", "parent": "cassini",
+    "agencies": [ { "name": "ESA", "role": "…" } ],
+    "separation": { "t": "2004-12-25T02:00:00Z", "body": "Saturn", "source": "…" },   // a phase on the v2 phase bar
+    "path": [ /* planetocentric-shape legs between its own fixes (h###), Saturn- then Titan-centred;
+                 written by pull_horizons.py */ ],
+    "landed": { "body": "Titan", "t": "2005-01-14T11:38:11Z", "latDeg": -10.573, "lonDegW": 192.335, "source": "…" },
+    "end": { "lastSignal": "…", "note": "…", "source": ["…"] } }
 ]
 ```
+
+- Before `separation` the sub-craft rides with its primary (no own position). From then on it follows `path` (Lambert arcs about the leg's `primaryBody`, a planet or a moon); between the last path fix (at the atmosphere interface) and `landed.t` its position is a straight blend in the moon's frame, flagged an estimate (the descent is not two-body); from `landed.t` it sits at `latDeg`/`lonDegW` (planetographic, west longitude) in the moon's drawn body-fixed axes, so it moves with the moon.
+- The flight's `timeline[]` landing/entry/ground entries at the moon become sub-craft phases ("Huygens lands on Titan"); `check_subcraft.py` checks the landed position, that the primary's positions are unchanged, and that the phases include separation and landing.
 
 ### Schema 2 for sources other than Horizons (pre-Horizons, foreign, other datasets)
 
