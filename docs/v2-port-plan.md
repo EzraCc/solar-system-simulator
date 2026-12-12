@@ -198,7 +198,8 @@ gantt
    - H2' Parker refit (code PR first, then a data PR);
    - D2, D3, H4/H5, E1–E3;
    - mission-mapping side queue §6 (M2 next) at window ends;
-   - D4: launch site and launch time per flight from NSSDCA (replaces the P3.1c fallbacks).
+   - D4: launch site and launch time per flight from NSSDCA (replaces the P3.1c fallbacks);
+   - **Full audit** of every flight (instruments, findings, physics, waypoints, sources): checklist in `docs/flight-audit-checklist.md`. It runs after v2 is running and the engine is stable; D4, H2', D2, D3 and H4/H5 fold into it.
 9. **Deferred:** licence (our own code and calculated data only), engine name.
 
 ---
