@@ -2866,18 +2866,24 @@
             // real endpoint closely enough to trust. Before giving up and
             // drawing nothing, try the plain Lambert solve instead -- it's
             // ALWAYS anchored exactly on the real endpoint (that's what
-            // Lambert's problem guarantees), so if its own shape isn't
-            // itself degenerate, it's strictly better than either the
-            // rejected patched fit or an empty gap. Reserved for a plain
-            // fit that's clearly well-behaved (e < 0.85, comfortably below
-            // where a second catalog survey found the genuinely-wrong
-            // cases start, e.g. New Horizons' real post-Jupiter escape
-            // trajectory at e~1.4 or MESSENGER's near-parabolic early
-            // Mercury-approach legs at e~0.99) -- anything borderline or
-            // worse keeps the existing honest-gap behavior rather than
-            // risking a confidently-wrong bulging shape.
+            // Lambert's problem guarantees). Its one failure mode is the
+            // zero-revolution limit: a long gap the real craft covered in
+            // more than one revolution gets a single bulging arc instead.
+            // So accept it when that can't be the case (2026-12-12, same
+            // as v2 engine 0.6.0; before, only e < 0.85 was accepted):
+            //  - e < 0.85: well-behaved ellipse (the earlier rule);
+            //  - e >= 1: a hyperbola never comes back, so there are no
+            //    revolutions to miss (New Horizons after Jupiter is really
+            //    hyperbolic, e ~ 1.4; Horizons matches it within 0.025 AU);
+            //  - the leg spans under 0.6 of the fit's own period (the
+            //    tools/check_lambert_sweep.py threshold), e.g. Parker's
+            //    37-day Venus-to-waypoint leg 45 (within 0.007 AU).
+            // Anything else keeps the honest gap.
             const plain = getSolvedLeg(flightKey, i).elements;
-            if (isFinite(plain.a) && isFinite(plain.e) && plain.e < 0.85) {
+            const tofDays = tArrive - tDepart;
+            const periodDays = plain.e < 1 && plain.a > 0 ? 2 * Math.PI * Math.sqrt(plain.a ** 3 / GM_SUN_AU3_DAY2) : Infinity;
+            const singlePass = plain.e < 0.85 || plain.e >= 1 || tofDays < 0.6 * periodDays;
+            if (isFinite(plain.a) && isFinite(plain.e) && singlePass) {
               elements  = plain;
               isPatched = true;
             } else {

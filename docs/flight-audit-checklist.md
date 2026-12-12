@@ -5,7 +5,7 @@ The plan for the **full audit** (maintainer, 2026-12-11): a deeper research pass
 Rules that apply throughout:
 - Source values are never overwritten; replaced values go to history (data/README.md, schema 2).
 - Engine and tool changes are committed before the data they produce, in separate commits and PRs.
-- Every value has a source: cited in the flight file and in docs/CREDITS.md.
+- Every value has a source: cited in the flight file and in docs/CREDITS.md, as structured fields (authors, year, title, venue, DOI / ADS bibcode, URL, accessed date) rendered in AAS style (plan §9.5 F14).
 - Borrowed material keeps its owner's terms. Images are small previews with credit and a link; a text-only link where reuse isn't permitted.
 - Findings are reported as findings of their time (what was learned then, and when).
 
@@ -17,6 +17,7 @@ Rules that apply throughout:
 - [ ] The mission-list entry (`data/catalog/missions.json`) links to the flight; its scope note is correct.
 - [ ] **Agencies with roles, per craft** (e.g. BepiColombo: ESA builds and operates MPO; JAXA operates Mio; ESA launched both). Partner institutions, prime contractor.
 - [ ] **Sub-craft** (landers, probes, rovers, cubesats, impactors): each with its own name, agency/role, separation date and fate (Huygens, Philae, Mio, MASCOT/MINERVA-II, LICIACube). The planned `craft[]` structure applies (docs/ux-plan.md §3.9).
+- [ ] **Related missions** (`related[]`): follow-ups, predecessors, sister craft, missions whose results shaped this one's route or design (e.g. Hera follows DART; Pioneer 11's Saturn ring-plane crossing informed Voyager 2), each with a source.
 - [ ] Category (`tools/flight_categories.py`); status (operating / ended / lost) with a dated source (`tools/mission_status_data.py`).
 
 ## 2. Launch

@@ -87,10 +87,10 @@ PLANET_FIX_PATCHED_KM = {
     "messenger": 74010,     # leg 4 Earth->waypoint: 0.001 -> 0.001 AU
     "bepicolombo": 105108,  # leg 3 Earth->Venus: 0.005 -> 0.005 AU; leg 5 Venus->Venus 0.004 -> 0.005 AU
 }
-# Flights whose rejected flyby leg engine 0.6.0 now accepts (single-pass
-# refit; see engine/README.md). v1 keeps the older e < 0.85 rule, so v1
-# reports no orbit readout / outgoing speed there and v2 does.
-DIVERGE_0_6_0 = {"new_horizons", "psp"}
+# Flights allowed to differ in readouts (v1 none, v2 value) for a known,
+# documented reason. Was {new_horizons, psp} for engine 0.6.0's single-pass
+# refit rule until v1 adopted it (PR #52).
+DIVERGE_0_6_0 = set()  # empty since v1 PR #52 adopted the same rule
 
 V1_INFO_JS = """(order) => {
   const V = window.__VERIFY__, info = {};
