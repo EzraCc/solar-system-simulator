@@ -195,6 +195,7 @@ gantt
    - H2' Parker refit (code PR first, then a data PR);
    - D2, D3, H4/H5, E1–E3;
    - mission-mapping side queue §6 (M2 next) at window ends;
+   - **Started 2026-12-11 (maintainer):** H2' schema-2 writer + Cassini-Huygens pull (branch v2/data-cassini: code commits, then data commits; Huygens as sub-craft with separation, entry, landing on Titan); PL1 planets vs Horizons with planet fixes where the analytic model breaks the bound (branch v2/planets; engine 0.7.0; parity compared with fixes off);
    - D4: launch site and launch time per flight from NSSDCA (replaces the P3.1c fallbacks);
    - **Full audit** of every flight (instruments, findings, physics, waypoints, sources): checklist in `docs/flight-audit-checklist.md`. It runs after v2 is running and the engine is stable; D4, H2', D2, D3 and H4/H5 fold into it.
 9. **Deferred:** licence (our own code and calculated data only), engine name.
