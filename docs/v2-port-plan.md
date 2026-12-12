@@ -642,6 +642,7 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 | # | Area | Feedback | Planned change | State |
 |---|---|---|---|---|
 | F1 | HUD | The date appears twice: the date chip, and again in the UTC readout below. | One date display: the HUD chip. The readout drops it (or shows only the time part when useful). | ☐ |
+| F1b | HUD | Mobile landscape: "N missions active on <date>" repeats the date. | The active count sits beside the HUD date chip; the Now heading drops the date. The date shows once on every viewport. | ☐ |
 | F2 | HUD | UTC minutes are meaningless at 1 yr/min and similar speeds. | Date/time precision follows the speed: date only at ≥ 1 day/s, hours at hour scales, minutes and seconds only at slow speeds. | ☐ |
 | F3 | HUD | The speed chip cycles through every speed. | A select box (native `<select>`), so the user picks directly. | ☐ |
 | F4 | HUD | Speed doesn't adapt when the view changes (Voyager 1 at Jupiter: months/s is useless; the craft is in the system briefly). v1 adjusts speed on system switch. | Port v1's speed adjustment on scope change (system view entry picks a speed suited to the time in the system; leaving restores). | ☐ |
