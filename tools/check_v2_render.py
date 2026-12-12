@@ -232,6 +232,128 @@ def departure_checks(page, check):
         check(v["ascent"] > 2 and v["first"] and v["craftMiss"] < 1e-6, f"{key}: the Earth view draws the dashed ascent and the model's path, and the craft follows it ({v})")
 
 
+# Engine velocity (P4a): getCraftVelocity / getCraftState vs a +-60 s
+# central difference of flightPositionAt, 41 dates per flight across its
+# active span (3000 days past launch if open-ended), first with planet
+# stays as placeholders, then with every flight's planet-centred legs
+# loaded. Held positions: a fixedPos waypoint must give 0; a Lagrange
+# point (cached once per day for position) is compared with the exact point.
+VELOCITY_JS = """async (pass) => {
+  const E = __RT__.engine, L = __RT__.loader, all = E.listFlights();
+  await Promise.all(all.map((k) => L.loadPath(k).catch(() => null)));
+  if (pass === 'sys') {
+    const reqs = [];
+    for (const k of all) for (const b of (E.isMultiLeg(E.getRaw(k)) ? E.getLegBoundaries(k) : []))
+      if (b.type === 'planet_stay') reqs.push(L.loadSystem(k, b.primary).catch(() => null));
+    await Promise.all(reqs);
+  }
+  const h = 60 / 86400, types = {}, bad = [];
+  let n = 0, nulls = 0, stateMiss = 0;
+  for (const k of all) {
+    const raw = E.getRaw(k), multi = E.isMultiLeg(raw);
+    const bs = multi ? E.getLegBoundaries(k) : [];
+    const [a, b] = E.flightActiveSpan(k), hi = Number.isFinite(b) ? b : a + 3000;
+    for (let i = 0; i <= 40; i++) {
+      const t = a + (hi - a) * (i + 0.37) / 41.3;
+      if (bs.some((x) => Math.abs(x.dDays - t) < 2 * h || Math.abs(x.aDays - t) < 2 * h)) continue;
+      const st = E.getCraftState(k, t), v0 = E.getCraftVelocity(k, t);
+      const p1 = E.flightPositionAt(k, t - h), p2 = E.flightPositionAt(k, t + h);
+      if (!st || !p1 || !p2) { nulls++; continue; }
+      const p0 = E.flightPositionAt(k, t);
+      if (st.pos.some((x, j) => x !== p0[j]) || st.vel.au.some((x, j) => x !== v0.au[j])) stateMiss++;
+      const bb = bs.find((x) => t >= x.dDays && t <= x.aDays && x.type !== 'gravity_assist');
+      let typ = multi ? (bb ? bb.type : 'between legs') : 'single leg';
+      let fd = [0, 1, 2].map((j) => (p2[j] - p1[j]) / (2 * h));
+      const v = st.vel.au;
+      if (Math.hypot(...fd) === 0) {
+        if (Math.hypot(...v) === 0) { typ += ' (fixed point)'; fd = v; }
+        else {
+          const which = ['L1', 'L2'].find((l) => { const c = E.getBodyPositionAtDays('Earth_' + l, t); return Math.hypot(c[0] - st.pos[0], c[1] - st.pos[1], c[2] - st.pos[2]) < 1e-12; });
+          const Lx = (tt) => E.getLagrangePositions(E.computeStateVector(E.PLANET_ELEMENTS.Earth, tt).pos, E.PLANET_META.Earth.hillRadiusAU)[which];
+          const a1 = Lx(t - h), a2 = Lx(t + h);
+          fd = [0, 1, 2].map((j) => (a2[j] - a1[j]) / (2 * h)); typ += ' (Lagrange point)';
+        }
+      }
+      const vm = Math.hypot(...v), err = vm ? Math.hypot(fd[0] - v[0], fd[1] - v[1], fd[2] - v[2]) / vm : 0;
+      const kmsOk = Math.abs(st.vel.speedKms - vm * E.AU_KM / 86400) < 1e-9 * Math.max(1, st.vel.speedKms);
+      const T = (types[typ] = types[typ] || { n: 0, max: 0 }); T.n++; T.max = Math.max(T.max, err);
+      n++;
+      if (!(err <= 1e-6) || !kmsOk) bad.push(k + ' ' + typ + ' t=' + t.toFixed(2) + ' err ' + err.toExponential(2) + (kmsOk ? '' : ' km/s mismatch'));
+    }
+  }
+  return { n, nulls, stateMiss, types, bad: bad.slice(0, 10), nbad: bad.length };
+}"""
+
+
+def velocity_checks(page, check, pass_name):
+    d = page.evaluate(VELOCITY_JS, pass_name)
+    summary = ", ".join(f"{k} {v['n']} (max {v['max']:.1e})" for k, v in sorted(d["types"].items()))
+    check(d["n"] > 3000 and d["nbad"] == 0,
+          f"getCraftVelocity matches a +-60 s difference of the position to 1e-6 ({pass_name}): {d['n']} samples, {d['nbad']} off {d['bad'][:3]}; {summary}")
+    check(d["stateMiss"] == 0, f"getCraftState = flightPositionAt + getCraftVelocity ({pass_name}; {d['stateMiss']} differ)")
+    if pass_name == "sys":
+        check("planetocentric" in d["types"], f"planet-centred legs sampled ({sorted(d['types'])})")
+
+
+# Display toggles (P4a): render's layerOptions vs the UI's displayOptions,
+# and what each layer switch removes from the solar view.
+LAYER_JS = """async () => {
+  const V = await import('../src/render/visibility.js'), D = await import('../src/ui/display.js');
+  const out = [];
+  for (const display of ['simple', 'explorer', 'power', 'custom', 'bogus']) {
+    for (const opts of [null, { orbits: false, labels: false, moons: true, smallBodies: true }, { moons: true }]) {
+      const s = { display, displayOpts: display === 'custom' ? opts : null };
+      const a = V.layerOptions(s), b = D.displayOptions(s);
+      for (const k of ['orbits', 'labels', 'moons', 'smallBodies']) if (!!a[k] !== !!b[k]) out.push(display + ' ' + JSON.stringify(opts) + ' ' + k);
+    }
+  }
+  return out;
+}"""
+
+
+def layer_state(page, display, opts):
+    page.evaluate("([d, o]) => __RT__.state.set({ display: d, displayOpts: o })", [display, opts])
+    page.evaluate("__RT__.settle()")
+    return page.evaluate("""() => {
+      const v = __RT__.view, P = ['Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune'];
+      return { planetOrbits: v.renderedPaths.filter((p) => P.includes(p.name)).length,
+               moons: v.renderedBodies.filter((b) => b.primary && b.primary !== 'Sol' && !b.isFlight && !b.lpoint).map((b) => b.name),
+               moonOrbits: v.renderedPaths.filter((p) => ['Moon', 'Phobos', 'Io', 'Titan'].includes(p.name)).length,
+               small: v.renderedBodies.filter((b) => b.smallBodyKey).length,
+               smallOrbits: v.renderedPaths.filter((p) => !p.flightKey && !P.includes(p.name)).length };
+    }""")
+
+
+def display_checks(page, check, w, h):
+    diff = page.evaluate(LAYER_JS)
+    check(not diff, f"render's layerOptions agrees with ui/display.js displayOptions for every preset and custom set ({diff[:4]})")
+    simple = layer_state(page, "simple", None)
+    shot_simple = canvas_hash(page)
+    page.screenshot(path=os.path.join(OUT, f"render-layers-simple-{w}x{h}.png"))
+    power = layer_state(page, "power", None)
+    page.screenshot(path=os.path.join(OUT, f"render-layers-power-{w}x{h}.png"))
+    # Small bodies off is v1's rule: dots only for targets of missions in
+    # flight (widened by a year), orbits only when locked or targeted by
+    # the selected flight.
+    check(simple["planetOrbits"] == 8 and not simple["moons"] and simple["smallOrbits"] == 0 and simple["small"] < power["small"],
+          f"Simple: 8 planet orbits, no moons, small bodies by v1's rule only ({simple['planetOrbits']}, {simple['moons'][:3]}, {simple['small']} dots, {simple['smallOrbits']} orbits)")
+    check(len(power["moons"]) >= 10 and power["moonOrbits"] >= 4 and power["small"] >= 10 and power["smallOrbits"] >= 10,
+          f"Power: moons with orbits and small bodies with orbits ({len(power['moons'])} moons, {power['moonOrbits']} of 4 sample moon orbits, {power['small']} small bodies, {power['smallOrbits']} orbits)")
+    off = layer_state(page, "custom", {"orbits": False, "labels": True, "moons": False, "smallBodies": False})
+    check(off["planetOrbits"] == 0, f"orbits off: no planet orbits ({off['planetOrbits']})")
+    lab_on = canvas_hash(page)
+    layer_state(page, "custom", {"orbits": False, "labels": False, "moons": False, "smallBodies": False})
+    lab_off = canvas_hash(page)
+    check(lab_on != lab_off, "labels off changes the frame (no names drawn)")
+    page.evaluate("() => __RT__.state.set({ scope: 'system:Jupiter' })"); page.evaluate("__RT__.settle()")
+    sys_off = canvas_hash(page)
+    layer_state(page, "custom", {"orbits": False, "labels": True, "moons": False, "smallBodies": False})
+    sys_on = canvas_hash(page)
+    check(sys_on != sys_off, "labels toggle applies in the system view too")
+    page.evaluate("() => __RT__.state.set({ scope: 'solar', display: 'simple', displayOpts: null })"); page.evaluate("__RT__.settle()")
+    check(canvas_hash(page) == shot_simple, "back to Simple redraws the same frame")
+
+
 def canvas_hash(page):
     return page.evaluate("""() => {
       const c = document.getElementById('scene');
@@ -552,6 +674,21 @@ def main():
                     rt_err = page.evaluate("__RT__.errors")
                     check(not errs and not rt_err, f"no console/page errors ({errs[:3]} {rt_err[:3]})")
                     page.close()
+            # ---- Display toggles and engine velocity (P4a)
+            print("[display toggles]")
+            page = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+            page.goto(f"{base}/v2/dev/render-test.html?date=2026-12-11&desk=1")
+            page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+            page.evaluate("window.__RT__.settle()")
+            display_checks(page, check, 1440, 900)
+            page.close()
+            print("[velocity]")
+            for pass_name in ("placeholders", "sys"):
+                page = b.new_page(viewport={"width": 800, "height": 600}, device_scale_factor=1)
+                page.goto(f"{base}/v2/dev/render-test.html?date=2018-08-12")
+                page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+                velocity_checks(page, check, pass_name)
+                page.close()
             # ---- Earth departures (P3.1c)
             print("[departures]")
             page = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)

@@ -13,8 +13,25 @@ import {
 
 // v2: the store has no visibility-mode or category fields yet (P3: the
 // Missions filter chips); defaults are v1's.
+// v2 (P4a): the Display menu's layer toggles. Same rule as
+// v2/src/ui/display.js displayOptions(state) (render doesn't import the
+// UI): the preset's values, or displayOpts over Simple when 'custom'.
+// Only the layer keys render uses; check_v2_render.py compares this with
+// displayOptions for every preset so the two can't drift.
+const LAYER_SIMPLE = { orbits: true, labels: true, moons: false, smallBodies: false };
+export const LAYER_PRESETS = {
+  simple: LAYER_SIMPLE,
+  explorer: { ...LAYER_SIMPLE, moons: true, smallBodies: true },
+  power: { orbits: true, labels: true, moons: true, smallBodies: true },
+};
+export function layerOptions(s) {
+  const base = s.display === 'custom' && s.displayOpts ? { ...LAYER_SIMPLE, ...s.displayOpts } : (LAYER_PRESETS[s.display] || LAYER_SIMPLE);
+  return { orbits: base.orbits !== false, labels: base.labels !== false, moons: !!base.moons, smallBodies: !!base.smallBodies };
+}
+
 export function visStateFrom(s, extra = {}) {
   return {
+    layers: layerOptions(s), // v2 (P4a)
     selectedFlightKey: s.selectedFlight || null,
     lockedBodyName: s.lockedBody || null,
     sceneVisibilityMode: s.sceneVisibilityMode || 'broad',
@@ -41,6 +58,8 @@ export function isFlightCategoryShown(key, vs) {
 // it visible even though the "focus" is technically on the moon, not
 // the planet). Nothing is shown when nothing is locked.
 export function isSatelliteVisible(parentName, satelliteName, vs) {
+  // v2 (P4a): 'moons' on shows every moon (and its orbit); off is v1's rule.
+  if (vs.layers && vs.layers.moons) return true;
   return vs.lockedBodyName === parentName || vs.lockedBodyName === satelliteName;
 }
 
@@ -59,6 +78,9 @@ export function isSatelliteVisible(parentName, satelliteName, vs) {
 //      real motion approaching/departing the encounter, not just see it
 //      appear right at the moment of arrival.
 export function isSmallBodyVisible(key, daysSinceEpoch, vs) {
+  // v2 (P4a): 'smallBodies' on shows every asteroid, comet and dwarf
+  // planet (and its orbit); off is v1's rule below.
+  if (vs.layers && vs.layers.smallBodies) return true;
   // Focused mode strips the widened in-transit-window fallback below
   // entirely -- it's exactly isSmallBodyOrbitVisible's own (stricter)
   // rule, so delegate rather than duplicating it.
@@ -105,6 +127,7 @@ export function isSmallBodyVisible(key, daysSinceEpoch, vs) {
 // full year on either side of every targeting mission's launch/arrival
 // regardless of whether anyone asked to see it.
 export function isSmallBodyOrbitVisible(key, vs) {
+  if (vs.layers && vs.layers.smallBodies) return true; // v2 (P4a)
   const body = SMALL_BODIES[key];
   if (vs.lockedBodyName === body.name) return true;
   for (const flightKey of body.targetOfFlights) {

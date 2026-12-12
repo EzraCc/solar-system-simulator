@@ -15,3 +15,4 @@ export * from './axes.js';
 export * from './helio.js';
 export * from './timeline.js';
 export * from './departure.js';
+export * from './velocity.js';

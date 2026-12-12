@@ -324,7 +324,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   function drawOrbitsPass(W, daysSinceEpoch, vs) {
     const { worldStates, earthState, marsState, plutoState, didymosState } = W;
     ctx.lineWidth = 1;
-    PLANET_ORDER.forEach((name) => {
+    // v2 (P4a): the 'orbits' layer toggle hides the planets' ellipses.
+    if (vs.layers.orbits) PLANET_ORDER.forEach((name) => {
       ctx.strokeStyle = hexWithAlpha(PLANET_META[name].color, 0.28);
       const pts = drawOrbitEllipse(PLANET_ELEMENTS[name], daysSinceEpoch);
       renderedPaths.push({ name, color: PLANET_META[name].color, segments: [pts] });
@@ -693,7 +694,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // order = priority); near the right edge it flips to the left side.
   const LABEL_FONT = '11px system-ui, sans-serif';
   function drawLabelsPass(vs) {
-    if (!labels) return;
+    if (!labels || !vs.layers.labels) return; // v2 (P4a): 'labels' layer toggle
     const prio = (b) => (b.flightKey && b.flightKey === vs.selectedFlightKey) ? 0
       : (b.name === vs.lockedBodyName) ? 1 : b.isSun ? 2 : b.primary === 'Sol' && !b.smallBodyKey ? 3
       : b.smallBodyKey ? 5 : 4;
@@ -779,7 +780,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       // v1's panel checkboxes "Show other missions' paths" / "Current orbit
       // only", as display toggles (the shell's Display menu may set them).
       showAll: !!(s.displayOpts && s.displayOpts.svShowAll),
-      currentOrbitOnly: !(s.displayOpts && s.displayOpts.svFullOrbit), labels,
+      currentOrbitOnly: !(s.displayOpts && s.displayOpts.svFullOrbit), labels: labels && vs.layers.labels, // v2 (P4a)
     });
     renderedPaths = out.paths;
     renderedBodies = out.hits.map((h) => h.kind === 'flight'
@@ -1045,7 +1046,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       requestRedraw();
     }
     // v2 (P3.1): scope, mode and display toggles change what's drawn.
-    if (changed.has('scope') || changed.has('mode') || changed.has('displayOpts')) requestRedraw();
+    if (changed.has('scope') || changed.has('mode') || changed.has('display') || changed.has('displayOpts')) requestRedraw();
   });
 
   return {

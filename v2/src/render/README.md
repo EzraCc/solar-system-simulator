@@ -61,6 +61,14 @@ view.destroy();
 - No sys/orbit parts: Earth legs stay in the path tier, so the Earth scope only asks `onNeedData` for the paths of flights in flight at the date (and the selected one).
 - Known: ISEE-3's geotail legs (2-day heliocentric Lambert arcs between SSCWeb waypoints) show kinks at each waypoint in Earth's frame.
 
+### Display layers (P4a)
+
+- `visibility.js` `layerOptions(state)` follows the same rule as `ui/display.js` `displayOptions(state)`: the preset, or `displayOpts` over Simple when `display === 'custom'`. Render doesn't import the UI, and `check_v2_render.py` compares the two for every preset. `visStateFrom` puts the result in `vs.layers`; redraws happen on `display` and `displayOpts` changes.
+- `orbits`: planet orbit ellipses in the solar view.
+- `labels`: canvas names, in both the solar and system views.
+- `moons` on: every moon and its orbit are shown. Off: v1's rule, a planet's moons only while it or one of them is locked. System views always show their moons, since that's what the view is for.
+- `smallBodies` on: every asteroid, comet and dwarf planet, with its orbit. Off: v1's rule, dots for targets of missions in flight (window widened by a year), orbits only when locked or targeted by the selected flight.
+
 ### Earth departures (P3.1c)
 
 - From launch to hand-off, `earthPath(key)` and `earthCraftKm(key, t)` use engine `getDepartureModel` (`departureOf(key)` here): the path starts on Earth's surface at the launch site, rotated with Earth to the launch instant, instead of at Earth's centre. `earthPath(key).ascent` is the estimated ascent, drawn dashed (its projected segment carries `estimate: true` in `renderedPaths`); the coast and the departure arc join the flight's own samples after the hand-off.
