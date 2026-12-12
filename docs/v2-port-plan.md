@@ -176,7 +176,10 @@ gantt
 - **Phase 1 physics + data is functionally complete.** Left: WP7 (regenerate after PR #49, wrap-up).
 
 **Next steps** (update at end of each session). **Priority (maintainer, 2026-12-11): get v2 running, committed and merged first. All data work waits until v2 runs and the engine is stable.**
-1. Earth system view done (P3.1b, engine 0.2.0).
+1. Earth system view (P3.1b, engine 0.2.0) and physical Earth launch paths (P3.1c, engine 0.3.0) done. Follow-ups:
+   - Hayabusa's first leg stays within ~100 km of Earth (no launch model); check its data or the engine;
+   - model departures that aren't a flight's first leg (Mangalyaan's Earth→Mars);
+   - real site and launch time from D4.
 2. **Maintainer test in the desktop mobile emulator** (`python3 -m http.server 8000` → `http://localhost:8000/v2/`). Then fix what it finds.
 3. **Merge to main** (v2 unlinked at `/v2/`; phone tests happen on GitHub Pages from there). This needs the CLAUDE.md flag changed for this merge, with the maintainer's go-ahead.
 4. **Small v2 items before or after the merge:**
