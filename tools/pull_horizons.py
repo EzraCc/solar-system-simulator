@@ -403,19 +403,46 @@ def approach(args, plan, t_h):
     body = c["handover"]["body"]
     t1 = hf.utc(c["stop"])
     pull = hf.Pull(plan["target"], hf.HZ_CENTRE[body], "KM-S")
-    fetch_chunked(pull, t_h, t1, "6 h", 366)
-    pull.fetch(max(t_h, t1 - dt.timedelta(days=10)), t1, "1 h")
+    # 1 h throughout, so every leg has interior samples for the engine check
+    # (a 6 h grid left short legs with none).
+    fetch_chunked(pull, t_h, t1, "1 h", 60)
     pull.fetch(t1 - dt.timedelta(days=1), t1, "10 m")
     pull.fetch(t1 - dt.timedelta(hours=3), t1, "2 m")
     PULL_ROWS["approach"] = pull
-    ds, _, pos, vel = pull.arrays(since=t_h, until=t1)
+    # Burns (approach TCMs) are found in the heliocentric track at 1 h, where
+    # two-body residuals are quiet (Saturn-centred far out, the solar tide is
+    # not), and the Saturn-centred pull is densified to 10 min around each.
+    hp = hf.Pull(plan["target"], "500@10", "AU-D")
+    fetch_chunked(hp, t_h, t1, "1 h", 60)
+    hds, hjd, hpos, hvel = hp.arrays(since=t_h, until=t1)
+    far = np.array([d < t1 - dt.timedelta(days=3) for d in hds])   # Saturn's pull dominates the last days
+    burns, floor_ms, thr_ms = hf.detect_burns(hjd, hpos, hvel, far, args.burn_min_ms, [], np.zeros(len(hds), bool))
+    big = [b for b in burns if b["kind"] == "impulsive" and b["dv_ms"] >= args.burn_anchor_ms]
+    for b in big:
+        a = hf.dt_of_jd_utc(b["jd0"]) - dt.timedelta(hours=2)
+        e = hf.dt_of_jd_utc(b["jd1"]) + dt.timedelta(hours=2)
+        a = a.replace(minute=a.minute - a.minute % 10, second=0, microsecond=0)
+        pull.fetch(a, e, "10 m")
+        hp.fetch(a, e, "10 m")
+    if big:
+        hds, hjd, hpos, hvel = hp.arrays(since=t_h, until=t1)
+        far = np.array([d < t1 - dt.timedelta(days=3) for d in hds])
+        burns, floor_ms, thr_ms = hf.detect_burns(hjd, hpos, hvel, far, args.burn_min_ms, [], np.zeros(len(hds), bool))
+        big = [b for b in burns if b["kind"] == "impulsive" and b["dv_ms"] >= args.burn_anchor_ms]
+    ds, jd, pos, vel = pull.arrays(since=t_h, until=t1)
     tr = hf.Track(ds, pos, vel, "KM-S", body)
     bounds = hf.Bounds(rel_vel=args.rel_vel)
     on = np.ones(tr.n, bool)
-    pts, hz = hf.place_fixes(tr, [0, tr.n - 1], bounds, on, max_sweep=170.0, log=log)
-    why = {0: "seam", tr.n - 1: "seam"}
-    return {"pull": pull, "track": tr, "pts": pts, "horizons": hz, "why": why, "body": body, "bounds": bounds,
-            "speedOn": on, "ds": ds}
+    anchors = {0: "seam", tr.n - 1: "seam"}
+    for b in big:
+        i0 = int(np.searchsorted(jd, b["jd0"] - 1e-9))
+        i1 = int(np.searchsorted(jd, b["jd1"] - 1e-9))
+        anchors[i0] = anchors[i1] = "burn"
+        on[i0:i1 + 1] = False
+    log(f"approach: {len(big)} burns >= {args.burn_anchor_ms} m/s (floor {floor_ms * 1000:.1f} mm/s, threshold {thr_ms:.3f} m/s)")
+    pts, hz = hf.place_fixes(tr, sorted(anchors), bounds, on, max_sweep=170.0, log=log)
+    return {"pull": pull, "track": tr, "pts": pts, "horizons": hz, "why": anchors, "body": body, "bounds": bounds,
+            "speedOn": on, "ds": ds, "burns": big}
 
 
 def build_approach_legs(A, ids):
@@ -760,7 +787,9 @@ def main():
                                    "centre": A["body"], "cumKmInFrame": round(acum[i], 1)}
         res["legs"] += [lg for lg in ares["legs"] if lg["leg"] in aleg_idx]
         report["approach"] = {"handover": hf.iso(R["tH"]), "samples": A["track"].n, "fixes": len(A["pts"]),
-                              "legs": [lg for lg in ares["legs"] if lg["leg"] in aleg_idx], "source": asrc}
+                              "legs": [lg for lg in ares["legs"] if lg["leg"] in aleg_idx], "source": asrc,
+                              "burns": [b | {"from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))}
+                                        for b in A["burns"]]}
         out["legs"] = cand["legs"]
         calc_legs = {}
         for lg in res["legs"]:
@@ -899,6 +928,8 @@ def print_report(R):
     if "approach" in R:
         a = R["approach"]
         print(f"\n## Approach (Saturn-centred) from {a['handover']}: {a['samples']} samples, {a['fixes']} fixes")
+        for b in a.get("burns", []):
+            print(f"  burn {b['from']} .. {b['to']}  {b['dv_ms']:.3f} m/s (along {b['along_ms']:+.3f})")
         for lg in sorted(a["legs"], key=lambda lg: -lg["ratio"])[:5]:
             print(f"  leg {lg['leg']}: max {lg['maxKm']:,.2f} km, rel {lg['maxRel']:.2e}, timing {lg['timingS']:+.1f} s, ratio {lg['ratio']:.2f}")
     for k, pcs in R.get("subcraft", {}).items():
