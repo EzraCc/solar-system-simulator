@@ -78,7 +78,9 @@ view.onNeedData((keys) => {
 // orbit years, requested by the view, loaded here (render never fetches).
 view.onNeedParts((reqs) => {
   for (const r of reqs) {
-    const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+    const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary)
+      : r.part === 'info' ? loader.loadInfo(r.key) // v2 (engine 0.6.1): sub-craft, see systemNeeds
+      : loader.loadOrbitYears(r.key, r.primary, r.years);
     p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);
   }
 });

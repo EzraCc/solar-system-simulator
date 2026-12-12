@@ -297,6 +297,13 @@ export function systemNeeds(primary, t, selectedFlightKey) {
         if (here) parts.push({ key, part: 'sys', primary });
       }
     }
+    // v2 (engine 0.6.1): sub-craft (craft[], e.g. Huygens) ride in the info
+    // tier; ask for it once the flight's planet-centred legs are here.
+    if (sysFiles.legs && hasPart(key, 'sys') && !hasPart(key, 'info') && raw.files.info) {
+      const tour = getPlanetTours(primary).find((tr) => tr.key === key);
+      const here = tour && (selected || (t >= tour.tStart && t <= tour.tEnd));
+      if (here) parts.push({ key, part: 'info' });
+    }
     if (sysFiles.orbit && sysFiles.orbit[year] && !orbitYearLoaded(raw, primary, year)) {
       parts.push({ key, part: 'orbit', primary, years: [Number(year)] });
     }
@@ -606,9 +613,8 @@ export function drawSystemFrame(c, camera, opts) {
       if (!st || st.primary !== primary) continue;
       const dim = dimOf(tour.key);
       const name = sc.name || sc.key;
-      const landedAt = sc.landed ? Date.parse(sc.landed.t) : null;
-      const tLanded = landedAt !== null ? (landedAt - Date.UTC(2000, 0, 1, 12)) / 86400000 : Infinity;
-      if (st.phase !== 'landed' || t < tLanded + 1) {
+      const landedMs = sc.landed ? Date.parse(sc.landed.t) : Infinity;
+      if (st.phase !== 'landed' || dateFromDaysSinceJ2000(t).getTime() < landedMs + 86400000) {
         const pts = subcraftPathKm(tour.key, sc.key).filter((p) => p[0] <= t).map((p) => svProject([p[1], p[2], p[3]]));
         pts.push(svProject(st.offsetKm));
         strokePath(pts, hexWithAlpha(tour.color, 0.8 * dim), 1.2);
@@ -616,7 +622,8 @@ export function drawSystemFrame(c, camera, opts) {
       }
       const [sx, sy, rz] = svProject(st.offsetKm);
       hits.push({ x: sx, y: sy, r: 10, rz, kind: "flight", key: tour.key, bodyR: 3 });
-      const label = st.phase === 'landed' ? `${name}  on ${st.body}${sc.end && sc.end.lastSignal ? ' (signal ended)' : ''}`
+      const ended = sc.end && sc.end.relayEnded && Date.parse(sc.end.relayEnded) <= dateFromDaysSinceJ2000(t).getTime();
+      const label = st.phase === 'landed' ? `${name}  on ${st.body}${ended ? ' (signal ended)' : ''}`
         : st.phase === 'descent' ? `${name}  descending` : name;
       items.push({ rz, draw: () => {
         ctx.save(); ctx.globalAlpha = dim;

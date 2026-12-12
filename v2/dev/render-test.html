@@ -82,7 +82,9 @@ try {
     if (q.get('noload') === '1') return;
     for (const r of reqs) {
       RT.inflight++;
-      const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+      const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary)
+        : r.part === 'info' ? loader.loadInfo(r.key)
+        : loader.loadOrbitYears(r.key, r.primary, r.years);
       p.then(() => { RT.partsLoaded.push(r); }, (err) => { RT.errors.push(String(err)); })
         .finally(() => { RT.inflight--; requestRedraw(); });
     }
