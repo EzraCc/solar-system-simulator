@@ -641,19 +641,21 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 
 | # | Area | Feedback | Planned change | State |
 |---|---|---|---|---|
-| F1 | HUD | The date appears twice: the date chip, and again in the UTC readout below. | One date display: the HUD chip. The readout drops it (or shows only the time part when useful). | ☐ |
-| F1b | HUD | Mobile landscape: "N missions active on <date>" repeats the date. | The active count sits beside the HUD date chip; the Now heading drops the date. The date shows once on every viewport. | ☐ |
-| F2 | HUD | UTC minutes are meaningless at 1 yr/min and similar speeds. | Date/time precision follows the speed: date only at ≥ 1 day/s, hours at hour scales, minutes and seconds only at slow speeds. | ☐ |
-| F3 | HUD | The speed chip cycles through every speed. | A select box (native `<select>`), so the user picks directly. | ☐ |
-| F4 | HUD | Speed doesn't adapt when the view changes (Voyager 1 at Jupiter: months/s is useless; the craft is in the system briefly). v1 adjusts speed on system switch. | Port v1's speed adjustment on scope change (system view entry picks a speed suited to the time in the system; leaving restores). | ☐ |
-| F5 | HUD | The scope (system) selector looks broken in the solar view with nothing selected. | Disable it when it can't do anything, or make it work; never a dead control. | ☐ |
+| F1 | HUD | The date appears twice: the date chip, and again in the UTC readout below. | One date display: the HUD chip. The readout drops it (or shows only the time part when useful). | ☑ |
+| F1b | HUD | Mobile landscape: "N missions active on <date>" repeats the date. | The active count sits beside the HUD date chip; the Now heading drops the date. The date shows once on every viewport. | ☑ |
+| F2 | HUD | UTC minutes are meaningless at 1 yr/min and similar speeds. | Date/time precision follows the speed: date only at ≥ 1 day/s, hours at hour scales, minutes and seconds only at slow speeds. | ☑ |
+| F3 | HUD | The speed chip cycles through every speed. | A select box (native `<select>`), so the user picks directly. | ☑ |
+| F4 | HUD | Speed doesn't adapt when the view changes (Voyager 1 at Jupiter: months/s is useless; the craft is in the system briefly). v1 adjusts speed on system switch. | Port v1's speed adjustment on scope change (system view entry picks a speed suited to the time in the system; leaving restores). | ☑ |
+| F5 | HUD | The scope (system) selector looks broken in the solar view with nothing selected. | Disable it when it can't do anything, or make it work; never a dead control. | ☑ |
 | F5b | Layout | The ^ chevron and × sit top right on mobile, away from the info panel they control; × expands the panel instead of minimizing it. | Move them into the panel header; × minimizes (peek), ^ expands. | ☐ |
-| F6 | Date sheet | The date repeats many times; there's both a picker and an exact-entry field. | Keep only the date picker (native date input, so the device's locale decides how dates are typed); drop the exact field and the repeats. Supersedes the earlier ISO-entry rule for v2. | ☐ |
-| F7 | Now tab | Advertises "now" but is full of tutorial-like buttons. | Now shows what's active now. First-run help becomes game-style hints: a highlight or pulse on a control the user hasn't tried yet, cleared once used (localStorage), not buttons in the tab. | ☐ |
-| F8 | Now tab | Decade chips jump to e.g. 1960 and say nothing is active; users want what launched or flew in that decade. | Hide the decade chips for now. Later feature (not now): a decade summary of who was doing what. | ☐ |
-| F9 | Now tab | The featured list (Voyager, Cassini, Curiosity, New Horizons) has no stated reason and doesn't change with the date; it doesn't belong in "Now". | Remove it from Now. A future guided-tour or featured area may reuse it, with a reason per mission. | ☐ |
-| F10 | Chapter bar | Chapter chips are pills; vertical padding wastes viewer space. | Rectangles with small rounded corners and less vertical padding; 44px touch target kept via the hit area, not visible height. Bar height measured before and after. | ☐ |
-| F11 | Chapter bar | No clear title for the mission being followed. | The flight's name and colour dot on one compact line at the chapter bar, with the current phase; tap opens the Mission card. | ☐ |
-| F12 | Wording | "Chapters" is the wrong noun. | User-visible text says "phases" (mission phases: launch, cruise, flyby, orbit, interstellar); internal names (`chapter` key, URL param) unchanged. | ☐ |
+| F6 | Date sheet | The date repeats many times; there's both a picker and an exact-entry field. | Keep only the date picker (native date input, so the device's locale decides how dates are typed); drop the exact field and the repeats. Supersedes the earlier ISO-entry rule for v2. | ☑ |
+| F7 | Now tab | Advertises "now" but is full of tutorial-like buttons. | Now shows what's active now. First-run help becomes game-style hints: a highlight or pulse on a control the user hasn't tried yet, cleared once used (localStorage), not buttons in the tab. | ☑ |
+| F8 | Now tab | Decade chips jump to e.g. 1960 and say nothing is active; users want what launched or flew in that decade. | Hide the decade chips for now. Later feature (not now): a decade summary of who was doing what. | ☑ |
+| F9 | Now tab | The featured list (Voyager, Cassini, Curiosity, New Horizons) has no stated reason and doesn't change with the date; it doesn't belong in "Now". | Remove it from Now. A future guided-tour or featured area may reuse it, with a reason per mission. | ☑ |
+| F10 | Chapter bar | Chapter chips are pills; vertical padding wastes viewer space. | Rectangles with small rounded corners and less vertical padding; 44px touch target kept via the hit area, not visible height. Bar height measured before and after. | ☑ |
+| F11 | Chapter bar | No clear title for the mission being followed. | The flight's name and colour dot on one compact line at the chapter bar, with the current phase; tap opens the Mission card. | ☑ |
+| F12 | Wording | "Chapters" is the wrong noun. | User-visible text says "phases" (mission phases: launch, cruise, flyby, orbit, interstellar); internal names (`chapter` key, URL param) unchanged. | ☑ |
+
+Also from this round: New Horizons' path after Jupiter was blank (engine 0.6.0 fix, ☑).
 
 Later features noted from this round (not scheduled): decade summary (F8); guided tour / featured missions with reasons (F9).
