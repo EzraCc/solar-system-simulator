@@ -99,7 +99,19 @@ user-visible text says "phase(s)" (F12).
 - **Hints (F7, `hints.js`).** First-run tips replace the tutorial cards: one at a time, a pulse ring on an unused
   control (follow a spacecraft, date chip, Missions tab, scope chip), non-blocking, dismissible, static ring under
   reduced motion. Used/dismissed ids live in `localStorage['v2.hints']`; `?hints=reset` clears them.
+- **Hint placement.** The ring and the tip always belong to the same hint (`#hint[data-target]` names its control).
+  The target must be wholly on screen and uncovered (a row half under the tab bar doesn't count). The tip sits beside
+  it (below / above / right / left, with an arrow at the target) where it covers no other control; other list rows
+  may sit under it when nothing else fits. If no side is clear, that hint waits and the next one is tried.
 - **Now (F7–F9):** no entry cards, no featured list; decade chips are behind `SHOW_DECADES` (false) in `now.js`.
+  The count shows on the HUD date chip and in the heading only (no Now-tab badge).
+- **Row phases.** A row's phase chip is the phase bar's current phase (`phasesFor` / `chapterAt` in `chapters.js`,
+  cached per flight) once the flight's path and info are loaded, which happens only when the user selects or opens
+  the flight (tier 0: the list never fetches info files; a check asserts boot fetches none). Other rows show the
+  index-only guess (`phaseOf`). Phases from the path alone differ for 79 of 117 flights (the info `timeline` adds
+  orbits, landings, explicit flybys), so they are not used. Two refinements: the closing "Ongoing" / "Last
+  contact" span gives way to the phase it closes, and a bare "Cruise" (no target) shows the index wording when it
+  says more ("Heliosheath", "Solar orbit near Earth"). Targeted phases, flybys and orbits match the bar exactly.
 - **Phase bar (F10, F11).** Chips are 30 px rectangles (6 px corners) whose `::before` extends the hit area to
   44 px; the bar is 66 px tall at 375×667 and 844×390 (was 88). A one-line title row (colour dot + flight name,
   ellipsis; current phase caption beside it; ×) heads the bar; the name opens the Mission card. The sheet's
@@ -116,7 +128,7 @@ current-orbit-only, true sizes).
 
 ## Status (2026-12-11)
 
-Done: P2.2, P2.3, P3.2, P4b, F-round 1 (F1–F12). `tools/check_v2_ui.py`: 355/355 checks at 375×667, 412×915, 1440×900, 844×390 landscape
+Done: P2.2, P2.3, P3.2, P4b, F-round 1 (F1–F12). `tools/check_v2_ui.py`: 383/383 checks at 375×667, 412×915, 1440×900, 844×390 landscape
 and a plain `/v2/` boot (P3 checks in `run_p3`, P4b in `run_p4b`; screenshots `debug/screenshots/v2/p3-*.png`, `p4b-*.png`).
 
 Gaps:

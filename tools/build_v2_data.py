@@ -311,6 +311,13 @@ def build(derived_override=None, run_derive=True):
         aka = [n for n in akas.get(key, []) if n != raw.get("name")]
         if aka:
             record["aka"] = aka  # search only; from data/catalog/missions.json
+        # The info timeline's spans without their label text, so phases
+        # (engine getFlightTimeline) and the Now list's row labels are exact
+        # without fetching info files at boot. The info file's full timeline
+        # replaces this on merge (registry Object.assign). ~2.8 KB gz total.
+        tl = [{k: e[k] for k in ("body", "kind", "start", "end", "ongoing") if k in e}
+              for e in (raw.get("timeline") or [])]
+        record["timeline"] = tl  # [] = info has no timeline (rows needn't wait)
         files = {}
 
         # tier 0b + tier 2 legs

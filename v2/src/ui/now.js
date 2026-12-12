@@ -8,9 +8,10 @@ import {
 } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
 import { formatDate, parseDate } from './router.js';
-import { setBadge } from './tabs.js';
 import { layout } from './layout.js';
 import { selectFlight, exitMission } from './taps.js';
+import { phasesFor, chapterAt } from './chapters.js';
+import { onFlightChange } from '../../../engine/index.js';
 
 // F8: decade chips are hidden until the decade summary exists (later feature).
 const SHOW_DECADES = false;
@@ -94,6 +95,34 @@ function el(tag, cls, text) {
   return e;
 }
 
+// Chip class per phase kind.
+const KIND_CLASS = { launch: 'cruise', cruise: 'cruise', flyby: 'cruise', orbit: 'orbit', arrival: 'orbit', ground: 'orbit', ts: 'deep', hp: 'deep', end: 'deep', lost: 'deep' };
+
+// A row's phase: the current mission phase (the phase bar's chapter) once
+// the flight's path is loaded (the index carries the timeline spans), else
+// the index-only guess.
+// Two refinements keep the list informative: the closing "Ongoing" /
+// "Last contact" span gives way to the phase it ends (every row on today's
+// date would say "Ongoing"), and a bare "Cruise" (no target) shows the
+// index's where-it-is wording when that says more ("heliosheath", "solar
+// orbit near Earth"). Targeted phases ("Cruise → Pluto", flybys, orbits)
+// always match the bar exactly.
+function rowPhase(key, rec, t, guess) {
+  const chs = phasesFor(key, { rows: true });
+  if (!chs || !chs.length) return guess;
+  let i = chapterAt(chs, t);
+  if (i === null) return guess;
+  if (chs[i].kind === 'end') {
+    let j = null;
+    for (let k = i - 1; k >= 0; k--) if (chs[k].kind !== 'end' && t >= chs[k].start - 0.5 && t <= chs[k].end + 0.5) { j = k; break; }
+    if (j === null) return guess;
+    i = j;
+  }
+  const c = chs[i];
+  if (c.kind === 'cruise' && c.title === 'Cruise' && guess[1] !== 'cruise') return guess;
+  return [c.title, KIND_CLASS[c.kind] || 'cruise'];
+}
+
 export function mountNow(index) {
   const countEl = document.getElementById('now-count');
   const form = document.getElementById('date-form');
@@ -154,9 +183,13 @@ export function mountNow(index) {
 
   // ---- active list ----
   let sig = '';
+  // A flight's data arrived: its phase may now be exact.
+  let again = 0;
+  onFlightChange(() => { if (!again) again = setTimeout(() => { again = 0; renderList(get()); }, 50); });
   function renderList(s) {
     const t = s.days;
     const act = activeFlights(index, t);
+    for (const a of act) a.phase = rowPhase(a.key, a.rec, t, a.phase);
     const dateStr = formatDate(t);
     const nsig = act.map((a) => a.key + ':' + a.phase[0]).join('|') + '#' + dateStr;
     if (nsig === sig) return;
@@ -168,7 +201,6 @@ export function mountNow(index) {
     countEl.dataset.count = act.length;
     pill.replaceChildren(el('b', null, String(act.length)), ' active ›');
     document.dispatchEvent(new CustomEvent('v2:active', { detail: act.length }));
-    setBadge('now', act.length, `${act.length} spacecraft active`);
     list.dataset.count = act.length;
 
     const frag = document.createDocumentFragment();
@@ -185,9 +217,10 @@ export function mountNow(index) {
       const agency = Array.isArray(rec.agencies) ? rec.agencies.join(' / ') : rec.agency;
       const sub = [agency, `launched ${dateFromDaysSinceJ2000(start).getUTCFullYear()}`].filter(Boolean).join(' · ');
       main.append(el('span', 'row-sub', sub));
-      const ph = el('span', `phase ${phase[1]}`, phase[0]);
+      const label = phase[0].charAt(0).toUpperCase() + phase[0].slice(1);
+      const ph = el('span', `phase ${phase[1]}`, label);
       b.append(dot, main, ph);
-      b.setAttribute('aria-label', `${rec.name}, ${phase[0]}${agency ? ', ' + agency : ''}`);
+      b.setAttribute('aria-label', `${rec.name}, ${label}${agency ? ', ' + agency : ''}`);
       li.append(b);
       frag.append(li);
     }
