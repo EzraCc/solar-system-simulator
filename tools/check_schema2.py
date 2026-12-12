@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Schema-2 checks for flight files (data/README.md "Flight file schema 2").
+
+For every flight with `schemaVersion: 2` (or any of sources / fixes /
+calculated), checks:
+  - fix ids are unique; source ids are unique;
+  - every fix's `source` resolves to a `sources[]` entry, and every
+    `history[].source` too;
+  - every fix has t (UTC ISO, ending Z), tdbJd within 2 s of t's TDB
+    (leap-second table), pos and vel of 3 numbers, kind tracked|predicted;
+  - every leg endpoint with `fixedPos` (Sun-centred) or `relPos`
+    (planet-centred) that names a `fix`: the fix exists, its source's frame
+    matches (Sun for fixedPos; the leg's primaryBody for relPos), the
+    position is exactly the fix's pos, and the leg date at that end equals
+    the fix's t (as an instant);
+  - every `fixedPos` endpoint in a schema-2 flight names a fix (the rule:
+    measured points are fixes; calculated ones use `wp` into
+    calculated.waypoints);
+  - calculated.fixes keys are fix ids; calculated.legs keys are leg
+    indices; calculated has engine, tool (name@commit), forceModel,
+    tolerances;
+  - any `src`/`source` id named in events (milestones[].source,
+    craft[].events[].source, timeline[].source) resolves.
+
+    tools/.venv/bin/python tools/check_schema2.py            # every flight
+    tools/.venv/bin/python tools/check_schema2.py cassini psp
+
+Exit 1 on any failure.
+"""
+
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import horizons_fit as hf  # noqa: E402
+
+FLIGHTS = os.path.join(hf.ROOT, "data", "flights")
+ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
+
+
+def is_vec(v):
+    return isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+
+
+def check(key, raw):
+    errs = []
+    sources = raw.get("sources", [])
+    sids = [s.get("id") for s in sources]
+    src_by = {s.get("id"): s for s in sources}
+    if len(set(sids)) != len(sids):
+        errs.append("duplicate source ids")
+    fixes = raw.get("fixes", [])
+    fids = [f.get("id") for f in fixes]
+    if len(set(fids)) != len(fids):
+        dup = sorted({x for x in fids if fids.count(x) > 1})
+        errs.append(f"duplicate fix ids: {dup[:5]}")
+    fix_by = {f.get("id"): f for f in fixes}
+    for f in fixes:
+        fid = f.get("id")
+        if f.get("source") not in src_by:
+            errs.append(f"fix {fid}: source {f.get('source')!r} not in sources")
+        for h in f.get("history", []):
+            if h.get("source") not in src_by:
+                errs.append(f"fix {fid}: history source {h.get('source')!r} not in sources")
+        if not ISO_Z.match(str(f.get("t", ""))):
+            errs.append(f"fix {fid}: t {f.get('t')!r} is not UTC ISO ...Z")
+            continue
+        if not (is_vec(f.get("pos")) and is_vec(f.get("vel"))):
+            errs.append(f"fix {fid}: pos/vel must be 3 numbers each")
+        if f.get("kind") not in ("tracked", "predicted"):
+            errs.append(f"fix {fid}: kind {f.get('kind')!r}")
+        try:
+            want = hf.tdb_jd(hf.utc(f["t"]))
+            if abs(want - f.get("tdbJd", 0)) * 86400 > 2:
+                errs.append(f"fix {fid}: tdbJd {f.get('tdbJd')} is {(f.get('tdbJd', 0) - want) * 86400:+.1f} s from t")
+        except ValueError as e:
+            errs.append(f"fix {fid}: {e}")
+
+    def frame_of(fix):
+        s = src_by.get(fix.get("source"), {})
+        return (s.get("frame") or raw.get("frame") or {}).get("centre", "Sun")
+
+    for i, leg in enumerate(raw.get("legs", [])):
+        for end, dkey in (("fromBody", "departDate"), ("toBody", "arrivalDate")):
+            ep = leg.get(end)
+            if not isinstance(ep, dict):
+                continue
+            pkey = "fixedPos" if "fixedPos" in ep else ("relPos" if "relPos" in ep else None)
+            if pkey is None:
+                continue
+            fid = ep.get("fix")
+            if fid is None:
+                if pkey == "fixedPos" and "wp" not in ep:
+                    errs.append(f"leg {i} {end}: fixedPos without a fix (or wp) reference")
+                continue
+            f = fix_by.get(fid)
+            if f is None:
+                errs.append(f"leg {i} {end}: fix {fid!r} not found")
+                continue
+            want_frame = "Sun" if pkey == "fixedPos" else leg.get("primaryBody")
+            if frame_of(f) != want_frame:
+                errs.append(f"leg {i} {end}: fix {fid} is {frame_of(f)}-centred, leg wants {want_frame}")
+            if ep[pkey] != f["pos"]:
+                errs.append(f"leg {i} {end}: {pkey} != fixes[{fid}].pos")
+            try:
+                if hf.utc(leg[dkey]) != hf.utc(f["t"]):
+                    errs.append(f"leg {i} {end}: {dkey} {leg[dkey]} != fix {fid} t {f['t']}")
+            except (KeyError, ValueError) as e:
+                errs.append(f"leg {i} {end}: bad date ({e})")
+
+    calc = raw.get("calculated")
+    if calc is not None:
+        for k in ("engine", "tool", "forceModel", "tolerances", "generated"):
+            if k not in calc:
+                errs.append(f"calculated.{k} missing")
+        if "tool" in calc and not re.match(r"^[\w.\-]+@[0-9a-f]{7,40}$", str(calc["tool"])):
+            errs.append(f"calculated.tool {calc['tool']!r} is not name@commit")
+        for fid in (calc.get("fixes") or {}):
+            if fid not in fix_by:
+                errs.append(f"calculated.fixes[{fid}] names no fix")
+        nlegs = len(raw.get("legs", []))
+        for li in (calc.get("legs") or {}):
+            if not (li.isdigit() and int(li) < nlegs):
+                errs.append(f"calculated.legs[{li}] is not a leg index")
+        for w in calc.get("waypoints", []):
+            if not w.get("generator"):
+                errs.append(f"calculated.waypoints[{w.get('id')}]: no generator")
+
+    # Event sources resolve.
+    def need(sid, where):
+        for s in ([sid] if isinstance(sid, str) else (sid or [])):
+            if s not in src_by:
+                errs.append(f"{where}: source {s!r} not in sources")
+    for m in raw.get("milestones", []):
+        if "source" in m:
+            need(m["source"], f"milestone {m.get('date')}")
+    for e in raw.get("timeline", []):
+        if "source" in e:
+            need(e["source"], f"timeline {e.get('start')}")
+    for c in raw.get("craft", []):
+        if "source" in c:
+            need(c["source"], f"craft {c.get('key')}")
+        for e in c.get("events", []):
+            need(e.get("source"), f"craft {c.get('key')} event {e.get('type')}")
+    for s in sources:
+        if s.get("type") == "publication" and not (s.get("citation") or s.get("url")):
+            errs.append(f"source {s.get('id')}: publication without citation or url")
+    return errs
+
+
+def main():
+    keys = sys.argv[1:] or sorted(f[:-5] for f in os.listdir(FLIGHTS) if f.endswith(".json") and f != "manifest.json")
+    bad = 0
+    n = 0
+    for key in keys:
+        with open(os.path.join(FLIGHTS, key + ".json"), encoding="utf-8") as f:
+            raw = json.load(f)
+        if not (raw.get("schemaVersion") == 2 or any(k in raw for k in ("sources", "fixes", "calculated"))):
+            if sys.argv[1:]:
+                print(f"{key}: not schema 2 (skipped)")
+            continue
+        n += 1
+        errs = check(key, raw)
+        if errs:
+            bad += 1
+            print(f"{key}: {len(errs)} problem(s)")
+            for e in errs[:40]:
+                print("   ", e)
+        else:
+            print(f"{key}: ok ({len(raw.get('fixes', []))} fixes, {len(raw.get('sources', []))} sources)")
+    print(f"{n} schema-2 flight(s), {bad} with problems")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

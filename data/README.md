@@ -101,6 +101,34 @@ Schema 2 adds three blocks to a flight file: `sources` and `fixes` (the source l
   - A **routine pull** refreshes fixes from the previous `fitThrough` onward and spot-checks a few older tracked fixes.
   - A **full audit** re-fetches the whole record.
 
+### Planet-centred fixes, sub-craft and craft (added with the first writer, H2', 2026-12-12)
+
+- **A source in another frame** carries its own `frame` block, which overrides the top-level `frame` for its fixes. Planet-centred Horizons pulls (`CENTER` `500@699` for Saturn, `500@606` for Titan) are stored as received in km and km/s:
+  `{ "id": "hz-82-saturn-…", "type": "horizons", "target": "-82", …, "frame": { "centre": "Saturn", "plane": "ecliptic", "epoch": "J2000", "posUnit": "km", "velUnit": "km/s", "time": "UTC" } }`.
+- **Planetocentric legs** reference their fixes the same way: `{ "relPos": [km], "fix": "s001" }`, where `relPos` equals the fix's `pos` exactly and the fix's source is centred on the leg's `primaryBody`. The engine draws these around its own analytic planet, so a planet-centred fix is exact in the planet's frame; the planet's own ephemeris error is reported in the flight's fit report.
+- **Sub-craft fixes** (a probe's own Horizons trajectory, e.g. Huygens `-150`) carry `"craft": "<craft key>"` and live in the same `fixes` list. A sub-craft with no drawable legs yet keeps only its fixes and events.
+- **`source` on events:** `milestones[]`, `timeline[]` and `craft[]` entries (and their `events[]`) may name a `sources[]` id, or a list of ids, in `source`; the check tool resolves them.
+- **`calculated.fixes[id]`** may add `centre` (planet-centred fixes), `cumKmInFrame`, and `impliedDvMs` (the velocity jump between the two Lambert arcs meeting at the fix). **`calculated.legs[i].err`** adds `maxRel` (max |Δr|/r), `n` (truth samples scored), `ratio` (worst bound ratio; ≤ 1 meets every bound) and `speedRelaxed` where the speed bound was not applied (planet zones, burns, launch).
+
+**`craft[]`** (`docs/ux-plan.md` §3.9; additive, v1 ignores it, the v2 build puts it in the info tier):
+
+```jsonc
+"craft": [
+  { "key": "cassini", "name": "Cassini orbiter", "role": "primary", "kind": "orbiter",
+    "agencies": [ { "name": "NASA", "role": "built and operated the orbiter (JPL)" },
+                  { "name": "ASI", "role": "high-gain antenna and parts of three instruments" } ],
+    "end": { "type": "entry", "t": "2017-09-15T10:31:00Z", "body": "Saturn" },
+    "track": "legs",                                     // drawn from the flight's legs
+    "source": ["…"] },
+  { "key": "huygens", "name": "Huygens probe", "role": "sub-craft", "parent": "cassini", "kind": "probe",
+    "agencies": [ { "name": "ESA", "role": "built and operated the probe" } ],
+    "separation": "2004-12-25T02:00:00Z",
+    "end": { "type": "landing", "t": "2005-01-14T11:38:11Z", "body": "Titan" },
+    "track": "fixes",                                    // fixes only; drawing pending
+    "events": [ { "type": "landing", "t": "…", "body": "Titan", "latDeg": -10.573, "lonDegW": 192.335, "source": "…" } ] }
+]
+```
+
 ### Schema 2 for sources other than Horizons (pre-Horizons, foreign, other datasets)
 
 Many flights have no Horizons trajectory: most launched before about 1990, Soviet and Chinese missions, and some ESA/JAXA spans. Schema 2 covers them by what their source actually gives.
@@ -127,6 +155,8 @@ Many flights have no Horizons trajectory: most launched before about 1990, Sovie
 ## Checks
 
 - `tools/check_horizons.py`: rendered positions against Horizons.
-- `tools/fit_horizons_path.py`: the fit report and (H2) writes fixes in this schema.
+- `tools/fit_horizons_path.py`: the H1 fit report.
+- `tools/pull_horizons.py`: the schema-2 writer (H2'): Horizons pull on UTC, error-driven fixes, legs on them, `calculated`.
+- `tools/check_schema2.py`: schema-2 rules (fixedPos/relPos equal their fix, dates equal fix `t`, unique ids, sources resolve).
 - `tools/audit_images.py`: image credits and terms.
 - `tools/refresh_check.py`: the data-pull status.

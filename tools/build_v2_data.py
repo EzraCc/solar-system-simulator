@@ -74,8 +74,10 @@ TIERED_FIELDS = {"legs", "planetOrbit", "heliospherePath"}
 # Schema 2 provenance (data/README.md): source states, published values and
 # our derived fit values. Never in the boot index; one lazy file per flight.
 PROV_FIELDS = ("sources", "fixes", "calculated", "frame")
+# `craft` (docs/ux-plan.md §3.9: primary + sub-craft, agencies with roles)
+# is mission text, so it rides in the info tier, not the boot index.
 INFO_FIELDS = ["significance", "statusNote", "payload", "assets",
-               "dataSources", "timeline", "milestones"]
+               "dataSources", "timeline", "milestones", "craft"]
 
 
 def is_info_field(name):
