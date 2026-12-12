@@ -363,6 +363,25 @@ Which missions exist, and which sources list each one, from
 | JPL Horizons spacecraft list | https://ssd.jpl.nasa.gov/horizons/ (`COMMAND='MB'`); spacecraft IDs and COSPAR IDs |
 | Wikipedia, "List of Solar System probes" and "List of missions to the Moon" | https://en.wikipedia.org/wiki/List_of_Solar_System_probes and https://en.wikipedia.org/wiki/List_of_missions_to_the_Moon, read through the MediaWiki API. Text is CC BY-SA 4.0; the list keeps only facts (names, dates, COSPAR IDs, destinations) and links to each article, no prose |
 
+### Cassini-Huygens (`data/flights/cassini.json`, schema 2)
+
+Each value names its source id in the flight file's `sources[]`:
+
+| Id | Source | Used for |
+|---|---|---|
+| `hz-82-*`, `hz-150-*` | JPL Horizons, spacecraft -82 (Cassini) and -150 (Huygens, predicted descent), https://ssd.jpl.nasa.gov/horizons/ | trajectory fixes; -82 header: final-day schedule (entry 10:31 UTC) |
+| `nasa-cassini-huygens` | NASA Science, Cassini-Huygens mission page, https://science.nasa.gov/mission/cassini-huygens/ | launch, separation, entry, parachute, landing times; Saturn orbit insertion |
+| `nasa-sigevents-2005-01` | NASA Science, "Cassini significant events 01/13/05 - 01/19/05" | descent and surface-data durations; radio-telescope reception |
+| `esa-36280`, `esa-36368` | ESA Science & Technology articles 36280 ("Titan surface landing") and 36368 ("Huygens lands on Titan"), https://sci.esa.int/ | predicted descent timeline; Earth-received = event + 67 min |
+| `atkinson-egu2015` | Atkinson, Kazeminejad, Lebreton, EGU2015-162-2 | revised landing site 10.573°S, 192.335°W |
+| `kazeminejad-2011` | Kazeminejad et al., Adv. Space Res. 47(9) 1622–1632 (2011), doi:10.1016/j.asr.2011.01.019 | the revised descent trajectory (cited via the EGU abstract) |
+| `lebreton-2005` | Lebreton et al., Nature 438, 758–764 (2005), doi:10.1038/nature04347 | descent overview (paywalled; not read here) |
+| `pds-cruise-maps` | PDS Atmospheres Node, Cassini "Cruise Phase" MAPS document | published flyby altitudes and times |
+| `jpl-final-moments`, `nasa-cassini-end-2017` | NASA/JPL video and news release, 2017-09-15 | loss of signal 11:55:46 UTC (Earth-received) |
+| `planetary-2005-02-07` | E. Lakdawalla, The Planetary Society, 2005-02-07 | GBT first detection of Huygens's carrier |
+
+Facts only. No text or images were taken from these sources.
+
 ## Software
 
 The app itself has no third-party runtime libraries. The developer tools
