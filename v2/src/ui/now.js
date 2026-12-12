@@ -99,7 +99,8 @@ function el(tag, cls, text) {
 const KIND_CLASS = { launch: 'cruise', cruise: 'cruise', flyby: 'cruise', orbit: 'orbit', arrival: 'orbit', ground: 'orbit', ts: 'deep', hp: 'deep', end: 'deep', lost: 'deep' };
 
 // A row's phase: the current mission phase (the phase bar's chapter) once
-// the flight's path and info are loaded, else the index-only guess.
+// the flight's path is loaded (the index carries the timeline spans), else
+// the index-only guess.
 // Two refinements keep the list informative: the closing "Ongoing" /
 // "Last contact" span gives way to the phase it ends (every row on today's
 // date would say "Ongoing"), and a bare "Cruise" (no target) shows the
@@ -107,7 +108,7 @@ const KIND_CLASS = { launch: 'cruise', cruise: 'cruise', flyby: 'cruise', orbit:
 // orbit near Earth"). Targeted phases ("Cruise → Pluto", flybys, orbits)
 // always match the bar exactly.
 function rowPhase(key, rec, t, guess) {
-  const chs = phasesFor(key);
+  const chs = phasesFor(key, { rows: true });
   if (!chs || !chs.length) return guess;
   let i = chapterAt(chs, t);
   if (i === null) return guess;
@@ -122,7 +123,7 @@ function rowPhase(key, rec, t, guess) {
   return [c.title, KIND_CLASS[c.kind] || 'cruise'];
 }
 
-export function mountNow(index, { ensure } = {}) {
+export function mountNow(index) {
   const countEl = document.getElementById('now-count');
   const form = document.getElementById('date-form');
   const native = document.getElementById('date-native');
@@ -182,17 +183,13 @@ export function mountNow(index, { ensure } = {}) {
 
   // ---- active list ----
   let sig = '';
-  const requested = new Set();
   // A flight's data arrived: its phase may now be exact.
   let again = 0;
   onFlightChange(() => { if (!again) again = setTimeout(() => { again = 0; renderList(get()); }, 50); });
   function renderList(s) {
     const t = s.days;
     const act = activeFlights(index, t);
-    for (const a of act) {
-      a.phase = rowPhase(a.key, a.rec, t, a.phase);
-      if (ensure && !requested.has(a.key)) { requested.add(a.key); ensure(a.key); }
-    }
+    for (const a of act) a.phase = rowPhase(a.key, a.rec, t, a.phase);
     const dateStr = formatDate(t);
     const nsig = act.map((a) => a.key + ':' + a.phase[0]).join('|') + '#' + dateStr;
     if (nsig === sig) return;

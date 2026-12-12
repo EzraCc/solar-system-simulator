@@ -106,8 +106,10 @@ user-visible text says "phase(s)" (F12).
 - **Now (F7–F9):** no entry cards, no featured list; decade chips are behind `SHOW_DECADES` (false) in `now.js`.
   The count shows on the HUD date chip and in the heading only (no Now-tab badge).
 - **Row phases.** A row's phase chip is the phase bar's current phase (`phasesFor` / `chapterAt` in `chapters.js`,
-  cached per flight), once the flight's path and info are loaded; Now asks `ensure` to load them for the listed
-  flights, and shows the index-only guess (`phaseOf`) until then. Two refinements: the closing "Ongoing" / "Last
+  cached per flight) once the flight's path and info are loaded, which happens only when the user selects or opens
+  the flight (tier 0: the list never fetches info files; a check asserts boot fetches none). Other rows show the
+  index-only guess (`phaseOf`). Phases from the path alone differ for 79 of 117 flights (the info `timeline` adds
+  orbits, landings, explicit flybys), so they are not used. Two refinements: the closing "Ongoing" / "Last
   contact" span gives way to the phase it closes, and a bare "Cruise" (no target) shows the index wording when it
   says more ("Heliosheath", "Solar orbit near Earth"). Targeted phases, flybys and orbits match the bar exactly.
 - **Phase bar (F10, F11).** Chips are 30 px rectangles (6 px corners) whose `::before` extends the hit area to

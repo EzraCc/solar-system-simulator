@@ -838,6 +838,19 @@ def run_plain_boot(p, base, ck):
     ck.check("plain", "boots playing at today", s["playing"] and s["days"] > d0, f"advanced {s['days'] - d0:.2f} d")
     ck.check("plain", "URL carries the date while playing", url_date(page) is not None, url_date(page) or "")
     ck.check("plain", "no console errors", not errors, " | ".join(errors[:3]))
+    # Tier 0 (ux-plan 4.2): booting fetches no per-flight info files; they
+    # load only when the user selects or opens a flight.
+    for vp, opts in (("412x915", {"viewport": {"width": 412, "height": 915}}),
+                     ("375x667", {"viewport": {"width": 375, "height": 667}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2})):
+        ctx = b.new_context(service_workers="block", **opts)
+        pg = ctx.new_page()
+        urls = []
+        pg.on("request", lambda r: urls.append(r.url))
+        pg.goto(f"{base}/v2/", wait_until="networkidle")
+        pg.wait_for_timeout(2500)
+        info = [u.rsplit("/", 1)[-1] for u in urls if "/data/info/" in u]
+        ck.check("plain", f"boot fetches no info/ files ({vp})", not info, f"{len(urls)} requests; info: {', '.join(info[:5])}")
+        ctx.close()
     b.close()
 
 

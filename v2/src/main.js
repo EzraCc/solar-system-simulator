@@ -29,7 +29,7 @@ startRouter({ hasFlight: (k) => k in index.flights });
 mountViewer();
 mountTabs();
 mountSheet();
-const now = mountNow(index, { ensure: (k) => ensure(k) });
+const now = mountNow(index);
 mountSelection(index);
 // Only one HUD popover open at a time.
 const closers = {};

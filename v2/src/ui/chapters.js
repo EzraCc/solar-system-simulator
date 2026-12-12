@@ -161,11 +161,17 @@ export function chapterAt(chs, t) {
 // loaded. Built chapters are cached per flight until its data changes.
 const cache = new Map();
 onFlightChange((k) => { if (k === undefined) cache.clear(); else cache.delete(k); });
-export function phasesFor(key) {
-  if (!chaptersReady(key)) return null;
+// opts.rows: the Now list's row labels. The index carries each flight's
+// timeline spans without labels (build_v2_data.py), which is all the
+// phase boundaries and titles need, so rows don't wait for info files.
+// The cache entry is rebuilt when the info file merges (onFlightChange).
+export function phasesFor(key, opts = {}) {
+  const raw = getRaw(key);
+  const ready = chaptersReady(key) || (opts.rows && hasPart(key, 'path') && raw && (raw.timeline || !(raw.files && raw.files.info)));
+  if (!ready) return null;
   let chs = cache.get(key);
   if (!chs) {
-    try { chs = buildChapters(key, getRaw(key)); } catch (e) { chs = []; }
+    try { chs = buildChapters(key, raw); } catch (e) { chs = []; }
     cache.set(key, chs);
   }
   return chs;
