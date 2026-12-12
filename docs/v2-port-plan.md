@@ -186,7 +186,6 @@ gantt
    - cards in the URL and Back stack;
    - moons' "Missions here" (needs flybys from info timelines);
    - moon labels overlap in the Saturn system view (render);
-   - E0 decision: the hyperbolic velocity bug.
 5. **Phase 4 (story):** Voyager 1 authored story, gravity-well gauge, mobile hodograph card.
 6. **Release prep:**
    - a "Try the new mobile version" link from v1;
@@ -588,7 +587,7 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 |---|---|---|---|
 | D1 | Schema: source/derived layers (+ rule: code commits first, data pulls/fits in later separate commits; writers refuse a dirty engine/ or tools/), provenance fields, `engine/VERSION`; schema doc in `data/README.md`. **Decide before H2 writes anything.** | — | ☑ spec in data/README.md; tooling in H2 |
 | D1b | Schema 2 for non-Horizons sources (published elements/events as source values; calculated waypoints with generator), engine uses (fix vel for coasts, GA chain restart at fixes, checkpoints), leg `model` for E1–E3; v2 build `prov/` tier + `loadProv`; block renamed `calculated` | — | ☑ |
-| E0 | Engine: **fix `computeFlightVelocity` on hyperbolic orbits** (one velocity component's sign flipped, relative error up to 2.0 on the post-Jupiter legs of Pioneer 10/11, Voyager 1/2 and New Horizons; found 2026-12-11 in P4a). It feeds the gravity-assist chain and planet-centred velocities, and v1 has the same code, so the fix changes drawn paths: v1/v2 parity must then exclude or re-baseline the affected legs (maintainer decision). Also: coast from last fix `vel`; GA chain restart at fixes; checkpoint readouts; `ENGINE_VERSION` export (needed before H2' writes data) | D1b | ☐ |
+| E0 | Engine: hyperbolic `computeFlightVelocity` sign **fixed 2026-12-11** (engine 0.5.0; v1 PR #51; no drawn path changed in either app). Also: coast from last fix `vel`; GA chain restart at fixes; checkpoint readouts; `ENGINE_VERSION` export (needed before H2' writes data) | D1b | ☐ |
 | D4 | **Launch site + launch time per flight** (data, later): fill `launchSite` and launch UTC to the second for every flight from NASA NSSDCA spacecraft records (already cached by `tools/check_nssdca.py`; cite each), Siddiqi as a cross-check. Replaces P3.1c's fallbacks (`site: assumed` = agency's usual site for the era; `time: inferred` = time when the site rotates into the departure plane). Sites table: `data/catalog/launch_sites.json` (finite list, cited). | P3.1c | ☐ |
 | D2 | Incremental pull + fix history + audit spot-checks in `fit_horizons_path.py` / `refresh_check.py` (no dense archive) | D1 | ☐ |
 | D3 | `tools/reproduce.py` + check (from fixes + engine version) | D1 | ☐ |
