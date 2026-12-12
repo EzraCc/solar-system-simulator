@@ -63,6 +63,8 @@ export function getLagrangePositions(planetPos, hillRadiusAU) {
 // Lagrange position cache — keyed by "planetName:dayFloor" (1-day resolution
 // is plenty; L-point positions change by < 1 AU/day even for fast planets).
 const _lagrangeCache = {};
+// v2 (PL1): emptied when planet positions change (setPlanetFixes).
+export function clearLagrangeCache() { for (const k of Object.keys(_lagrangeCache)) delete _lagrangeCache[k]; }
 
 export function getCachedLagrange(planetName, planetPos, daysSinceEpoch) {
   const key = planetName + ':' + Math.floor(daysSinceEpoch);

@@ -7,6 +7,7 @@
     any info file         <= 10 KB
     any sys legs file     <= 80 KB
     any orbit-year file   <= 40 KB
+    planet fixes          <= 150 KB (PL1, proposed)
 
 Reads v2/data/manifest.json, follows it to the index and every file the index
 names, and prints one row per category (file count, total and largest gzip
@@ -36,8 +37,12 @@ BUDGETS = {
     "info": (10, "each"),
     "sys legs": (80, "each"),
     "orbit-year": (40, "each"),
+    # PL1 planet fixes, fetched at startup with the index (engine 0.7.0).
+    # Proposed limit; the file is ~135 KB gzip for 1955-2041 at the §7.1
+    # bounds (docs/fit-reports/planets.md).
+    "planets": (150, "each"),
 }
-ORDER = ["manifest+index", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
+ORDER = ["manifest+index", "planets", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
 
 
 def read(rel):
@@ -55,6 +60,8 @@ def referenced_files(index_rel, index):
     cats["manifest+index"] = ["manifest.json", index_rel]
     for c in ("helio", "bodies", "credits"):
         cats[c].append(index[c])
+    if index.get("planets"):  # PL1 planet fixes (optional)
+        cats["planets"].append(index["planets"])
     for key in index["order"]:
         files = index["flights"][key]["files"]
         if "path" in files:

@@ -58,6 +58,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 SRC_FLIGHTS = os.path.join(REPO_ROOT, "data", "flights")
 SRC_BODIES = os.path.join(REPO_ROOT, "data", "bodies", "info.json")
+SRC_PLANET_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "planet_fixes.json")  # PL1; optional
 SRC_CREDITS = os.path.join(REPO_ROOT, "data", "images", "credits.json")
 OUT_DIR = os.path.join(REPO_ROOT, "v2", "data")
 
@@ -386,6 +387,10 @@ def build(derived_override=None, run_derive=True):
         "credits": w.add("credits", load_json(SRC_CREDITS)),
         "helio": w.add("helio", helio),
     }
+    # PL1: planet fixes, as received (the source layer is never altered);
+    # the loader applies them at init. Absent file: no key, v1's planets.
+    if os.path.exists(SRC_PLANET_FIXES):
+        index["planets"] = w.add("planets", load_json(SRC_PLANET_FIXES))
     index_rel = w.add("index", index)
     generated = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     w.add("manifest", {"schema": SCHEMA, "generated": generated, "index": index_rel}, hashed=False)

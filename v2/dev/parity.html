@@ -22,7 +22,11 @@ const pick = (el) => el && { a: el.a, e: el.e, i: el.i, Om: el.Om, w: el.w, M0: 
 window.runParity = async (q) => {
   // ?data=<url> points the loader at another build (default: v2/data/).
   const dataParam = new URLSearchParams(location.search).get('data');
-  const index = await (dataParam ? loader.init(new URL(dataParam, location.href)) : loader.init());
+  // ?planetFixes=1 loads the planet fixes (PL1); off by default so v1 parity
+  // compares like with like (v1 has the analytic planets only).
+  const fixes = new URLSearchParams(location.search).get('planetFixes') === '1';
+  const index = await (dataParam ? loader.init(new URL(dataParam, location.href), { planetFixes: fixes })
+    : loader.init(undefined, { planetFixes: fixes }));
   const res = { derivedIndex: {}, flights: {}, tours: {}, orbits: {}, bodies: {}, moons: {}, ga: {}, frames: {},
                 orbitEls: {}, after: {}, errors: [] };
   for (const k of q.order) res.derivedIndex[k] = core.getRaw(k).derived;

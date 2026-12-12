@@ -165,7 +165,19 @@ def calendar_to_jd(s):
     return jdn - 0.5 + (int(hh) + int(mm) / 60 + sec / 3600) / 24
 
 
-def sample_app(page_url, flight_keys, n_samples):
+# --v2: the v2 engine (engine/index.js) behind a __VERIFY__-shaped shim, fed
+# the flight files directly; --planet-fixes also loads
+# data/bodies/planet_fixes.json into it (PL1), to compare before/after.
+V2_SHIM_JS = """async ([keys, fixes]) => {
+  const E = await import('/engine/index.js');
+  const raws = {};
+  for (const k of keys) { raws[k] = await (await fetch('/data/flights/' + k + '.json')).json(); E.registerFlight(k, raws[k]); }
+  if (fixes) E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
+  window.__VERIFY__ = { ...E, FLIGHTS_RAW: raws };
+}"""
+
+
+def sample_app(page_url, flight_keys, n_samples, v2=False, planet_fixes=False):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
@@ -174,6 +186,8 @@ def sample_app(page_url, flight_keys, n_samples):
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(page_url)
+        if v2:
+            page.evaluate(V2_SHIM_JS, [flight_keys, planet_fixes])
         page.wait_for_function("() => window.__VERIFY__ !== undefined && window.__VERIFY__.computeMultiLegPosition", timeout=20000)
         rows = page.evaluate(
             """([keys, n]) => {
@@ -235,6 +249,8 @@ def main():
     parser.add_argument("--json", default=None, help="also write full per-sample results here")
     parser.add_argument("--legs", default=None,
                         help="comma list of flight:leg to restrict to, e.g. psp:10,lucy:0")
+    parser.add_argument("--v2", action="store_true", help="sample the v2 engine instead of v1's index.html")
+    parser.add_argument("--planet-fixes", action="store_true", help="with --v2: load data/bodies/planet_fixes.json (PL1)")
     args = parser.parse_args()
 
     with open(IDS_PATH) as f:
@@ -255,9 +271,9 @@ def main():
         server_proc = subprocess.Popen([sys.executable, "-m", "http.server", str(port)],
                                        cwd=REPO_ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(0.5)
-        page_url = f"http://127.0.0.1:{port}/index.html"
+        page_url = f"http://127.0.0.1:{port}/" + ("engine/README.md" if args.v2 else "index.html")
     try:
-        rows, page_errors = sample_app(page_url, keys, args.samples)
+        rows, page_errors = sample_app(page_url, keys, args.samples, args.v2, args.planet_fixes)
     finally:
         if server_proc:
             server_proc.terminate()

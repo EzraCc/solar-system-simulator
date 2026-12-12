@@ -285,6 +285,47 @@ VELOCITY_JS = """async (pass) => {
 }"""
 
 
+# Planet fixes (PL1): Saturn against JPL Horizons at four flyby dates
+# (Voyager 1 and 2, Cassini's arrival and Grand Finale), body centre 699,
+# Sun-centred ecliptic J2000, TIME_TYPE=UT, fetched 2026-12-12. With the
+# fixes the position must meet plan §7.1 (|dr| <= 1e-5 r, along-track /
+# speed <= 60 s); planetVelocityAtDays must match a +-60 s difference of
+# the position to 1e-6 and Horizons' velocity to 1e-4.
+SATURN_HZ = [
+    (2444556.490277778, [-9.500990876075774, -0.3649656801095077, 0.3838457427726181], [-8.547414931046677e-05, -0.005593832358081067, 0.0001013142272999414]),
+    (2444842.641666667, [-9.392286807074742, -1.952917706798374, 0.4072499682585586], [0.0008400626319245302, -0.005480734170148755, 6.259540078589986e-05]),
+    (2453187.616666667, [-2.567646209532655, 8.669996832007287, -0.04871406561621683], [-0.005649460450207163, -0.001601449314200271, 0.0002523115405859505]),
+    (2458011.938888889, [-0.5213563397883566, -10.0465801427451, 0.1953727574130149], [0.005269858226788882, -0.000312188518273028, -0.0002039862867264914]),
+]
+PLANET_FIX_JS = """(cases) => {
+  const E = __RT__.engine, info = E.planetFixesInfo(), h = 60 / 86400, out = [];
+  for (const [jd, hp, hv] of cases) {
+    const t = jd - 2451545.0, s = E.computeStateVector(E.PLANET_ELEMENTS.Saturn, t);
+    const a = E.computeStateVector(E.PLANET_ELEMENTS.Saturn, t - h).pos, b = E.computeStateVector(E.PLANET_ELEMENTS.Saturn, t + h).pos;
+    const fd = [0, 1, 2].map((j) => (b[j] - a[j]) / (2 * h)), v = E.planetVelocityAtDays('Saturn', t);
+    const d = [0, 1, 2].map((j) => (s.pos[j] - hp[j]) * E.AU_KM), sp = Math.hypot(...hv);
+    const along = (d[0] * hv[0] + d[1] * hv[1] + d[2] * hv[2]) / sp;
+    out.push({ t, km: Math.hypot(...d), rel: Math.hypot(...d) / (Math.hypot(...hp) * E.AU_KM),
+               timingS: along / (sp * E.AU_KM / 86400),
+               fdRel: Math.hypot(fd[0] - v[0], fd[1] - v[1], fd[2] - v[2]) / Math.hypot(...v),
+               stateVelRel: Math.hypot(s.vel[0] - v[0], s.vel[1] - v[1], s.vel[2] - v[2]) / Math.hypot(...v),
+               hzVelRel: Math.hypot(v[0] - hv[0], v[1] - hv[1], v[2] - hv[2]) / sp });
+  }
+  return { enabled: info.enabled, saturn: info.bodies.Saturn || null, out };
+}"""
+
+
+def planet_fix_checks(page, check):
+    d = page.evaluate(PLANET_FIX_JS, SATURN_HZ)
+    if not check(d["enabled"] and d["saturn"], f"planet fixes loaded by the loader ({d['saturn']})"):
+        return
+    for r in d["out"]:
+        check(r["rel"] <= 1e-5 and abs(r["timingS"]) <= 60,
+              f"Saturn at JD {r['t'] + 2451545.0:.2f} within the §7.1 bounds of Horizons ({r['km']:,.0f} km, {r['rel']:.1e} r, {r['timingS']:.1f} s)")
+        check(r["fdRel"] <= 1e-6 and r["stateVelRel"] <= 1e-6 and r["hzVelRel"] <= 1e-4,
+              f"Saturn velocity consistent: vs +-60 s difference {r['fdRel']:.1e}, computeStateVector vel {r['stateVelRel']:.1e}, vs Horizons {r['hzVelRel']:.1e}")
+
+
 def velocity_checks(page, check, pass_name):
     d = page.evaluate(VELOCITY_JS, pass_name)
     summary = ", ".join(f"{k} {v['n']} (max {v['max']:.1e})" for k, v in sorted(d["types"].items()))
@@ -681,6 +722,12 @@ def main():
             page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
             page.evaluate("window.__RT__.settle()")
             display_checks(page, check, 1440, 900)
+            page.close()
+            print("[planet fixes]")
+            page = b.new_page(viewport={"width": 800, "height": 600}, device_scale_factor=1)
+            page.goto(f"{base}/v2/dev/render-test.html?date=2004-07-01")
+            page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+            planet_fix_checks(page, check)
             page.close()
             print("[velocity]")
             for pass_name in ("placeholders", "sys"):

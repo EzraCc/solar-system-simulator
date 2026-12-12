@@ -123,7 +123,14 @@ export function stateVectorToElements(r, v) {
 // Given mean orbital elements at J2000 and centennial rates, compute the
 // instantaneous element set at time t (days since J2000), then return
 // heliocentric position (AU) and velocity (AU/day) in the ecliptic frame.
+// v2 (engine 0.7.0, PL1): a planet whose elements carry a `_fix` hook
+// (installed by planetfixes.js setPlanetFixes, from Horizons planet fixes)
+// is drawn from that hook; without planet fixes this is the analytic model,
+// unchanged (computeStateVectorAnalytic).
 export function computeStateVector(elements, daysSinceEpoch) {
+  return elements._fix ? elements._fix(daysSinceEpoch) : computeStateVectorAnalytic(elements, daysSinceEpoch);
+}
+export function computeStateVectorAnalytic(elements, daysSinceEpoch) {
   const T = daysSinceEpoch / DAYS_PER_CENTURY; // Julian centuries since J2000
 
   const a = elements.a + elements.aDot * T; // AU
@@ -187,6 +194,9 @@ export function computeStateVector(elements, daysSinceEpoch) {
 // body's bodies[] record, and its locked panel, are built exactly the
 // same way any other heliocentric body's already are.
 export function computeSmallBodyState(elements, t) {
+  return elements._fix ? elements._fix(t) : computeSmallBodyStateAnalytic(elements, t); // v2 (PL1): Pluto's fixes
+}
+export function computeSmallBodyStateAnalytic(elements, t) {
   const a = elements.a, e = elements.e;
   const i = elements.iDeg * D2R, Om = elements.OmDeg * D2R, w = elements.wDeg * D2R;
   let nu, r, xOrbDot, yOrbDot, M;

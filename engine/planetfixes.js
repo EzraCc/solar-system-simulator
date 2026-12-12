@@ -1,0 +1,226 @@
+// planetfixes.js -- planets in the right places (engine 0.7.0, PL1).
+//
+// The planets' analytic model (JPL's "Approximate Positions of the
+// Planets" mean elements with rates, computeStateVectorAnalytic) is off
+// from JPL's ephemeris by up to ~2e-4 of the distance for the inner
+// planets and ~3e-3 for Jupiter and Saturn over 1955-2040, i.e. up to
+// 4.5 million km at Saturn (docs/fit-reports/planets.md). Craft fixes
+// from Horizons are on JPL's planets, so flybys and system views were off.
+//
+// The fix, like the craft's: Horizons states ("planet fixes",
+// data/bodies/planet_fixes.json, source layer as received), and between
+// them the analytic model plus a correction interpolated through the
+// fixes. The correction (Horizons minus model, position and velocity at
+// each fix) is smooth, so a cubic Hermite through it meets the plan §7.1
+// bounds (|dr| <= 1e-5 r, timing <= 60 s) with a fix every ~0.3-3 years;
+// tools/fit_planet_fixes.py places them (greedy at the worst error, then
+// thinned).
+//
+// The base model the correction is applied to, used only when fixes are
+// loaded (without them every planet is exactly the analytic model, as v1):
+//   - the analytic elements evaluated at TDB = UTC + (TT - UTC), since
+//     JPL's elements are in TDB and the catalog's dates are UTC;
+//   - Jupiter..Neptune and Pluto: the elements are the system barycentre;
+//     the centre is offset from it by the big moons (wobbleAU below);
+//   - Earth: the analytic elements are the Earth-Moon barycentre; the
+//     geocentre is that minus mu * the Moon's geocentric vector, from the
+//     Astronomical Almanac's low-precision lunar formulae (~0.3 deg is
+//     plenty: the offset is 4,671 km).
+// Before the first fix and after the last, the correction is held at its
+// end value.
+
+import { DAYS_PER_CENTURY, D2R, AU_KM } from './constants.js';
+import { computeStateVectorAnalytic, computeSmallBodyStateAnalytic, computeSatelliteOffset, stateVectorToElements } from './kepler.js';
+import { computeFlightPosition } from './flights.js';
+import { computeFlightVelocity } from './gravityAssist.js';
+import { PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
+import { clearCaches } from './registry.js';
+import { clearLagrangeCache } from './lagrange.js';
+
+// ---- time scales
+// TAI - UTC (s) from IERS Bulletin C: leap seconds since 1972-01-01 (as
+// days since J2000, UTC). TT - UTC = 32.184 + TAI - UTC. Before 1972
+// (UTC with rubber seconds) TT - UT1 (Delta T) from the Astronomical
+// Almanac's historical table, linear between: 1955 31.1 s, 1960 33.2,
+// 1965 35.7, 1970 40.2, 1972 42.2. After the last leap second, held.
+const LEAP = [
+  ['1972-01-01', 10], ['1972-07-01', 11], ['1973-01-01', 12], ['1974-01-01', 13], ['1975-01-01', 14],
+  ['1976-01-01', 15], ['1977-01-01', 16], ['1978-01-01', 17], ['1979-01-01', 18], ['1980-01-01', 19],
+  ['1981-07-01', 20], ['1982-07-01', 21], ['1983-07-01', 22], ['1985-07-01', 23], ['1988-01-01', 24],
+  ['1990-01-01', 25], ['1991-01-01', 26], ['1992-07-01', 27], ['1993-07-01', 28], ['1994-07-01', 29],
+  ['1996-01-01', 30], ['1997-07-01', 31], ['1999-01-01', 32], ['2006-01-01', 33], ['2009-01-01', 34],
+  ['2012-07-01', 35], ['2015-07-01', 36], ['2017-01-01', 37],
+].map(([d, s]) => [(Date.parse(d + 'T00:00:00Z') - Date.parse('2000-01-01T12:00:00Z')) / 864e5, s]);
+const EARLY = [[1955, 31.1], [1960, 33.2], [1965, 35.7], [1970, 40.2], [1972, 42.2]]
+  .map(([y, s]) => [(Date.parse(y + '-01-01T00:00:00Z') - Date.parse('2000-01-01T12:00:00Z')) / 864e5, s]);
+export function ttMinusUtcSeconds(t) {
+  if (t >= LEAP[0][0]) {
+    let s = LEAP[0][1];
+    for (const [d, v] of LEAP) if (t >= d) s = v; else break;
+    return 32.184 + s;
+  }
+  if (t <= EARLY[0][0]) return EARLY[0][1];
+  for (let k = 1; k < EARLY.length; k++) {
+    if (t <= EARLY[k][0]) {
+      const [a, sa] = EARLY[k - 1], [b, sb] = EARLY[k];
+      return sa + (sb - sa) * (t - a) / (b - a);
+    }
+  }
+  return EARLY[EARLY.length - 1][1];
+}
+
+// ---- the Moon, low precision
+// The Astronomical Almanac's low-precision formulae (section D; about
+// 0.3 deg in longitude, 0.2 deg in latitude, 0.003 in horizontal
+// parallax), ecliptic and mean equinox of date, then rotated to the J2000
+// equinox by the accumulated general precession in longitude (5029.0966"
+// per century; the ecliptic's own ~47"/century tilt is ignored). Used only
+// for Earth's offset from the Earth-Moon barycentre. t: days since J2000 (TT).
+export function moonLowPrecisionGeocentricKm(tTT) {
+  const T = tTT / DAYS_PER_CENTURY;
+  const s = (a, b) => Math.sin((a + b * T) * D2R), c = (a, b) => Math.cos((a + b * T) * D2R);
+  const lam = 218.32 + 481267.881 * T + 6.29 * s(135.0, 477198.87) - 1.27 * s(259.3, -413335.36)
+    + 0.66 * s(235.7, 890534.22) + 0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03);
+  const bet = 5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21);
+  const par = 0.9508 + 0.0518 * c(135.0, 477198.87) + 0.0095 * c(259.3, -413335.36)
+    + 0.0078 * c(235.7, 890534.22) + 0.0028 * c(269.9, 954397.74);
+  const r = 6378.14 / Math.sin(par * D2R); // the formulae's Earth radius
+  const L = (lam - 5029.0966 / 3600 * T) * D2R, B = bet * D2R;
+  return [r * Math.cos(B) * Math.cos(L), r * Math.cos(B) * Math.sin(L), r * Math.sin(B)];
+}
+// Moon / (Earth + Moon) by GM (DE440 values as in bodies.js).
+const MU_MOON = 4902.800118 / (398600.435436 + 4902.800118);
+
+// The outer planets' analytic elements (and Pluto's) are for the system
+// barycentre; Horizons' planet (x99) is the planet's centre, which the
+// big moons swing around it by up to ~290 km (Titan), ~230 km (Galilean
+// moons) and ~2,100 km (Pluto, by Charon), with periods of days. Centre =
+// barycentre - sum(GM_moon / GM_system * moon offset), with the engine's
+// own moon models (their errors, scaled by GM ratios < 1e-4 except
+// Charon's 0.11, are < 3 km here). GM in km^3/s^2: JPL SSD, "Planetary
+// Satellite Physical Parameters" (https://ssd.jpl.nasa.gov/sats/phys_par/)
+// and the system GMs of DE440.
+const SYSTEM_GM = { Jupiter: 126712764.8, Saturn: 37940585.2, Uranus: 5794556.4, Neptune: 6836527.1, Pluto: 975.5 };
+const MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3,
+  Enceladus: 7.2, Tethys: 41.2, Dione: 73.1, Rhea: 153.9, Titan: 8978.1, Iapetus: 120.5,
+  Miranda: 4.3, Ariel: 83.4, Umbriel: 85.1, Titania: 228.4, Oberon: 205.3, Triton: 1428.5, Nereid: 2.0 };
+function wobbleAU(name, t) {
+  const out = [0, 0, 0];
+  const add = (el, gm) => {
+    const m = computeSatelliteOffset(el, t).posAU, k = gm / SYSTEM_GM[name];
+    for (let j = 0; j < 3; j++) out[j] -= k * m[j];
+  };
+  if (name === 'Pluto') add(CHARON_ELEMENTS, 106.1);
+  else for (const moon of OUTER_MOONS[name] || []) if (MOON_GM[moon.name]) add(moon.elements, MOON_GM[moon.name]);
+  return out;
+}
+
+// ---- the base model (fixes on)
+function elementsOf(name) {
+  return name === 'Pluto' ? SMALL_BODIES.pluto.elements : PLANET_ELEMENTS[name];
+}
+function basePos(name, t) {
+  const tdb = t + ttMinusUtcSeconds(t) / 86400;
+  if (name === 'Pluto' || SYSTEM_GM[name]) {
+    const p = name === 'Pluto' ? computeSmallBodyStateAnalytic(SMALL_BODIES.pluto.elements, tdb).pos
+      : computeStateVectorAnalytic(PLANET_ELEMENTS[name], tdb).pos;
+    const w = wobbleAU(name, t);
+    return [p[0] + w[0], p[1] + w[1], p[2] + w[2]];
+  }
+  const p = computeStateVectorAnalytic(PLANET_ELEMENTS[name], tdb).pos;
+  if (name !== 'Earth') return p;
+  const m = moonLowPrecisionGeocentricKm(tdb);
+  return [0, 1, 2].map((j) => p[j] - MU_MOON * m[j] / AU_KM);
+}
+const BASE_DT = 0.01; // days; central difference, ~1e-9 relative even for Mercury
+// The base model's state at t: position (AU) and its time derivative (AU/day).
+export function planetBaseState(name, t) {
+  const a = basePos(name, t - BASE_DT), b = basePos(name, t + BASE_DT);
+  return { pos: basePos(name, t), vel: [0, 1, 2].map((j) => (b[j] - a[j]) / (2 * BASE_DT)) };
+}
+
+// ---- the correction through the fixes (cubic Hermite, per component)
+function makeCorrection(ts, dp, dv) {
+  const n = ts.length;
+  return (t) => {
+    if (t <= ts[0]) return { p: dp[0], v: [0, 0, 0] };
+    if (t >= ts[n - 1]) return { p: dp[n - 1], v: [0, 0, 0] };
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+    const h = ts[hi] - ts[lo], s = (t - ts[lo]) / h, s2 = s * s, s3 = s2 * s;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+    const d00 = (6 * s2 - 6 * s) / h, d10 = 3 * s2 - 4 * s + 1, d01 = (-6 * s2 + 6 * s) / h, d11 = 3 * s2 - 2 * s;
+    const p = [0, 1, 2].map((j) => h00 * dp[lo][j] + h10 * h * dv[lo][j] + h01 * dp[hi][j] + h11 * h * dv[hi][j]);
+    const v = [0, 1, 2].map((j) => d00 * dp[lo][j] + d10 * dv[lo][j] + d01 * dp[hi][j] + d11 * dv[hi][j]);
+    return { p, v };
+  };
+}
+
+// method 'kepler' (Mercury, Venus: cheaper there, see the fit report):
+// two-body arcs from the two neighbouring fixes' Horizons states,
+// smoothstep-blended, so the path is exact at each fix and its velocity
+// equals the fix's there (the blend weight's slope is zero at both ends).
+function makeKeplerArcs(ts, fx) {
+  const els = fx.map((f, k) => {
+    const e = stateVectorToElements(f.pos, f.vel);
+    return { a: e.a, e: e.e, i: e.i, Om: e.Om, w: e.w, M0: e.M, epochDays: ts[k] };
+  });
+  const n = ts.length;
+  return (t) => {
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+    const h = ts[hi] - ts[lo], s = (t - ts[lo]) / h, w = s * s * (3 - 2 * s), dw = 6 * s * (1 - s) / h;
+    const pl = computeFlightPosition({ elements: els[lo] }, t), pr = computeFlightPosition({ elements: els[hi] }, t);
+    const vl = computeFlightVelocity(els[lo], t), vr = computeFlightVelocity(els[hi], t);
+    return { pos: [0, 1, 2].map((j) => (1 - w) * pl[j] + w * pr[j]),
+             vel: [0, 1, 2].map((j) => (1 - w) * vl[j] + w * vr[j] + dw * (pr[j] - pl[j])) };
+  };
+}
+
+const _installed = {}; // name -> { count, first, last, method }
+let _source = null;
+
+// Load planet fixes (the parsed data/bodies/planet_fixes.json), or null to
+// go back to the analytic model. Clears every engine cache: Lambert legs,
+// the gravity-assist chain and Lagrange points depend on planet positions.
+export function setPlanetFixes(data) {
+  for (const name of Object.keys(_installed)) { delete elementsOf(name)._fix; delete _installed[name]; }
+  _source = null;
+  if (data && data.bodies) {
+    _source = { generated: data.calculated && data.calculated.generated, engine: data.calculated && data.calculated.engine };
+    for (const [name, body] of Object.entries(data.bodies)) {
+      const el = elementsOf(name);
+      if (!el || !body.fixes || !body.fixes.length) continue;
+      // fixes as rows [jdUt, x, y, z, vx, vy, vz] (data/bodies/planet_fixes.json "fixColumns")
+      const fx = body.fixes.map((r) => ({ jdUt: r[0], pos: [r[1], r[2], r[3]], vel: [r[4], r[5], r[6]] }))
+        .sort((a, b) => a.jdUt - b.jdUt);
+      const ts = fx.map((f) => f.jdUt - 2451545.0);
+      const dp = [], dv = [];
+      fx.forEach((f, k) => {
+        const b = planetBaseState(name, ts[k]);
+        dp.push([0, 1, 2].map((j) => f.pos[j] - b.pos[j]));
+        dv.push([0, 1, 2].map((j) => f.vel[j] - b.vel[j]));
+      });
+      const corr = makeCorrection(ts, dp, dv); // hermite; outside the fixes (both methods): held correction
+      const arcs = body.method === 'kepler' ? makeKeplerArcs(ts, fx) : null;
+      const t0 = ts[0], t1 = ts[ts.length - 1];
+      const analytic = name === 'Pluto' ? computeSmallBodyStateAnalytic : computeStateVectorAnalytic;
+      el._fix = (t) => {
+        // a, e, i, ... stay the analytic elements' (panels read them).
+        if (arcs && t > t0 && t < t1) return { ...analytic(el, t), ...arcs(t) };
+        const b = planetBaseState(name, t), c = corr(t);
+        return { ...analytic(el, t), pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j]) };
+      };
+      _installed[name] = { count: fx.length, first: t0, last: t1, method: body.method || 'hermite' };
+    }
+  }
+  clearLagrangeCache();
+  clearCaches();
+}
+
+// Which planets are corrected, with how many fixes and over which span.
+export function planetFixesInfo() {
+  return { enabled: Object.keys(_installed).length > 0, source: _source, bodies: { ..._installed } };
+}
+
+export const PLANET_FIX_BODIES = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];

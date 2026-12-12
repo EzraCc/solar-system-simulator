@@ -124,6 +124,14 @@ Many flights have no Horizons trajectory: most launched before about 1990, Sovie
 - **A leg's `model`** (later, with the E1–E3 physics upgrades) names a force model other than two-body Lambert (e.g. `"integrated:planets+srp"`). Absent means two-body Lambert, which is what v1 draws. Legs with another model are excluded from v1/v2 parity, since v1 can't draw them.
 - **The v2 data build** puts `sources`, `fixes` and `calculated` into a lazy per-flight **provenance** file (`prov/`), loaded only for power users or when the engine needs a fix velocity. They never go in the startup index.
 
+## Planet fixes (`bodies/planet_fixes.json`; PL1, engine 0.7.0)
+Planets are treated like craft: where the analytic model (JPL approximate elements) breaks plan §7.1, Horizons fixes anchor it. Same two layers as schema 2:
+- **Source layer:** `sources` (one per body: `id` `hz-<target>`, `type` `horizons`, `target`, `fetched`, the exact `query` with `TIME_TYPE=UT`, `sha256` of the responses), and `bodies.<Name>.fixes`. For size, fixes are rows, not objects: `fixColumns` = `["jdUt", "x", "y", "z", "vx", "vy", "vz"]` (AU, AU/day, Sun-centred ecliptic J2000, planet centre, not barycentre). Values are Horizons' own, unaltered. Each body also gives `target`, `source` (the source id) and `method` (`hermite` or `kepler`, how the engine interpolates between fixes).
+- **Calculated layer:** `calculated` with `engine` (version), `tool` (`fit_planet_fixes.py@<commit>`), `generated`, `model`, `tolerances` and a per-body summary (`fixes`, `meanSpacingDays`, `maxKm`, `maxRel`, `maxTimingS` on the dense truth grid, `baseMaxKm` without fixes, `twoBodyHorizonDays`, `method`).
+- **Fix placement:** the fewest fixes that keep every truth sample (Mercury 1 d, Venus/Earth/Mars 2 d, outer 10 d, Pluto 20 d) within 0.85 × the bound: greedy, worst sample first, then thinned. The span is 1954-12-01 to 2041-02-01, so the app's 1955–2040 range lies inside it.
+- **Regenerate:** `tools/.venv/bin/python tools/fit_planet_fixes.py --write` (refuses with uncommitted engine/ or tools/ changes). Check: `tools/check_planets_horizons.py --fixes`.
+- **Apps:** v1 ignores the file. The v2 build copies it as-is to `planets.<hash>.json` (`index.planets`), and the loader installs it at startup.
+
 ## Checks
 
 - `tools/check_horizons.py`: rendered positions against Horizons.
