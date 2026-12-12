@@ -49,6 +49,10 @@ REPO_ROOT = os.path.dirname(HERE)
 AU_KM = 149597870.7
 POS_TOL_KM = 1.0
 REL_TOL = 1e-9
+# Flights whose rejected flyby leg engine 0.6.0 now accepts (single-pass
+# refit; see engine/README.md). v1 keeps the older e < 0.85 rule, so v1
+# reports no orbit readout / outgoing speed there and v2 does.
+DIVERGE_0_6_0 = {"new_horizons", "psp"}
 
 V1_INFO_JS = """(order) => {
   const V = window.__VERIFY__, info = {};
@@ -190,6 +194,7 @@ def main():
     srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
                            cwd=REPO_ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     fails = []
+    diverged = []
     try:
         base = f"http://127.0.0.1:{port}"
         for _ in range(50):
@@ -288,6 +293,11 @@ def main():
                 row["planeto"] = max(row["planeto"], w)
                 row["planetoN"] += n
         # (d) GA
+        # Engine 0.6.0 accepts single-pass refits of rejected flyby legs
+        # (gravityAssist.js): where v1 has no value and v2 has one, for
+        # these flights only, that's the intended divergence, not a
+        # failure. Positions are still compared exactly.
+        known = k in DIVERGE_0_6_0
         g2, g1 = r2["ga"].get(k), r1["ga"].get(k)
         if g1 or g2:
             if not g1 or not g2 or len(g1) != len(g2):
@@ -295,6 +305,9 @@ def main():
             else:
                 for e2, e1 in zip(g2, g1):
                     for fld in ("speedInKmS", "speedOutKmS", "eHyp", "rPeriKm"):
+                        if known and e1[fld] is None and e2[fld] is not None:
+                            diverged.append(f"{k} GA leg {e1['legIndex']} {fld}: v2 {e2[fld]:.3f}")
+                            continue
                         if rel(e2[fld], e1[fld]) > REL_TOL:
                             fails.append(f"{k} GA leg {e1['legIndex']} {fld}: v1 {e1[fld]} v2 {e2[fld]}")
                     if e2["legIndex"] != e1["legIndex"] or e2["body"] != e1["body"]:
@@ -306,6 +319,9 @@ def main():
             row["ga"] = len(g1 or [])
         # orbit elements
         for i, (o2, o1) in enumerate(zip(r2["orbitEls"].get(k) or [], r1["orbitEls"].get(k) or [])):
+            if known and o1 is None and o2 is not None:
+                diverged.append(f"{k} current orbit [{i}]")
+                continue
             if (o2 is None) != (o1 is None):
                 fails.append(f"{k} current orbit [{i}]: v1 {o1 and o1['legType']} v2 {o2 and o2['legType']}")
                 continue
@@ -352,6 +368,8 @@ def main():
               f"{r['planeto']:>11.3g}{r['planetoN']:>5}{r.get('ga', ''):>4}")
     worst5 = sorted(rows, key=lambda r: -max(r["path"], r["full"], r["planeto"]))[:5]
     print("\nworst flights: " + ", ".join(f"{r['key']} {max(r['path'], r['full'], r['planeto']):.3g} km" for r in worst5))
+    if diverged:
+        print(f"known engine-0.6.0 divergences (v1 none, v2 value): {len(diverged)}; e.g. {diverged[0]}; {diverged[-1]}")
     print(f"bodies: {len(body_worst)} compared, max {max(body_worst.values()):.3g} km")
     n_ga = sum(len(v) for v in r1["ga"].values())
     n_fr = sum(len(v) for v in r1["frameRef"].values())

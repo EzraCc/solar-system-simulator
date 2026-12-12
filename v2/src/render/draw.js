@@ -527,26 +527,13 @@ export function drawMultiLegArcs(flightKey, opts) {
       }
     }
     if (followsGA && !drawFn) {
-      // This leg's patched-conic fit was REJECTED (getGAChain's
-      // missTooLarge fallback -- see its own giant comment), meaning
-      // getSolvedLeg's plain 2-point Lambert solve is standing in for
-      // it. That solve DOES pass through the two real endpoints, but
-      // the ellipse/hyperbola shape connecting them over a long, often
-      // multi-revolution real gap can bulge wildly in the wrong
-      // direction -- confirmed via harness survey: 19 such legs across
-      // 12 missions in this catalog, several with e above 0.9 and one
-      // outright hyperbolic (New Horizons' post-Jupiter leg),
-      // reproducing exactly the "extends past Mars, arcs sharply out
-      // past Jupiter" artifact reported for Dawn's post-flyby leg.
-      // A straight line between the two endpoints (an earlier version
-      // of this fix) isn't a real fix either -- nothing coasts in a
-      // straight line that close to the Sun, so it just swaps one
-      // physically-impossible shape for another. Drawing nothing for
-      // this leg is the only honest option: this simulator doesn't
-      // know the real shape here, and no single stand-in shape is
-      // correct. The spacecraft's position marker (a separate code
-      // path, computeMultiLegPosition) still moves correctly; only
-      // this preview line is skipped.
+      // Rejected by getGAChain: neither the patched fit nor the plain
+      // Lambert refit is trusted (a long gap the zero-revolution solve
+      // could bulge across; see the acceptance rule in gravityAssist.js).
+      // Draw nothing rather than a confidently wrong shape; the marker
+      // (computeMultiLegPosition) still moves. Since engine 0.6.0 no leg
+      // in the catalog falls here (New Horizons' post-Jupiter leg and
+      // Parker's leg 45 are accepted single-pass fits).
       return;
     }
     if (!drawFn) {
