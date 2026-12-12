@@ -8,7 +8,7 @@
 
 import { getRaw } from './registry.js';
 import { AU_KM, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
-import { computeStateVector, computeSmallBodyState, computeSatelliteOffset, solveKeplerHyperbolic } from './kepler.js';
+import { computeStateVector, computeSmallBodyState, computeSatelliteOffset } from './kepler.js';
 import { PLANET_ELEMENTS, PLANET_META, SMALL_BODIES, MOON_ELEMENTS } from './bodies.js';
 import {
   computeGeocentricOffsetVelocityKmDay, geocentricLegElements, getLegBoundaries, getSolvedFlight,
@@ -42,15 +42,9 @@ export function planetVelocityAtDays(name, t) {
 // gravity-assist chain uses it and v1 parity depends on that; here the
 // hyperbolic case is computed correctly. Elliptic orbits use it as is.
 export function keplerVelocity(el, t) {
-  if (el.e < 1) return computeFlightVelocity(el, t);
-  const n = Math.sqrt(GM_SUN_AU3_DAY2 / (-el.a * -el.a * -el.a));
-  const H = solveKeplerHyperbolic(el.M0 + n * (t - el.epochDays), el.e);
-  const Hdot = n / (el.e * Math.cosh(H) - 1);
-  const xd = el.a * Math.sinh(H) * Hdot;
-  const yd = -el.a * Math.sqrt(el.e * el.e - 1) * Math.cosh(H) * Hdot;
-  const cO = Math.cos(el.Om), sO = Math.sin(el.Om), cW = Math.cos(el.w), sW = Math.sin(el.w), cI = Math.cos(el.i), sI = Math.sin(el.i);
-  const xw = xd * cW - yd * sW, yw = xd * sW + yd * cW;
-  return [xw * cO - yw * cI * sO, xw * sO + yw * cI * cO, yw * sI];
+  // computeFlightVelocity handles both branches since engine 0.5.0 (its
+  // hyperbolic sign fix); kept as the named export.
+  return computeFlightVelocity(el, t);
 }
 
 // Heliocentric velocity (AU/day) of a body key as getBodyPositionAtDays
