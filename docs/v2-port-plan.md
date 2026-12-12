@@ -652,5 +652,6 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 | F7 | Now tab | Advertises "now" but is full of tutorial-like buttons. | Now shows what's active now. First-run help becomes game-style hints: a highlight or pulse on a control the user hasn't tried yet, cleared once used (localStorage), not buttons in the tab. | ☐ |
 | F8 | Now tab | Decade chips jump to e.g. 1960 and say nothing is active; users want what launched or flew in that decade. | Hide the decade chips for now. Later feature (not now): a decade summary of who was doing what. | ☐ |
 | F9 | Now tab | The featured list (Voyager, Cassini, Curiosity, New Horizons) has no stated reason and doesn't change with the date; it doesn't belong in "Now". | Remove it from Now. A future guided-tour or featured area may reuse it, with a reason per mission. | ☐ |
+| F10 | Chapter bar | Chapter chips are pills; vertical padding wastes viewer space. | Rectangles with small rounded corners and less vertical padding; 44px touch target kept via the hit area, not visible height. Bar height measured before and after. | ☐ |
 
 Later features noted from this round (not scheduled): decade summary (F8); guided tour / featured missions with reasons (F9).
