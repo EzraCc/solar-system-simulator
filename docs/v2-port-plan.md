@@ -182,13 +182,11 @@ gantt
    - real site and launch time from D4.
 2. **Maintainer test in the desktop mobile emulator** (`python3 -m http.server 8000` → `http://localhost:8000/v2/`). Then fix what it finds.
 3. **Merge to main** (v2 unlinked at `/v2/`; phone tests happen on GitHub Pages from there). This needs the CLAUDE.md flag changed for this merge, with the maintainer's go-ahead.
-4. **Small v2 items before or after the merge:**
-   - render reads the Display toggles (orbits, labels, moons, smallBodies);
-   - an engine velocity helper (replaces the finite-difference speed);
-   - `aka` in the index for search;
-   - real Body and Mission cards (currently stubs);
-   - chapter captions and findings;
-   - Bodies / Learn / More tabs (stubs).
+4. Small v2 items done (P4a display toggles + engine velocity 0.4.0; P4b aka search, Mission/Body cards, Bodies tab, captions, Learn/More placeholders). Follow-ups:
+   - cards in the URL and Back stack;
+   - moons' "Missions here" (needs flybys from info timelines);
+   - moon labels overlap in the Saturn system view (render);
+   - E0 decision: the hyperbolic velocity bug.
 5. **Phase 4 (story):** Voyager 1 authored story, gravity-well gauge, mobile hodograph card.
 6. **Release prep:**
    - a "Try the new mobile version" link from v1;
