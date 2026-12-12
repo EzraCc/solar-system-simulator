@@ -35,6 +35,7 @@ import {
   isMultiLeg, getFlightDates, getVersion, flightPositionAt, lastContactDays, computeStateVector,
   sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
   getDepartureModel, // v2 (P3.1c): physical Earth departures (engine/departure.js)
+  subcraftInSystem, subcraftStateKm, subcraftPathKm, // v2 (engine 0.6.1): sub-craft (engine/subcraft.js)
 } from '../../../engine/index.js';
 import {
   hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE,
@@ -590,6 +591,41 @@ export function drawSystemFrame(c, camera, opts) {
         ctx.fillStyle = "rgba(232,237,247,0.95)";
         ctx.font = "12px system-ui, sans-serif";
         if (opts.labels !== false) placeLabel(`${tour.name}  ${(rKm / meta.radiusKm).toFixed(1)} ${meta.unit}`, sx + 7, sy - 6);
+        ctx.restore();
+      } });
+    }
+  });
+
+  // v2 (engine 0.6.1): sub-craft released in this system (Cassini > Huygens,
+  // docs/ux-plan.md 3.9). From separation the sub-craft follows its own path
+  // (drawn up to now while it flies, kept a day after it lands); once landed
+  // it is a hollow marker on its moon's surface, moving with the moon.
+  getPlanetTours(primary).forEach((tour) => {
+    for (const sc of subcraftInSystem(tour.key, primary)) {
+      const st = subcraftStateKm(tour.key, sc.key, t);
+      if (!st || st.primary !== primary) continue;
+      const dim = dimOf(tour.key);
+      const name = sc.name || sc.key;
+      const landedAt = sc.landed ? Date.parse(sc.landed.t) : null;
+      const tLanded = landedAt !== null ? (landedAt - Date.UTC(2000, 0, 1, 12)) / 86400000 : Infinity;
+      if (st.phase !== 'landed' || t < tLanded + 1) {
+        const pts = subcraftPathKm(tour.key, sc.key).filter((p) => p[0] <= t).map((p) => svProject([p[1], p[2], p[3]]));
+        pts.push(svProject(st.offsetKm));
+        strokePath(pts, hexWithAlpha(tour.color, 0.8 * dim), 1.2);
+        paths.push({ name, flightKey: tour.key, color: tour.color, segments: [pts] });
+      }
+      const [sx, sy, rz] = svProject(st.offsetKm);
+      hits.push({ x: sx, y: sy, r: 10, rz, kind: "flight", key: tour.key, bodyR: 3 });
+      const label = st.phase === 'landed' ? `${name}  on ${st.body}${sc.end && sc.end.lastSignal ? ' (signal ended)' : ''}`
+        : st.phase === 'descent' ? `${name}  descending` : name;
+      items.push({ rz, draw: () => {
+        ctx.save(); ctx.globalAlpha = dim;
+        ctx.strokeStyle = tour.color; ctx.fillStyle = tour.color; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(sx, sy - 4); ctx.lineTo(sx + 4, sy + 3); ctx.lineTo(sx - 4, sy + 3); ctx.closePath();
+        if (st.phase === 'landed') ctx.stroke(); else ctx.fill();
+        ctx.fillStyle = "rgba(232,237,247,0.9)";
+        ctx.font = "11px system-ui, sans-serif";
+        if (opts.labels !== false && dim >= 1) placeLabel(label, sx + 7, sy + 12);
         ctx.restore();
       } });
     }

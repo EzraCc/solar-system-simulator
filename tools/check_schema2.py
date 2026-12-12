@@ -83,7 +83,10 @@ def check(key, raw):
         s = src_by.get(fix.get("source"), {})
         return (s.get("frame") or raw.get("frame") or {}).get("centre", "Sun")
 
-    for i, leg in enumerate(raw.get("legs", [])):
+    all_legs = [(f"leg {i}", leg) for i, leg in enumerate(raw.get("legs", []))]
+    for c in raw.get("craft", []):
+        all_legs += [(f"craft {c.get('key')} path {i}", leg) for i, leg in enumerate(c.get("path", []))]
+    for i, leg in all_legs:
         for end, dkey in (("fromBody", "departDate"), ("toBody", "arrivalDate")):
             ep = leg.get(end)
             if not isinstance(ep, dict):
@@ -94,22 +97,22 @@ def check(key, raw):
             fid = ep.get("fix")
             if fid is None:
                 if pkey == "fixedPos" and "wp" not in ep:
-                    errs.append(f"leg {i} {end}: fixedPos without a fix (or wp) reference")
+                    errs.append(f"{i} {end}: fixedPos without a fix (or wp) reference")
                 continue
             f = fix_by.get(fid)
             if f is None:
-                errs.append(f"leg {i} {end}: fix {fid!r} not found")
+                errs.append(f"{i} {end}: fix {fid!r} not found")
                 continue
             want_frame = "Sun" if pkey == "fixedPos" else leg.get("primaryBody")
             if frame_of(f) != want_frame:
-                errs.append(f"leg {i} {end}: fix {fid} is {frame_of(f)}-centred, leg wants {want_frame}")
+                errs.append(f"{i} {end}: fix {fid} is {frame_of(f)}-centred, leg wants {want_frame}")
             if ep[pkey] != f["pos"]:
-                errs.append(f"leg {i} {end}: {pkey} != fixes[{fid}].pos")
+                errs.append(f"{i} {end}: {pkey} != fixes[{fid}].pos")
             try:
                 if hf.utc(leg[dkey]) != hf.utc(f["t"]):
-                    errs.append(f"leg {i} {end}: {dkey} {leg[dkey]} != fix {fid} t {f['t']}")
+                    errs.append(f"{i} {end}: {dkey} {leg[dkey]} != fix {fid} t {f['t']}")
             except (KeyError, ValueError) as e:
-                errs.append(f"leg {i} {end}: bad date ({e})")
+                errs.append(f"{i} {end}: bad date ({e})")
 
     calc = raw.get("calculated")
     if calc is not None:

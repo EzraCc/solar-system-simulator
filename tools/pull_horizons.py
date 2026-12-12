@@ -684,6 +684,7 @@ def main():
     calc = out.get("calculated") or {}
     calc_fixes = calc.get("fixes", {})
     new_fixes = []
+    sub_paths = {}
 
     if "cruise" in parts:
         R = cruise(args, plan, flight)
@@ -805,6 +806,18 @@ def main():
                     new_fixes.append(f)
                     calc_fixes[fid] = {"why": pc["why"].get(i, "fit"), "horizonDays": round(pc["horizons"].get(i, 0.0), 5),
                                        "centre": pc["centre"], "cumKmInFrame": round(cumk[i], 1)}
+                # Path legs (planetocentric-leg shape) for engine/subcraft.js.
+                ids_here = {i: fix_id("h", n - len(pc["pts"]) + k + 1) for k, i in enumerate(pc["pts"])}
+                for a, b in zip(pc["pts"], pc["pts"][1:]):
+                    pa, pb = np.array(tr.p[a]), np.array(tr.p[b])
+                    along = float(np.cross(pa, pb) @ np.cross(pa, tr.v[a]))
+                    leg = {"type": "planetocentric", "primaryBody": pc["centre"],
+                           "fromBody": {"relPos": raw_pos(pc["pull"], tr.ds[a]), "fix": ids_here[a]},
+                           "toBody": {"relPos": raw_pos(pc["pull"], tr.ds[b]), "fix": ids_here[b]},
+                           "departDate": hf.iso(tr.ds[a]), "arrivalDate": hf.iso(tr.ds[b])}
+                    if along < 0:
+                        leg["longWay"] = True
+                    sub_paths.setdefault(sc["key"], []).append(leg)
                 report["subcraft"][sc["key"]].append({"centre": pc["centre"], "samples": tr.n, "fixes": len(pc["pts"]),
                                                       "source": src})
 
@@ -843,6 +856,16 @@ def main():
                                         "burn windows, first 3 days after launch"},
                      "fixes": calc_fixes})
         out["calculated"] = calc
+        # Sub-craft paths go on their craft[] entry (created minimal if absent;
+        # names, agencies, events and the landed state are curated there).
+        for ck, path_legs in sub_paths.items():
+            crafts = out.setdefault("craft", [])
+            entry = next((c for c in crafts if c.get("key") == ck), None)
+            if entry is None:
+                entry = {"key": ck, "role": "sub-craft", "parent": args.flight}
+                crafts.append(entry)
+            entry["path"] = path_legs
+            entry["track"] = "path"
         # Key order: keep the existing fields first, schema-2 blocks after.
         hf.write_json(path, out)
         log(f"wrote {os.path.relpath(path, ROOT)}")
