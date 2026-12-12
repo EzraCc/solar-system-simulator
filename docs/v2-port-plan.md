@@ -653,5 +653,7 @@ Anyone must be able to reproduce our numbers and test our methods. Somewhat larg
 | F8 | Now tab | Decade chips jump to e.g. 1960 and say nothing is active; users want what launched or flew in that decade. | Hide the decade chips for now. Later feature (not now): a decade summary of who was doing what. | ☐ |
 | F9 | Now tab | The featured list (Voyager, Cassini, Curiosity, New Horizons) has no stated reason and doesn't change with the date; it doesn't belong in "Now". | Remove it from Now. A future guided-tour or featured area may reuse it, with a reason per mission. | ☐ |
 | F10 | Chapter bar | Chapter chips are pills; vertical padding wastes viewer space. | Rectangles with small rounded corners and less vertical padding; 44px touch target kept via the hit area, not visible height. Bar height measured before and after. | ☐ |
+| F11 | Chapter bar | No clear title for the mission being followed. | The flight's name and colour dot on one compact line at the chapter bar, with the current phase; tap opens the Mission card. | ☐ |
+| F12 | Wording | "Chapters" is the wrong noun. | User-visible text says "phases" (mission phases: launch, cruise, flyby, orbit, interstellar); internal names (`chapter` key, URL param) unchanged. | ☐ |
 
 Later features noted from this round (not scheduled): decade summary (F8); guided tour / featured missions with reasons (F9).
