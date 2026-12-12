@@ -602,3 +602,15 @@ a { color: var(--accent); }
   .chip.hud-chip.hud-select { font-size: 13px; padding-right: 18px !important; background-position: right 2px center; }
 }
 @media (max-width: 440px) { .hud-scope.locked .sc-lock { display: none; } .hud-scope .caret { display: none; } }
+
+/* Hint arrow (points at the ringed control) and a steady outline under the pulse. */
+.hint::after {
+  content: ""; position: absolute; width: 12px; height: 12px; background: #20365a;
+  border: solid var(--accent); border-width: 1px 0 0 1px; transform: rotate(45deg);
+}
+.hint[data-side="below"]::after { top: -7px; left: calc(var(--arrow, 50%) - 6px); }
+.hint[data-side="above"]::after { bottom: -7px; left: calc(var(--arrow, 50%) - 6px); transform: rotate(225deg); }
+.hint[data-side="right"]::after { left: -7px; top: calc(var(--arrow, 50%) - 6px); transform: rotate(-45deg); }
+.hint[data-side="left"]::after { right: -7px; top: calc(var(--arrow, 50%) - 6px); transform: rotate(135deg); }
+.hint-target { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row.hint-target { outline-offset: -2px; }

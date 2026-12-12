@@ -156,6 +156,26 @@ export function chapterAt(chs, t) {
   return null;
 }
 
+// The current phase of a flight at day t, from the same chapters the bar
+// shows (the Now list uses it). null until the flight's path and info are
+// loaded. Built chapters are cached per flight until its data changes.
+const cache = new Map();
+onFlightChange((k) => { if (k === undefined) cache.clear(); else cache.delete(k); });
+export function phasesFor(key) {
+  if (!chaptersReady(key)) return null;
+  let chs = cache.get(key);
+  if (!chs) {
+    try { chs = buildChapters(key, getRaw(key)); } catch (e) { chs = []; }
+    cache.set(key, chs);
+  }
+  return chs;
+}
+export function phaseAt(key, t) {
+  const chs = phasesFor(key);
+  const i = chs ? chapterAt(chs, t) : null;
+  return i === null ? null : { index: i, ...chs[i] };
+}
+
 // What a jump to chapter i sets.
 export function jumpPatch(chs, i) {
   const c = chs[i];

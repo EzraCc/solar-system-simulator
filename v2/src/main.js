@@ -29,7 +29,7 @@ startRouter({ hasFlight: (k) => k in index.flights });
 mountViewer();
 mountTabs();
 mountSheet();
-const now = mountNow(index);
+const now = mountNow(index, { ensure: (k) => ensure(k) });
 mountSelection(index);
 // Only one HUD popover open at a time.
 const closers = {};
@@ -42,11 +42,11 @@ const readouts = mountReadouts(index);
 const hints = mountHints();
 
 // A selected flight's chapters need its path and info (tier 1, by intent).
-const ensure = (key) => {
+function ensure(key) {
   for (const load of [loader.loadPath, loader.loadInfo]) {
     load(key).catch((e) => console.warn('v2: load', key, e)).finally(requestRedraw);
   }
-};
+}
 const chapters = mountChapters(index, { ensure, onTitle: (k) => cards.openMission(k), onExit: exitMission });
 // Cards in the sheet (P4b): mission (info file) and body (bodies catalog).
 const cards = mountCards(index, { chapters });

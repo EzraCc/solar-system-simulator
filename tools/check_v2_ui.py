@@ -182,7 +182,7 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     exp = expected_active(index, BOOT_DATE)
     got = int(page.get_attribute("#now-count", "data-count"))
     rows = page.locator("#active-list [data-flight]").count()
-    badge = page.text_content("#badge-now").strip()
+    badge = page.text_content("#hud-count").strip()
     ck.check(vp, "active count", got == exp == rows == int(badge), f"ui={got} list={rows} badge={badge} python={exp}")
     ck.check(vp, "boot paused at URL date", state(page)["playing"] is False and url_date(page) == BOOT_DATE, f"date={url_date(page)}")
     ck.check(vp, "phase chips present", page.locator("#active-list .phase").count() == rows)
@@ -399,6 +399,7 @@ def run_f_checks(page, base, vp, kind, ck):
     n = date_count(page)
     ck.check(vp, "F1: the date appears once on screen (boot)", n == 1, f"{n}x")
     badge = page.locator("#hud-count")
+    ck.check(vp, "issue 3: no count badge on the Now tab", page.locator("#badge-now").count() == 0)
     ck.check(vp, "F1b: active count on the HUD date chip", badge.is_visible() and badge.text_content() == page.get_attribute("#now-count", "data-count")
              and "on " not in page.text_content("#now-count"), f"badge={badge.text_content()} heading={page.text_content('#now-count')}")
     if kind != "desktop":
@@ -424,8 +425,11 @@ def run_f_checks(page, base, vp, kind, ck):
     page.wait_for_timeout(400)
     page.wait_for_selector("#hint:not([hidden])", timeout=5000)
     hid = page.get_attribute("#hint", "data-hint")
+    page.evaluate("document.activeElement && document.activeElement.blur()")
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-hint.png"))
     pulsing = page.locator(".hint-target").count() == 1
+    bad = hint_mismatch(page)
+    ck.check(vp, f"F7: hint '{hid}' ring, text and tip anchor match", not bad, bad)
     if hid == "date":
         page.click("#hud-date"); page.click("#date-close")
     elif hid == "missions":
@@ -436,9 +440,72 @@ def run_f_checks(page, base, vp, kind, ck):
     stored = page.evaluate("JSON.parse(localStorage.getItem('v2.hints') || '{}')")
     ck.check(vp, "F7: a hint shows on first run and clears after use", pulsing and stored.get(hid) is True
              and (page.get_attribute("#hint", "data-hint") != hid or not page.locator("#hint").is_visible()), f"hint={hid}")
+    # The next hint (after a pause) must match too.
+    page.wait_for_function(f"!document.getElementById('hint').hidden && document.getElementById('hint').dataset.hint !== '{hid}'", timeout=8000)
+    hid2 = page.get_attribute("#hint", "data-hint")
+    page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-hint2.png"))
+    bad = hint_mismatch(page)
+    ck.check(vp, f"F7: next hint '{hid2}' ring, text and tip anchor match", not bad, bad)
+    page.click("#hint-close")
     if kind != "desktop" and state(page)["sheet"] != "peek":
         page.click("#sheet-min")
         page.wait_for_timeout(350)
+
+
+HINT_TEXT = {"row": "Tap a spacecraft to follow it", "date": "Tap the date to travel in time",
+             "missions": "Search every mission here", "scope": "Switch to a planet’s system view"}
+
+
+def hint_mismatch(page):
+    """Problems with the shown hint: ring on another control, wrong text,
+    tip not beside its target, or tip over the target / other controls."""
+    r = page.evaluate("""() => {
+      const tip = document.getElementById('hint');
+      const rings = [...document.querySelectorAll('.hint-target')];
+      const target = document.querySelector(tip.dataset.target);
+      const box = (e) => e.getBoundingClientRect();
+      const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const t = box(tip), g = target ? box(target) : null;
+      const gap = !g ? 999 : ({below: t.top - g.bottom, above: g.top - t.bottom, right: t.left - g.right, left: g.left - t.right})[tip.dataset.side];
+      // Other list rows may sit under a tip when nothing else fits (a row
+      // hint between rows, a tab-bar hint over the peeking list); other
+      // controls may not.
+      const covered = [...document.querySelectorAll('button, a[href], input, select, [role=tab], .chap-chip')]
+        .filter((e) => !e.classList.contains('row') && e !== target && !tip.contains(e) && !(target && (target.contains(e) || e.contains(target))) && e.getClientRects().length && ov(t, box(e)) > 4)
+        .map((e) => e.id || e.dataset.flight || e.textContent.trim().slice(0, 20));
+      return {id: tip.dataset.hint, text: document.getElementById('hint-text').textContent, rings: rings.length,
+              same: rings.length === 1 && rings[0] === target, gap, onTarget: g ? ov(t, g) : 0, covered};
+    }""")
+    bad = []
+    if not r["same"]:
+        bad.append(f"ring on another control ({r['rings']} rings)")
+    if r["text"] != HINT_TEXT.get(r["id"]):
+        bad.append(f"text '{r['text']}' for {r['id']}")
+    if not (0 <= r["gap"] <= 20):
+        bad.append(f"tip {r['gap']:.0f}px from its target")
+    if r["onTarget"]:
+        bad.append("tip covers its target")
+    if r["covered"]:
+        bad.append("tip covers " + ", ".join(r["covered"]))
+    return "; ".join(bad)
+
+
+def check_row_phases(page, base, vp, ck):
+    """Issue 2: a Now row's phase is the phase bar's current phase."""
+    for key, date in (("new_horizons", "2012-01-01"), ("voyager_1", "1978-06-01"), ("cassini", "2000-06-01"), ("juno", "2016-08-01")):
+        page.goto(f"{base}/v2/?nosw=1&date={date}&flight={key}", wait_until="load")
+        page.wait_for_selector('#chap-chips [aria-current="step"]', state="attached", timeout=20000)
+        js = f"""() => {{
+          const bar = document.querySelector('#chap-chips [aria-current="step"] .t, #chap-chips [aria-current="step"]');
+          const row = document.querySelector('#active-list [data-flight="{key}"] .phase');
+          return [bar && bar.textContent.trim(), row && row.textContent.trim()];
+        }}"""
+        try:
+            page.wait_for_function(f"(() => {{ const r = ({js})(); return r[0] && r[0] === r[1]; }})()", timeout=6000)
+        except Exception:
+            pass
+        bar, row = page.evaluate(js)
+        ck.check(vp, f"row phase = bar phase ({key} {date})", bar and bar == row, f"bar={bar} row={row}")
 
 
 def speed_and_errors(page, vp, ck, errors):
@@ -750,6 +817,7 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     page.click("#more-display")
     ck.check(vp, "More: Display options opens the menu", page.locator("#display-menu").is_visible())
     shot("more")
+    check_row_phases(page, base, vp, ck)
     ck.check(vp, "P4b no console errors", not errors, " | ".join(errors[:3]))
     browser.close()
 
