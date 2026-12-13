@@ -9,6 +9,15 @@ from here.
 **Last full pass: 2026-11-25** (process: `docs/project-transfer.md` §3.4;
 start with `tools/refresh_check.py`).
 
+**First in the next data update (queued 2026-12-13, after the planet-physics work):**
+- [ ] STEREO-A: add Horizons waypoints with `tools/split_leg_horizons.py`, as was done for STEREO-B in PR #54. A routine pull won't move these legs (they're between fixed waypoints, and Horizons' STEREO data isn't revised), so they need waypoints added by hand. `check_horizons stereo_a` (2026-12-13):
+  - leg 2 (Moon flyby 2006-12-15 to 2007-11-15): 0.046 AU max, about 6.9M km;
+  - leg 20 (2023-06-19 to 2024-05-19): 0.073 AU;
+  - leg 4 (2008-10 to 2009-09): 0.060 AU;
+  - leg 3: 0.036 AU.
+  Fix in v1 (own branch, PR), then rebuild v2 data.
+- [ ] Sweep all flights with `check_horizons.py` for other legs over about 0.02 AU and give them the same treatment.
+
 Done in the 2026-11-25 pass:
 - [x] `tools/refresh_check.py`: read-only staleness report (Horizons
   revisions vs `tools/horizons_baseline.json`, dated placeholders,
