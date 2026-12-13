@@ -46,7 +46,8 @@ export function mountSheet(root = document.getElementById('sheet')) {
   const up = root.querySelector('#sheet-up');
   const min = root.querySelector('#sheet-min');
   up.addEventListener('click', () => step(1));
-  min.addEventListener('click', () => { set({ sheet: 'peek' }); if (layout() === 'phone') handle.focus(); });
+  // (× itself: panel.js closePanel, F16; focus returns to the handle on a phone.)
+  min.addEventListener('click', () => { if (layout() === 'phone' && get().viewer !== 'closed') handle.focus(); });
 
   // Tap cycles: peek -> half -> full -> peek.
   let suppressClick = false;
@@ -133,8 +134,8 @@ export function mountSheet(root = document.getElementById('sheet')) {
     handle.setAttribute('aria-label', `Panel size: ${LABEL[s.sheet]}. ${next === 'peek' ? 'Collapse' : 'Expand'}`);
     if (s.sheet === 'peek') body.scrollTop = 0;
     const lay = layout();
-    up.hidden = lay !== 'phone' || s.sheet === 'full';
-    min.hidden = lay === 'desktop' || s.sheet === 'peek';
+    up.hidden = lay !== 'phone' || s.sheet === 'full' || s.viewer === 'closed';
+    min.hidden = lay !== 'desktop' && s.sheet === 'peek' && s.viewer !== 'closed';
     up.setAttribute('aria-label', s.sheet === 'peek' ? 'Expand the panel to half' : 'Expand the panel to full');
   }
   // --sheet-px: the sheet's live height, for things that ride on top of it
@@ -142,6 +143,6 @@ export function mountSheet(root = document.getElementById('sheet')) {
   new ResizeObserver(() => app.style.setProperty('--sheet-px', `${root.offsetHeight}px`)).observe(root);
 
   render(get());
-  subscribe((s, ch) => { if (ch.has('sheet')) render(s); });
+  subscribe((s, ch) => { if (ch.has('sheet') || ch.has('viewer')) render(s); });
   onLayoutChange(() => render(get()));
 }

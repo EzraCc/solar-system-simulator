@@ -5,7 +5,7 @@
 //
 //   createSolarView(canvas, { engine, state, assets }) -> {
 //     resize(w, h, dpr), render(), pick(x, y) -> [{kind, key, distPx, via}],
-//     camera: { reset(), frameBody(name), frameFlight(key), setFromURL(params) },
+//     camera: { reset(), frameBody(name), frameFlight(key), step({zoom, yaw, pitch, panX, panY}), recentre(), setFromURL(params) },
 //     onNeedData(fn), onNeedParts(fn), onTap(fn), onHover(fn), setInsets(i), destroy() }
 //
 // P3.1: state.scope 'system:<Primary>' draws that planet's system
@@ -1073,6 +1073,23 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       },
       frameBody,
       frameFlight,
+      // v2 (F17, on-screen camera buttons): one relative step. zoom is a
+      // factor, yaw/pitch radians, panX/panY CSS px. Like the gestures, a
+      // pan holds the frame (a followed craft stops being centred); zoom and
+      // rotate keep the follow, so they act around the followed craft.
+      step({ zoom = 1, yaw = 0, pitch = 0, panX = 0, panY = 0 } = {}) {
+        if (zoom !== 1) cam.zoom = cam.zoom * zoom;
+        cam.yaw += yaw; cam.pitch += pitch; cam.clampPitch();
+        if (panX || panY) { cam.hold = true; cam.panX += panX; cam.panY += panY; }
+        requestRedraw();
+      },
+      // v2 (F17): recentre on what is followed (drops hold-frame), or, with
+      // nothing followed, re-centre the pan; zoom and rotation are kept.
+      recentre() {
+        cam.hold = false; cam.target = null; pendingFit = null;
+        cam.panX = 0; cam.panY = 0;
+        requestRedraw();
+      },
       setFromURL(params) { cam.setFromURL(params); requestRedraw(); },
       toURLParams: () => cam.toURLParams(),
       get state() { return cam; }, // read-only use (dev page, checks)

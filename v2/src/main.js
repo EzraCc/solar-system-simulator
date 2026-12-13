@@ -11,6 +11,8 @@ import { startRouter } from './ui/router.js';
 import { mountHud } from './ui/hud.js';
 import { mountTabs } from './ui/tabs.js';
 import { mountSheet } from './ui/sheet.js';
+import { mountPanel } from './ui/panel.js';
+import { mountCamera } from './ui/camctl.js';
 import { mountViewer, onResize } from './ui/viewer.js';
 import { mountNow, mountSelection } from './ui/now.js';
 import { mountTaps, exitMission } from './ui/taps.js';
@@ -29,6 +31,7 @@ startRouter({ hasFlight: (k) => k in index.flights });
 mountViewer();
 mountTabs();
 mountSheet();
+const panel = mountPanel();
 const now = mountNow(index);
 mountSelection(index);
 // Only one HUD popover open at a time.
@@ -40,6 +43,7 @@ closers.hud = (w) => hud.close(w);
 closers.display = display.close;
 const readouts = mountReadouts(index);
 const hints = mountHints();
+for (const id of ['more-tips', 'dm-tips']) hints.bindToggle(document.getElementById(id));
 
 // A selected flight's chapters need its path and info (tier 1, by intent).
 function ensure(key) {
@@ -67,6 +71,7 @@ const view = createSolarView(document.getElementById('scene'), {
   assets,
 });
 view.camera.setFromURL(new URLSearchParams(location.search));
+const camctl = mountCamera(view, index);
 onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
 onFrame(() => view.render());
 // Paths of flights that become visible load in the background.
@@ -119,5 +124,5 @@ requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
 // tap feeds synthetic pick hits to the shell's tap handler).
-window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints };
+window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);
