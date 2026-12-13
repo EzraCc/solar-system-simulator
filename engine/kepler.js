@@ -247,7 +247,7 @@ export function computeSmallBodyState(elements, t) {
 // (relative to Earth) and for Phobos/Deimos (relative to Mars). Distinct
 // from computeStateVector because these bodies' primary is a planet, not
 // the Sun, and because in the Moon's case its node/perigee precess fast
-// enough (18.61 yr / 8.85 yr) to model explicitly. nodalPeriodDays and
+// enough (node 18.6 yr, perigee 8.85 yr) to model explicitly. nodalPeriodDays and
 // apsidalPeriodDays are optional; if omitted, Om and w are held fixed at
 // their epoch values (used for Phobos/Deimos, where the real precession
 // wobble is negligible at this orbital scale -- see comment above their
@@ -280,7 +280,7 @@ export function computeSatelliteOffset(elements, daysSinceEpoch) {
     ? (elements.wDeg0 + 360 * (daysSinceEpoch / elements.apsidalPeriodDays)) * D2R
     : elements.wDeg0 * D2R;
 
-  const n = 2 * Math.PI / elements.periodSiderealDays; // rad/day
+  const n = 2 * Math.PI / (elements.periodAnomalisticDays || elements.periodSiderealDays); // mean-anomaly rate, rad/day (fitted moons' periodSiderealDays is already their M rate)
   const M = (elements.M0Deg * D2R) + n * daysSinceEpoch;
 
   const E = solveKepler(M, e);
