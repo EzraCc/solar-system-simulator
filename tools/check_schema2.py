@@ -3,7 +3,8 @@
 
 For every flight with `schemaVersion: 2` (or any of sources / fixes /
 calculated), checks:
-  - fix ids are unique; source ids are unique;
+  - fixes are rows under `fixColumns` (hf.FIX_COLUMNS), with `fixExtras`
+    keys naming fixes; fix ids are unique; source ids are unique;
   - every fix's `source` resolves to a `sources[]` entry, and every
     `history[].source` too;
   - every fix has t (UTC ISO, ending Z), tdbJd within 2 s of t's TDB
@@ -16,9 +17,12 @@ calculated), checks:
   - every `fixedPos` endpoint in a schema-2 flight names a fix (the rule:
     measured points are fixes; calculated ones use `wp` into
     calculated.waypoints);
-  - calculated.fixes keys are fix ids; calculated.legs keys are leg
-    indices; calculated has engine, tool (name@commit), forceModel,
-    tolerances;
+  - calculated.fixes rows (under calculated.fixColumns) name fixes;
+    calculated.legs rows (under legColumns) name lambert/planetocentric
+    legs; calculated.burns name fixes; calculated has engine, tool
+    (name@commit), forceModel, tolerances;
+  - a gravity_assist leg (a flyby marker) followed by a fix leg names the
+    fix the legs meet at, and its source resolves;
   - any `src`/`source` id named in events (milestones[].source,
     craft[].events[].source, timeline[].source) resolves.
 
@@ -52,12 +56,27 @@ def check(key, raw):
     src_by = {s.get("id"): s for s in sources}
     if len(set(sids)) != len(sids):
         errs.append("duplicate source ids")
-    fixes = raw.get("fixes", [])
+    fx = raw.get("fixes", [])
+    if fx and not isinstance(fx[0], list):
+        errs.append("fixes must be rows under fixColumns (compact form)")
+    elif fx and raw.get("fixColumns") != hf.FIX_COLUMNS:
+        errs.append(f"fixColumns {raw.get('fixColumns')} != {hf.FIX_COLUMNS}")
+    for r in fx if fx and isinstance(fx[0], list) else []:
+        if len(r) != len(hf.FIX_COLUMNS):
+            errs.append(f"fix row {r[:1]} has {len(r)} values")
+    try:
+        fixes = hf.unpack_fixes(raw)
+    except (ValueError, IndexError) as e:
+        errs.append(f"fixes: {e}")
+        fixes = []
     fids = [f.get("id") for f in fixes]
     if len(set(fids)) != len(fids):
         dup = sorted({x for x in fids if fids.count(x) > 1})
         errs.append(f"duplicate fix ids: {dup[:5]}")
     fix_by = {f.get("id"): f for f in fixes}
+    for fid in raw.get("fixExtras") or {}:
+        if fid not in fix_by:
+            errs.append(f"fixExtras[{fid}] names no fix")
     for f in fixes:
         fid = f.get("id")
         if f.get("source") not in src_by:
@@ -121,16 +140,38 @@ def check(key, raw):
                 errs.append(f"calculated.{k} missing")
         if "tool" in calc and not re.match(r"^[\w.\-]+@[0-9a-f]{7,40}$", str(calc["tool"])):
             errs.append(f"calculated.tool {calc['tool']!r} is not name@commit")
-        for fid in (calc.get("fixes") or {}):
-            if fid not in fix_by:
-                errs.append(f"calculated.fixes[{fid}] names no fix")
-        nlegs = len(raw.get("legs", []))
-        for li in (calc.get("legs") or {}):
-            if not (li.isdigit() and int(li) < nlegs):
-                errs.append(f"calculated.legs[{li}] is not a leg index")
+        if calc.get("fixColumns") != ["id", "why", "horizonDays"]:
+            errs.append(f"calculated.fixColumns {calc.get('fixColumns')}")
+        for r in calc.get("fixes") or []:
+            if r[0] not in fix_by:
+                errs.append(f"calculated.fixes row {r[0]} names no fix")
+        legs_all = raw.get("legs", [])
+        if calc.get("legs") and calc.get("legColumns") != ["leg", "maxKm", "timingS", "ratio"]:
+            errs.append(f"calculated.legColumns {calc.get('legColumns')}")
+        for r in calc.get("legs") or []:
+            li = r[0]
+            if not (isinstance(li, int) and 0 <= li < len(legs_all) and legs_all[li].get("type") in ("lambert", "planetocentric")):
+                errs.append(f"calculated.legs row {li} is not a lambert/planetocentric leg")
+        for b in calc.get("burns") or []:
+            for fid in b.get("fixes", []):
+                if fid not in fix_by:
+                    errs.append(f"calculated.burns {b.get('from')}: fix {fid} not found")
         for w in calc.get("waypoints", []):
             if not w.get("generator"):
                 errs.append(f"calculated.waypoints[{w.get('id')}]: no generator")
+
+    # Flyby markers.
+    legs_all = raw.get("legs", [])
+    for i, leg in enumerate(legs_all):
+        if leg.get("type") != "gravity_assist" or i + 1 >= len(legs_all):
+            continue
+        nxt = legs_all[i + 1].get("fromBody")
+        if isinstance(nxt, dict) and nxt.get("fix"):
+            if leg.get("fix") != nxt["fix"]:
+                errs.append(f"leg {i}: flyby marker fix {leg.get('fix')!r} != next leg's start fix {nxt['fix']!r}")
+            for sid in ([leg["source"]] if isinstance(leg.get("source"), str) else leg.get("source") or []):
+                if sid not in src_by:
+                    errs.append(f"leg {i}: source {sid!r} not in sources")
 
     # Event sources resolve.
     def need(sid, where):
@@ -144,6 +185,9 @@ def check(key, raw):
         if "source" in e:
             need(e["source"], f"timeline {e.get('start')}")
     for c in raw.get("craft", []):
+        for part in ("separation", "landed", "end"):
+            if isinstance(c.get(part), dict) and "source" in c[part]:
+                need(c[part]["source"], f"craft {c.get('key')} {part}")
         if "source" in c:
             need(c["source"], f"craft {c.get('key')}")
         for e in c.get("events", []):

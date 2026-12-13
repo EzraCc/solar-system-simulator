@@ -1796,8 +1796,23 @@
         if (followsGA && !seg.isPatched) return null; // rejected fallback fit -- no reliable shape to show
         // Label the leg by its neighboring flybys so a dashboard/readout
         // can explain WHY the shape just changed, not just that it did.
-        const prevGA = followsGA ? prevLeg.body : null;
-        const nextGA = (nextLeg && nextLeg.type === 'gravity_assist') ? nextLeg.body : null;
+        let prevGA = followsGA ? prevLeg.body : null;
+        let nextGA = (nextLeg && nextLeg.type === 'gravity_assist') ? nextLeg.body : null;
+        // Schema-2 fix legs (engine 0.6.2 / v1 in step): a flyby is a marker
+        // between two fix legs, so look past the other fix legs to the
+        // nearest flyby marker on each side (Cassini: "En route to Venus flyby").
+        const fixLeg = (l) => l && l.type === 'lambert' && l.fromBody && l.fromBody.fix && l.toBody && l.toBody.fix;
+        const cur = legs[seg.legIndex];
+        if (!prevGA && cur.fromBody && cur.fromBody.fix) {
+          let j = seg.legIndex - 1;
+          while (j >= 0 && fixLeg(legs[j])) j--;
+          if (j >= 0 && legs[j].type === 'gravity_assist' && legs[j].fix) prevGA = legs[j].body;
+        }
+        if (!nextGA && cur.toBody && cur.toBody.fix) {
+          let j = seg.legIndex + 1;
+          while (j < legs.length && fixLeg(legs[j])) j++;
+          if (j < legs.length && legs[j].type === 'gravity_assist' && legs[j].fix) nextGA = legs[j].body;
+        }
         let legLabel;
         if (prevGA && nextGA) legLabel = `Between ${prevGA} and ${nextGA} flybys`;
         else if (nextGA) legLabel = `En route to ${nextGA} flyby`;
@@ -2794,6 +2809,15 @@
           // No prior GA: standard Lambert solve.
           elements  = getSolvedLeg(flightKey, i).elements;
           isPatched = false;
+        } else if (leg.fromBody && typeof leg.fromBody === 'object' && leg.fromBody.fixedPos) {
+          // The flyby is a marker only (engine 0.6.2 / v1 in step): the leg
+          // after it starts at a measured fix (schema 2, e.g. Cassini), so
+          // the fix-to-fix Lambert solve is the real path and the patched
+          // roll-angle state is not used. The GA event still records the
+          // flyby (body, date, periapsis, speeds from the two Lambert legs).
+          elements  = getSolvedLeg(flightKey, i).elements;
+          isPatched = true;
+          postGA = null;
         } else {
           // After a GA: derive elements from post-flyby state vector. Two
           // ways this can be untrustworthy:
@@ -7310,6 +7334,9 @@
       raw.legs.forEach((leg) => {
         if (leg.type === 'lambert') { rawKeys.add(leg.fromBody); rawKeys.add(leg.toBody); }
         else if (leg.type === 'gravity_assist') { rawKeys.add(leg.body); }
+        // A planet reached on schema-2 fix legs counts too (engine 0.6.2 / v1
+        // in step): Cassini reaches Saturn on Saturn-centred fix legs.
+        else if (leg.type === 'planetocentric' && leg.fromBody && leg.fromBody.fix) { rawKeys.add(leg.primaryBody); }
       });
     } else {
       rawKeys.add(raw.launchBody);

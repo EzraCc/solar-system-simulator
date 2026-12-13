@@ -386,6 +386,15 @@ export function getGAChain(flightKey) {
         // No prior GA: standard Lambert solve.
         elements  = getSolvedLeg(flightKey, i).elements;
         isPatched = false;
+      } else if (leg.fromBody && typeof leg.fromBody === 'object' && leg.fromBody.fixedPos) {
+        // The flyby is a marker only (engine 0.6.2 / v1 in step): the leg
+        // after it starts at a measured fix (schema 2, e.g. Cassini), so
+        // the fix-to-fix Lambert solve is the real path and the patched
+        // roll-angle state is not used. The GA event still records the
+        // flyby (body, date, periapsis, speeds from the two Lambert legs).
+        elements  = getSolvedLeg(flightKey, i).elements;
+        isPatched = true;
+        postGA = null;
       } else {
         // After a GA: derive elements from post-flyby state vector. Two
         // ways this can be untrustworthy:

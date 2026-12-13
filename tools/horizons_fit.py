@@ -611,11 +611,57 @@ def engine_version():
         return f.read().strip()
 
 
+def dumps_compact(obj):
+    """indent=2, but any array of scalars (a position, a fix row) on one
+    line: readable diffs, a fraction of the plain indent=2 size."""
+    import re
+    s = json.dumps(obj, indent=2, ensure_ascii=False)
+    scalar = r'(?:-?\d[\d.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)'
+    pat = re.compile(r'\[\s*(' + scalar + r'(?:\s*,\s*' + scalar + r')*)\s*\]')
+    return pat.sub(lambda m: "[" + re.sub(r'\s*,\s*', ", ", m.group(1)) + "]", s)
+
+
 def write_json(path, obj):
-    """Flight files keep their existing layout: indent=2, UTF-8."""
+    """Flight files: indent=2 with scalar arrays inline (dumps_compact), UTF-8."""
+    text = dumps_compact(obj)
+    assert json.loads(text) == obj
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=2, ensure_ascii=False)
+        f.write(text)
         f.write("\n")
+
+
+# Schema-2 fix storage (data/README.md): rows under `fixColumns`, not one
+# object per fix; keys outside the columns (D2 `history`) go in `fixExtras`
+# by fix id. The values themselves are Horizons' own, unaltered.
+FIX_COLUMNS = ["id", "t", "tdbJd", "x", "y", "z", "vx", "vy", "vz", "source", "kind"]
+
+
+def pack_fixes(fixes):
+    rows, extras = [], {}
+    for f in fixes:
+        rows.append([f["id"], f["t"], f["tdbJd"], *f["pos"], *f["vel"], f["source"], f["kind"]])
+        ex = {k: v for k, v in f.items() if k not in ("id", "t", "tdbJd", "pos", "vel", "source", "kind")}
+        if ex:
+            extras[f["id"]] = ex
+    return rows, extras
+
+
+def unpack_fixes(raw):
+    """A flight's fixes as objects ({id, t, tdbJd, pos, vel, source, kind,
+    ...extras}), from the row form (or the older object form)."""
+    fx = raw.get("fixes") or []
+    if not fx or isinstance(fx[0], dict):
+        return [dict(f) for f in fx]
+    cols = raw.get("fixColumns") or FIX_COLUMNS
+    if cols != FIX_COLUMNS:
+        raise ValueError(f"unknown fixColumns {cols}")
+    extras = raw.get("fixExtras") or {}
+    out = []
+    for r in fx:
+        f = {"id": r[0], "t": r[1], "tdbJd": r[2], "pos": r[3:6], "vel": r[6:9], "source": r[9], "kind": r[10]}
+        f.update(extras.get(r[0], {}))
+        out.append(f)
+    return out
 
 
 def detect_burns(jd, pos, vel, quiet_mask, min_ms, seams_jd, zone_mask):

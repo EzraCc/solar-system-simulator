@@ -90,7 +90,8 @@ PLANS = {
             # The Saturn tour (planetocentric legs) starts here; its first
             # leg is kept, so the cruise ends on a fix at the same instant.
             "stop": "2004-07-01T00:00:00Z",
-            "replaceLegs": [0, 12],          # legs[0:12] (8 lambert + 4 gravity_assist)
+            # Every leg before the tour (first planet-centred leg departing at or
+            # after `stop`) is replaced, so a re-run on a written file works.
             "zones": {"Venus": 0.05, "Earth": 0.05, "Jupiter": 0.5},
             # Hand over to Saturn-centred (planetocentric) legs at Saturn's
             # sphere of influence (engine/bodies.js computeSOIAU): inside
@@ -227,6 +228,16 @@ def closest_approaches(ds, pos, zones):
     return out
 
 
+def tour_start(flight, plan):
+    """Index of the first tour leg: the first planet-centred leg departing
+    at or after the cruise `stop` (the legs before it are rewritten)."""
+    stop = hf.utc(plan["cruise"]["stop"])
+    for i, lg in enumerate(flight["legs"]):
+        if lg.get("type") == "planetocentric" and hf.utc(lg["departDate"]) >= stop:
+            return i
+    raise SystemExit("pull_horizons: no tour leg after the cruise stop")
+
+
 # ------------------------------------------------------------------ cruise
 def cruise(args, plan, flight):
     c = plan["cruise"]
@@ -295,9 +306,9 @@ def cruise(args, plan, flight):
 
     # Engine verification loop: write the candidate, run the engine at every
     # truth time, add a fix at the worst sample of any leg over a bound.
-    legs_after = flight["legs"][c["replaceLegs"][1]:]
+    legs_after = flight["legs"][tour_start(flight, plan):]
     for it in range(args.max_engine_iter):
-        cand = build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors)
+        cand = build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, cas=cas)
         res = engine_errors(args.flight, cand, tr, bounds, speed_on, pts)
         over = [lg for lg in res["legs"] if lg["ratio"] > 1 and lg["kind"] != "launch"]
         log(f"engine pass {it + 1}: {len(pts)} fixes, {len(over)} legs over a bound")
@@ -323,7 +334,13 @@ def fix_id(prefix, n):
     return f"{prefix}{n:03d}"
 
 
-def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None):
+def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None, cas=None, sid=None):
+    """Launch leg + fix-to-fix Lambert legs, with a gravity_assist marker
+    after the leg that ends at each flyby's closest-approach fix: date is
+    Horizons' closest approach (to the second), periapsisKm the altitude
+    above the mean radius. The engine treats a flyby followed by a fix leg
+    as a marker (engine 0.6.2): it names the flyby (destinations, timeline,
+    orbit labels) and leaves the drawn path to the fix legs."""
     c = plan["cruise"]
     out = json.loads(json.dumps(flight))
     legs = []
@@ -334,7 +351,15 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
     legs.append({"type": "lambert", "fromBody": c["launchBody"],
                  "toBody": {"fixedPos": raw_pos(raw, ds[first]), "fix": ids[first]},
                  "departDate": c["launch"], "arrivalDate": hf.iso(ds[first])})
+    ca_at = {ca["idx"]: ca for ca in (cas or []) if ca["idx"] > 0}
     for a, b in zip(pts, pts[1:]):
+        if a in ca_at:
+            ca = ca_at[a]
+            ga = {"type": "gravity_assist", "body": ca["body"], "date": hf.iso(ca["t"].replace(microsecond=0)),
+                  "periapsisKm": round(ca["altKm"], 1), "fix": ids[a]}
+            if sid:
+                ga["source"] = sid
+            legs.append(ga)
         legs.append({"type": "lambert",
                      "fromBody": {"fixedPos": raw_pos(raw, ds[a]), "fix": ids[a]},
                      "toBody": {"fixedPos": raw_pos(raw, ds[b]), "fix": ids[b]},
@@ -377,8 +402,7 @@ def engine_errors(key, cand, tr, bounds, speed_on, pts):
     rr = hf.ratio(e, tr.r[idx], bounds, speed_on[idx])
     rr_nov = hf.ratio(e, tr.r[idx], bounds, np.zeros(len(idx), bool))
     legs = []
-    nlam = sum(1 for lg in cand["legs"] if lg["type"] == "lambert")
-    for li in range(nlam):
+    for li in [i for i, lg in enumerate(cand["legs"]) if lg["type"] == "lambert"]:
         m = leg_of[idx] == li
         if not m.any():
             continue
@@ -707,9 +731,11 @@ def main():
     out = json.loads(json.dumps(flight))
     now = dt.datetime.now(UTC).replace(microsecond=0)
     sources = [s for s in out.get("sources", [])]
-    fixes_old = out.get("fixes", [])
-    calc = out.get("calculated") or {}
-    calc_fixes = calc.get("fixes", {})
+    fixes_old = hf.unpack_fixes(out)
+    # `calculated` is rewritten whole: it is derived, and reproducible.
+    calc = {}
+    calc_fixes = {}
+    calc_burns = []
     new_fixes = []
     sub_paths = {}
 
@@ -719,8 +745,8 @@ def main():
         PULL_ROWS["cruise"] = pull
         sid = f"hz{plan['target']}-sun-{now:%Y-%m-%d}"
         ids = {i: fix_id("f", n + 1) for n, i in enumerate(pts)}
-        cand = build_cruise_flight(flight, plan, tr, pts, R["ds"], flight["legs"][plan["cruise"]["replaceLegs"][1]:],
-                                   R["why"], ids)
+        cand = build_cruise_flight(flight, plan, tr, pts, R["ds"], flight["legs"][tour_start(flight, plan):],
+                                   R["why"], ids, cas=R["cas"], sid=sid)
         # Re-verify the exact legs written (ids/raw positions) with the engine.
         res = engine_errors(args.flight, cand, tr, R["bounds"], R["speedOn"], pts)
         R["engine"] = res
@@ -746,15 +772,15 @@ def main():
             cum_dv += idv.get(i, 0.0)
             cf = {"why": R["why"].get(i, "fit"), "horizonDays": round(R["horizons"].get(i, 0.0), 4),
                   "cumKm": round(cumk[i], 1), "cumDvKms": round(cum_dv, 6), "impliedDvMs": round(idv.get(i, 0.0) * 1000, 3)}
-            if i in burn_of:
-                b = burn_of[i]
-                cf["burn"] = {"dvMs": round(b["dv_ms"], 3), "from": hf.iso(hf.dt_of_jd_utc(b["jd0"])),
-                              "to": hf.iso(hf.dt_of_jd_utc(b["jd1"])), "src": sid + " (residual)"}
             calc_fixes[ids[i]] = cf
+        for i0, i1, b in R["bigBurns"]:
+            calc_burns.append({"fixes": [ids.get(i0), ids.get(i1)], "dvMs": round(b["dv_ms"], 3),
+                               "from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))})
         # Saturn-centred approach: SOI handover -> tour start.
         A = approach(args, plan, R["tH"])
-        nhelio = len(pts)          # launch leg + (n-1) fix legs
-        legs_after = [json.loads(json.dumps(lg)) for lg in flight["legs"][plan["cruise"]["replaceLegs"][1]:]]
+        # launch leg + (n-1) fix legs + flyby markers
+        nhelio = len(cand["legs"]) - (len(flight["legs"]) - tour_start(flight, plan))
+        legs_after = [json.loads(json.dumps(lg)) for lg in flight["legs"][tour_start(flight, plan):]]
         for it in range(args.max_engine_iter):
             aids = {i: fix_id("s", n + 1) for n, i in enumerate(A["pts"])}
             alegs = build_approach_legs(A, aids)
@@ -791,17 +817,14 @@ def main():
                               "burns": [b | {"from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))}
                                         for b in A["burns"]]}
         out["legs"] = cand["legs"]
-        calc_legs = {}
-        for lg in res["legs"]:
-            calc_legs[str(lg["leg"])] = {"err": {k: round(lg[k], 3) for k in
-                                                 ("maxKm", "radialKm", "alongKm", "crossKm", "timingS", "speedMs")}
-                                         | {"maxRel": float(f"{lg['maxRel']:.3e}"), "n": lg["n"],
-                                            "ratio": round(lg["ratio"], 3)}
-                                         | ({"speedRelaxed": True} if lg["speedRelaxed"] else {})
-                                         | ({"note": "launch: starts at the engine's analytic Earth at the launch time"}
-                                            if lg["kind"] == "launch" else {})
-                                         | ({"frame": "Saturn-centred (r from Saturn)"} if lg["kind"] == "planeto" else {})}
-        calc["legs"] = calc_legs
+        calc["legColumns"] = ["leg", "maxKm", "timingS", "ratio"]
+        calc["legs"] = [[lg["leg"], round(lg["maxKm"], 1), round(lg["timingS"], 1), round(lg["ratio"], 3)]
+                        for lg in sorted(res["legs"], key=lambda lg: lg["leg"])]
+        for b in A["burns"]:
+            i0 = int(np.searchsorted(A["track"].t, hf.engine_days(hf.dt_of_jd_utc(b["jd0"])) - 1e-9))
+            i1 = int(np.searchsorted(A["track"].t, hf.engine_days(hf.dt_of_jd_utc(b["jd1"])) - 1e-9))
+            calc_burns.append({"fixes": [aids.get(i0), aids.get(i1)], "dvMs": round(b["dv_ms"], 3),
+                               "from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))})
         report["cruise"] = {"samples": tr.n, "fixes": len(pts), "legs": res["legs"], "covered": res["covered"],
                             "cas": [{"body": c["body"], "t": hf.iso(c["t"]), "tGrid": hf.iso(c["tGrid"]),
                                      "distKm": c["distKm"], "altKm": c["altKm"]} for c in R["cas"]],
@@ -830,7 +853,6 @@ def main():
                     n += 1
                     fid = fix_id("h", n)
                     f = make_fix(fid, pc["pull"], tr.ds[i], sid, "predicted")
-                    f["craft"] = sc["key"]
                     f["_target"] = sc["target"] + pc["centre"]
                     new_fixes.append(f)
                     calc_fixes[fid] = {"why": pc["why"].get(i, "fit"), "horizonDays": round(pc["horizons"].get(i, 0.0), 5),
@@ -877,14 +899,24 @@ def main():
         out["frame"] = {"centre": "Sun", "plane": "ecliptic", "epoch": "J2000", "posUnit": "AU",
                         "velUnit": "AU/day", "time": "UTC",
                         "note": "default for fixes; a source with its own `frame` overrides it for its fixes"}
-        out["fixes"] = merged
-        calc.update({"engine": hf.engine_version(), "tool": f"pull_horizons.py@{head}",
-                     "generated": hf.iso(now), "forceModel": "two-body",
-                     "tolerances": hf.Bounds(rel_vel=args.rel_vel).as_json() |
-                     {"speedRelaxedIn": "planet zones (Venus/Earth 0.05 AU, Jupiter 0.5 AU, Saturn 0.4 AU), "
-                                        "burn windows, first 3 days after launch"},
-                     "fixes": calc_fixes})
-        out["calculated"] = calc
+        rows, extras = hf.pack_fixes(merged)
+        out.pop("fixes", None); out.pop("fixColumns", None); out.pop("fixExtras", None)
+        out["fixColumns"] = hf.FIX_COLUMNS
+        out["fixes"] = rows
+        if extras:
+            out["fixExtras"] = extras
+        out["calculated"] = {
+            "engine": hf.engine_version(), "tool": f"pull_horizons.py@{head}",
+            "generated": hf.iso(now), "forceModel": "two-body",
+            "tolerances": hf.Bounds(rel_vel=args.rel_vel).as_json() |
+            {"speedRelaxedIn": "planet zones (Venus/Earth 0.05 AU, Jupiter 0.5 AU, Saturn 0.4 AU), "
+                               "burn windows, first 3 days after launch"},
+            "note": "Summary only. Per-leg radial/along/cross/speed errors, cumulative distance and implied "
+                    "speed changes are regenerated by re-running the tool (--part ... --json, no --write).",
+            "fixColumns": ["id", "why", "horizonDays"],
+            "fixes": [[fid, c["why"], c["horizonDays"]] for fid, c in calc_fixes.items()],
+            "burns": calc_burns,
+            **{k: calc[k] for k in ("legColumns", "legs") if k in calc}}
         # Sub-craft paths go on their craft[] entry (created minimal if absent;
         # names, agencies, events and the landed state are curated there).
         for ck, path_legs in sub_paths.items():
