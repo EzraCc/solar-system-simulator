@@ -1,9 +1,9 @@
 (function () {
   "use strict";
 
-  // Cache-busting suffix for every data/*.json fetch below -- keep this in
-  // sync with the ?v= on this file's own <script> tag in index.html (bump
-  // both together on any edit to app.js OR to any data/ JSON file). The
+  // Cache-busting suffix for every data/*.json fetch below: the ?v= on this
+  // file's own <script> tag in index.html (bump it on any edit to app.js OR
+  // to any data/ JSON file). The
   // script tag's ?v= only forces a fresh fetch of app.js ITSELF; the data
   // files are separate sub-resources fetched at runtime, with no cache
   // headers set by a plain static file server, so a browser can keep
@@ -13,7 +13,15 @@
   // wasn't landing (rows/Destinations/Notes rendering correctly off
   // whatever fields an old JSON snapshot happened to have, while newer
   // fields like "significance"/"assets" silently no-op'd as absent).
-  const BUILD_VERSION = "59";
+  // One version for code and data: the ?v= on this script's <script> tag
+  // in index.html. Bump that number for ANY change to app.js or data/
+  // (it used to be a separate constant here, which stayed at "59" through
+  // several data pulls, so browsers could pair new code with cached old
+  // data until a hard refresh -- 2026-12-12).
+  const BUILD_VERSION = (() => {
+    try { return new URL(document.currentScript.src).searchParams.get("v") || "0"; }
+    catch (e) { return "0"; }
+  })();
 
   /* =========================================================================
      PHYSICAL / ORBITAL CONSTANTS
