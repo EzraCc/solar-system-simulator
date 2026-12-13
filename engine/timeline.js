@@ -323,9 +323,10 @@ export function getFlightDestinations(key) {
     raw.legs.forEach((leg) => {
       if (leg.type === 'lambert') { rawKeys.add(leg.fromBody); rawKeys.add(leg.toBody); }
       else if (leg.type === 'gravity_assist') { rawKeys.add(leg.body); }
-      // A planet reached on schema-2 fix legs counts too (engine 0.6.2 / v1
-      // in step): Cassini reaches Saturn on Saturn-centred fix legs.
-      else if (leg.type === 'planetocentric' && leg.fromBody && leg.fromBody.fix) { rawKeys.add(leg.primaryBody); }
+      // A planet the craft orbits or passes on planet-centred legs counts
+      // too (Pioneer 10/11 and Voyager 1/2 fly their planets on such legs,
+      // so they listed only Earth; schema-2 Cassini reaches Saturn this way).
+      else if (leg.type === 'planetocentric') { rawKeys.add(leg.primaryBody); }
     });
   } else {
     rawKeys.add(raw.launchBody);
