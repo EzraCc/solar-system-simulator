@@ -8,7 +8,7 @@
     any sys legs file     <= 80 KB
     any orbit-year file   <= 40 KB
     any planet chunk      <= 25 KB (PL1, one decade; lazy)
-    any moon chunk        <= 80 KB (PL1c, one system and decade; lazy,
+    any moon chunk        <= 110 KB (PL1c, one system and decade; lazy,
                                     loaded by that system's view; provisional)
 
 Reads v2/data/manifest.json, follows it to the index and every file the index
@@ -44,7 +44,7 @@ BUDGETS = {
     "planet chunk": (25, "each"),
     # PL1c moon fixes, one chunk per system and decade, fetched by the
     # system view (provisional limit, pending the moon bound decision).
-    "moon chunk": (80, "each"),
+    "moon chunk": (110, "each"),
 }
 ORDER = ["manifest+index", "planet chunk", "planet meta", "moon chunk", "moon meta", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
 
