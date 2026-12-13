@@ -117,6 +117,29 @@ user-visible text says "phase(s)" (F12).
   ellipsis; current phase caption beside it; ×) heads the bar; the name opens the Mission card. The sheet's
   selection strip hides while the bar shows the title (it returns with the viewer closed).
 
+## Behaviour (F-round 2, plan §9.5 F15–F19)
+
+- **Panel (F15, F16, `panel.js`).** Tapping the open tab closes the panel and tapping it again reopens it (phone:
+  sheet peek ↔ half; landscape: drawer; desktop: the dock gets `#app[data-panel="closed"]`, not stored in state or
+  the URL). Every open panel header has × (close) and ⇄ (full-screen panel = `viewer: 'closed'`, and back); a
+  full-screen panel's × returns to the 3D view. Swipe left on the drawer/dock closes it. The drawer/dock width has a
+  drag handle on its right edge (`role="separator"`, arrow keys ±16 px, Shift ±64, Home/End), clamped per layout and
+  remembered in `localStorage['v2.panelW']`.
+- **Camera controls (F17, `camctl.js`).** A camera button in the view opens a 3×3 pad (zoom +/−, arrows, recentre,
+  reset, and ⇄ to make the arrows pan). The focused 3D view (`#viewer`, tabindex 0) takes arrows (rotate),
+  Shift+arrows (pan), +/− and 0. A polite live region (`#cam-live`) says the scope, the width across, what is
+  followed and the tilt after each use. Moves go through render's `view.camera.step({zoom, yaw, pitch, panX, panY})`
+  and `view.camera.recentre()` (added to render/solar.js for this); in mission mode the follow keeps the craft
+  centred, so zoom and rotate act around it, and a pan holds the frame like the gesture does. The pad's open state
+  is remembered (`v2.camPad`); on a phone the camera button shows only while the sheet is lowered.
+- **Tips (F18).** A Tips switch in More and in the Display menu (`hints.bindToggle`); off is `v2.tips = 'off'` and
+  hides every hint. `?hints=reset` clears the memory and turns tips back on.
+- **Context-aware hints (F19, `hints.js`).** Each hint has a context (`now-list`, `explore`, `mission`, `system`,
+  `viewer`) and an idle time. It shows only while its context holds, after that many seconds there, and never within
+  8 s of any input (pointer, key, wheel). Leaving the context hides it (not done). Mission hints (phase ›, the title
+  for the card, the × to exit) exist only in mission mode. `hints.log` and `hints.why()` expose what showed and why
+  the others are waiting (for checks).
+
 ## For render: Display toggles to support
 
 Read them with `displayOptions(state.get())` from `ui/display.js` (or the same rule: `PRESETS[display]`, or

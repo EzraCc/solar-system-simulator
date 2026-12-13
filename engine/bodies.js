@@ -92,8 +92,9 @@ export const PLANET_ORDER = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Sa
    plane precesses fast enough to matter on human timescales (the
    planets' precession is a slow centennial-rate correction; the Moon's
    ascending node completes a full backward revolution every 18.61
-   years, and its argument of perigee a full forward revolution every
-   8.85 years — both driven mainly by the Sun's perturbation). These are
+   years, and its perigee a full forward revolution every
+   8.85 years (6.0 years for the argument of perigee, which is counted
+   from the moving node) — both driven mainly by the Sun's perturbation). These are
    modeled directly as linear-in-time terms rather than ignored, since
    over the simulator's typical explored timescale (years to decades)
    this precession is visually significant, unlike the planets' case.
@@ -105,21 +106,39 @@ export const PLANET_ORDER = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Sa
 export const GM_MOON_KM3_S2 = 4902.800118; // Moon's own GM -- non-negligible relative to Earth's (~1.2% of Earth's mass), so Kepler's third law for the Earth-Moon pair uses their combined GM, not Earth's alone
 export const GM_EARTH_MOON_KM3_DAY2 = (GM_EARTH_KM3_S2 + GM_MOON_KM3_S2) * SEC_PER_DAY * SEC_PER_DAY; // used for the orbital-period readout in the locked panel (Kepler's third law)
 // Note: the Moon's own position propagation below uses its empirically
-// known sidereal period directly (periodSiderealDays) rather than
-// deriving mean motion from GM -- that known period is more accurate
-// than a two-body GM-derived figure, since real lunar motion is heavily
-// perturbed by the Sun in ways a clean two-body GM value can't capture.
+// known mean motions directly (the anomalistic month for the mean
+// anomaly, with the node and perigee precessing; together they give the
+// sidereal month in mean longitude) rather than deriving mean motion
+// from GM -- real lunar motion is heavily perturbed by the Sun in ways a
+// clean two-body GM value can't capture.
 
 export const MOON_ELEMENTS = {
+  // Mean elements and rates from Meeus, Astronomical Algorithms (2nd ed.,
+  // 1998) ch. 47, eqs. 47.1-47.5 and 47.7 (after Chapront-Touze &
+  // Chapront's ELP-2000/82 mean arguments, as also given by Simon et
+  // al. 1994, A&A 282, 663): L' (mean longitude), M' (mean anomaly),
+  // Omega (node) and L'-M' (longitude of perigee) at J2000 with their
+  // linear rates. Meeus' longitudes are from the mean equinox of date,
+  // so the general precession (5028.796"/cy, IAU 2006) is taken off the
+  // node and perigee rates to get the fixed ecliptic-J2000 frame. Epoch
+  // angles are moved from TT to the engine's UTC clock (TT-UTC = 64.184 s
+  // at J2000). Before 2026-12-12 the mean anomaly advanced at the
+  // sidereal rate, omega at the 8.85-yr longitude-of-perigee rate and the
+  // epoch values were Schlyter's (epoch 1999-12-31 0h TT, 1.5 d before
+  // J2000), so the Moon drifted ~0.06 deg/day away from 2000 (up to
+  // ~810,000 km wrong). What is left is the solar perturbations a
+  // Keplerian ellipse can't hold (evection, variation, annual
+  // equation; tens of thousands of km): see docs/CREDITS.md.
   aKm: 384399,
   e: 0.0549,
   iDeg: 5.145,                          // inclination to the ecliptic (not Earth's equator)
-  periodSiderealDays: 27.321661,
-  nodalPeriodDays: 18.61 * 365.25,      // ascending node regresses (moves backward) over this period
-  apsidalPeriodDays: 8.85 * 365.25,     // argument of perigee progresses (moves forward) over this period
-  OmDeg0: 125.1228,                      // longitude of ascending node at J2000
-  wDeg0: 318.0634,                       // argument of perigee at J2000
-  M0Deg: 115.3654                        // mean anomaly at J2000
+  periodSiderealDays: 27.321662,        // mean longitude L' (fixed frame): 481266.484 deg/cy; for readouts and orbit drawing
+  periodAnomalisticDays: 27.55454989,   // mean anomaly M': 477198.8675 deg/cy (perigee to perigee); drives the position
+  nodalPeriodDays: 6793.4769,           // node regresses 1935.533 deg/cy in ecliptic J2000 (18.60 yr; 18.61 yr from the equinox of date)
+  apsidalPeriodDays: 2190.3501,         // argument of perigee (from the moving node) advances 6003.150 deg/cy (5.997 yr); the longitude of perigee, node + omega, takes 8.85 yr
+  OmDeg0: 125.0445086,                  // longitude of ascending node at J2000 (UTC)
+  wDeg0: 318.3086255,                   // argument of perigee at J2000 (UTC)
+  M0Deg: 134.9731020                    // mean anomaly at J2000 (UTC)
 };
 export const MOON_META = { color: "#c9c9c9", radiusKm: 1737.4, gmKm3S2: GM_MOON_KM3_S2 };
 

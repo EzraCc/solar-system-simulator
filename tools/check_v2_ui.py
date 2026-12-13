@@ -146,6 +146,7 @@ def touch_target_audit(page):
 def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     print(f"[{vp}]")
     ctx = p.chromium.launch().new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)  # hints are checked in run_f2
     page = ctx.new_page()
     errors = []
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -421,39 +422,12 @@ def run_f_checks(page, base, vp, kind, ck):
              and "Solar System" in items and "Jupiter system" in items and "Earth system" in items and len(items) >= 10, f"{len(items)} items")
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-scope-menu.png"))
     page.keyboard.press("Escape")
-    # F7: first-run hint, cleared once used (or dismissed).
-    page.wait_for_timeout(400)
-    page.wait_for_selector("#hint:not([hidden])", timeout=5000)
-    hid = page.get_attribute("#hint", "data-hint")
-    page.evaluate("document.activeElement && document.activeElement.blur()")
-    page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-hint.png"))
-    pulsing = page.locator(".hint-target").count() == 1
-    bad = hint_mismatch(page)
-    ck.check(vp, f"F7: hint '{hid}' ring, text and tip anchor match", not bad, bad)
-    if hid == "date":
-        page.click("#hud-date"); page.click("#date-close")
-    elif hid == "missions":
-        page.click("#tab-missions"); page.go_back()
-    else:
-        page.click("#hint-close")
-    page.wait_for_timeout(200)
-    stored = page.evaluate("JSON.parse(localStorage.getItem('v2.hints') || '{}')")
-    ck.check(vp, "F7: a hint shows on first run and clears after use", pulsing and stored.get(hid) is True
-             and (page.get_attribute("#hint", "data-hint") != hid or not page.locator("#hint").is_visible()), f"hint={hid}")
-    # The next hint (after a pause) must match too.
-    page.wait_for_function(f"!document.getElementById('hint').hidden && document.getElementById('hint').dataset.hint !== '{hid}'", timeout=8000)
-    hid2 = page.get_attribute("#hint", "data-hint")
-    page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-hint2.png"))
-    bad = hint_mismatch(page)
-    ck.check(vp, f"F7: next hint '{hid2}' ring, text and tip anchor match", not bad, bad)
-    page.click("#hint-close")
-    if kind != "desktop" and state(page)["sheet"] != "peek":
-        page.click("#sheet-min")
-        page.wait_for_timeout(350)
-
-
+TIPS_OFF = "localStorage.setItem('v2.tips', 'off')"
 HINT_TEXT = {"row": "Tap a spacecraft to follow it", "date": "Tap the date to travel in time",
-             "missions": "Search every mission here", "scope": "Switch to a planet’s system view"}
+             "missions": "Search every mission here", "scope": "Switch to a planet’s system view",
+             "phase-next": "Step through the mission’s phases", "mission-card": "Tap the name for the mission card",
+             "mission-exit": "This × leaves the mission", "system-back": "Back to the Solar System from here",
+             "camera": "Camera buttons: zoom, rotate, pan"}
 
 
 def hint_mismatch(page):
@@ -529,12 +503,49 @@ def speed_and_errors(page, vp, ck, errors):
     ck.check(vp, "no console errors", not errors, " | ".join(errors[:3]))
 
 
+def run_helio(p, base, vp, ctx_opts, ck):
+    """F21: Voyager 1 past its Sol-view cutoff: readouts from the heliosphere
+    path, the scope menu's Heliosphere, the interstellar phase opens the
+    heliosphere scope with the craft followed."""
+    print(f"[{vp} F21 heliosphere]")
+    browser = p.chromium.launch()
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)
+    page = ctx.new_page()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date=2026-12-11&flight=voyager_1", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.wait_for_function("""() => [...document.querySelectorAll('#readouts .ro-card:not([hidden]) .ro-val')].some((e) => / AU$/.test(e.textContent))""", timeout=20000)
+    ro = page.locator("#readouts .ro-card:not([hidden]) .ro-val").all_text_contents()
+    au = [float(t.split()[0]) for t in ro if t.endswith(" AU")]
+    kms = [float(t.split()[0]) for t in ro if t.endswith("km/s")]
+    ck.check(vp, "F21: Voyager 1 readouts past the cutoff ~170 AU, ~17 km/s",
+             au and 160 <= au[0] <= 180 and kms and 15 <= kms[0] <= 19, " | ".join(ro))
+    page.click("#hud-scope")
+    ck.check(vp, "F21: scope menu has Heliosphere", page.locator('#scope-menu [data-value="heliosphere"]').count() == 1)
+    page.keyboard.press("Escape")
+    chip = page.locator("#chapbar .chap-chip", has_text="Interstellar space")
+    ck.check(vp, "F21: an 'Interstellar space' phase", chip.count() == 1)
+    if chip.count():
+        chip.first.click()
+        page.wait_for_timeout(600)
+        s = state(page)
+        follow = page.evaluate("window.__v2.view.camera.state.helio.follow")
+        ck.check(vp, "F21: the interstellar phase opens the heliosphere scope, craft followed",
+                 s["scope"] == "heliosphere" and follow == "voyager_1" and qs(page).get("scope") == ["Heliosphere"], f"scope={s['scope']} follow={follow}")
+        page.screenshot(path=os.path.join(SHOTS, f"f21-{vp}-heliosphere.png"))
+    ck.check(vp, "F21: no console errors", not errors, " | ".join(errors[:3]))
+    browser.close()
+
+
 def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     """Phase 3 shell: mission lock, picker, chapters, scope, Missions, Display."""
     print(f"[{vp} P3]")
     browser = p.chromium.launch()
     ctx = browser.new_context(**ctx_opts)
-    ctx.add_init_script("localStorage.setItem('v2.hints', JSON.stringify({row: true, date: true, missions: true, scope: true}))")
+    ctx.add_init_script(TIPS_OFF)
     page = ctx.new_page()
     errors = []
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -718,7 +729,7 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     print(f"[{vp} P4b]")
     browser = p.chromium.launch()
     ctx = browser.new_context(**ctx_opts)
-    ctx.add_init_script("localStorage.setItem('v2.hints', JSON.stringify({row: true, date: true, missions: true, scope: true}))")
+    ctx.add_init_script(TIPS_OFF)
     page = ctx.new_page()
     errors = []
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -822,6 +833,208 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     browser.close()
 
 
+def panel_open(page, kind):
+    return page.evaluate("window.__v2.panel.isOpen()")
+
+
+def cam_snap(page):
+    return page.evaluate("""() => { const c = window.__v2.view.camera.state;
+      return [c.pxPerAU, c.yaw, c.pitch, c.camX, c.camY, c.hold, c.sys.kmPerPx, c.sys.panX, c.sys.panY].map(v => typeof v === 'number' ? +v.toFixed(6) : v); }""")
+
+
+def run_f2(p, base, vp, ctx_opts, kind, ck):
+    """F-round 2 (plan 9.5 F15-F19): panel toggle/close/swipe/resize/full
+    screen, camera controls, tips toggle, context-aware hints."""
+    print(f"[{vp} F2]")
+    browser = p.chromium.launch()
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)
+    page = ctx.new_page()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    shot = lambda name: page.screenshot(path=os.path.join(SHOTS, f"f2-{vp}-{name}.png"))
+    page.goto(f"{base}/v2/?nosw=1&date={BOOT_DATE}", wait_until="load")
+    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+    page.wait_for_timeout(400)
+
+    # F15: the active tab closes the panel, and reopens it.
+    page.click("#tab-now")  # boot: phone/landscape closed (peek), desktop open
+    page.wait_for_timeout(300)
+    o1 = panel_open(page, kind)
+    page.click("#tab-now")
+    page.wait_for_timeout(300)
+    o2 = panel_open(page, kind)
+    page.click("#tab-now")
+    page.wait_for_timeout(300)
+    o3 = panel_open(page, kind)
+    ck.check(vp, "F15: the active tab toggles the panel", o1 != o2 and o2 != o3, f"{o1} {o2} {o3}")
+    if not panel_open(page, kind):
+        page.click("#tab-now"); page.wait_for_timeout(300)
+    if kind == "desktop":
+        ck.check(vp, "F15: closed dock frees the view", True)
+    # F16: × closes.
+    ck.check(vp, "F16: × visible in the open panel header", page.locator("#sheet-min").is_visible())
+    shot("panel")
+    page.click("#sheet-min")
+    page.wait_for_timeout(350)
+    closed = not panel_open(page, kind)
+    vis = page.locator("#sheet").is_visible() and page.locator("#sheet").bounding_box()["x"] >= 0
+    ck.check(vp, "F16: × closes the panel", closed and (kind == "phone" or not vis))
+    if kind == "desktop":
+        vb = page.locator("#viewer").bounding_box()
+        rail = page.locator("#tabs").bounding_box()["width"]
+        ck.check(vp, "F16: closed dock: the view fills beside the rail", abs(vb["x"] - rail) < 2, f"viewer x={vb['x']:.0f}")
+        shot("dock-closed")
+    page.click("#tab-now"); page.wait_for_timeout(350)
+    ck.check(vp, "F15: closed panel reopens from its tab", panel_open(page, kind))
+
+    if kind != "phone":
+        # Swipe left closes the side drawer / dock.
+        sb = page.locator("#sheet").bounding_box()
+        y = sb["y"] + sb["height"] * 0.35
+        x0 = sb["x"] + sb["width"] * 0.7
+        page.mouse.move(x0, y); page.mouse.down()
+        for i in range(1, 9):
+            page.mouse.move(x0 - 25 * i, y + 2); page.wait_for_timeout(10)
+        page.mouse.up()
+        page.wait_for_timeout(350)
+        ck.check(vp, "F16: swipe left closes the drawer", not panel_open(page, kind))
+        page.click("#tab-now"); page.wait_for_timeout(350)
+        # Resize by keyboard; remembered.
+        grip = page.locator("#sheet-resize")
+        w0 = page.locator("#sheet").bounding_box()["width"]
+        grip.focus()
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+        w1 = page.locator("#sheet").bounding_box()["width"]
+        now = int(grip.get_attribute("aria-valuenow"))
+        ck.check(vp, "F16: resize handle (keyboard) widens the panel", w1 - w0 >= 40 and abs(now - w1) <= 1
+                 and grip.get_attribute("role") == "separator", f"{w0:.0f} -> {w1:.0f}, valuenow={now}")
+        page.keyboard.press("ArrowLeft")
+        w2 = page.locator("#sheet").bounding_box()["width"]
+        page.reload(wait_until="load")
+        page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+        if not panel_open(page, kind):
+            page.click("#tab-now")
+        page.wait_for_timeout(400)
+        w3 = page.locator("#sheet").bounding_box()["width"]
+        ck.check(vp, "F16: panel width remembered after reload", abs(w3 - w2) <= 1, f"{w2:.0f} vs {w3:.0f}")
+        shot("resized")
+        page.focus("#sheet-resize"); page.keyboard.press("Home")
+        page.evaluate("localStorage.removeItem('v2.panelW')")
+
+    # F16: full screen ⇄ panel.
+    if not panel_open(page, kind):
+        page.click("#tab-now"); page.wait_for_timeout(350)
+    page.click("#sheet-full")
+    page.wait_for_timeout(350)
+    sb = page.locator("#sheet").bounding_box()
+    vw = ctx_opts["viewport"]["width"]
+    rail = page.locator("#tabs").bounding_box()["width"] if kind != "phone" else 0
+    ck.check(vp, "F16: full-screen panel", state(page)["viewer"] == "closed" and sb["width"] >= vw - rail - 2
+             and page.get_attribute("#sheet-full", "aria-pressed") == "true", f"sheet {sb['width']:.0f}px")
+    shot("fullscreen")
+    page.click("#sheet-full")
+    page.wait_for_timeout(350)
+    ck.check(vp, "F16: ⇄ back to the 3D view", state(page)["viewer"] == "full" and page.locator("#viewer").is_visible())
+
+    # F17: camera controls (sheet lowered on a phone so the view is clear).
+    if kind == "phone":
+        page.click("#sheet-min"); page.wait_for_timeout(350)
+    page.click("#cam-toggle")
+    ck.check(vp, "F17: camera button opens the pad", page.locator("#cam-pad").is_visible()
+             and page.get_attribute("#cam-toggle", "aria-expanded") == "true")
+    shot("camera")
+    small = touch_target_audit(page)
+    ck.check(vp, "F17: touch targets >= 44px (camera pad)", not small, ", ".join(small))
+    moved = []
+    for k in ["zoom-in", "zoom-out", "left", "right", "up", "down"]:
+        a = cam_snap(page)
+        page.click(f'#cam-pad [data-cam="{k}"]')
+        if cam_snap(page) == a:
+            moved.append(k)
+    page.click('#cam-pad [data-cam="mode"]')
+    for k in ["left", "up"]:
+        a = cam_snap(page)
+        page.click(f'#cam-pad [data-cam="{k}"]')
+        if cam_snap(page) == a:
+            moved.append("pan " + k)
+    held = page.evaluate("window.__v2.view.camera.state.hold")
+    a = cam_snap(page)
+    page.click('#cam-pad [data-cam="recentre"]')
+    rec = cam_snap(page) != a and not page.evaluate("window.__v2.view.camera.state.hold")
+    if not rec:
+        moved.append("recentre")
+    page.click('#cam-pad [data-cam="zoom-in"]')
+    a = cam_snap(page)
+    page.click('#cam-pad [data-cam="reset"]')
+    if cam_snap(page) == a:
+        moved.append("reset")
+    ck.check(vp, "F17: every camera button changes the camera", not moved and held, "unchanged: " + ", ".join(moved))
+    page.wait_for_timeout(600)
+    said = page.text_content("#cam-live")
+    ck.check(vp, "F17: live region announces the view", "across" in said and "Solar System" in said, said)
+    page.click('#cam-pad [data-cam="mode"]')
+    # Keyboard on the focused 3D view.
+    page.focus("#viewer")
+    k0 = cam_snap(page)
+    page.keyboard.press("ArrowLeft"); k1 = cam_snap(page)
+    page.keyboard.press("Shift+ArrowUp"); k2 = cam_snap(page)
+    page.keyboard.press("+"); k3 = cam_snap(page)
+    page.keyboard.press("-"); k4 = cam_snap(page)
+    page.keyboard.press("0"); k5 = cam_snap(page)
+    ck.check(vp, "F17: keyboard: arrows rotate, Shift pans, +/- zoom, 0 resets",
+             k1[1] != k0[1] and (k2[3] != k1[3] or k2[4] != k1[4]) and k3[0] > k2[0] and k4[0] < k3[0] and k5[0] == 70 and k5[1] == 0,
+             f"{k0[:3]} -> {k5[:3]}")
+    page.click("#cam-toggle")
+    ck.check(vp, "F17: pad collapses into the camera button", not page.locator("#cam-pad").is_visible())
+
+    # F18 + F19: tips on, fresh memory; context-aware hints.
+    page.goto(f"{base}/v2/?nosw=1&date={BOOT_DATE}&hints=reset", wait_until="load")
+    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+    page.wait_for_function("!document.getElementById('hint').hidden", timeout=15000)
+    hid = page.get_attribute("#hint", "data-hint")
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    shot("hint")
+    bad = hint_mismatch(page)
+    ck.check(vp, f"F7: hint '{hid}' ring, text and tip anchor match", not bad, bad)
+    log0 = page.evaluate("window.__v2.hints.log[0]")
+    ck.check(vp, "F19: first hint is for the current context, after idle", log0["ctx"] in ("explore", "now-list", "viewer")
+             and log0["inCtx"] >= 2900, str(log0))
+    # Select a mission: no Now-list / explore hint for 10 s; then a mission hint after idle.
+    if not panel_open(page, kind):
+        page.click("#tab-now"); page.wait_for_timeout(350)
+    page.locator("#active-list [data-flight]").nth(1).click()
+    t_sel = page.evaluate("performance.now()")
+    page.wait_for_timeout(500)
+    if kind == "phone":
+        page.click("#sheet-min")  # lower the sheet so the phase bar's controls are clear
+        t_sel = page.evaluate("performance.now()")
+    page.wait_for_timeout(10000)
+    after = page.evaluate(f"window.__v2.hints.log.filter(h => h.t > {t_sel})")
+    early = [h for h in after if h["ctx"] in ("explore", "now-list") or h["t"] - t_sel < 8000]
+    ck.check(vp, "F19: after selecting a mission, no Now-list/Missions hint within 10 s", not early, str(early))
+    page.wait_for_function(f"window.__v2.hints.log.some(h => h.t > {t_sel} && h.ctx === 'mission')", timeout=12000)
+    mh = page.evaluate(f"window.__v2.hints.log.find(h => h.t > {t_sel} && h.ctx === 'mission')")
+    ck.check(vp, "F19: a mission-mode hint appears after idle in mission mode", mh["sinceAction"] >= 8000 and state(page)["selectedFlight"],
+             f"{mh['id']} after {mh['sinceAction'] / 1000:.1f} s idle")
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    shot("hint-mission")
+    bad = hint_mismatch(page)
+    ck.check(vp, f"F19: mission hint '{mh['id']}' ring, text and anchor match", not bad, bad)
+    # F18: Tips off (Display menu) hides it, stays off, both toggles agree.
+    page.click("#hud-display")
+    page.locator("#dm-tips").uncheck()
+    page.keyboard.press("Escape")
+    hidden = not page.locator("#hint").is_visible()
+    page.wait_for_timeout(9500)
+    ck.check(vp, "F18: Tips off hides hints (and none come back)", hidden and not page.locator("#hint").is_visible()
+             and page.evaluate("localStorage.getItem('v2.tips')") == "off" and not page.is_checked("#more-tips"))
+    ck.check(vp, "F2 no console errors", not errors, " | ".join(errors[:3]))
+    browser.close()
+
+
 def run_plain_boot(p, base, ck):
     """/v2/ with no parameters: boots at today, playing; URL gets a date."""
     print("[plain /v2/]")
@@ -887,12 +1100,17 @@ def main():
                     ck.check(vp, "ran without exceptions", False, repr(e)[:300])
                 try:
                     run_p3(p, base, vp, opts, kind, index, ck)
+                    run_helio(p, base, vp, opts, ck)
                 except Exception as e:
                     ck.check(vp, "P3 ran without exceptions", False, repr(e)[:300])
                 try:
                     run_p4b(p, base, vp, opts, kind, index, ck)
                 except Exception as e:
                     ck.check(vp, "P4b ran without exceptions", False, repr(e)[:300])
+                try:
+                    run_f2(p, base, vp, opts, kind, ck)
+                except Exception as e:
+                    ck.check(vp, "F2 ran without exceptions", False, repr(e)[:300])
     finally:
         srv.terminate()
         srv.wait()

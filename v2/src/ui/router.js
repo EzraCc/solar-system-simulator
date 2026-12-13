@@ -62,7 +62,7 @@ function navFromURL(params) {
     viewer: VIEWERS.includes(viewer) ? viewer : 'full',
     selectedFlight: flight && flightExists(flight) ? flight : null,
     lockedBody: body || null,
-    scope: scope && SCOPE_RE.test(scope) ? 'system:' + scope : 'solar',
+    scope: scope === 'Heliosphere' ? 'heliosphere' : scope && SCOPE_RE.test(scope) ? 'system:' + scope : 'solar', // F21: v1's ?system=Heliosphere
     chapter: null,
   };
   if (p.selectedFlight) p.lockedBody = null;
@@ -81,7 +81,7 @@ function toURL(s) {
   put('tab', s.tab === 'now' ? null : s.tab);
   put('viewer', s.viewer === 'full' ? null : s.viewer);
   put('chapter', s.selectedFlight && s.chapter !== null && s.chapter !== undefined ? String(s.chapter) : null);
-  put('scope', s.scope && s.scope.startsWith('system:') ? s.scope.slice(7) : null);
+  put('scope', s.scope === 'heliosphere' ? 'Heliosphere' : s.scope && s.scope.startsWith('system:') ? s.scope.slice(7) : null);
   return url;
 }
 

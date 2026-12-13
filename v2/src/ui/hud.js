@@ -66,6 +66,7 @@ export function formatDateTime(days, speed) {
 }
 
 export function scopeName(scope) {
+  if (scope === 'heliosphere') return 'Heliosphere'; // F21
   return scope && scope.startsWith('system:') ? scope.slice(7) + ' system' : 'Solar System';
 }
 
@@ -159,6 +160,7 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
       items.push(item(`Exit mission${rec ? ': ' + rec.name : ''}`, 'exit'));
     }
     items.push(item('Solar System', 'solar', s.scope === 'solar'));
+    items.push(item('Heliosphere', 'heliosphere', s.scope === 'heliosphere')); // F21: v1's view above the Solar System
     const rel = relevantSystems(s, index);
     const sep = (t) => { const p = document.createElement('p'); p.className = 'menu-sep'; p.textContent = t; p.setAttribute('role', 'presentation'); return p; };
     if (rel.length) {
@@ -217,7 +219,7 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
     if (!ch || ch.has('scope') || ch.has('mode') || ch.has('selectedFlight')) {
       const name = scopeName(s.scope);
       const locked = s.mode === 'mission' && !!s.selectedFlight;
-      const [a, b] = s.scope === 'solar' ? ['Solar', ' System'] : [s.scope.slice(7), ' system'];
+      const [a, b] = s.scope === 'solar' ? ['Solar', ' System'] : s.scope === 'heliosphere' ? ['Heliosphere', ''] : [s.scope.slice(7), ' system']; // F21
       scope.querySelector('.sc-name').textContent = a;
       scope.querySelector('.sc-suffix').textContent = b;
       scope.classList.toggle('locked', locked);

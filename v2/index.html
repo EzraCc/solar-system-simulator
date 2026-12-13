@@ -40,14 +40,35 @@
     </div>
     <div class="dm-presets" id="dm-presets" role="radiogroup" aria-label="Preset"></div>
     <div class="dm-groups" id="dm-groups"></div>
+    <fieldset class="dm-group"><legend class="sec-title">Help</legend>
+      <label class="dm-row"><span class="dm-text"><span class="dm-label">Tips</span><span class="dm-info">Short hints on controls you haven’t tried</span></span><input type="checkbox" class="switch" id="dm-tips"></label>
+    </fieldset>
   </div>
 
-  <main id="viewer" aria-label="3D view of the solar system">
+  <main id="viewer" aria-label="3D view of the solar system" tabindex="0" aria-describedby="cam-keys">
     <canvas id="scene" aria-hidden="true"></canvas>
     <div class="readouts" id="readouts" aria-live="off"></div>
     <div class="pop tap-pop" id="tap-pop" role="dialog" aria-label="Body on this route" hidden></div>
     <div class="pop pick" id="pick" role="menu" aria-label="Choose what you tapped" hidden></div>
     <div class="lock-hint" id="lock-hint" role="status" hidden></div>
+    <p class="vh" id="cam-keys">Arrow keys rotate, Shift with arrows pans, plus and minus zoom, 0 resets the view.</p>
+    <div class="camctl" id="camctl">
+      <button type="button" class="icon-btn cam-toggle" id="cam-toggle" aria-expanded="false" aria-controls="cam-pad" aria-label="Camera controls">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>
+      </button>
+      <div class="cam-pad" id="cam-pad" role="group" aria-label="Camera" hidden>
+        <button type="button" class="icon-btn" data-cam="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+        <button type="button" class="icon-btn" data-cam="up" aria-label="Rotate up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 6 14l6-6 6 6-1.4 1.4-4.6-4.6z"/></svg></button>
+        <button type="button" class="icon-btn" data-cam="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v2H5z"/></svg></button>
+        <button type="button" class="icon-btn" data-cam="left" aria-label="Rotate left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg></button>
+        <button type="button" class="icon-btn" data-cam="recentre" aria-label="Recentre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></button>
+        <button type="button" class="icon-btn" data-cam="right" aria-label="Rotate right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 6.4 10 5l7 7-7 7-1.4-1.4 5.6-5.6z"/></svg></button>
+        <button type="button" class="icon-btn cam-mode" data-cam="mode" aria-pressed="false" aria-label="Arrows pan instead of rotate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 8.5 5.5h2.5V11H5.5V8.5L2 12l3.5 3.5V13H11v5.5H8.5L12 22l3.5-3.5H13V13h5.5v2.5L22 12l-3.5-3.5V11H13V5.5h2.5z"/></svg></button>
+        <button type="button" class="icon-btn" data-cam="down" aria-label="Rotate down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 8.6 18 10l-6 6-6-6 1.4-1.4 4.6 4.6z"/></svg></button>
+        <button type="button" class="icon-btn" data-cam="reset" aria-label="Reset the view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.7 10h2.1A6 6 0 1 0 12 6v3L7.5 5 12 1z"/></svg></button>
+      </div>
+      <p class="vh" id="cam-live" aria-live="polite"></p>
+    </div>
     <div class="viewer-ctrls">
       <button type="button" class="icon-btn" id="viewer-close" aria-label="Close the 3D view">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
@@ -80,14 +101,18 @@
     <div class="sheet-head">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Panel size: small. Expand" aria-expanded="false"><span class="grip"></span></button>
       <div class="sheet-btns">
+        <button type="button" class="icon-btn small" id="sheet-full" aria-pressed="false" aria-label="Panel full screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>
+        </button>
         <button type="button" class="icon-btn small" id="sheet-up" aria-label="Expand the panel">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 6 14l6-6 6 6-1.4 1.4-4.6-4.6z"/></svg>
         </button>
-        <button type="button" class="icon-btn small" id="sheet-min" aria-label="Minimize the panel">
+        <button type="button" class="icon-btn small" id="sheet-min" aria-label="Close the panel">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
         </button>
       </div>
     </div>
+    <div class="sheet-resize" id="sheet-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Panel width" aria-controls="sheet"></div>
     <div class="sheet-sel" id="sheet-sel" hidden>
       <span class="dot" id="sel-dot"></span><span class="sel-name" id="sel-name"></span>
       <button type="button" class="icon-btn small" id="sel-info" aria-label="Mission card">
@@ -147,6 +172,7 @@
         <ul class="link-list">
           <li><a href="../sources.html">Sources and credits</a></li>
           <li><button type="button" class="linklike" id="more-display">Display options</button></li>
+          <li><label class="dm-row tips-row"><span class="dm-text"><span class="dm-label">Tips</span><span class="dm-info">Short hints on controls you haven’t tried</span></span><input type="checkbox" class="switch" id="more-tips"></label></li>
           <li><a href="../index.html">Open the classic version (v1)</a></li>
         </ul>
         <h2 class="sec-title">About</h2>

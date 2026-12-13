@@ -781,6 +781,42 @@ def main():
                   f"max {e['worstP']:.1e} AU, {e['worstV']:.1e} AU/day)")
             check(e["analyticOff"] == 0, f"dates no loaded chunk covers use the analytic planets (max diff {e['analyticOff']:.1e} AU)")
             page.close()
+            # ---- F21: heliosphere scope; no parked craft in the solar view
+            print("[heliosphere]")
+            HELIO_JS = """async () => {
+              const E = __RT__.engine, t = __RT__.state.get().days;
+              await __RT__.loader.loadHelio(); await __RT__.settle();
+              const v1 = __RT__.view.renderedBodies.filter((b) => b.flightKey).map((b) => [b.flightKey, b.r]);
+              const ref = {};
+              for (const k of ['voyager_1', 'voyager_2', 'new_horizons', 'pioneer_10']) { const p = E.helioPositionAt(k, t); ref[k] = p && Math.hypot(...p); }
+              const v = E.getCraftVelocity('voyager_1', t);
+              return { drawn: v1, ref, speed: v && v.speedKms };
+            }"""
+            for w, h, tag in ((1280, 800, "desktop"), (412, 915, "phone")):
+                page = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=1)
+                errs = []
+                page.on("pageerror", lambda e: errs.append(str(e)))
+                page.goto(f"{base}/v2/dev/render-test.html?date=2026-12-11&scope=heliosphere&flight=voyager_1")
+                page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+                d = page.evaluate(HELIO_JS)
+                drawn = dict(d["drawn"])
+                v1r = drawn.get("voyager_1")
+                check(v1r is not None and 160 <= v1r <= 175, f"heliosphere ({tag}): Voyager 1 drawn at {v1r} AU (160-175)")
+                check(all(k in drawn and abs(drawn[k] - d["ref"][k]) < 1e-9 for k in ("voyager_1", "voyager_2", "new_horizons")),
+                      f"heliosphere ({tag}): Voyager 1, 2 and New Horizons at their heliosphere-path radii {drawn} (Pioneer 10 silent since 2003: {d['ref']['pioneer_10']})")
+                check(d["speed"] is not None and 15 < d["speed"] < 19, f"heliosphere: Voyager 1 speed from getCraftVelocity {d['speed']} km/s (~17)")
+                check(any(r.get("part") == "helio" for r in page.evaluate("__RT__.partsLog")), "heliosphere scope asked for the helio tier (onNeedParts)")
+                path = os.path.join(OUT, f"render-helio-{tag}.png")
+                page.screenshot(path=path); shots.append(path)
+                check(not errs, f"heliosphere ({tag}): no page errors {errs[:2]}")
+                page.close()
+            page = b.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+            page.goto(f"{base}/v2/dev/render-test.html?date=2026-12-11&flight=voyager_1")
+            page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+            d = page.evaluate("""async () => { await __RT__.loader.loadHelio(); await __RT__.settle();
+              return __RT__.view.renderedBodies.filter((b) => b.flightKey === 'voyager_1').map((b) => ({ ghost: !!b.ghost, r: b.r })); }""")
+            check(all(x["ghost"] for x in d), f"solar view: Voyager 1 not drawn past its Sol-view cutoff (2026-12-11: {d})")
+            page.close()
             print("[velocity]")
             for pass_name in ("placeholders", "sys"):
                 page = b.new_page(viewport={"width": 800, "height": 600}, device_scale_factor=1)

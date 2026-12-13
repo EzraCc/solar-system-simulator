@@ -201,7 +201,7 @@ export function getHodographElements(daysSinceEpoch, frameKey, ui) {
 
   const moon = resolveLockedMoonElements(lockedBodyName);
   if (moon) {
-    const n = 2 * Math.PI / moon.elements.periodSiderealDays; // empirical period, not GM-derived
+    const n = 2 * Math.PI / (moon.elements.periodAnomalisticDays || moon.elements.periodSiderealDays); // empirical mean-anomaly rate, not GM-derived
     return {
       title: lockedBodyName, legLabel: `Orbiting ${moon.primaryName}`,
       a: moon.elements.aKm, e: moon.elements.e, M0: moon.elements.M0Deg * D2R, epochDays: 0, n,

@@ -1,22 +1,25 @@
 // Tab bar / rail (P2.2): Now, Missions, Bodies, Learn, More. ARIA tabs
 // pattern: arrow keys move between tabs, Home/End jump. A tab tap on a
-// phone also opens the sheet from peek; tapping the open tab in the
-// landscape drawer closes it.
+// phone also opens the sheet from peek; tapping the open tab closes the
+// panel (F15) and tapping it again reopens it.
 import { get, set, subscribe } from '../state.js';
 import { layout, onLayoutChange } from './layout.js';
+import { panelOpen, openPanel, closePanel } from './panel.js';
 
 export function mountTabs(root = document.getElementById('tabs')) {
   const tabs = [...root.querySelectorAll('[role="tab"]')];
   const app = document.getElementById('app');
 
+  // F15: a tap on the open tab closes the panel; again reopens it. Another
+  // tab opens the panel on it. Arrow keys only move between tabs.
   function choose(tab, viaKey) {
     const s = get();
-    const lay = layout();
-    const patch = {};
-    if (lay === 'landscape' && tab === s.tab && s.sheet !== 'peek') patch.sheet = 'peek';
-    else if (lay !== 'desktop' && s.sheet === 'peek') patch.sheet = 'half';
-    if (tab !== s.tab) patch.tab = tab;
-    set(patch);
+    if (!viaKey && tab === s.tab) {
+      if (panelOpen(s)) closePanel(); else openPanel();
+      return;
+    }
+    if (tab !== s.tab) set({ tab });
+    if (!viaKey || layout() !== 'desktop') openPanel();
     if (viaKey) root.querySelector(`[data-tab="${tab}"]`).focus();
   }
 

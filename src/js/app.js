@@ -1,9 +1,9 @@
 (function () {
   "use strict";
 
-  // Cache-busting suffix for every data/*.json fetch below -- keep this in
-  // sync with the ?v= on this file's own <script> tag in index.html (bump
-  // both together on any edit to app.js OR to any data/ JSON file). The
+  // Cache-busting suffix for every data/*.json fetch below: the ?v= on this
+  // file's own <script> tag in index.html (bump it on any edit to app.js OR
+  // to any data/ JSON file). The
   // script tag's ?v= only forces a fresh fetch of app.js ITSELF; the data
   // files are separate sub-resources fetched at runtime, with no cache
   // headers set by a plain static file server, so a browser can keep
@@ -13,7 +13,15 @@
   // wasn't landing (rows/Destinations/Notes rendering correctly off
   // whatever fields an old JSON snapshot happened to have, while newer
   // fields like "significance"/"assets" silently no-op'd as absent).
-  const BUILD_VERSION = "59";
+  // One version for code and data: the ?v= on this script's <script> tag
+  // in index.html. Bump that number for ANY change to app.js or data/
+  // (it used to be a separate constant here, which stayed at "59" through
+  // several data pulls, so browsers could pair new code with cached old
+  // data until a hard refresh -- 2026-12-12).
+  const BUILD_VERSION = (() => {
+    try { return new URL(document.currentScript.src).searchParams.get("v") || "0"; }
+    catch (e) { return "0"; }
+  })();
 
   /* =========================================================================
      PHYSICAL / ORBITAL CONSTANTS
@@ -253,8 +261,9 @@
      plane precesses fast enough to matter on human timescales (the
      planets' precession is a slow centennial-rate correction; the Moon's
      ascending node completes a full backward revolution every 18.61
-     years, and its argument of perigee a full forward revolution every
-     8.85 years — both driven mainly by the Sun's perturbation). These are
+     years, and its perigee a full forward revolution every
+     8.85 years (6.0 years for the argument of perigee, which is counted
+     from the moving node) — both driven mainly by the Sun's perturbation). These are
      modeled directly as linear-in-time terms rather than ignored, since
      over the simulator's typical explored timescale (years to decades)
      this precession is visually significant, unlike the planets' case.
@@ -266,21 +275,39 @@
   const GM_MOON_KM3_S2 = 4902.800118; // Moon's own GM -- non-negligible relative to Earth's (~1.2% of Earth's mass), so Kepler's third law for the Earth-Moon pair uses their combined GM, not Earth's alone
   const GM_EARTH_MOON_KM3_DAY2 = (GM_EARTH_KM3_S2 + GM_MOON_KM3_S2) * SEC_PER_DAY * SEC_PER_DAY; // used for the orbital-period readout in the locked panel (Kepler's third law)
   // Note: the Moon's own position propagation below uses its empirically
-  // known sidereal period directly (periodSiderealDays) rather than
-  // deriving mean motion from GM -- that known period is more accurate
-  // than a two-body GM-derived figure, since real lunar motion is heavily
-  // perturbed by the Sun in ways a clean two-body GM value can't capture.
+  // known mean motions directly (the anomalistic month for the mean
+  // anomaly, with the node and perigee precessing; together they give the
+  // sidereal month in mean longitude) rather than deriving mean motion
+  // from GM -- real lunar motion is heavily perturbed by the Sun in ways a
+  // clean two-body GM value can't capture.
 
   const MOON_ELEMENTS = {
+    // Mean elements and rates from Meeus, Astronomical Algorithms (2nd ed.,
+    // 1998) ch. 47, eqs. 47.1-47.5 and 47.7 (after Chapront-Touze &
+    // Chapront's ELP-2000/82 mean arguments, as also given by Simon et
+    // al. 1994, A&A 282, 663): L' (mean longitude), M' (mean anomaly),
+    // Omega (node) and L'-M' (longitude of perigee) at J2000 with their
+    // linear rates. Meeus' longitudes are from the mean equinox of date,
+    // so the general precession (5028.796"/cy, IAU 2006) is taken off the
+    // node and perigee rates to get the fixed ecliptic-J2000 frame. Epoch
+    // angles are moved from TT to the engine's UTC clock (TT-UTC = 64.184 s
+    // at J2000). Before 2026-12-12 the mean anomaly advanced at the
+    // sidereal rate, omega at the 8.85-yr longitude-of-perigee rate and the
+    // epoch values were Schlyter's (epoch 1999-12-31 0h TT, 1.5 d before
+    // J2000), so the Moon drifted ~0.06 deg/day away from 2000 (up to
+    // ~810,000 km wrong). What is left is the solar perturbations a
+    // Keplerian ellipse can't hold (evection, variation, annual
+    // equation; tens of thousands of km): see docs/CREDITS.md.
     aKm: 384399,
     e: 0.0549,
     iDeg: 5.145,                          // inclination to the ecliptic (not Earth's equator)
-    periodSiderealDays: 27.321661,
-    nodalPeriodDays: 18.61 * 365.25,      // ascending node regresses (moves backward) over this period
-    apsidalPeriodDays: 8.85 * 365.25,     // argument of perigee progresses (moves forward) over this period
-    OmDeg0: 125.1228,                      // longitude of ascending node at J2000
-    wDeg0: 318.0634,                       // argument of perigee at J2000
-    M0Deg: 115.3654                        // mean anomaly at J2000
+    periodSiderealDays: 27.321662,        // mean longitude L' (fixed frame): 481266.484 deg/cy; for readouts and orbit drawing
+    periodAnomalisticDays: 27.55454989,   // mean anomaly M': 477198.8675 deg/cy (perigee to perigee); drives the position
+    nodalPeriodDays: 6793.4769,           // node regresses 1935.533 deg/cy in ecliptic J2000 (18.60 yr; 18.61 yr from the equinox of date)
+    apsidalPeriodDays: 2190.3501,         // argument of perigee (from the moving node) advances 6003.150 deg/cy (5.997 yr); the longitude of perigee, node + omega, takes 8.85 yr
+    OmDeg0: 125.0445086,                  // longitude of ascending node at J2000 (UTC)
+    wDeg0: 318.3086255,                   // argument of perigee at J2000 (UTC)
+    M0Deg: 134.9731020                    // mean anomaly at J2000 (UTC)
   };
   const MOON_META = { color: "#c9c9c9", radiusKm: 1737.4, gmKm3S2: GM_MOON_KM3_S2 };
 
@@ -2027,7 +2054,7 @@
 
     const moon = resolveLockedMoonElements(lockedBodyName);
     if (moon) {
-      const n = 2 * Math.PI / moon.elements.periodSiderealDays; // empirical period, not GM-derived
+      const n = 2 * Math.PI / (moon.elements.periodAnomalisticDays || moon.elements.periodSiderealDays); // empirical mean-anomaly rate, not GM-derived
       return {
         title: lockedBodyName, legLabel: `Orbiting ${moon.primaryName}`,
         a: moon.elements.aKm, e: moon.elements.e, M0: moon.elements.M0Deg * D2R, epochDays: 0, n,
@@ -3473,7 +3500,7 @@
   // (relative to Earth) and for Phobos/Deimos (relative to Mars). Distinct
   // from computeStateVector because these bodies' primary is a planet, not
   // the Sun, and because in the Moon's case its node/perigee precess fast
-  // enough (18.61 yr / 8.85 yr) to model explicitly. nodalPeriodDays and
+  // enough (node 18.6 yr, perigee 8.85 yr) to model explicitly. nodalPeriodDays and
   // apsidalPeriodDays are optional; if omitted, Om and w are held fixed at
   // their epoch values (used for Phobos/Deimos, where the real precession
   // wobble is negligible at this orbital scale -- see comment above their
@@ -3506,7 +3533,7 @@
       ? (elements.wDeg0 + 360 * (daysSinceEpoch / elements.apsidalPeriodDays)) * D2R
       : elements.wDeg0 * D2R;
 
-    const n = 2 * Math.PI / elements.periodSiderealDays; // rad/day
+    const n = 2 * Math.PI / (elements.periodAnomalisticDays || elements.periodSiderealDays); // mean-anomaly rate, rad/day (fitted moons' periodSiderealDays is already their M rate)
     const M = (elements.M0Deg * D2R) + n * daysSinceEpoch;
 
     const E = solveKepler(M, e);
@@ -7316,6 +7343,10 @@
       raw.legs.forEach((leg) => {
         if (leg.type === 'lambert') { rawKeys.add(leg.fromBody); rawKeys.add(leg.toBody); }
         else if (leg.type === 'gravity_assist') { rawKeys.add(leg.body); }
+        // A planet the craft orbits or passes on planet-centred legs counts
+        // too (Pioneer 10/11 and Voyager 1/2 fly their planets on such legs,
+        // so they listed only Earth; schema-2 Cassini reaches Saturn this way).
+        else if (leg.type === 'planetocentric') { rawKeys.add(leg.primaryBody); }
       });
     } else {
       rawKeys.add(raw.launchBody);
@@ -11220,7 +11251,7 @@
     // against the page.
     window.__VERIFY__ = {
       getCurrentOrbitElements, flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, coastAfterPath, unplannedSilences, flightCategory, showFlightCategory,
-      FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents,
+      FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents, getFlightDestinations,
       daysSinceJ2000, parseFlightDate, computeFlightPosition,
       getBodyPositionAtDays, getLegBoundaries, computeMultiLegPosition,
       getSolvedFlight, OUTER_MOONS, computeSatelliteOffset,

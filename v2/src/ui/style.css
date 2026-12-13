@@ -614,3 +614,64 @@ a { color: var(--accent); }
 .hint[data-side="left"]::after { right: -7px; top: calc(var(--arrow, 50%) - 6px); transform: rotate(135deg); }
 .hint-target { outline: 2px solid var(--accent); outline-offset: 2px; }
 .row.hint-target { outline-offset: -2px; }
+
+/* ---------- F15/F16: panel header ×, ⇄, resize grip, closed dock ---------- */
+.sheet-resize { display: none; }
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1199px) {
+  #sheet, #app[data-sheet] #sheet, #app[data-viewer] #sheet { width: var(--drawer-w, min(380px, 58vw)); }
+  #app[data-viewer="closed"] #sheet { width: auto; }
+}
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1199px), (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
+  .sheet-resize:not([hidden]) {
+    display: block; position: absolute; top: 0; bottom: 0; right: -8px; width: 16px; z-index: 3; cursor: ew-resize; touch-action: none;
+  }
+  .sheet-resize::after {
+    content: ""; position: absolute; left: 6px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px;
+    background: var(--line); transition: background var(--dur);
+  }
+  .sheet-resize:hover::after, .sheet-resize:focus-visible::after, #sheet.resizing .sheet-resize::after { background: var(--accent); }
+  .sheet-resize:focus-visible { outline: none; }
+  #sheet { touch-action: pan-y; }
+  #sheet.resizing { transition: none; user-select: none; }
+}
+@media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
+  .sheet-head { display: block; height: 40px; flex: none; }
+  .sheet-head .sheet-handle { display: none; }
+  #app[data-viewer="closed"] .sheet-head { display: block; }
+  #sheet { padding-top: 0 !important; }
+  #app[data-panel="closed"] { --dock-w: 0px; }
+  #app[data-panel="closed"] #sheet { display: none; }
+}
+/* The full-screen panel keeps its header (⇄ back, ×). */
+#app[data-viewer="closed"] .sheet-head { display: block; }
+#app[data-viewer="closed"] .sheet-head .sheet-handle { display: none; }
+#app[data-viewer="mini"] #sheet-full { display: none; }
+
+/* ---------- F17: on-screen camera controls ---------- */
+.camctl { position: absolute; z-index: 12; right: 8px; top: calc(var(--hud-h) + 64px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.cam-toggle { background: rgba(18, 24, 41, .85); border: 1px solid var(--line); }
+.cam-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.cam-pad { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; padding: 4px; border-radius: 12px; background: rgba(18, 24, 41, .85); border: 1px solid var(--line); }
+.cam-pad[hidden] { display: none; }
+.cam-pad .icon-btn { width: 44px; height: 44px; border-radius: 8px; }
+.cam-pad .icon-btn svg { width: 22px; height: 22px; }
+.cam-mode[aria-pressed="true"] { background: #1f4a75; color: var(--fg); }
+#app[data-viewer="closed"] .camctl { display: none; }
+@media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
+  .camctl { top: calc(var(--hud-h) + 64px); right: 12px; }
+}
+#viewer:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tips-row { padding: 0; }
+/* Camera controls: offsets inside #viewer (phone/landscape: below the HUD;
+   desktop: the HUD overlays the viewer). On a phone they show only while the
+   sheet is lowered (the view is too short above a half/full sheet). */
+.camctl { top: 56px; }
+#app[data-sheet="half"] .camctl, #app[data-sheet="full"] .camctl { display: none; }
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1199px) {
+  .camctl { top: 8px; flex-direction: row-reverse; align-items: flex-start; }
+  #app[data-sheet="half"] .camctl, #app[data-sheet="full"] .camctl { display: flex; }
+}
+@media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
+  .camctl { top: calc(var(--hud-h) + 64px); }
+  #app[data-sheet="half"] .camctl, #app[data-sheet="full"] .camctl { display: flex; }
+}

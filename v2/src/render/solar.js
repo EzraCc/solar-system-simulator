@@ -5,7 +5,7 @@
 //
 //   createSolarView(canvas, { engine, state, assets }) -> {
 //     resize(w, h, dpr), render(), pick(x, y) -> [{kind, key, distPx, via}],
-//     camera: { reset(), frameBody(name), frameFlight(key), setFromURL(params) },
+//     camera: { reset(), frameBody(name), frameFlight(key), step({zoom, yaw, pitch, panX, panY}), recentre(), setFromURL(params) },
 //     onNeedData(fn), onNeedParts(fn), onTap(fn), onHover(fn), setInsets(i), destroy() }
 //
 // P3.1: state.scope 'system:<Primary>' draws that planet's system
@@ -46,6 +46,7 @@ import {
   drawSystemFrame, systemNeeds, scopePrimary, defaultKmPerPx, systemFollowKm, fitSystemFlight,
   systemBodyNames, systemBodyKey, EARTH_LPOINTS,
 } from './system.js';
+import { drawHelioFrame, helioNeeds, defaultHelioScale, helioProject } from './helio.js';
 
 // v2: bodies drawn at least this big (CSS px radius) use the WebGL sphere
 // renderer, which is fetched with import() the first time one is needed.
@@ -733,9 +734,18 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   let curScope = 'solar', solarSaved = null;
   function syncScope(s) {
     const P = scopePrimary(s.scope);
-    const next = P ? 'system:' + P : 'solar';
+    const helio = s.scope === 'heliosphere'; // v2 (F21)
+    const next = P ? 'system:' + P : helio ? 'heliosphere' : 'solar';
     if (next === curScope) return P;
-    if (P) {
+    if (helio) {
+      if (curScope === 'solar') solarSaved = { yaw: cam.yaw, pitch: cam.pitch, hold: cam.hold, target: cam.target };
+      cam.scope = 'helio';
+      cam.sys.primary = null;
+      // v1 openHelioView: scale 0.40 x the short side, pan (0, -20).
+      cam.helio.scale = defaultHelioScale(cam.visibleW(), cam.visibleH());
+      cam.helio.panX = 0; cam.helio.panY = -20; cam.helio.follow = null;
+      cam.hold = false; cam.target = null;
+    } else if (P) {
       if (curScope === 'solar') solarSaved = { yaw: cam.yaw, pitch: cam.pitch, hold: cam.hold, target: cam.target };
       cam.scope = 'system';
       cam.sys.primary = P;
@@ -752,6 +762,30 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     hovered = null;
     curScope = next;
     return P;
+  }
+
+  // v2 (F21): the heliosphere scope: data requests (helio tier, paths of
+  // the far craft), follow of a framed craft, then v1's drawHelioFrame.
+  // Its craft markers become renderedBodies, so pick() works as elsewhere.
+  function renderHelio(s, vs) {
+    const t = s.days;
+    const needs = helioNeeds();
+    needs.paths.forEach(need);
+    needs.parts.forEach(needPart);
+    const f = cam.helio.follow;
+    if (f && !cam.hold) {
+      let p = null;
+      try { p = flightPositionAt(f, t); } catch { p = null; }
+      if (p) { // keep it at the centre of the visible area
+        const [x, y] = helioProject(cam, p);
+        cam.helio.panX -= x - cam.centerX(); cam.helio.panY -= y - cam.centerY();
+      }
+    }
+    const hits = drawHelioFrame(ctx, cam, t, { selectedFlightKey: vs.selectedFlightKey });
+    for (const h of hits) {
+      renderedBodies.push({ name: getRaw(h.key).name, flightKey: h.key, sx: h.x, sy: h.y, rz: 0, screenR: 5,
+        color: flightColor(h.key), isSun: false, isFlight: true, primary: null, pos: h.pos, vel: [0, 0, 0], r: h.r });
+    }
   }
 
   // v2: the system scope's frame: data requests, follow, then v1's
@@ -866,6 +900,13 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       flushParts();
       return;
     }
+    if (curScope === 'heliosphere') {
+      renderHelio(s, vs);
+      drawHover();
+      flushNeed();
+      flushParts();
+      return;
+    }
 
     const W = computeWorld(daysSinceEpoch, vs);
     if (pendingFit && !pathPending(getRaw(pendingFit))) { const k = pendingFit; pendingFit = null; fitFlight(k); }
@@ -971,6 +1012,9 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   function frameBody(name) {
     const t = state.get().days;
     const P = syncScope(state.get());
+    if (curScope === 'heliosphere') { // v2 (F21): the Sun-centred starting view
+      cam.helio.follow = null; cam.helio.panX = 0; cam.helio.panY = -20; cam.hold = false; requestRedraw(); return;
+    }
     if (P && frameSystemBody(P, name)) return;
     cam.hold = false;
     cam.target = { body: name };
@@ -1018,6 +1062,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   }
   function frameFlight(key) {
     if (!getRaw(key)) return;
+    syncScope(state.get());
+    if (curScope === 'heliosphere') { cam.helio.follow = key; cam.hold = false; requestRedraw(); return; } // v2 (F21)
     // v2 (P3.1): in a system scope, fit the flight's current revolution
     // there (system.js fitSystemFlight); pending until its data arrives.
     const P = syncScope(state.get());
@@ -1069,7 +1115,10 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     camera: {
       reset() {
         // v2 (P3.1): in a system scope, back to v1's starting system view.
-        if (cam.scope === 'system') {
+        if (cam.scope === 'helio') {
+          cam.helio.scale = defaultHelioScale(cam.visibleW(), cam.visibleH());
+          cam.helio.panX = 0; cam.helio.panY = -20; cam.helio.follow = null; cam.hold = false; cam.target = null;
+        } else if (cam.scope === 'system') {
           const P = cam.sys.primary;
           cam.sys.kmPerPx = defaultKmPerPx(P, cam.visibleW(), cam.visibleH());
           cam.sys.panX = 0; cam.sys.panY = 0; cam.hold = false; cam.target = null;
@@ -1078,6 +1127,23 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       },
       frameBody,
       frameFlight,
+      // v2 (F17, on-screen camera buttons): one relative step. zoom is a
+      // factor, yaw/pitch radians, panX/panY CSS px. Like the gestures, a
+      // pan holds the frame (a followed craft stops being centred); zoom and
+      // rotate keep the follow, so they act around the followed craft.
+      step({ zoom = 1, yaw = 0, pitch = 0, panX = 0, panY = 0 } = {}) {
+        if (zoom !== 1) cam.zoom = cam.zoom * zoom;
+        cam.yaw += yaw; cam.pitch += pitch; cam.clampPitch();
+        if (panX || panY) { cam.hold = true; cam.panX += panX; cam.panY += panY; }
+        requestRedraw();
+      },
+      // v2 (F17): recentre on what is followed (drops hold-frame), or, with
+      // nothing followed, re-centre the pan; zoom and rotation are kept.
+      recentre() {
+        cam.hold = false; cam.target = null; pendingFit = null;
+        cam.panX = 0; cam.panY = 0;
+        requestRedraw();
+      },
       setFromURL(params) { cam.setFromURL(params); requestRedraw(); },
       toURLParams: () => cam.toURLParams(),
       get state() { return cam; }, // read-only use (dev page, checks)

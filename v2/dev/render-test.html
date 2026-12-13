@@ -83,6 +83,7 @@ try {
     for (const r of reqs) {
       RT.inflight++;
       const p = r.part === 'planets' ? loader.loadPlanetFixes(r.years)
+        : r.part === 'helio' ? loader.loadHelio()
         : r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
       p.then(() => { RT.partsLoaded.push(r); }, (err) => { RT.errors.push(String(err)); })
         .finally(() => { RT.inflight--; requestRedraw(); });
