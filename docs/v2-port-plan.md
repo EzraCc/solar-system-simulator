@@ -217,6 +217,7 @@ gantt
           - **Anomalous point:** one sample, or a short run, off while the points on both sides fit the same arc. Flagged for review, never auto-corrected. Also check Horizons' own trajectory-file boundaries (the list in each ephemeris header), where joins can jump.
        4. **Waypoints come out of the fit.** Store one waypoint per arc boundary (burns, plus the start and end of each fitted arc) with the fitted state. Not "whenever a leg is off".
        Output per flight: arcs, burns (time, Δv, matched event or not), flagged points, and residual plots.
+   - **Moon fix bound accepted (user, 2026-12-13):** max(1e-5 * r, 10 km), with r the moon's distance from its planet. The data set is a standalone product: close to Horizons within a stated bound, but every fix file names Horizons (target, centre, ephemeris source) as the definitive source.
      - Corrections go into the physics first, waypoints last. Example: STEREO-A's worst leg (leg 20, 0.073 AU) is its 2023 pass near Earth (0.057 AU from Earth in Aug 2023, co-orbiting for a year). That's Earth's pull, which our Sun-only legs leave out: an n-body problem, not bad data.
    - **Merged 2026-12-13:** F21; main (PRs #53–#55); v2/moon-fix. **Next merges:** v2/planets (after PL1b) → v2/data-cassini.
    - **Ready to merge after F21 and v2/planets:** v2/data-cassini (Cassini/Huygens schema 2, flyby markers, compact fixes; engine 0.6.2 in v1+v2; renumber the engine version and bump `app.js?v` past main's 128 at merge). Follow-ups from it:
