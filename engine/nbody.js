@@ -1,4 +1,4 @@
-// nbody.js -- n-body integration for any star system (engine 0.9.0).
+// nbody.js -- n-body integration for any star system (engine 0.9.1).
 //
 // A system is a central star plus bodies, each with a GM and a starting
 // state (or orbital elements about the star) at an epoch; spacecraft are
@@ -13,6 +13,15 @@
 //     epoch: 0,                                               // days
 //     frame: 'star',                                          // states are star-centred ('barycentric': as given)
 //   });
+//
+// Frames: with frame 'star' (the default) the star is at the origin at
+// rest and every state or element set is relative to it; the system is
+// then moved to its centre of mass. With frame 'barycentric' states are
+// used exactly as given (e.g. Horizons states about the solar-system
+// barycentre), elements are about the star's given state, and the centre
+// of mass may move: a subset of a real system (no asteroids, no Kuiper
+// belt) is not at rest about the full system's barycentre. Both
+// integrators carry that drift (centreOfMass() reports it).
 //   const s1 = integrate(sys, t1, { method: 'rkf78', tol: 1e-12 });   // accuracy
 //   const s2 = integrate(sys, t1, { method: 'wh', step: 1 });          // speed: long runs
 //
@@ -33,10 +42,18 @@
 //    Close encounters (no switch to direct integration here) and
 //    hyperbolic orbits are handled by the universal-variable Kepler solver,
 //    but the map is only accurate while each body's pull from the star
-//    dominates.
+//    dominates. The map works about the centre of mass: it is taken out
+//    on entry and put back (moved on at its constant velocity) on exit.
 // Options: relativity: true adds the star's first post-Newtonian
 // (Schwarzschild, 1PN) acceleration on every other body and particle
-// (needs `c`, the speed of light in the system's units; default AU/day).
+// (needs `c`, the speed of light in the system's units; default AU/day),
+// with the equal and opposite reaction on the star from the massive
+// bodies, so the total momentum is kept. (Not the full Einstein-Infeld-
+// Hoffmann equations that JPL's DE ephemerides use: the bodies' own 1PN
+// terms are left out.) In 'wh' the 1PN term is a velocity-dependent kick,
+// so that map is no longer exactly symplectic or time-symmetric; the
+// error this adds is of order (step x the 1PN acceleration), tiny for
+// planets.
 //
 // Self-checks (tools/check_engine_nbody.py): energy and angular momentum
 // conservation, a two-body system against Kepler, the integrators against
@@ -54,13 +71,11 @@ export function elementsToState(gm, el) {
     for (let k = 0; k < 60; k++) { const d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E)); E -= d; if (Math.abs(d) < 1e-15) break; }
   } else throw new Error('elementsToState: e < 1 only (give a state for hyperbolic orbits)');
   const cosE = Math.cos(E), sinE = Math.sin(E), sq = Math.sqrt(1 - e * e), n = Math.sqrt(gm / (a * a * a));
-  const r = a * (1 - e * cosE);
   const xo = a * (cosE - e), yo = a * sq * sinE;
   const vxo = -a * n * sinE / (1 - e * cosE), vyo = a * n * sq * cosE / (1 - e * cosE);
   const cO = Math.cos(Om), sO = Math.sin(Om), cw = Math.cos(w), sw = Math.sin(w), ci = Math.cos(i), si = Math.sin(i);
   const P = [cO * cw - sO * sw * ci, sO * cw + cO * sw * ci, sw * si];
   const Q = [-cO * sw - sO * cw * ci, -sO * sw + cO * cw * ci, cw * si];
-  void r;
   return { pos: [0, 1, 2].map((j) => xo * P[j] + yo * Q[j]), vel: [0, 1, 2].map((j) => vxo * P[j] + vyo * Q[j]) };
 }
 
@@ -74,6 +89,10 @@ export function makeSystem(def) {
   const gm = [star.gm, ...bodies.map((b) => b.gm), ...parts.map(() => 0)];
   const n = names.length, nMassive = 1 + bodies.length;
   const x = new Float64Array(3 * n), v = new Float64Array(3 * n);
+  const frame = def.frame || 'star';
+  if (frame !== 'star' && frame !== 'barycentric') throw new Error('nbody: frame must be star or barycentric');
+  if (frame === 'star' && [...(star.pos || []), ...(star.vel || [])].some((q) => q !== 0))
+    throw new Error("nbody: with frame 'star' the star is the origin; give its state with frame 'barycentric'");
   const all = [{ pos: star.pos || [0, 0, 0], vel: star.vel || [0, 0, 0] }, ...bodies, ...parts];
   all.forEach((b, k) => {
     let s = b;
@@ -86,17 +105,24 @@ export function makeSystem(def) {
     for (let j = 0; j < 3; j++) { x[3 * k + j] = s.pos[j]; v[3 * k + j] = s.vel[j]; }
   });
   const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY };
-  if ((def.frame || 'star') === 'star') toBarycentric(sys);
+  if (frame === 'star') toBarycentric(sys);
   return sys;
 }
 
-function toBarycentric(sys) {
-  const { gm, x, v, nMassive } = sys;
+// Centre of mass of the massive bodies: {pos, vel} (x and v default to the system's).
+export function centreOfMass(sys, x = sys.x, v = sys.v) {
+  const { gm, nMassive } = sys;
   let M = 0;
-  const R = [0, 0, 0], V = [0, 0, 0];
-  for (let k = 0; k < nMassive; k++) { M += gm[k]; for (let j = 0; j < 3; j++) { R[j] += gm[k] * x[3 * k + j]; V[j] += gm[k] * v[3 * k + j]; } }
-  const n = gm.length;
-  for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) { x[3 * k + j] -= R[j] / M; v[3 * k + j] -= V[j] / M; }
+  const pos = [0, 0, 0], vel = [0, 0, 0];
+  for (let k = 0; k < nMassive; k++) { M += gm[k]; for (let j = 0; j < 3; j++) { pos[j] += gm[k] * x[3 * k + j]; vel[j] += gm[k] * v[3 * k + j]; } }
+  for (let j = 0; j < 3; j++) { pos[j] /= M; vel[j] /= M; }
+  return { pos, vel };
+}
+
+function toBarycentric(sys) {
+  const { pos: R, vel: V } = centreOfMass(sys);
+  const { x, v } = sys, n = sys.gm.length;
+  for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) { x[3 * k + j] -= R[j]; v[3 * k + j] -= V[j]; }
 }
 
 export function cloneSystem(s) {
@@ -119,7 +145,8 @@ export function bodyState(sys, name, about = null) {
 // relativity, the star's 1PN (Schwarzschild) term on every other object:
 //   a += GM / (c^2 r^3) [ (4 GM / r - v^2) r + 4 (r . v) v ],
 // r, v relative to the star (the dominant relativistic effect in a
-// planetary system: Mercury's 43"/century).
+// planetary system: Mercury's 43"/century), and on the star the reaction
+// -sum(GM_k a_k) / GM_star from the massive bodies (momentum kept).
 export function accelerations(sys, x, v, out, relativity = false) {
   const { gm, nMassive } = sys, n = gm.length;
   out.fill(0);
@@ -141,7 +168,9 @@ export function accelerations(sys, x, v, out, relativity = false) {
       const ux = v[xk] - v[0], uy = v[xk + 1] - v[1], uz = v[xk + 2] - v[2];
       const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), u2 = ux * ux + uy * uy + uz * uz, ru = rx * ux + ry * uy + rz * uz;
       const f = g0 / (c2 * r2 * r), A = 4 * g0 / r - u2, B = 4 * ru;
-      out[xk] += f * (A * rx + B * ux); out[xk + 1] += f * (A * ry + B * uy); out[xk + 2] += f * (A * rz + B * uz);
+      const ax = f * (A * rx + B * ux), ay = f * (A * ry + B * uy), az = f * (A * rz + B * uz);
+      out[xk] += ax; out[xk + 1] += ay; out[xk + 2] += az;
+      if (k < nMassive) { const w = gm[k] / g0; out[0] -= w * ax; out[1] -= w * ay; out[2] -= w * az; }
     }
   }
   return out;
@@ -294,12 +323,13 @@ function wh(sys, t1, opts) {
   if (!span) return s;
   const nSteps = Math.max(1, Math.ceil(Math.abs(span) / Math.abs(opts.step ?? 1)));
   const h = span / nSteps;
-  // democratic heliocentric: positions relative to the star, barycentric velocities
+  // the map works about the centre of mass: take it out here, put it back at the end
+  const com = centreOfMass(s);
   let Mtot = 0;
   for (let k = 0; k < nM; k++) Mtot += s.gm[k];
+  // democratic heliocentric: positions relative to the star, velocities about the centre of mass
   const Q = new Float64Array(3 * n), P = new Float64Array(3 * n);
-  for (let k = 1; k < n; k++) for (let j = 0; j < 3; j++) { Q[3 * k + j] = s.x[3 * k + j] - s.x[j]; P[3 * k + j] = s.v[3 * k + j]; }
-  // barycentre (fixed in barycentric coordinates) and its velocity
+  for (let k = 1; k < n; k++) for (let j = 0; j < 3; j++) { Q[3 * k + j] = s.x[3 * k + j] - s.x[j]; P[3 * k + j] = s.v[3 * k + j] - com.vel[j]; }
   const acc = new Float64Array(3 * n);
   const interaction = (dt) => {
     // kicks from the bodies' mutual pulls (not the star's)
@@ -311,10 +341,13 @@ function wh(sys, t1, opts) {
       if (k < nM) { acc[3 * i] += s.gm[k] * dx * ir3; acc[3 * i + 1] += s.gm[k] * dy * ir3; acc[3 * i + 2] += s.gm[k] * dz * ir3; }
     }
     if (opts.relativity) {
-      // the star's 1PN term as a kick (velocities heliocentric-ish: barycentric P is close)
-      const c2 = s.c * s.c;
+      // the star's 1PN term as a kick, with velocities relative to the star
+      // (its velocity about the centre of mass is -sum(GM_k P_k) / GM_star;
+      // the reaction on the star is implicit: its velocity follows from P)
+      const c2 = s.c * s.c, vs = [0, 0, 0];
+      for (let k = 1; k < nM; k++) for (let j = 0; j < 3; j++) vs[j] -= s.gm[k] * P[3 * k + j] / g0;
       for (let k = 1; k < n; k++) {
-        const rx = Q[3 * k], ry = Q[3 * k + 1], rz = Q[3 * k + 2], ux = P[3 * k], uy = P[3 * k + 1], uz = P[3 * k + 2];
+        const rx = Q[3 * k], ry = Q[3 * k + 1], rz = Q[3 * k + 2], ux = P[3 * k] - vs[0], uy = P[3 * k + 1] - vs[1], uz = P[3 * k + 2] - vs[2];
         const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), u2 = ux * ux + uy * uy + uz * uz, ru = rx * ux + ry * uy + rz * uz;
         const f = g0 / (c2 * r2 * r), A = 4 * g0 / r - u2, B = 4 * ru;
         acc[3 * k] += f * (A * rx + B * ux); acc[3 * k + 1] += f * (A * ry + B * uy); acc[3 * k + 2] += f * (A * rz + B * uz);
@@ -338,12 +371,13 @@ function wh(sys, t1, opts) {
   for (let st = 0; st < nSteps; st++) {
     jump(h / 2); interaction(h / 2); kepler(h); interaction(h / 2); jump(h / 2);
   }
-  // back to barycentric: the star's position from the barycentre condition
-  // (sum GM x = 0 in barycentric coordinates), velocity from momentum
+  // back: the star from the centre-of-mass condition (sum GM x = 0 and
+  // sum GM v = 0 about it), then the centre of mass moved on by span
   const sx = [0, 0, 0], sv = [0, 0, 0];
   for (let k = 1; k < nM; k++) for (let j = 0; j < 3; j++) { sx[j] -= s.gm[k] * Q[3 * k + j]; sv[j] -= s.gm[k] * P[3 * k + j]; }
-  for (let j = 0; j < 3; j++) { s.x[j] = sx[j] / Mtot; s.v[j] = sv[j] / g0; }
-  for (let k = 1; k < n; k++) for (let j = 0; j < 3; j++) { s.x[3 * k + j] = Q[3 * k + j] + s.x[j]; s.v[3 * k + j] = P[3 * k + j]; }
+  const R = com.pos.map((q, j) => q + com.vel[j] * span);
+  for (let j = 0; j < 3; j++) { s.x[j] = sx[j] / Mtot + R[j]; s.v[j] = sv[j] / g0 + com.vel[j]; }
+  for (let k = 1; k < n; k++) for (let j = 0; j < 3; j++) { s.x[3 * k + j] = Q[3 * k + j] + s.x[j]; s.v[3 * k + j] = P[3 * k + j] + com.vel[j]; }
   s.t = t1;
   s.stats = { steps: nSteps };
   return s;

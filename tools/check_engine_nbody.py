@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/nbody.js (engine 0.9.0), headless via Playwright.
+"""Self-checks of engine/nbody.js (engine 0.9.1), headless via Playwright.
 
   1. RKF 7(8) table: each row of a sums to c; the 8th-order weights sum to 1.
   2. Two-body: a star and one planet (e = 0.3), and a massless particle
@@ -13,6 +13,11 @@
      term advances its perihelion 42.98"/century (Einstein's value).
   7. Any star system: a 0.4-solar-mass star with three planets from
      orbital elements (no Horizons) runs and conserves energy.
+  8. A moving centre of mass (frame 'barycentric', every velocity shifted
+     by ~3.5 km/s): wh and rkf78 agree as they do at rest, and the
+     centre of mass moves on at its velocity.
+  9. Momentum with the 1PN term (the star takes the reaction).
+ 10. frame 'star' refuses a non-zero star state.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -135,6 +140,43 @@ JS = r"""async () => {
     const sep = dist(N.bodyState(s, 'd').pos, N.bodyState(w, 'd').pos);
     check('exoplanet system (0.4 solar masses, 3 planets), 10 years', dE < 1e-10 && dW < 1e-6 && sep < 1e-4,
           `rkf78 |dE/E| ${dE.toExponential(2)} (${s.stats.steps} steps), wh ${dW.toExponential(2)}; planet d rkf78 vs wh ${sep.toExponential(2)} AU`);
+  }
+  // 8. a moving centre of mass
+  {
+    const base = { star: { name: 'S', gm: K }, bodies: [
+        { name: 'E', gm: K / 332946, elements: { a: 1.0, e: 0.0167, i: 0, Om: 0, w: 1.8, M: 0.3 } },
+        { name: 'J', gm: K / 1047.35, elements: { a: 5.2026, e: 0.0484, i: 0.0228, Om: 1.7536, w: 4.7799, M: 0.3473 } } ],
+      particles: [ { name: 'p', elements: { a: 2.5, e: 0.5, i: 0.1, Om: 0.3, w: 0.2, M: 1.0 } } ] };
+    const rest = N.makeSystem(base), moved = N.cloneSystem(rest);
+    const dv = [0.002, -0.001, 0.0005], dx = [0.3, 0.1, -0.2];
+    for (let k = 0; k < moved.names.length; k++) for (let j = 0; j < 3; j++) { moved.v[3 * k + j] += dv[j]; moved.x[3 * k + j] += dx[j]; }
+    const T = 3650, AUkm = 149597870.7, sep = (sys) => {
+      const r = N.integrate(sys, T, { method: 'rkf78', tol: 1e-13 }), w = N.integrate(sys, T, { method: 'wh', step: 0.5 });
+      return { r, w, d: Math.max(...['E', 'J', 'p'].map((nm) => dist(N.bodyState(r, nm, 'S').pos, N.bodyState(w, nm, 'S').pos))) * AUkm };
+    };
+    const a = sep(rest), b = sep(moved);
+    const c = N.centreOfMass(b.w), want = dx.map((q, j) => q + dv[j] * T);
+    const comErr = Math.max(dist(c.pos, want), dist(N.centreOfMass(b.r).pos, want)) * AUkm;
+    // and the absolute (not heliocentric) states agree with the rest run shifted
+    const absErr = dist(N.bodyState(b.w, 'J').pos, N.bodyState(a.w, 'J').pos.map((q, j) => q + want[j])) * AUkm;
+    check("wh with a moving centre of mass (frame 'barycentric', 3.5 km/s), 10 years", Math.abs(b.d - a.d) < 0.01 && comErr < 1e-3 && absErr < 1e-3,
+          `wh vs rkf78 ${b.d.toFixed(3)} km (at rest ${a.d.toFixed(3)} km); centre of mass ${comErr.toExponential(1)} km, Jupiter vs shifted rest run ${absErr.toExponential(1)} km`);
+  }
+
+  // 9. momentum with the 1PN term
+  {
+    const mom = (s) => { const P = [0, 0, 0]; for (let k = 0; k < s.nMassive; k++) for (let j = 0; j < 3; j++) P[j] += s.gm[k] * s.v[3 * k + j]; return P; };
+    const scale = g.gm.slice(1, g.nMassive).reduce((p, q) => p + q * 0.01, 0); // ~ sum GM |v|
+    const P0 = mom(g), r = N.integrate(g, 36525, { method: 'rkf78', tol: 1e-13, relativity: true }), w = N.integrate(g, 36525, { method: 'wh', step: 10, relativity: true });
+    const dr = dist(mom(r), P0) / scale, dw = dist(mom(w), P0) / scale;
+    check('momentum with 1PN, Sun + giants, 100 years', dr < 1e-12 && dw < 1e-12, `relative change rkf78 ${dr.toExponential(1)}, wh ${dw.toExponential(1)}`);
+  }
+
+  // 10. frame 'star' refuses a star state
+  {
+    let threw = false;
+    try { N.makeSystem({ star: { name: 'S', gm: K, pos: [1, 0, 0] }, bodies: [] }); } catch (e) { threw = true; }
+    check("frame 'star' refuses a non-zero star state", threw, threw ? 'refused' : 'accepted');
   }
   return out;
 }"""
