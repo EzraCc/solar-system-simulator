@@ -7343,6 +7343,10 @@
       raw.legs.forEach((leg) => {
         if (leg.type === 'lambert') { rawKeys.add(leg.fromBody); rawKeys.add(leg.toBody); }
         else if (leg.type === 'gravity_assist') { rawKeys.add(leg.body); }
+        // A planet the craft orbits or passes on planet-centred legs counts
+        // too (Pioneer 10/11 and Voyager 1/2 fly their planets on such legs,
+        // so they listed only Earth; schema-2 Cassini reaches Saturn this way).
+        else if (leg.type === 'planetocentric') { rawKeys.add(leg.primaryBody); }
       });
     } else {
       rawKeys.add(raw.launchBody);
@@ -11247,7 +11251,7 @@
     // against the page.
     window.__VERIFY__ = {
       getCurrentOrbitElements, flightColor, flightActiveSpan, FLIGHT_PALETTE, lastContactDays, boundBodyAt, isEarthSystemLeg, coastAfterPath, unplannedSilences, flightCategory, showFlightCategory,
-      FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents,
+      FLIGHTS_RAW, shareableURL, isMultiLeg, getSolvedLeg, getGAChain, getGAEvents, getFlightDestinations,
       daysSinceJ2000, parseFlightDate, computeFlightPosition,
       getBodyPositionAtDays, getLegBoundaries, computeMultiLegPosition,
       getSolvedFlight, OUTER_MOONS, computeSatelliteOffset,
