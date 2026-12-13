@@ -679,6 +679,10 @@ def merge_fixes(old, new, today, spot_n, floor_km):
         f["history"] = [{"pos": o["pos"], "vel": o["vel"], "source": o["source"], "kind": o.get("kind"),
                          "replaced": today}] + o.get("history", [])
         merged.append(f)
+    # Old fixes this run did not re-place (another part, or a placement
+    # that moved) are kept: source values are never dropped by a pull.
+    merged += list(by_t.values())
+    merged.sort(key=lambda f: (f["id"][0], f["t"]))
     return merged, {"kept": kept, "moved": moved, "unmatchedOld": len(by_t)}
 
 
