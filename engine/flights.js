@@ -14,6 +14,7 @@ import { computeMultiLegPosition, getBodyPositionAtDays, getSolvedLeg } from './
 import { getSolvedPlanetocentricLeg } from './planetocentric.js';
 import { getGAChain } from './gravityAssist.js';
 import { flightActiveSpan } from './timeline.js';
+import { helioPositionAt } from './helio.js';
 
 // Schema detection — multi-leg flights carry a `legs` array; simple
 // direct-transfer flights use the flat launchDate/arrival/launchBody/
@@ -112,7 +113,7 @@ export function coastAfterPath(key) {
   if (key in _coastCache) return _coastCache[key];
   let res = null;
   const raw = getRaw(key);
-  if (isMultiLeg(raw) && !raw.lastContact && !raw.heliospherePath && flightActiveSpan(key)[1] === Infinity) {
+  if (isMultiLeg(raw) && !raw.lastContact && !raw.heliospherePath && !(raw.files && raw.files.helio) && flightActiveSpan(key)[1] === Infinity) { // v2 (F21): files.helio = a heliosphere path not yet loaded
     const bounds = getLegBoundaries(key);
     const last = bounds[bounds.length - 1];
     const leg = last && raw.legs[last.index];
@@ -600,12 +601,23 @@ export function pathPending(raw) {
   return !!(raw && raw.files && raw.files.path && !Array.isArray(raw.legs));
 }
 
+// v2 (F21): past its Sol-view cutoff (the end of its legs, where v1's
+// solar view lets it go: "Leaves the Solar System view") a craft with a
+// heliosphere path is on that path (helio tier), not parked at its last
+// leg's end; null until the helio tier is loaded. v1 has no such function,
+// so v1 parity (launch..arrival) is unaffected.
+export function pastSolView(raw, key, t) {
+  if (!raw.heliospherePath && !(raw.files && raw.files.helio)) return false;
+  return t > getFlightDates(key).arrivalDays;
+}
+
 // v2: v1's per-flight position dispatch (helioInnerPath, the frame loop):
 // multi-leg -> computeMultiLegPosition, flat -> the solved transfer. null
 // while the flight's path isn't loaded (or after its last contact).
 export function flightPositionAt(key, t) {
   const raw = getRaw(key);
   if (!raw || pathPending(raw)) return null;
+  if (pastSolView(raw, key, t)) return raw.heliospherePath ? helioPositionAt(key, t) : null;
   return isMultiLeg(raw) ? computeMultiLegPosition(key, t) : computeFlightPosition(getSolvedFlight(key), t);
 }
 

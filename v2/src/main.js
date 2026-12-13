@@ -83,7 +83,8 @@ view.onNeedData((keys) => {
 // orbit years, requested by the view, loaded here (render never fetches).
 view.onNeedParts((reqs) => {
   for (const r of reqs) {
-    const p = r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+    const p = r.part === 'helio' ? loader.loadHelio() // F21: heliosphere scope
+      : r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
     p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);
   }
 });
@@ -102,10 +103,19 @@ subscribe((s, ch) => {
   lastChapterJump = `${s.selectedFlight}:${s.chapter}:${s.days}`;
   try {
     if (s.scope.startsWith('system:')) view.camera.frameBody(s.scope.slice(7));
+    else if (s.scope === 'heliosphere') view.camera.frameFlight(s.selectedFlight); // F21: follow the craft out there
     else view.camera.frameFlight(s.selectedFlight);
   } catch (e) { console.warn('v2: frame', e); }
 });
 engine.onFlightChange((k) => { if (!k || k === get().selectedFlight) readouts.refresh(); });
+// F21: a selected flight with a heliosphere path needs the helio tier for
+// its position past the Sol-view cutoff (readouts, the heliosphere scope).
+function helioForSelection(s) {
+  const rec = s.selectedFlight && index.flights[s.selectedFlight];
+  if (rec && rec.files && rec.files.helio) loader.loadHelio().catch((e) => console.warn('v2: helio', e)).finally(requestRedraw);
+}
+subscribe((s, ch) => { if (ch.has('selectedFlight')) helioForSelection(s); });
+helioForSelection(get());
 
 setTimeout(() => fetch('../data/catalog/launch_sites.json')
   .then((r) => r.json()).then((t) => { assets.launchSites = t; requestRedraw(); }).catch(() => {}), 0);

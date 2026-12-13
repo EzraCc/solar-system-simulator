@@ -503,6 +503,43 @@ def speed_and_errors(page, vp, ck, errors):
     ck.check(vp, "no console errors", not errors, " | ".join(errors[:3]))
 
 
+def run_helio(p, base, vp, ctx_opts, ck):
+    """F21: Voyager 1 past its Sol-view cutoff: readouts from the heliosphere
+    path, the scope menu's Heliosphere, the interstellar phase opens the
+    heliosphere scope with the craft followed."""
+    print(f"[{vp} F21 heliosphere]")
+    browser = p.chromium.launch()
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)
+    page = ctx.new_page()
+    errors = []
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date=2026-12-11&flight=voyager_1", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.wait_for_function("""() => [...document.querySelectorAll('#readouts .ro-card:not([hidden]) .ro-val')].some((e) => / AU$/.test(e.textContent))""", timeout=20000)
+    ro = page.locator("#readouts .ro-card:not([hidden]) .ro-val").all_text_contents()
+    au = [float(t.split()[0]) for t in ro if t.endswith(" AU")]
+    kms = [float(t.split()[0]) for t in ro if t.endswith("km/s")]
+    ck.check(vp, "F21: Voyager 1 readouts past the cutoff ~170 AU, ~17 km/s",
+             au and 160 <= au[0] <= 180 and kms and 15 <= kms[0] <= 19, " | ".join(ro))
+    page.click("#hud-scope")
+    ck.check(vp, "F21: scope menu has Heliosphere", page.locator('#scope-menu [data-value="heliosphere"]').count() == 1)
+    page.keyboard.press("Escape")
+    chip = page.locator("#chapbar .chap-chip", has_text="Interstellar space")
+    ck.check(vp, "F21: an 'Interstellar space' phase", chip.count() == 1)
+    if chip.count():
+        chip.first.click()
+        page.wait_for_timeout(600)
+        s = state(page)
+        follow = page.evaluate("window.__v2.view.camera.state.helio.follow")
+        ck.check(vp, "F21: the interstellar phase opens the heliosphere scope, craft followed",
+                 s["scope"] == "heliosphere" and follow == "voyager_1" and qs(page).get("scope") == ["Heliosphere"], f"scope={s['scope']} follow={follow}")
+        page.screenshot(path=os.path.join(SHOTS, f"f21-{vp}-heliosphere.png"))
+    ck.check(vp, "F21: no console errors", not errors, " | ".join(errors[:3]))
+    browser.close()
+
+
 def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     """Phase 3 shell: mission lock, picker, chapters, scope, Missions, Display."""
     print(f"[{vp} P3]")
@@ -1058,6 +1095,7 @@ def main():
                     ck.check(vp, "ran without exceptions", False, repr(e)[:300])
                 try:
                     run_p3(p, base, vp, opts, kind, index, ck)
+                    run_helio(p, base, vp, opts, ck)
                 except Exception as e:
                     ck.check(vp, "P3 ran without exceptions", False, repr(e)[:300])
                 try:

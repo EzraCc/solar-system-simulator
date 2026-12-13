@@ -56,6 +56,9 @@ export function createCamera() {
     // rotation (yaw/pitch) is shared, as in v1.
     scope: 'solar',
     sys: { primary: null, kmPerPx: 1000, panX: 0, panY: 0 },
+    // v2 (F21): 'helio' scope: v1's helioView scale (px at the layer's
+    // radius) and pan; follow = a flight key kept centred.
+    helio: { scale: 300, panX: 0, panY: -20, follow: null },
 
     // Rotate a world point (AU, ecliptic frame: x,y in-plane, z out-of-plane)
     // by yaw (about the world Z axis, spinning the system "in place" as seen
@@ -112,15 +115,17 @@ export function createCamera() {
     // v2: scope-independent zoom and pan for the gestures. zoom is px per
     // unit (pxPerAU, or 1/kmPerPx in a system); v1's clamps per scope:
     // pxPerAU [2, 20000], kmPerPx [20, 2e5].
-    get zoom() { return cam.scope === 'system' ? 1 / cam.sys.kmPerPx : cam.pxPerAU; },
+    // v2 (F21): helio scale clamps [80, 20000] (v1 3875).
+    get zoom() { return cam.scope === 'system' ? 1 / cam.sys.kmPerPx : cam.scope === 'helio' ? cam.helio.scale : cam.pxPerAU; },
     set zoom(z) {
       if (cam.scope === 'system') cam.sys.kmPerPx = Math.max(SYS_MIN_KM_PER_PX, Math.min(SYS_MAX_KM_PER_PX, 1 / z));
+      else if (cam.scope === 'helio') cam.helio.scale = Math.max(80, Math.min(20000, z));
       else { cam.pxPerAU = z; cam.clampZoom(); }
     },
-    get panX() { return cam.scope === 'system' ? cam.sys.panX : cam.camX; },
-    set panX(v) { if (cam.scope === 'system') cam.sys.panX = v; else cam.camX = v; },
-    get panY() { return cam.scope === 'system' ? cam.sys.panY : cam.camY; },
-    set panY(v) { if (cam.scope === 'system') cam.sys.panY = v; else cam.camY = v; },
+    get panX() { return cam.scope === 'system' ? cam.sys.panX : cam.scope === 'helio' ? cam.helio.panX : cam.camX; },
+    set panX(v) { if (cam.scope === 'system') cam.sys.panX = v; else if (cam.scope === 'helio') cam.helio.panX = v; else cam.camX = v; },
+    get panY() { return cam.scope === 'system' ? cam.sys.panY : cam.scope === 'helio' ? cam.helio.panY : cam.camY; },
+    set panY(v) { if (cam.scope === 'system') cam.sys.panY = v; else if (cam.scope === 'helio') cam.helio.panY = v; else cam.camY = v; },
 
     // Camera basis: rows map a world vector to view space (right, up, toward
     // the viewer). rotateWorld's depth grows away from the viewer, hence -.

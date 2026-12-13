@@ -151,6 +151,18 @@ export function mountCards(index, { chapters } = {}) {
       follow.addEventListener('click', () => { selectFlight(key, { jumpIfInactive: true }); follow.remove(); });
       actions.append(follow);
     }
+    if (rec.files && rec.files.helio) { // F21: v1's card button
+      const hb = el('button', 'btn', 'Open heliosphere view');
+      hb.type = 'button';
+      hb.dataset.helio = '1';
+      hb.addEventListener('click', () => {
+        const patch = { scope: 'heliosphere' };
+        if (get().viewer === 'closed') patch.viewer = 'full';
+        if (layout() === 'phone' && get().sheet === 'full') patch.sheet = 'half';
+        set(patch);
+      });
+      actions.append(hb);
+    }
     const targets = targetsOf(rec);
     if (targets.length) actions.append(el('span', 'card-meta', `Target: ${targets.map(displayName).join(', ')} · ${statusGroup(rec)}`));
     card.append(actions);

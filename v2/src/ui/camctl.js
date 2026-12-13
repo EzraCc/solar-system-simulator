@@ -50,7 +50,10 @@ export function mountCamera(view, index) {
     const c = view.camera.state;
     const parts = [];
     let across;
-    if (s.scope.startsWith('system:')) {
+    if (s.scope === 'heliosphere') { // F21
+      parts.push('Heliosphere');
+      across = 'out to about 200 AU, square-root scale';
+    } else if (s.scope.startsWith('system:')) {
       const km = c.visibleW() * c.sys.kmPerPx;
       parts.push(`${s.scope.slice(7)} system`);
       across = km >= 1e6 ? `${fmt(km / 1e6)} million km` : `${fmt(km)} km`;

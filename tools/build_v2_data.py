@@ -372,6 +372,10 @@ def build(derived_override=None, run_derive=True):
         if "heliospherePath" in raw:
             helio[key] = raw["heliospherePath"]
             files["helio"] = True
+            # F21: the Sol-view cutoff (where the legs end and the
+            # heliosphere path starts), so the app knows without the helio
+            # tier when the craft leaves the solar view.
+            record["solViewEnd"] = raw["heliospherePath"]["points"][0][0]
 
         record["files"] = files
         record["derived"] = None

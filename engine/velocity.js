@@ -12,7 +12,7 @@ import { computeStateVector, computeSmallBodyState, computeSatelliteOffset } fro
 import { PLANET_ELEMENTS, PLANET_META, SMALL_BODIES, MOON_ELEMENTS } from './bodies.js';
 import {
   computeGeocentricOffsetVelocityKmDay, geocentricLegElements, getLegBoundaries, getSolvedFlight,
-  isMultiLeg, lastContactDays, coastAfterPath, pathPending, flightPositionAt,
+  isMultiLeg, lastContactDays, coastAfterPath, pathPending, flightPositionAt, pastSolView,
 } from './flights.js';
 import { getSolvedLeg } from './multileg.js';
 import { computeFlightVelocity, getGAChain } from './gravityAssist.js';
@@ -122,6 +122,19 @@ function multiLegVelocity(key, t) {
 export function getCraftVelocity(key, t) {
   const raw = getRaw(key);
   if (!raw || pathPending(raw)) return null;
+  // v2 (F21): past the Sol-view cutoff, the heliosphere path's own motion:
+  // a central difference over +-1 day (the path is linear between its
+  // 60-day points, so this is that segment's velocity).
+  if (pastSolView(raw, key, t)) {
+    const p0 = flightPositionAt(key, t);
+    if (!p0) return null;
+    const a = flightPositionAt(key, t - 1), b = flightPositionAt(key, t + 1);
+    const dt = (a ? 1 : 0) + (b ? 1 : 0);
+    if (!dt) return null;
+    const lo = a || p0, hi = b || p0;
+    const au = [0, 1, 2].map((j) => (hi[j] - lo[j]) / dt), kms = au.map((x) => x * KMS_PER_AU_DAY);
+    return { au, kms, speedKms: Math.hypot(kms[0], kms[1], kms[2]) };
+  }
   const v = isMultiLeg(raw) ? multiLegVelocity(key, t) : keplerVelocity(getSolvedFlight(key).elements, t);
   if (!v) return null;
   const kms = v.map((x) => x * KMS_PER_AU_DAY);

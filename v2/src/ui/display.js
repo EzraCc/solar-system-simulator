@@ -7,7 +7,7 @@
 //
 // Render reads the layer toggles through displayOptions(state) (they're only
 // stored for now; see v2/src/ui/README.md for the list render must support).
-import { flightPositionAt, getBodyPositionAtDays, AU_KM } from '../../../engine/index.js';
+import { flightPositionAt, getBodyPositionAtDays, getCraftVelocity, AU_KM } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
 import { layout } from './layout.js';
 
@@ -161,7 +161,11 @@ export function craftReadouts(key, t) {
   const h = 1 / 24;
   const a = flightPositionAt(key, t - h), b = flightPositionAt(key, t + h);
   let speed = null;
-  if (a && b) speed = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * AU_KM / (2 * h * 86400);
+  // F21: the engine's velocity (past the Sol-view cutoff, the heliosphere path's)
+  let v = null;
+  try { v = getCraftVelocity(key, t); } catch { v = null; }
+  if (v) speed = v.speedKms;
+  else if (a && b) speed = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * AU_KM / (2 * h * 86400);
   const sunAU = Math.hypot(p[0], p[1], p[2]);
   const e = getBodyPositionAtDays('Earth', t);
   const earthKm = Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]) * AU_KM;

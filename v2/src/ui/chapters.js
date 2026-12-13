@@ -110,6 +110,12 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
   }
   const endTitle = ongoing ? 'Ongoing' : lc !== null ? 'Last contact' : 'End of mission';
   add({ title: endTitle, kind: 'end', body: null, start: endAt - (ongoing ? POINT : 0), end: endAt + POINT, at: endAt, scope: 'solar', ongoing });
+  // F21: out past the Sol-view cutoff (a flight with a heliosphere path),
+  // phases open the heliosphere scope, as flyby phases open system views.
+  const cut = rec.solViewEnd ? daysSinceJ2000(parseFlightDate(rec.solViewEnd)) : null;
+  if (cut !== null && rec.files && rec.files.helio) {
+    for (const c of ch) if (c.kind === 'ts' || c.kind === 'hp' || (c.kind !== 'launch' && c.at > cut)) c.scope = 'heliosphere';
+  }
   addCaptions(ch, rec, getRaw(key));
   return ch;
 }
