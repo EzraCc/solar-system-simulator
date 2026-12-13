@@ -1,10 +1,38 @@
-# n-body core against Horizons (engine 0.9.0)
+# n-body core against Horizons (engine 0.9.1)
 
 Generated 2026-12-13 by `tools/check_nbody_horizons.py` (`engine/nbody.js`).
 
-Start: Horizons states at 2000-01-01 00:00 TDB, barycentric, ecliptic J2000 (Sun 10, Mercury 1, Venus 2, Earth 399, Moon 301, Mars 4, Jupiter 5, Saturn 6, Uranus 7, Neptune 8, Pluto 9; ephemeris DE441). GMs: DE440 (Park et al. 2021, AJ 161, 105); Mars to Pluto are system GMs at their barycentres. Integrated backward to 1955 and forward to 2041, compared with Horizons every 10 days. Error: heliocentric position (the Moon: geocentric), km, maximum in each decade.
+Start: Horizons states at 2000-01-01 00:00 TDB, barycentric, ecliptic J2000 (Sun 10, Mercury 1, Venus 2, Earth 399, Moon 301, Mars 4, Jupiter 5, Saturn 6, Uranus 7, Neptune 8, Pluto 9; Earth-Moon barycentre 3; Ceres, Vesta, Pallas, Hygiea; ephemeris DE441, JPL#129, JPL#36, JPL#48, JPL#74). GMs: DE440 (Park et al. 2021, AJ 161, 105, Table 2; the DE440 header for the asteroids and the Kuiper belt); Mars to Pluto are system GMs at their barycentres. Integrated with RKF 7(8) (tol 1e-13) backward to 1955 and forward to 2041 and compared with Horizons every 10 days. Error: heliocentric position (the Moon: geocentric), km.
 
-## rkf78 (1.4 s in the browser)
+A consistency test: the engine starts from DE441's own states and is asked to reproduce DE441's motion with less physics. It shows what each piece of physics is worth, not accuracy against observations (Park et al. give that for DE440 itself).
+
+## Summary: maximum error 1955-2041, km
+
+Each column adds to the one before it, except the last two: the Kuiper belt ring with DE440's ring mass, then with the 30 KBOs' mass lumped into it too.
+
+| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |
+|---|---|---|---|---|---|---|
+| Mercury | 8,083 | 3.92 | 4.12 | 4.12 | 4.12 | 0.004 |
+| Venus | 4,184 | 1.01 | 1.12 | 1.10 | 1.10 | 0.002 |
+| Earth | 2,756 | 14 | 11 | 11 | 11 | 0.004 |
+| Moon | 861 | 858 | 858 | 858 | 858 | 0.019 |
+| Mars | 2,037 | 22 | 11 | 11 | 11 | 0.001 |
+| Jupiter | 236 | 20 | 26 | 29 | 29 | 0.002 |
+| Saturn | 95 | 8.89 | 2.38 | 12 | 15 | 0.000 |
+| Uranus | 139 | 109 | 72 | 9.08 | 28 | 0.000 |
+| Neptune | 209 | 201 | 174 | 7.76 | 55 | 0.000 |
+| Pluto | 140 | 135 | 160 | 13 | 43 | 0.000 |
+
+Run times in the browser: newton 1.1 s, 1pn 1.2 s, 1pn-tight 2.0 s, +ast 1.6 s, +ast+ring 10.1 s, +ast+kb 10.0 s, emb-rkf 0.4 s, wh 0.5 d 0.3 s, wh 2 d 0.1 s.
+
+## The Sun moves
+
+Horizons' Sun is 44,470 to 1,459,268 km from the solar-system barycentre over 1955-2041 (0.06 to 2.10 solar radii), mostly from Jupiter's and Saturn's pulls. The engine integrates the Sun as a body like the others, so it carries this motion.
+
+- The engine's Sun against Horizons' (barycentric), at most: Newtonian 20.2 km, with the 1PN term 20.1 km, with the asteroids and the ring 3.1 km.
+- Horizons' barycentre includes the asteroids and the Kuiper belt, so the integrated bodies' centre of mass is not quite at it: 118.0 km away at the start, moving at 0.019 mm/s (27.46 km over the span): the missing bodies carry the opposite momentum. The engine keeps Horizons' axes, so this drift is real motion in that frame, part of the Sun's error above; heliocentric errors don't see it. Before engine 0.9.1, Wisdom-Holman assumed the centre of mass was at rest and put the Sun and every velocity off by its drift (self-check: a moving centre of mass).
+
+## Newtonian, by decade
 
 | Body | 1950s | 1960s | 1970s | 1980s | 1990s | 2000s | 2010s | 2020s | 2030s | 2040s |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -19,38 +47,57 @@ Start: Horizons states at 2000-01-01 00:00 TDB, barycentric, ecliptic J2000 (Sun
 | Neptune | 209 | 161 | 87 | 38 | 10 | 5.50 | 26 | 68 | 137 | 145 |
 | Pluto | 133 | 108 | 67 | 33 | 10 | 5.31 | 26 | 67 | 132 | 140 |
 
-## rkf78+1PN (1.7 s in the browser)
+## With the Sun's 1PN term, by decade
 
 | Body | 1950s | 1960s | 1970s | 1980s | 1990s | 2000s | 2010s | 2020s | 2030s | 2040s |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Mercury | 3.92 | 3.48 | 2.55 | 1.70 | 0.82 | 0.80 | 1.60 | 2.37 | 3.10 | 3.19 |
-| Venus | 0.73 | 0.66 | 0.52 | 0.37 | 0.19 | 0.22 | 0.46 | 0.74 | 1.02 | 1.04 |
-| Earth | 14 | 13 | 9.49 | 6.15 | 3.39 | 2.81 | 6.21 | 9.24 | 13 | 13 |
+| Mercury | 3.92 | 3.48 | 2.56 | 1.70 | 0.82 | 0.80 | 1.61 | 2.38 | 3.11 | 3.19 |
+| Venus | 0.70 | 0.63 | 0.51 | 0.36 | 0.19 | 0.21 | 0.45 | 0.73 | 0.99 | 1.01 |
+| Earth | 14 | 13 | 9.49 | 6.15 | 3.39 | 2.81 | 6.22 | 9.24 | 13 | 13 |
 | Moon | 858 | 748 | 564 | 374 | 203 | 166 | 370 | 526 | 735 | 752 |
-| Mars | 14 | 21 | 22 | 16 | 6.94 | 4.84 | 5.32 | 11 | 20 | 17 |
-| Jupiter | 20 | 13 | 12 | 8.03 | 6.70 | 0.74 | 6.04 | 7.00 | 9.32 | 11 |
-| Saturn | 2.74 | 4.48 | 5.25 | 3.91 | 3.68 | 4.68 | 7.29 | 7.02 | 8.86 | 9.42 |
-| Uranus | 110 | 91 | 52 | 22 | 6.07 | 3.57 | 14 | 41 | 85 | 90 |
-| Neptune | 201 | 155 | 83 | 36 | 10 | 5.22 | 25 | 65 | 130 | 138 |
-| Pluto | 128 | 105 | 65 | 33 | 9.99 | 5.15 | 25 | 65 | 127 | 134 |
+| Mars | 14 | 21 | 22 | 16 | 6.97 | 4.85 | 5.35 | 11 | 20 | 17 |
+| Jupiter | 20 | 13 | 12 | 8.13 | 6.75 | 0.73 | 6.14 | 7.12 | 9.46 | 11 |
+| Saturn | 2.41 | 4.06 | 4.80 | 3.98 | 3.71 | 4.62 | 7.01 | 6.69 | 8.35 | 8.89 |
+| Uranus | 109 | 91 | 52 | 22 | 6.04 | 3.56 | 14 | 41 | 85 | 90 |
+| Neptune | 201 | 155 | 83 | 36 | 10 | 5.24 | 25 | 65 | 130 | 138 |
+| Pluto | 128 | 105 | 65 | 33 | 9.98 | 5.16 | 25 | 65 | 127 | 135 |
 
-## wh (1.7 s in the browser)
+## With the Sun's 1PN term, 4 asteroids and the Kuiper belt ring, by decade
 
 | Body | 1950s | 1960s | 1970s | 1980s | 1990s | 2000s | 2010s | 2020s | 2030s | 2040s |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Mercury | 7,946 | 7,101 | 5,377 | 3,491 | 1,789 | 1,775 | 3,565 | 5,263 | 7,150 | 7,244 |
-| Venus | 4,172 | 3,701 | 2,744 | 1,830 | 917 | 914 | 1,828 | 2,782 | 3,713 | 3,770 |
-| Earth | 5,599 | 4,995 | 3,607 | 2,384 | 1,237 | 1,185 | 2,384 | 3,696 | 5,025 | 5,039 |
-| Moon | 244,076 | 216,777 | 161,547 | 109,964 | 54,646 | 53,942 | 109,878 | 162,372 | 216,564 | 222,483 |
-| Mars | 2,015 | 1,843 | 1,352 | 886 | 442 | 439 | 875 | 1,403 | 1,849 | 1,785 |
-| Jupiter | 227 | 197 | 137 | 102 | 57 | 65 | 108 | 141 | 199 | 184 |
-| Saturn | 98 | 73 | 73 | 58 | 15 | 16 | 52 | 73 | 81 | 84 |
-| Uranus | 102 | 85 | 51 | 23 | 7.69 | 5.45 | 16 | 41 | 84 | 88 |
-| Neptune | 192 | 149 | 81 | 36 | 11 | 7.34 | 28 | 67 | 131 | 138 |
-| Pluto | 128 | 106 | 68 | 36 | 12 | 5.56 | 27 | 71 | 141 | 149 |
+| Mercury | 4.12 | 3.66 | 2.69 | 1.79 | 0.86 | 0.85 | 1.69 | 2.51 | 3.28 | 3.37 |
+| Venus | 0.81 | 0.74 | 0.58 | 0.40 | 0.21 | 0.23 | 0.49 | 0.77 | 1.08 | 1.10 |
+| Earth | 11 | 9.59 | 7.19 | 4.77 | 2.61 | 2.13 | 4.72 | 6.89 | 9.71 | 9.68 |
+| Moon | 858 | 748 | 564 | 374 | 203 | 166 | 370 | 526 | 735 | 752 |
+| Mars | 6.47 | 5.21 | 1.97 | 0.65 | 0.39 | 1.82 | 3.62 | 7.18 | 11 | 11 |
+| Jupiter | 29 | 22 | 16 | 13 | 7.31 | 6.12 | 12 | 16 | 19 | 19 |
+| Saturn | 12 | 9.28 | 8.53 | 6.74 | 1.56 | 2.13 | 6.75 | 8.51 | 10 | 11 |
+| Uranus | 9.08 | 8.44 | 5.34 | 2.10 | 0.33 | 0.60 | 1.78 | 2.26 | 2.60 | 2.78 |
+| Neptune | 7.76 | 6.12 | 3.23 | 1.33 | 0.30 | 0.51 | 1.82 | 3.50 | 5.42 | 5.65 |
+| Pluto | 12 | 8.76 | 5.27 | 2.69 | 0.79 | 1.03 | 3.77 | 7.65 | 12 | 13 |
+
+## Wisdom-Holman against RKF 7(8)
+
+Same bodies (the Earth-Moon barycentre as one body, Horizons 3), both with the Sun's 1PN term: the map's own error, maximum 1955-2041, km.
+
+| Body | 0.5 d step | 2 d step |
+|---|---|---|
+| Mercury | 2,947 | 47,142 |
+| Venus | 863 | 13,802 |
+| EMB | 184 | 2,946 |
+| Mars | 126 | 2,015 |
+| Jupiter | 0.38 | 6.06 |
+| Saturn | 1.63 | 26 |
+| Uranus | 0.09 | 1.51 |
+| Neptune | 0.08 | 1.36 |
+| Pluto | 0.15 | 2.33 |
+
+The error grows as the step squared and is the map's own (the 1PN kick adds nothing measurable): plain Wisdom-Holman needs about 0.1 d for Mercury (65 km over 44 years in a probe) but is good to a few km for the outer planets at 2 d. Symplectic correctors (Wisdom, Holman & Touma 1996) or a higher-order splitting would cut the inner planets' error at the same step; not done yet.
 
 ## Notes
 
-- Mercury, Newtonian vs with the Sun's 1PN term: 8,083 -> 4 km in the 1950s, 7,368 -> 3 km in the 2040s. Relativity (43"/century of perihelion advance) dominates Mercury's Newtonian error; with the 1PN term the rest is the missing physics below.
-- Missing physics: asteroids (DE440 integrates 343 and a belt ring; Mars feels them most), the planets' and the Sun's shapes (Earth's J2 on the Moon), tides (the Moon's recession), 1PN terms other than the Sun's, and moons other than ours (inside the system barycentres).
-- Wisdom-Holman treats the Moon as a planet of the Sun with Earth's pull as a kick: it needs small steps (0.1 d here) and is the wrong tool for a tight pair; use RKF 7(8) for the Earth-Moon system.
+- Relativity: Newtonian to 1PN, Mercury 8,083 -> 3.92 km, Venus 4,184 -> 1.01, Earth 2,756 -> 14. Mostly not the perihelion advance (Mercury's 43"/century moves it about 2,000 km in 45 years, Venus's nearly circular orbit about 14 km): started from the same position and velocity, a Newtonian orbit has a slightly different period from the relativistic one, and the planet drifts along its orbit.
+- Asteroids: DE440 integrates 343 main-belt asteroids (about 90% of the belt's mass) and no main-belt ring; their GMs total 170.5 km^3/s^2 (1.3e-09 solar masses). Ceres, Vesta, Pallas and Hygiea are 58% of that.
+- Kuiper belt: DE440 adds 30 individual KBOs (2,315 km^3/s^2) and a ring of 36 equal point masses at 44 AU in the ecliptic (8,917 km^3/s^2, estimated in the fit): together 12 times the Pluto system's GM. The ring is placed here at an arbitrary phase (36 points make it nearly uniform); the KBOs' own states aren't used.
+- Still missing: the Sun's J2 (DE440: 2.2e-7) and Lense-Thirring term, Earth's J2-J5 and the Moon's shape, tides, and the planets' own 1PN terms (DE440 uses the full Einstein-Infeld-Hoffmann equations). Nothing here moves the Moon's error (858 km); Earth's J2 is the likeliest next term for it (untested).
