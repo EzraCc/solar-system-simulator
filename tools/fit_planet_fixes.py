@@ -278,7 +278,8 @@ def main():
         dec = np.array([y.year // 10 * 10 for y in yr])
         summary[name]["byDecadeKm"] = {str(d): {"before": round(float(before[dec == d].max()), 1), "after": round(float(tot[dec == d].max()), 2)}
                                        for d in sorted(set(dec)) if 1950 <= d <= 2040}
-        out_bodies[name] = {"target": hid, "source": f"hz-{hid}", "method": method, "byDecadeKm": summary[name]["byDecadeKm"],
+        out_bodies[name] = {"target": hid, "source": f"hz-{hid}", "method": method,
+                            "bound": {"relPos": REL_POS, "of": "the barycentre's distance from the Sun", "maxKm": summary[name]["maxKm"]}, "byDecadeKm": summary[name]["byDecadeKm"],
                             "fixes": [[jd[i], *rows[i][1], *rows[i][2]] for i in fixes]}
     if not a.write:
         return
@@ -288,7 +289,9 @@ def main():
         "about": "Planet fixes (PL1c Sol layer): JPL Horizons states of the system barycentres (1..9) that the engine anchors its analytic "
                  "planets to (engine/planetfixes.js). Between fixes the engine adds a cubic Hermite of (Horizons - base model) to the base "
                  "model; the planet centre is the barycentre plus the offset its moons give (planetCentreOffset). "
-                 "Without this file every planet is the analytic model, as in v1.",
+                 "Without this file every planet is the analytic model, as in v1. Close, not definitive: each barycentre is within 1e-5 of "
+                 "its distance from the Sun of JPL Horizons (bodies[name].bound; target, centre and ephemeris in sources). For definitive "
+                 "positions use Horizons: https://ssd.jpl.nasa.gov/horizons/",
         "sources": [{"id": f"hz-{hid}", "type": "horizons", "target": hid, "centre": "500@10",
                      "ephemeris": hz_ephemeris(texts[name]), "fetched": now, "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
                                                "OUT_UNITS": "AU-D", "TIME_TYPE": "UT", "STEP_SIZE": step,

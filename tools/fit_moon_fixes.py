@@ -315,8 +315,10 @@ def main():
     ap.add_argument("--decades")
     ap.add_argument("--margin", type=float, default=0.85)
     ap.add_argument("--rel", type=float, default=REL_POS, help="relative bound (default 1e-5)")
-    ap.add_argument("--floor-km", type=float, default=10.0, help="bound = max(rel * r, floor); default 10 km = half a pixel at the system view's closest zoom (20 km/px). 1e-5 alone for the inner moons (2-5 km) costs ~3x the data and is not met everywhere (Enceladus); pending a decision")
+    ap.add_argument("--floor-km", type=float, default=10.0, help="bound = max(rel * r, floor); default 10 km = half a pixel at the system view's closest zoom (20 km/px). 1e-5 alone for the inner moons (2-5 km) costs ~3x the data and is not met everywhere (Enceladus); accepted by the user 2026-12-13")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--restamp", action="store_true",
+                    help="no fitting: rewrite the existing file's descriptive fields (about, per-moon bound and ephemeris) with --write")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
     dirty = git("status", "--porcelain", "--", "engine", "tools")
@@ -344,6 +346,8 @@ def main():
         if dp > 1e-6:
             sys.exit(f"numpy moon model differs from the engine's for {name}: {dp} km")
 
+    if a.restamp:
+        sel = []
     old = {}
     if a.write and os.path.exists(a.out):
         old = json.load(open(a.out))
@@ -418,18 +422,31 @@ def main():
                   f"{'/'.join(str(len(p['f'])) for p in pieces)} | {n:,} ({len(pieces)} piece{'s' if len(pieces) > 1 else ''}) |", flush=True)
     if not a.write:
         return
+    eph = {}
+    for src in sources.values():
+        eph.setdefault((src["target"], src["centre"]), set()).add(src.get("ephemeris") or "?")
+    for name, m in doc_moons.items():
+        m["horizons"] = {"target": m["target"], "centre": m["centre"],
+                         "ephemeris": sorted(eph.get((m["target"], m["centre"]), []))}
+        m["bound"] = {"relPos": a.rel, "floorKm": a.floor_km, "km": "max(relPos * distance from the planet's centre, floorKm)",
+                      "maxKm": max(p["maxKm"] for ch in m["chunks"].values() for p in ch["pieces"])}
+    calc = {"engine": version, "tool": f"fit_moon_fixes.py@{head}", "generated": now}
+    if a.restamp and old.get("calculated"):
+        calc = {**old["calculated"], "restamped": now, "restampTool": f"fit_moon_fixes.py@{head}"}
     doc = {
         "schemaVersion": 1,
         "about": "Moon fixes (PL1c system layer): per moon and decade (in one or more pieces), a correction to the engine's moon model fitted to JPL Horizons "
-                 "(engine/moonfixes.js). Positions are relative to the planet's centre, ecliptic J2000, km; t in days since J2000 (UT).",
+                 "(engine/moonfixes.js). Positions are relative to the planet's centre, ecliptic J2000, km; t in days since J2000 (UT). "
+                 "Close, not definitive: each moon is within its bound (moons[name].bound: max(1e-5 x distance, 10 km)) of JPL Horizons "
+                 "(target, centre and ephemeris in moons[name].horizons, queries in sources). For definitive positions use Horizons: "
+                 "https://ssd.jpl.nasa.gov/horizons/",
         "model": "pos = model + R^T q, R the model's (radial, along-track, normal) frame; q(t) = sum_k B_k(u) (c0 + sum_f a cos(2 pi f (t-T0)) "
                  "+ b sin(2 pi f (t-T0))), B_k uniform cubic B-splines, u = (t - T0) / dk. c: 3 components (R, T, N) x (1 + 2 len(f)) "
                  "blocks (constant, then cos, sin per frequency) x nb spline coefficients, flattened in that order.",
         "sources": sorted(sources.values(), key=lambda s: s["id"]),
         "moons": doc_moons,
-        "calculated": {"engine": version, "tool": f"fit_moon_fixes.py@{head}", "generated": now,
-                       "tolerances": {"relPos": a.rel, "floorKm": a.floor_km, "margin": a.margin,
-                                      "of": "the moon's distance from the planet's centre (bound = max(relPos * r, floorKm))"}},
+        "calculated": {**calc, "tolerances": {"relPos": a.rel, "floorKm": a.floor_km, "margin": a.margin,
+                                              "of": "the moon's distance from the planet's centre (bound = max(relPos * r, floorKm))"}},
     }
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:
