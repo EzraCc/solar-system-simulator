@@ -42,9 +42,19 @@ function helioProject(cam, p) {
 }
 export { helioProject };
 
+// v2 (F22): the labels of the last frame, as placed: [{text, x, y, w, h,
+// kind}] in CSS px (checks read it; nothing else does).
+export let helioLabelBoxes = [];
+
 // Draws the frame at t; returns click targets [{key, x, y}].
 export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
   const hits = [];
+  // v2 (F22): labels are collected, then placed after the strokes, so they
+  // stay on screen and don't collide (phones): crossings and craft first,
+  // trying each side (crossings also a short form, "TS · V1 · 94 AU");
+  // ring, orbit and planet labels after them, hidden when they'd overlap
+  // or leave the visible area.
+  const labels = [];
   const project = (p) => helioProject(cam, p);
   function helioStroke(points, color, alpha, width, dash) {
     if (points.length < 2) return;
@@ -57,11 +67,53 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
     ctx.stroke();
     ctx.restore();
   }
-  function helioLabel(text, p, color, dx = 6, dy = -6) {
+  function helioLabel(text, p, color, dx = 6, dy = -6, opts = {}) {
     const [x, y] = project(p);
-    ctx.fillStyle = color;
+    labels.push({ text, x, y, color, dx, dy, ...opts });
+  }
+  function placeLabels() {
+    ctx.save();
     ctx.font = "11px system-ui, sans-serif";
-    ctx.fillText(text, x + dx, y + dy);
+    ctx.textAlign = "left";
+    const ins = cam.insets || { top: 0, left: 0, right: 0 };
+    const L = ins.left + 2, R = cam.viewW - ins.right - 2, T = ins.top + 2, B = cam.viewH - 2;
+    const placed = [];
+    const H = 13;
+    const box = (x, y, w) => ({ l: x, r: x + w, t: y - 10, b: y + 3 });
+    const inside = (b) => b.l >= L && b.r <= R && b.t >= T && b.b <= B;
+    const hitsAny = (b) => placed.some((q) => b.l < q.r && b.r > q.l && b.t < q.b && b.b > q.t);
+    // Higher priority first; equal priority keeps the drawing order.
+    const order = labels.map((l, i) => [l, i]).sort((a, b) => (b[0].prio || 0) - (a[0].prio || 0) || a[1] - b[1]).map((a) => a[0]);
+    helioLabelBoxes = [];
+    for (const l of order) {
+      const texts = l.short ? [l.text, l.short] : [l.text];
+      // Candidate spots, nearest first: the label's own offset, the other
+      // side, above and below its point (full text, then the short form);
+      // then a line up or down on either side (crowded spots near the Sun).
+      const near = [], far = [];
+      for (const text of texts) {
+        const w = ctx.measureText(text).width;
+        const own = l.align === "right" ? l.x + l.dx - w : l.x + l.dx;
+        near.push([text, w, own, l.y + l.dy]);
+        if (l.flip === false) continue;
+        const other = l.align === "right" ? l.x + 8 : l.x - 8 - w;
+        near.push([text, w, other, l.y + l.dy], [text, w, l.x - w / 2, l.y - 10], [text, w, l.x - w / 2, l.y + 16]);
+        for (const dy of [-14, 14, -28, 28]) far.push([text, w, own, l.y + l.dy + dy], [text, w, other, l.y + l.dy + dy]);
+      }
+      let best = null;
+      for (const [text, w, x, y] of near.concat(far)) {
+        const b = box(x, y, w);
+        if (!inside(b)) continue;
+        if (!hitsAny(b)) { best = { text, x, y, b }; break; }
+        if (l.keep && !best) best = { text, x, y, b, overlap: true };
+      }
+      if (!best) continue; // off screen everywhere, or a low-priority label in the way: hidden
+      ctx.fillStyle = l.color;
+      ctx.fillText(best.text, best.x, best.y);
+      placed.push(best.b);
+      helioLabelBoxes.push({ text: best.text, x: best.b.l, y: best.b.t, w: best.b.r - best.b.l, h: H, kind: l.kind || "other" });
+    }
+    ctx.restore();
   }
   function drawHelioBoundary(kind) {
     const shape = helioShape(kind);
@@ -87,7 +139,7 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
   // Distance rings (log scale) in the ecliptic plane.
   [1, 10, 100].forEach((r) => {
     helioStroke(helioCircle(r), "#9aa4b8", 0.18, 1);
-    helioLabel(`${r} AU`, [r * Math.cos(-0.5), r * Math.sin(-0.5), 0], "rgba(154,164,184,0.55)", 4, 12);
+    helioLabel(`${r} AU`, [r * Math.cos(-0.5), r * Math.sin(-0.5), 0], "rgba(154,164,184,0.55)", 4, 12, { kind: "ring", flip: false });
   });
   // Outer planets' orbits; the inner planets sit inside the 1-10 AU
   // band and are left out.
@@ -99,7 +151,7 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
     const [x, y] = project(cur);
     ctx.fillStyle = PLANET_META[name].color;
     ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 2 * Math.PI); ctx.fill();
-    helioLabel(name, cur, "rgba(200,206,220,0.7)");
+    helioLabel(name, cur, "rgba(200,206,220,0.7)", 6, -6, { kind: "planet", prio: 1 });
   });
   // Pluto's orbit: the edge of the familiar Solar System.
   {
@@ -107,11 +159,12 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
     for (let i = 0; i <= 240; i++) pts.push(computeSmallBodyState(el, t + P * i / 240).pos);
     helioStroke(pts, SMALL_BODIES.pluto.meta.color, 0.45, 1);
     const cur = computeSmallBodyState(el, t).pos;
-    helioLabel("Pluto's orbit", cur, "rgba(200,190,170,0.75)");
+    helioLabel("Pluto's orbit", cur, "rgba(200,190,170,0.75)", 6, -6, { kind: "orbit" });
   }
   // The Sol view's edge for far craft.
   helioStroke(helioCircle(HELIO_CUTOFF_AU), "#9aa4b8", 0.45, 1, [2, 4]);
-  helioLabel(`Solar System view edge, ${HELIO_CUTOFF_AU.toFixed(1)} AU`, [0, -HELIO_CUTOFF_AU, 0], "rgba(154,164,184,0.7)", 4, 14);
+  helioLabel(`Solar System view edge, ${HELIO_CUTOFF_AU.toFixed(1)} AU`, [0, -HELIO_CUTOFF_AU, 0], "rgba(154,164,184,0.7)", 4, 14,
+    { kind: "ring", short: `View edge ${HELIO_CUTOFF_AU.toFixed(0)} AU` });
   drawHelioBoundary("ts");
   drawHelioBoundary("hp");
   // Sun.
@@ -159,7 +212,8 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
       ctx.fillStyle = color;
       ctx.beginPath(); ctx.arc(x, y, sel ? 5.5 : 4, 0, 2 * Math.PI); ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = sel ? 1.5 : 1; ctx.stroke();
-      helioLabel(`${raw.name}  ${Math.hypot(...p).toFixed(1)} AU`, p, "#e8ecf4", 8, -8);
+      helioLabel(`${raw.name}  ${Math.hypot(...p).toFixed(1)} AU`, p, "#e8ecf4", 8, -8,
+        { kind: "craft", prio: sel ? 4 : 3, keep: true, short: raw.name });
       hits.push({ key, x, y, r: Math.hypot(...p), pos: p });
     }
   });
@@ -176,12 +230,12 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
       ctx.restore();
       const who = c.flight === "voyager_1" ? "V1" : "V2";
       // Left of the marker, right-aligned, so it doesn't sit on the
-      // craft's own label (drawn to the right).
-      ctx.save();
-      ctx.textAlign = "right";
-      helioLabel(`${c.label} · ${who} ${c.date} · ${c.au} AU`, c.p, hexWithAlpha(HELIO_STYLE[kind].color, 0.9), -8, 4);
-      ctx.restore();
+      // craft's own label (drawn to the right). v2 (F22): flipped right or
+      // shortened ("TS · V1 · 94 AU") when it would leave the screen.
+      helioLabel(`${c.label} · ${who} ${c.date} · ${c.au} AU`, c.p, hexWithAlpha(HELIO_STYLE[kind].color, 0.9), -8, 4,
+        { kind: "crossing", prio: 2, align: "right", keep: true, short: `${kind.toUpperCase()} · ${who} · ${c.au} AU` });
     });
   });
+  placeLabels();
   return hits;
 }

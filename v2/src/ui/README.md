@@ -140,6 +140,20 @@ user-visible text says "phase(s)" (F12).
   for the card, the × to exit) exist only in mission mode. `hints.log` and `hints.why()` expose what showed and why
   the others are waiting (for checks).
 
+## Behaviour (F20, F22)
+
+- **Welcome card and Help (F20, `help.js`).** First visit: a "What is this?" card (2 sentences, findability terms:
+  spacecraft, probes, orbiters, landers, rovers, trajectories, NASA/JPL Horizons, orbital mechanics) with "Start
+  exploring". It shows once (`v2.intro = 'seen'`), not at all with Tips off, and Escape or a tap outside it dismisses
+  it (the tap still lands). Hints wait while it or Help is open. Help opens from More ("Help: controls and map key")
+  and from the Display menu's Help group: the intro again (and a button to show the card), controls (gestures, camera
+  buttons, keys), the map key (per-flight colours, solid = tracking data, dashed = estimate, Lagrange diamonds,
+  heliosphere crossings and log rings), the Tips switch, Sources and v1 links.
+- **Heliosphere labels (F22, render/helio.js).** Labels are collected and placed after the strokes: crossings and
+  craft first (each tries its own side, the other side, above, below, then a line up/down; crossings also a short
+  form "TS · V1 · 94 AU"); planet, ring and orbit labels after, hidden when they'd collide or leave the visible area.
+  `helioLabelBoxes` (exported) holds the last frame's placed labels for checks.
+
 ## For render: Display toggles to support
 
 Read them with `displayOptions(state.get())` from `ui/display.js` (or the same rule: `PRESETS[display]`, or

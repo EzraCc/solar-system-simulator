@@ -422,7 +422,7 @@ def run_f_checks(page, base, vp, kind, ck):
              and "Solar System" in items and "Jupiter system" in items and "Earth system" in items and len(items) >= 10, f"{len(items)} items")
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-scope-menu.png"))
     page.keyboard.press("Escape")
-TIPS_OFF = "localStorage.setItem('v2.tips', 'off')"
+TIPS_OFF = "localStorage.setItem('v2.tips', 'off'); localStorage.setItem('v2.intro', 'seen')"
 HINT_TEXT = {"row": "Tap a spacecraft to follow it", "date": "Tap the date to travel in time",
              "missions": "Search every mission here", "scope": "Switch to a planet’s system view",
              "phase-next": "Step through the mission’s phases", "mission-card": "Tap the name for the mission card",
@@ -536,6 +536,26 @@ def run_helio(p, base, vp, ctx_opts, ck):
         ck.check(vp, "F21: the interstellar phase opens the heliosphere scope, craft followed",
                  s["scope"] == "heliosphere" and follow == "voyager_1" and qs(page).get("scope") == ["Heliosphere"], f"scope={s['scope']} follow={follow}")
         page.screenshot(path=os.path.join(SHOTS, f"f21-{vp}-heliosphere.png"))
+    # F22: at the heliopause date (crowded labels), every helio label stays
+    # inside the canvas; the four crossing labels and the craft labels show.
+    # (Via the phase chip: a boot straight into ?scope=Heliosphere draws at a
+    # near-zero scale, a render issue reported separately.)
+    page.goto(f"{base}/v2/?nosw=1&date=2012-08-25&flight=voyager_1", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.locator("#chapbar .chap-chip", has_text="Interstellar space").first.click()
+    page.wait_for_function("window.__v2.state().scope === 'heliosphere'", timeout=10000)
+    page.wait_for_timeout(1500)
+    boxes = page.evaluate("import('/v2/src/render/helio.js').then((m) => m.helioLabelBoxes)")
+    cw = page.evaluate("document.getElementById('scene').getBoundingClientRect().width")
+    out = [b["text"] for b in boxes if b["x"] < 0 or b["x"] + b["w"] > cw + 0.5]
+    kinds = [b["kind"] for b in boxes]
+    over = [(a["text"], b["text"]) for i, a in enumerate(boxes) for b in boxes[i + 1:]
+            if a["x"] < b["x"] + b["w"] and b["x"] < a["x"] + a["w"] and a["y"] < b["y"] + b["h"] - 2 and b["y"] < a["y"] + a["h"] - 2
+            and "craft" not in (a["kind"], b["kind"])]
+    ck.check(vp, "F22: helio labels inside the canvas, 4 crossings + craft shown, rings/orbits don't overlap",
+             not out and kinds.count("crossing") == 4 and kinds.count("craft") >= 2 and not over,
+             f"{len(boxes)} labels; clipped: {out}; overlaps: {over[:3]}")
+    page.screenshot(path=os.path.join(SHOTS, f"f22-{vp}-heliosphere.png"))
     ck.check(vp, "F21: no console errors", not errors, " | ".join(errors[:3]))
     browser.close()
 
@@ -1035,6 +1055,52 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     browser.close()
 
 
+def run_f20(p, base, vp, ctx_opts, ck):
+    """F20: the welcome card on a first visit only (not with Tips off); Help."""
+    print(f"[{vp} F20]")
+    browser = p.chromium.launch()
+    errors = []
+    ctx = browser.new_context(**ctx_opts)
+    page = ctx.new_page()
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date={BOOT_DATE}", wait_until="load")
+    page.wait_for_selector("#intro:not([hidden])", timeout=10000)
+    txt = page.text_content("#intro")
+    page.screenshot(path=os.path.join(SHOTS, f"f20-{vp}-intro.png"))
+    ck.check(vp, "F20: welcome card on the first visit", "since 1958" in txt and "spacecraft" in txt and page.locator("#intro-go").is_visible())
+    page.keyboard.press("Escape")
+    gone = not page.locator("#intro").is_visible()
+    page.reload(wait_until="load")
+    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+    page.wait_for_timeout(1200)
+    ck.check(vp, "F20: Escape dismisses it; a returning visitor doesn't see it", gone and not page.locator("#intro").is_visible())
+    # The Help menu (More -> Help) shows the intro text, controls, map key, Tips, sources.
+    page.click("#tab-more")
+    page.wait_for_timeout(350)
+    page.click("#more-help")
+    h = page.locator("#help")
+    body = h.inner_text() if h.is_visible() else ""
+    ck.check(vp, "F20: Help opens with controls, map key, Tips, sources", h.is_visible() and "controls" in body.lower() and "dashed line" in body.lower()
+             and page.locator("#help-tips").count() == 1 and page.locator('#help a[href="../sources.html"]').count() == 1)
+    page.screenshot(path=os.path.join(SHOTS, f"f20-{vp}-help.png"))
+    page.click("#help-intro")
+    ck.check(vp, "F20: Help reopens the welcome card", page.locator("#intro").is_visible() and not h.is_visible())
+    page.click("#intro-go")
+    ctx.close()
+    # Tips off: no welcome card even on a first visit.
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script("localStorage.setItem('v2.tips', 'off')")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date={BOOT_DATE}", wait_until="load")
+    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+    page.wait_for_timeout(1500)
+    ck.check(vp, "F20: Tips off suppresses the welcome card", not page.locator("#intro").is_visible())
+    ck.check(vp, "F20 no console errors", not errors, " | ".join(errors[:3]))
+    browser.close()
+
+
 def run_plain_boot(p, base, ck):
     """/v2/ with no parameters: boots at today, playing; URL gets a date."""
     print("[plain /v2/]")
@@ -1102,6 +1168,10 @@ def main():
                     run_p4b(p, base, vp, opts, kind, index, ck)
                 except Exception as e:
                     ck.check(vp, "P4b ran without exceptions", False, repr(e)[:300])
+                try:
+                    run_f20(p, base, vp, opts, ck)
+                except Exception as e:
+                    ck.check(vp, "F20 ran without exceptions", False, repr(e)[:300])
                 try:
                     run_f2(p, base, vp, opts, kind, ck)
                 except Exception as e:
