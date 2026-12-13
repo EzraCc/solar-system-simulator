@@ -83,6 +83,7 @@ PLANET_FIX_ALLOW_FACTOR = 3.0
 PLANET_FIX_PATCHED_KM = {
     "stardust": 397214,     # leg 4 Earth->Wild 2: 0.021 -> 0.023 AU
     "stereo_b": 575814,     # leg 2 Moon->waypoint: 0.044 -> 0.046 AU
+    "stereo_a": 137288,     # leg 2 Moon->waypoint: 6.82 -> 6.93 million km off Horizons (measured 2026-12-12, after the Moon fix merge)
     "lucy": 464299,         # leg 5 Earth->Dinkinesh: 0.053 -> 0.050 AU
     "messenger": 74010,     # leg 4 Earth->waypoint: 0.001 -> 0.001 AU
     "bepicolombo": 105108,  # leg 3 Earth->Venus: 0.005 -> 0.005 AU; leg 5 Venus->Venus 0.004 -> 0.005 AU

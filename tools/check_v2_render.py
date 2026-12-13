@@ -157,6 +157,10 @@ DEPARTURE_JS = """async (cases) => {
   const table = await (await fetch('../../data/catalog/launch_sites.json')).json();
   const all = E.listFlights();
   await Promise.all(all.map((k) => __RT__.loader.loadPath(k).catch(() => null)));
+  // PL1b: every flight's departure at its own launch date, where the app's
+  // Earth view has that date's planet chunk: load them all.
+  const pf = E.planetFixesInfo().chunks.declared;
+  if (pf.length) await __RT__.loader.loadPlanetFixes(pf);
   const RE = E.PLANET_META.Earth.radiusKm;
   const ex = (k, t) => { const p = E.flightPositionAt(k, t), e = E.getBodyPositionAtDays('Earth', t);
     return p && e ? [0, 1, 2].map((j) => (p[j] - e[j]) * E.AU_KM) : null; };

@@ -32,7 +32,7 @@ import {
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, SMALL_BODIES, AU_KM, SYSTEM_VIEW_PRIMARIES,
   // v2 (P3.1b): the Earth system
-  isMultiLeg, getFlightDates, getVersion, planetFixesGeneration, flightPositionAt, lastContactDays, computeStateVector,
+  isMultiLeg, getFlightDates, getVersion, planetFixesGeneration, planetFixesMissing, flightPositionAt, lastContactDays, computeStateVector,
   sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
   getDepartureModel, // v2 (P3.1c): physical Earth departures (engine/departure.js)
 } from '../../../engine/index.js';
@@ -282,6 +282,18 @@ export function systemNeeds(primary, t, selectedFlightKey) {
       const sp = raw.derived && raw.derived.span;
       if (selected || (sp && t >= sp[0] && (sp[1] === null || t <= sp[1]))) paths.push(key);
       continue;
+    }
+    // PL1b: the Earth view draws a craft's whole near-Earth path relative to
+    // Earth's continuous motion, so it needs the planet chunks of that path's
+    // years (its leg ends are exact already, from the path's planetStates).
+    if (primary === 'Earth' && planetFixesMissing) {
+      const sp = raw.derived && raw.derived.span;
+      if (selected || (sp && t >= sp[0] && (sp[1] === null || t <= sp[1]))) {
+        const { launchDays: a, arrivalDays: b } = getFlightDates(key);
+        const hi = Number.isFinite(b) ? Math.max(a, Math.min(b, t)) : t;
+        const miss = planetFixesMissing((a + hi) / 2, (hi - a) / 2 + 365);
+        if (miss.length) parts.push({ key: '', part: 'planets', years: miss });
+      }
     }
     const sysFiles = raw.files && raw.files.sys && raw.files.sys[primary];
     if (!sysFiles) continue; // full v1 records have everything already
