@@ -2,11 +2,12 @@
 // in docs/v2-port-plan.md §1.2) and registers it into the core registry.
 // Semantics are documented in ./README.md. No DOM beyond fetch.
 import { registerFlight, mergeFlightPart, hasPart } from '../../../engine/registry.js';
-import { declarePlanetFixChunks, addPlanetFixChunk } from '../../../engine/planetfixes.js';
+import { declarePlanetFixChunks, addPlanetFixChunk, addPlanetStates } from '../../../engine/planetfixes.js';
 
 let base = null;          // URL of v2/data/
 let index = null;
 let initPromise = null;
+let usePlanetFixes = true; // init opts.planetFixes
 const inflight = new Map(); // url -> Promise<json> (dedupe + memory cache)
 
 // Per flight: the path legs (placeholders in) and orbit-year state.
@@ -38,14 +39,22 @@ function files(key) {
 // The view asks for the chunks around its date (onNeedParts, part
 // 'planets'); until one arrives the engine uses the analytic planets for
 // its dates. false keeps v1's analytic planets (the parity check).
+// PL1b: the exact planet states a flight's legs use come with the flight
+// (path file, or the index record for flat-schema flights) and are given
+// to the engine before the legs, so paths are right at any view date.
 export function init(baseUrl = new URL('../../data/', import.meta.url), { planetFixes = true } = {}) {
   if (initPromise) return initPromise;
   base = new URL(baseUrl, import.meta.url);
   initPromise = (async () => {
     const manifest = await fetchJson('manifest.json', { cache: 'no-cache' });
     index = await fetchJson(manifest.index);
-    if (planetFixes && index.planets && index.planets.chunks) declarePlanetFixChunks(index.planets.chunks, { meta: index.planets.meta });
-    for (const key of index.order) registerFlight(key, index.flights[key]);
+    usePlanetFixes = !!(planetFixes && index.planets && index.planets.chunks);
+    if (usePlanetFixes) declarePlanetFixChunks(index.planets.chunks, { meta: index.planets.meta });
+    for (const key of index.order) {
+      const { planetStates, ...rec } = index.flights[key];
+      if (planetStates && usePlanetFixes) addPlanetStates(planetStates);
+      registerFlight(key, rec);
+    }
     return index;
   })();
   initPromise.catch(() => { initPromise = null; });
@@ -68,6 +77,7 @@ export async function loadPath(key) {
   if (!f.path) return; // flat-schema flight
   const data = await fetchJson(f.path);
   if (!pathLegs.has(key)) {
+    if (data.planetStates && usePlanetFixes) addPlanetStates(data.planetStates);
     pathLegs.set(key, data.legs);
     mergeFlightPart(key, 'path', { legs: data.legs });
   }

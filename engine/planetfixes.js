@@ -193,6 +193,13 @@ let _covered = [];     // loaded [from, to) in days since J2000 (UT)
 let _declared = [];    // chunk table: {id, from, to} (from/to null = open)
 const _loadedIds = new Set();
 let _source = null;
+// Exact planet states at the dates a flight's legs use (PL1b): name ->
+// Map(t -> {pos, vel}), from the v2 path files' planetStates, computed by
+// the build from the same fixes. Used where no loaded chunk covers t, so
+// Lambert endpoints and gravity-assist states are exact without the chunk.
+const _exact = {};
+let _rec = null;    // recordPlanetQueries: Set of "<name>@<t>" while on
+let _recVel = null; // ... and those whose velocity was read
 
 function covers(t) {
   for (const [a, b] of _covered) if (t >= a && t < b) return true;
@@ -201,7 +208,7 @@ function covers(t) {
 
 function rebuild(name) {
   const el = elementsOf(name);
-  const fx = [..._fixRows[name].values()].sort((a, b) => a[0] - b[0])
+  const fx = [...(_fixRows[name] || new Map()).values()].sort((a, b) => a[0] - b[0])
     .map((r) => ({ jdUt: r[0], pos: [r[1], r[2], r[3]], vel: [r[4], r[5], r[6]] }));
   const ts = fx.map((f) => f.jdUt - 2451545.0);
   const dp = [], dv = [];
@@ -210,18 +217,37 @@ function rebuild(name) {
     dp.push([0, 1, 2].map((j) => f.pos[j] - b.pos[j]));
     dv.push([0, 1, 2].map((j) => f.vel[j] - b.vel[j]));
   });
-  const corr = makeCorrection(ts, dp, dv); // hermite; outside the fixes (both methods): held correction
-  const arcs = _method[name] === 'kepler' ? makeKeplerArcs(ts, fx) : null;
+  const corr = fx.length ? makeCorrection(ts, dp, dv) : null; // hermite; outside the fixes (both methods): held correction
+  const arcs = fx.length && _method[name] === 'kepler' ? makeKeplerArcs(ts, fx) : null;
   const t0 = ts[0], t1 = ts[ts.length - 1];
   const analytic = name === 'Pluto' ? computeSmallBodyStateAnalytic : computeStateVectorAnalytic;
+  const exact = _exact[name];
   el._fix = (t) => {
+    if (_rec) return recorded(name, t, stateAt(t));
+    return stateAt(t);
+  };
+  function stateAt(t) {
     // a, e, i, ... stay the analytic elements' (panels read them).
-    if (!covers(t)) return analytic(el, t);
+    if (!corr || !covers(t)) {
+      const x = exact && exact.get(t), s = analytic(el, t);
+      if (!x) return s;
+      return { ...s, pos: [0, 1, 2].map((j) => s.pos[j] + x[j]), vel: x.length > 3 ? [0, 1, 2].map((j) => s.vel[j] + x[3 + j]) : s.vel };
+    }
     if (arcs && t > t0 && t < t1) return { ...analytic(el, t), ...arcs(t) };
     const b = planetBaseState(name, t), c = corr(t);
     return { ...analytic(el, t), pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j]) };
-  };
-  _installed[name] = { count: fx.length, first: t0, last: t1, method: _method[name] || 'hermite' };
+  }
+  if (fx.length) _installed[name] = { count: fx.length, first: t0, last: t1, method: _method[name] || 'hermite' };
+}
+
+// Recording (build time): note the query, and whether its velocity is read.
+function recorded(name, t, s) {
+  const q = name + '@' + t;
+  _rec.add(q);
+  const vel = s.vel;
+  const out = { ...s };
+  Object.defineProperty(out, 'vel', { enumerable: true, configurable: true, get() { if (_recVel) _recVel.add(q); return vel; } });
+  return out;
 }
 
 function addBodies(bodies) {
@@ -238,8 +264,9 @@ function addBodies(bodies) {
 }
 
 function resetFixes() {
-  for (const name of Object.keys(_installed)) { delete elementsOf(name)._fix; delete _installed[name]; }
+  for (const name of PLANET_FIX_BODIES) { const el = elementsOf(name); if (el) delete el._fix; delete _installed[name]; }
   for (const name of Object.keys(_fixRows)) { delete _fixRows[name]; delete _method[name]; }
+  for (const name of Object.keys(_exact)) delete _exact[name];
   _covered = []; _declared = []; _loadedIds.clear(); _source = null;
 }
 
@@ -298,11 +325,47 @@ export function addPlanetFixChunk(chunk) {
   return true;
 }
 
+// Exact states from a v2 path file's planetStates: {"<name>@<t>": row},
+// t as JavaScript prints the days since J2000 the engine computes from the
+// leg's date; row = the fix-corrected state minus the analytic model's at
+// t: [dx, dy, dz] (AU), plus [dvx, dvy, dvz] (AU/day) where the legs read
+// the velocity (gravity assists); without them the velocity is the
+// analytic one. Caches are cleared only if a state is new and no loaded
+// chunk covers its date (otherwise the engine already gives that value).
+export function addPlanetStates(states) {
+  const touched = new Set();
+  let changed = false;
+  for (const [k, r] of Object.entries(states || {})) {
+    const at = k.lastIndexOf('@'), name = k.slice(0, at), t = Number(k.slice(at + 1));
+    if (!elementsOf(name) || !Number.isFinite(t)) continue;
+    if (!_exact[name]) _exact[name] = new Map();
+    if (_exact[name].has(t)) continue;
+    _exact[name].set(t, r.slice());
+    touched.add(name);
+    if (!covers(t)) changed = true;
+  }
+  for (const name of touched) rebuild(name);
+  if (changed) cachesChanged();
+  return changed;
+}
+
+// Build-time helper: record every (planet, t) the engine evaluates while on.
+// recordPlanetQueries(true) starts; recordPlanetQueries(false) stops and
+// returns {all, vel}: the "<name>@<t>" strings, and those whose velocity
+// was read.
+export function recordPlanetQueries(on) {
+  if (on) { _rec = new Set(); _recVel = new Set(); return null; }
+  const out = { all: _rec ? [..._rec] : [], vel: _recVel ? [..._recVel] : [] };
+  _rec = null; _recVel = null;
+  return out;
+}
+
 // Which planets are corrected, with how many fixes and over which span;
 // chunks: the declared and loaded chunk ids (lazy loading).
 export function planetFixesInfo() {
   return { enabled: Object.keys(_installed).length > 0, source: _source, bodies: { ..._installed },
-           chunks: { declared: _declared.map((c) => c.id), loaded: [..._loadedIds] } };
+           chunks: { declared: _declared.map((c) => c.id), loaded: [..._loadedIds] },
+           exactStates: Object.values(_exact).reduce((n, m) => n + m.size, 0) };
 }
 
 export const PLANET_FIX_BODIES = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];

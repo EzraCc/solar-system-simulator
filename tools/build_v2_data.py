@@ -270,6 +270,19 @@ def derive_hook(index):
     return derived
 
 
+def planet_states_hook(variants):
+    """-> ({key: {"<planet>@<t>": [x, y, z, vx, vy, vz]}}, stamp), from the
+    committed planet fixes with the v2 engine (tools/v2_planet_states.py).
+    No fixes file: no states."""
+    if not os.path.exists(SRC_PLANET_FIXES):
+        return {}, None
+    from v2_planet_states import planet_states
+    out, version = planet_states(variants)
+    gen = load_json(SRC_PLANET_FIXES).get("calculated", {}).get("generated")
+    # Full precision: the engine must reproduce the chunked fixes exactly.
+    return out, {"engine": version, "planetFixes": gen}
+
+
 # ---------------------------------------------------------------- build
 
 # Agencies per flight, from the mission list (data/catalog/missions.json,
@@ -326,6 +339,7 @@ def build(derived_override=None, run_derive=True):
 
     agencies = flight_agencies()
     akas = flight_aka()
+    pending_paths, state_variants = {}, {}
     for key in order:
         raw = load_json(os.path.join(SRC_FLIGHTS, key + ".json"))
         if raw.get("key", key) != key:
@@ -356,7 +370,8 @@ def build(derived_override=None, run_derive=True):
             path_legs, sys_runs = split_legs(legs)
             if rebuild_legs(copy.deepcopy(path_legs), copy.deepcopy(sys_runs)) != legs:
                 raise SystemExit(f"build_v2_data: SELF-CHECK FAILED, {key} legs don't rebuild")
-            files["path"] = w.add(f"paths/{key}", {"key": key, "legs": path_legs})
+            pending_paths[key] = {"key": key, "legs": path_legs}  # written after the planet states (PL1b)
+            state_variants[key] = [dict(raw, legs=path_legs), raw]
             for prim, runs in sys_runs.items():
                 rel = w.add(f"sys/{prim}/{key}", {"key": key, "primaryBody": prim, "runs": runs})
                 sys_files.setdefault(prim, {})["legs"] = rel
@@ -406,6 +421,25 @@ def build(derived_override=None, run_derive=True):
         record["files"] = files
         record["derived"] = None
         records[key] = record
+        if "legs" not in raw:
+            state_variants[key] = [raw]
+
+    # PL1b: the exact (fix-corrected) planet states each flight's legs use,
+    # so its path is right at any view date without the planet chunks of
+    # its flyby years: in the path file, or for flat-schema flights (no
+    # path file) in the index record.
+    pstates, pstamp = planet_states_hook(state_variants)
+    for key in order:
+        st = pstates.get(key) or {}
+        if key in pending_paths:
+            obj = pending_paths[key]
+            if st:
+                obj["planetStates"] = st
+                obj["planetStatesFrom"] = pstamp
+            records[key]["files"]["path"] = w.add(f"paths/{key}", obj)
+        elif st:
+            records[key]["planetStates"] = st
+    stats["planet_states"] = sum(len(v) for v in pstates.values())
 
     derived = derive_hook(records) if run_derive and derived_override is None else {}
     derived.update(derived_override or {})
