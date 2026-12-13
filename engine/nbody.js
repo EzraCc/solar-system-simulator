@@ -1,0 +1,360 @@
+// nbody.js -- n-body integration for any star system (engine 0.9.0).
+//
+// A system is a central star plus bodies, each with a GM and a starting
+// state (or orbital elements about the star) at an epoch; spacecraft are
+// massless test particles. Nothing here is specific to the Sun's family:
+// an exoplanet system with no ephemeris is defined the same way.
+//
+//   const sys = makeSystem({
+//     star: { name: 'Sun', gm: 2.9591220828e-4 },            // AU^3/day^2
+//     bodies: [ { name: 'Jupiter', gm: 2.82534e-7, pos: [...], vel: [...] },     // AU, AU/day, star-centred
+//               { name: 'b', gm: 1e-9, elements: { a: 0.05, e: 0.01, i: 0, Om: 0, w: 0, M: 0 } } ],  // radians
+//     particles: [ { name: 'probe', pos: [...], vel: [...] } ],
+//     epoch: 0,                                               // days
+//     frame: 'star',                                          // states are star-centred ('barycentric': as given)
+//   });
+//   const s1 = integrate(sys, t1, { method: 'rkf78', tol: 1e-12 });   // accuracy
+//   const s2 = integrate(sys, t1, { method: 'wh', step: 1 });          // speed: long runs
+//
+// Units: any consistent set; the examples use AU and days (GM in AU^3/day^2).
+// States are kept barycentric internally. Pure functions: a system state
+// is a plain object {t, names, gm, x, v, nMassive}; integrate() returns a
+// new one and never changes its argument.
+//
+// Integrators:
+//  - 'rkf78': Runge-Kutta-Fehlberg 7(8) (Fehlberg 1968, NASA TR R-287),
+//    adaptive step with local error control (relative tolerance `tol` on
+//    positions and velocities); eighth-order solution propagated.
+//    `fixed: h` turns the control off (tests of the order).
+//  - 'wh': Wisdom-Holman (1991) symplectic map in democratic heliocentric
+//    coordinates (Duncan, Levison & Lee 1998): drift on Kepler orbits about
+//    the star, kicks from the bodies' mutual pulls, and the star's "jump";
+//    second order, fixed step, energy error bounded (no secular drift).
+//    Close encounters (no switch to direct integration here) and
+//    hyperbolic orbits are handled by the universal-variable Kepler solver,
+//    but the map is only accurate while each body's pull from the star
+//    dominates.
+// Options: relativity: true adds the star's first post-Newtonian
+// (Schwarzschild, 1PN) acceleration on every other body and particle
+// (needs `c`, the speed of light in the system's units; default AU/day).
+//
+// Self-checks (tools/check_engine_nbody.py): energy and angular momentum
+// conservation, a two-body system against Kepler, the integrators against
+// each other, and the order of convergence.
+
+export const C_AU_PER_DAY = 299792.458 * 86400 / 149597870.7;
+
+// ---- elements -> state (about a central GM; radians)
+export function elementsToState(gm, el) {
+  const { a, e, i = 0, Om = 0, w = 0 } = el;
+  const M = el.M ?? 0;
+  let E;
+  if (e < 1) {
+    E = e < 0.8 ? M : Math.PI;
+    for (let k = 0; k < 60; k++) { const d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E)); E -= d; if (Math.abs(d) < 1e-15) break; }
+  } else throw new Error('elementsToState: e < 1 only (give a state for hyperbolic orbits)');
+  const cosE = Math.cos(E), sinE = Math.sin(E), sq = Math.sqrt(1 - e * e), n = Math.sqrt(gm / (a * a * a));
+  const r = a * (1 - e * cosE);
+  const xo = a * (cosE - e), yo = a * sq * sinE;
+  const vxo = -a * n * sinE / (1 - e * cosE), vyo = a * n * sq * cosE / (1 - e * cosE);
+  const cO = Math.cos(Om), sO = Math.sin(Om), cw = Math.cos(w), sw = Math.sin(w), ci = Math.cos(i), si = Math.sin(i);
+  const P = [cO * cw - sO * sw * ci, sO * cw + cO * sw * ci, sw * si];
+  const Q = [-cO * sw - sO * cw * ci, -sO * sw + cO * cw * ci, cw * si];
+  void r;
+  return { pos: [0, 1, 2].map((j) => xo * P[j] + yo * Q[j]), vel: [0, 1, 2].map((j) => vxo * P[j] + vyo * Q[j]) };
+}
+
+// ---- system set-up
+// def: {star: {name, gm}, bodies: [{name, gm, pos, vel} | {name, gm, elements}],
+//       particles: [{name, pos, vel} | {name, elements}], epoch, frame: 'star' | 'barycentric'}
+export function makeSystem(def) {
+  const star = def.star;
+  const bodies = def.bodies || [], parts = def.particles || [];
+  const names = [star.name, ...bodies.map((b) => b.name), ...parts.map((p) => p.name)];
+  const gm = [star.gm, ...bodies.map((b) => b.gm), ...parts.map(() => 0)];
+  const n = names.length, nMassive = 1 + bodies.length;
+  const x = new Float64Array(3 * n), v = new Float64Array(3 * n);
+  const all = [{ pos: star.pos || [0, 0, 0], vel: star.vel || [0, 0, 0] }, ...bodies, ...parts];
+  all.forEach((b, k) => {
+    let s = b;
+    if (b.elements) {
+      const e = elementsToState(star.gm + (b.gm || 0), b.elements);
+      s = { pos: e.pos, vel: e.vel };
+      // elements are about the star: offset by the star's given state
+      s.pos = s.pos.map((q, j) => q + all[0].pos[j]); s.vel = s.vel.map((q, j) => q + all[0].vel[j]);
+    }
+    for (let j = 0; j < 3; j++) { x[3 * k + j] = s.pos[j]; v[3 * k + j] = s.vel[j]; }
+  });
+  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY };
+  if ((def.frame || 'star') === 'star') toBarycentric(sys);
+  return sys;
+}
+
+function toBarycentric(sys) {
+  const { gm, x, v, nMassive } = sys;
+  let M = 0;
+  const R = [0, 0, 0], V = [0, 0, 0];
+  for (let k = 0; k < nMassive; k++) { M += gm[k]; for (let j = 0; j < 3; j++) { R[j] += gm[k] * x[3 * k + j]; V[j] += gm[k] * v[3 * k + j]; } }
+  const n = gm.length;
+  for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) { x[3 * k + j] -= R[j] / M; v[3 * k + j] -= V[j] / M; }
+}
+
+export function cloneSystem(s) {
+  return { ...s, x: Float64Array.from(s.x), v: Float64Array.from(s.v), gm: s.gm.slice(), names: s.names.slice() };
+}
+
+// State of one body: {pos, vel}, barycentric (or relative to `about`).
+export function bodyState(sys, name, about = null) {
+  const k = sys.names.indexOf(name);
+  if (k < 0) throw new Error('nbody: no body ' + name);
+  const pos = [0, 1, 2].map((j) => sys.x[3 * k + j]), vel = [0, 1, 2].map((j) => sys.v[3 * k + j]);
+  if (about == null) return { pos, vel };
+  const o = bodyState(sys, about);
+  return { pos: pos.map((q, j) => q - o.pos[j]), vel: vel.map((q, j) => q - o.vel[j]) };
+}
+
+// ---- forces
+// Accelerations of every body and particle (barycentric x, v -> a).
+// Massive bodies pull everything; particles pull nothing. With
+// relativity, the star's 1PN (Schwarzschild) term on every other object:
+//   a += GM / (c^2 r^3) [ (4 GM / r - v^2) r + 4 (r . v) v ],
+// r, v relative to the star (the dominant relativistic effect in a
+// planetary system: Mercury's 43"/century).
+export function accelerations(sys, x, v, out, relativity = false) {
+  const { gm, nMassive } = sys, n = gm.length;
+  out.fill(0);
+  for (let i = 0; i < nMassive; i++) {
+    const gi = gm[i], xi = 3 * i;
+    for (let k = i + 1; k < n; k++) {
+      const xk = 3 * k;
+      const dx = x[xk] - x[xi], dy = x[xk + 1] - x[xi + 1], dz = x[xk + 2] - x[xi + 2];
+      const r2 = dx * dx + dy * dy + dz * dz, ir3 = 1 / (r2 * Math.sqrt(r2));
+      out[xk] -= gi * dx * ir3; out[xk + 1] -= gi * dy * ir3; out[xk + 2] -= gi * dz * ir3;
+      if (k < nMassive) { const gk = gm[k]; out[xi] += gk * dx * ir3; out[xi + 1] += gk * dy * ir3; out[xi + 2] += gk * dz * ir3; }
+    }
+  }
+  if (relativity) {
+    const g0 = gm[0], c2 = sys.c * sys.c;
+    for (let k = 1; k < n; k++) {
+      const xk = 3 * k;
+      const rx = x[xk] - x[0], ry = x[xk + 1] - x[1], rz = x[xk + 2] - x[2];
+      const ux = v[xk] - v[0], uy = v[xk + 1] - v[1], uz = v[xk + 2] - v[2];
+      const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), u2 = ux * ux + uy * uy + uz * uz, ru = rx * ux + ry * uy + rz * uz;
+      const f = g0 / (c2 * r2 * r), A = 4 * g0 / r - u2, B = 4 * ru;
+      out[xk] += f * (A * rx + B * ux); out[xk + 1] += f * (A * ry + B * uy); out[xk + 2] += f * (A * rz + B * uz);
+    }
+  }
+  return out;
+}
+
+// ---- conserved quantities (Newtonian)
+export function energy(sys) {
+  const { gm, x, v, nMassive } = sys;
+  let T = 0, U = 0;
+  for (let i = 0; i < nMassive; i++) {
+    const vi = 3 * i;
+    T += 0.5 * gm[i] * (v[vi] ** 2 + v[vi + 1] ** 2 + v[vi + 2] ** 2);
+    for (let k = i + 1; k < nMassive; k++) {
+      const d = Math.hypot(x[3 * k] - x[vi], x[3 * k + 1] - x[vi + 1], x[3 * k + 2] - x[vi + 2]);
+      U -= gm[i] * gm[k] / d;
+    }
+  }
+  return T + U; // in units of G x energy
+}
+
+export function angularMomentum(sys) {
+  const { gm, x, v, nMassive } = sys;
+  const L = [0, 0, 0];
+  for (let i = 0; i < nMassive; i++) {
+    const k = 3 * i;
+    L[0] += gm[i] * (x[k + 1] * v[k + 2] - x[k + 2] * v[k + 1]);
+    L[1] += gm[i] * (x[k + 2] * v[k] - x[k] * v[k + 2]);
+    L[2] += gm[i] * (x[k] * v[k + 1] - x[k + 1] * v[k]);
+  }
+  return L;
+}
+
+// ---- RKF 7(8)
+const RK_C = [0, 2 / 27, 1 / 9, 1 / 6, 5 / 12, 1 / 2, 5 / 6, 1 / 6, 2 / 3, 1 / 3, 1, 0, 1];
+const RK_A = [
+  [],
+  [2 / 27],
+  [1 / 36, 1 / 12],
+  [1 / 24, 0, 1 / 8],
+  [5 / 12, 0, -25 / 16, 25 / 16],
+  [1 / 20, 0, 0, 1 / 4, 1 / 5],
+  [-25 / 108, 0, 0, 125 / 108, -65 / 27, 125 / 54],
+  [31 / 300, 0, 0, 0, 61 / 225, -2 / 9, 13 / 900],
+  [2, 0, 0, -53 / 6, 704 / 45, -107 / 9, 67 / 90, 3],
+  [-91 / 108, 0, 0, 23 / 108, -976 / 135, 311 / 54, -19 / 60, 17 / 6, -1 / 12],
+  [2383 / 4100, 0, 0, -341 / 164, 4496 / 1025, -301 / 82, 2133 / 4100, 45 / 82, 45 / 164, 18 / 41],
+  [3 / 205, 0, 0, 0, 0, -6 / 41, -3 / 205, -3 / 41, 3 / 41, 6 / 41, 0],
+  [-1777 / 4100, 0, 0, -341 / 164, 4496 / 1025, -289 / 82, 2193 / 4100, 51 / 82, 33 / 164, 12 / 41, 0, 1],
+];
+const RK_B8 = [0, 0, 0, 0, 0, 34 / 105, 9 / 35, 9 / 35, 9 / 280, 9 / 280, 0, 41 / 840, 41 / 840];
+const RK_ERR = 41 / 840; // error estimate: RK_ERR * (k1 + k11 - k12 - k13) * h
+export const RKF78_TABLE = { c: RK_C, a: RK_A, b8: RK_B8 };
+
+// One RKF7(8) step of the first-order system y = [x, v], y' = [v, a(x, v)].
+// Returns {x, v, err} (err: the scaled error norm; <= 1 accepts the step).
+function rkf78Step(sys, x, v, h, tol, rel, scratch) {
+  const N = x.length;
+  const kx = scratch.kx, kv = scratch.kv, xs = scratch.xs, vs = scratch.vs;
+  for (let s = 0; s < 13; s++) {
+    const row = RK_A[s];
+    for (let q = 0; q < N; q++) {
+      let ax = 0, av = 0;
+      for (let m = 0; m < row.length; m++) { const am = row[m]; if (am) { ax += am * kx[m][q]; av += am * kv[m][q]; } }
+      xs[q] = x[q] + h * ax; vs[q] = v[q] + h * av;
+    }
+    kx[s].set(vs);
+    accelerations(sys, xs, vs, kv[s], rel);
+  }
+  const xn = new Float64Array(N), vn = new Float64Array(N);
+  let err = 0;
+  for (let q = 0; q < N; q++) {
+    let bx = 0, bv = 0;
+    for (let s = 0; s < 13; s++) { const b = RK_B8[s]; if (b) { bx += b * kx[s][q]; bv += b * kv[s][q]; } }
+    xn[q] = x[q] + h * bx; vn[q] = v[q] + h * bv;
+    const ex = Math.abs(h * RK_ERR * (kx[0][q] + kx[10][q] - kx[11][q] - kx[12][q]));
+    const ev = Math.abs(h * RK_ERR * (kv[0][q] + kv[10][q] - kv[11][q] - kv[12][q]));
+    err = Math.max(err, ex / (tol * (Math.abs(x[q]) + scratch.xScale)), ev / (tol * (Math.abs(v[q]) + scratch.vScale)));
+  }
+  return { x: xn, v: vn, err };
+}
+
+function rkf78(sys, t1, opts) {
+  const s = cloneSystem(sys);
+  const tol = opts.tol ?? 1e-12, rel = !!opts.relativity;
+  const N = s.x.length;
+  const scratch = { kx: Array.from({ length: 13 }, () => new Float64Array(N)), kv: Array.from({ length: 13 }, () => new Float64Array(N)),
+                    xs: new Float64Array(N), vs: new Float64Array(N) };
+  // absolute floors so a body near the origin doesn't force tiny steps
+  let xs = 0, vs = 0;
+  for (let q = 0; q < N; q++) { xs = Math.max(xs, Math.abs(s.x[q])); vs = Math.max(vs, Math.abs(s.v[q])); }
+  scratch.xScale = 1e-3 * xs; scratch.vScale = 1e-3 * vs;
+  const dir = Math.sign(t1 - s.t) || 1;
+  let h = dir * Math.abs(opts.fixed ?? opts.h0 ?? Math.min(Math.abs(t1 - s.t) || 1, 1));
+  let steps = 0, rejected = 0;
+  const onStep = opts.onStep;
+  while (dir * (t1 - s.t) > 0) {
+    if (dir * (s.t + h - t1) > 0) h = t1 - s.t;
+    const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch);
+    if (r.err <= 1 || opts.fixed) {
+      s.x = r.x; s.v = r.v; s.t += h; steps++;
+      if (onStep) onStep(s);
+    } else rejected++;
+    if (opts.fixed) { h = dir * Math.abs(opts.fixed); continue; }
+    const fac = r.err === 0 ? 4 : Math.min(4, Math.max(0.2, 0.9 * Math.pow(r.err, -1 / 8)));
+    h *= fac;
+    if (opts.maxStep) h = dir * Math.min(Math.abs(h), opts.maxStep);
+    if (steps + rejected > (opts.maxSteps ?? 1e7)) throw new Error('nbody rkf78: too many steps');
+  }
+  s.stats = { steps, rejected };
+  return s;
+}
+
+// ---- Wisdom-Holman, democratic heliocentric coordinates
+// Universal-variable Kepler drift of (r, v) about GM by dt (any conic).
+function stumpff(z) {
+  if (z > 1e-6) { const s = Math.sqrt(z); return [(1 - Math.cos(s)) / z, (s - Math.sin(s)) / (s * z)]; }
+  if (z < -1e-6) { const s = Math.sqrt(-z); return [(Math.cosh(s) - 1) / -z, (Math.sinh(s) - s) / (s * -z)]; }
+  return [1 / 2 - z / 24 + z * z / 720, 1 / 6 - z / 120 + z * z / 5040];
+}
+export function keplerDrift(gm, r0v, v0v, dt) {
+  const r0 = Math.hypot(r0v[0], r0v[1], r0v[2]);
+  const vr0 = (r0v[0] * v0v[0] + r0v[1] * v0v[1] + r0v[2] * v0v[2]) / r0;
+  const v2 = v0v[0] ** 2 + v0v[1] ** 2 + v0v[2] ** 2;
+  const alpha = 2 / r0 - v2 / gm; // 1/a
+  const sg = Math.sqrt(gm);
+  let chi = alpha > 0 ? sg * dt * alpha : Math.sign(dt) * Math.cbrt(Math.abs(dt)) * Math.sqrt(gm) / Math.cbrt(r0) * 0.5;
+  if (!Number.isFinite(chi)) chi = 0;
+  let C = 0, S = 0, z = 0;
+  for (let it = 0; it < 60; it++) {
+    z = alpha * chi * chi;
+    [C, S] = stumpff(z);
+    const F = r0 * vr0 / sg * chi * chi * C + (1 - alpha * r0) * chi ** 3 * S + r0 * chi - sg * dt;
+    const dF = r0 * vr0 / sg * chi * (1 - z * S) + (1 - alpha * r0) * chi * chi * C + r0;
+    const d = F / dF;
+    chi -= d;
+    if (Math.abs(d) < 1e-15 * Math.max(1, Math.abs(chi))) break;
+  }
+  z = alpha * chi * chi; [C, S] = stumpff(z);
+  const f = 1 - chi * chi / r0 * C, g = dt - chi ** 3 / sg * S;
+  const r = [0, 1, 2].map((j) => f * r0v[j] + g * v0v[j]);
+  const rn = Math.hypot(r[0], r[1], r[2]);
+  const fd = sg / (rn * r0) * (alpha * chi ** 3 * S - chi), gd = 1 - chi * chi / rn * C;
+  return { pos: r, vel: [0, 1, 2].map((j) => fd * r0v[j] + gd * v0v[j]) };
+}
+
+function wh(sys, t1, opts) {
+  const s = cloneSystem(sys);
+  const n = s.gm.length, nM = s.nMassive, g0 = s.gm[0];
+  const span = t1 - s.t;
+  if (!span) return s;
+  const nSteps = Math.max(1, Math.ceil(Math.abs(span) / Math.abs(opts.step ?? 1)));
+  const h = span / nSteps;
+  // democratic heliocentric: positions relative to the star, barycentric velocities
+  let Mtot = 0;
+  for (let k = 0; k < nM; k++) Mtot += s.gm[k];
+  const Q = new Float64Array(3 * n), P = new Float64Array(3 * n);
+  for (let k = 1; k < n; k++) for (let j = 0; j < 3; j++) { Q[3 * k + j] = s.x[3 * k + j] - s.x[j]; P[3 * k + j] = s.v[3 * k + j]; }
+  // barycentre (fixed in barycentric coordinates) and its velocity
+  const acc = new Float64Array(3 * n);
+  const interaction = (dt) => {
+    // kicks from the bodies' mutual pulls (not the star's)
+    acc.fill(0);
+    for (let i = 1; i < nM; i++) for (let k = i + 1; k < n; k++) {
+      const dx = Q[3 * k] - Q[3 * i], dy = Q[3 * k + 1] - Q[3 * i + 1], dz = Q[3 * k + 2] - Q[3 * i + 2];
+      const r2 = dx * dx + dy * dy + dz * dz, ir3 = 1 / (r2 * Math.sqrt(r2));
+      acc[3 * k] -= s.gm[i] * dx * ir3; acc[3 * k + 1] -= s.gm[i] * dy * ir3; acc[3 * k + 2] -= s.gm[i] * dz * ir3;
+      if (k < nM) { acc[3 * i] += s.gm[k] * dx * ir3; acc[3 * i + 1] += s.gm[k] * dy * ir3; acc[3 * i + 2] += s.gm[k] * dz * ir3; }
+    }
+    if (opts.relativity) {
+      // the star's 1PN term as a kick (velocities heliocentric-ish: barycentric P is close)
+      const c2 = s.c * s.c;
+      for (let k = 1; k < n; k++) {
+        const rx = Q[3 * k], ry = Q[3 * k + 1], rz = Q[3 * k + 2], ux = P[3 * k], uy = P[3 * k + 1], uz = P[3 * k + 2];
+        const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), u2 = ux * ux + uy * uy + uz * uz, ru = rx * ux + ry * uy + rz * uz;
+        const f = g0 / (c2 * r2 * r), A = 4 * g0 / r - u2, B = 4 * ru;
+        acc[3 * k] += f * (A * rx + B * ux); acc[3 * k + 1] += f * (A * ry + B * uy); acc[3 * k + 2] += f * (A * rz + B * uz);
+      }
+    }
+    for (let q = 3; q < 3 * n; q++) P[q] += dt * acc[q];
+  };
+  const jump = (dt) => {
+    // the star's motion: every position drifts by the bodies' total momentum / star mass
+    const ps = [0, 0, 0];
+    for (let k = 1; k < nM; k++) for (let j = 0; j < 3; j++) ps[j] += s.gm[k] * P[3 * k + j];
+    for (let k = 1; k < n; k++) for (let j = 0; j < 3; j++) Q[3 * k + j] += dt * ps[j] / g0;
+  };
+  const kepler = (dt) => {
+    for (let k = 1; k < n; k++) {
+      const r = [Q[3 * k], Q[3 * k + 1], Q[3 * k + 2]], v = [P[3 * k], P[3 * k + 1], P[3 * k + 2]];
+      const d = keplerDrift(g0, r, v, dt);
+      for (let j = 0; j < 3; j++) { Q[3 * k + j] = d.pos[j]; P[3 * k + j] = d.vel[j]; }
+    }
+  };
+  for (let st = 0; st < nSteps; st++) {
+    jump(h / 2); interaction(h / 2); kepler(h); interaction(h / 2); jump(h / 2);
+  }
+  // back to barycentric: the star's position from the barycentre condition
+  // (sum GM x = 0 in barycentric coordinates), velocity from momentum
+  const sx = [0, 0, 0], sv = [0, 0, 0];
+  for (let k = 1; k < nM; k++) for (let j = 0; j < 3; j++) { sx[j] -= s.gm[k] * Q[3 * k + j]; sv[j] -= s.gm[k] * P[3 * k + j]; }
+  for (let j = 0; j < 3; j++) { s.x[j] = sx[j] / Mtot; s.v[j] = sv[j] / g0; }
+  for (let k = 1; k < n; k++) for (let j = 0; j < 3; j++) { s.x[3 * k + j] = Q[3 * k + j] + s.x[j]; s.v[3 * k + j] = P[3 * k + j]; }
+  s.t = t1;
+  s.stats = { steps: nSteps };
+  return s;
+}
+
+// Integrate a system to t1 (forward or backward). opts:
+//   method: 'rkf78' (default; tol, h0, maxStep, onStep) or 'wh' (step);
+//   relativity: true for the star's 1PN term.
+export function integrate(sys, t1, opts = {}) {
+  const m = opts.method || 'rkf78';
+  if (m === 'rkf78') return rkf78(sys, t1, opts);
+  if (m === 'wh') return wh(sys, t1, opts);
+  throw new Error('nbody: unknown method ' + m);
+}
