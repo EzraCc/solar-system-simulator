@@ -41,6 +41,7 @@
     <div class="dm-presets" id="dm-presets" role="radiogroup" aria-label="Preset"></div>
     <div class="dm-groups" id="dm-groups"></div>
     <fieldset class="dm-group"><legend class="sec-title">Help</legend>
+      <button type="button" class="linklike dm-help" id="dm-help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 12v2h2v-2zm1-10a4 4 0 0 0-4 4h2a2 2 0 1 1 3 1.7c-1.2.7-2 1.5-2 3.3h2c0-1 .4-1.4 1.1-1.8A4 4 0 0 0 12 6z"/></svg> Help: controls and map key</button>
       <label class="dm-row"><span class="dm-text"><span class="dm-label">Tips</span><span class="dm-info">Short hints on controls you haven’t tried</span></span><input type="checkbox" class="switch" id="dm-tips"></label>
     </fieldset>
   </div>
@@ -171,6 +172,7 @@
         <h1>More</h1>
         <ul class="link-list">
           <li><a href="../sources.html">Sources and credits</a></li>
+          <li><button type="button" class="linklike" id="more-help">Help: controls and map key</button></li>
           <li><button type="button" class="linklike" id="more-display">Display options</button></li>
           <li><label class="dm-row tips-row"><span class="dm-text"><span class="dm-label">Tips</span><span class="dm-info">Short hints on controls you haven’t tried</span></span><input type="checkbox" class="switch" id="more-tips"></label></li>
           <li><a href="../index.html">Open the classic version (v1)</a></li>
@@ -208,6 +210,51 @@
   </nav>
 </div>
 <div class="hint" id="hint" role="status" hidden><span class="hint-text" id="hint-text"></span><button type="button" class="icon-btn small" id="hint-close" aria-label="Dismiss tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></div>
+<div class="intro" id="intro" role="dialog" aria-modal="false" aria-labelledby="intro-title" hidden>
+  <div class="intro-card" id="intro-card">
+    <h2 id="intro-title">What is this?</h2>
+    <p>A map of every spacecraft sent beyond Earth orbit since 1958: probes, orbiters, landers and rovers, on their real trajectories, built from NASA/JPL Horizons data and orbital mechanics.</p>
+      <p>Follow a mission through its flybys and orbits, travel in time to any date, or explore the planets and their moons.</p>
+    <button type="button" class="btn primary" id="intro-go">Start exploring</button>
+  </div>
+</div>
+<div class="pop display-menu help-menu" id="help" role="dialog" aria-modal="false" aria-labelledby="help-title" hidden>
+  <div class="dm-head"><h2 id="help-title">Help</h2>
+    <button type="button" class="icon-btn small" id="help-close" aria-label="Close help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button>
+  </div>
+  <div class="help-body">
+    <section><h3 class="sec-title">What is this?</h3>
+      <p>A map of every spacecraft sent beyond Earth orbit since 1958: probes, orbiters, landers and rovers, on their real trajectories, built from NASA/JPL Horizons data and orbital mechanics.</p>
+      <p>Follow a mission through its flybys and orbits, travel in time to any date, or explore the planets and their moons.</p>
+      <button type="button" class="linklike" id="help-intro">Show the welcome card again</button>
+    </section>
+    <section><h3 class="sec-title">Controls</h3>
+      <ul class="help-list">
+        <li><b>Drag</b> to rotate the view; <b>pinch</b> or scroll to zoom; <b>two fingers</b> (or right-drag) to pan.</li>
+        <li>The <b>camera button</b> in the view opens on-screen buttons: zoom, rotate, pan, recentre, reset. With the view focused: arrow keys rotate, Shift+arrows pan, + and − zoom, 0 resets.</li>
+        <li><b>Tap a spacecraft</b> (or a row in Now) to follow its journey phase by phase; tap the <b>date</b> to time-travel; the <b>scope</b> chip switches to a planet's system or the heliosphere.</li>
+      </ul>
+    </section>
+    <section><h3 class="sec-title">Map key</h3>
+      <ul class="help-key">
+        <li><span class="key-line"></span>Each spacecraft has its own colour while it flies (reused only after a mission ends).</li>
+        <li><span class="key-line solid"></span>Solid line: the flight path from tracking data (JPL Horizons) and orbital mechanics.</li>
+        <li><span class="key-line dashed"></span>Dashed line: an estimate, with no tracking data behind it (after the last data, a radio silence, or a projection).</li>
+        <li><span class="key-diamond"></span>Grey or blue diamond: a Lagrange point (Earth–Moon, or Sun–Earth L1/L2).</li>
+        <li><span class="key-diamond ts"></span><span class="key-diamond hp"></span>Heliosphere view: where Voyager crossed the termination shock (orange) and the heliopause (blue); rings at 1, 10 and 100 AU on a log scale.</li>
+      </ul>
+    </section>
+    <section><h3 class="sec-title">Tips</h3>
+      <label class="dm-row"><span class="dm-text"><span class="dm-label">Tips</span><span class="dm-info">Short hints on controls you haven’t tried</span></span><input type="checkbox" class="switch" id="help-tips"></label>
+    </section>
+    <section><h3 class="sec-title">Sources and about</h3>
+      <ul class="link-list">
+        <li><a href="../sources.html">Sources and credits</a></li>
+        <li><a href="../index.html">Open the classic version (v1)</a></li>
+      </ul>
+    </section>
+  </div>
+</div>
 <noscript><p style="padding:1em">This solar system simulator needs JavaScript to show spacecraft positions.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>

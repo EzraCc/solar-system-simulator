@@ -675,3 +675,33 @@ a { color: var(--accent); }
   .camctl { top: calc(var(--hud-h) + 64px); }
   #app[data-sheet="half"] .camctl, #app[data-sheet="full"] .camctl { display: flex; }
 }
+
+/* ---------- F20: welcome card and Help ---------- */
+.intro { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
+.intro[hidden] { display: none; }
+.intro-card {
+  pointer-events: auto; max-width: 400px; background: var(--bg-2); border: 1px solid var(--accent); border-radius: var(--radius);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .6); padding: 16px 18px 18px;
+}
+.intro-card h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.intro-card p { margin: 0 0 10px; color: var(--fg-2); }
+.intro-card .btn { margin-top: 4px; }
+.help-menu { z-index: 65; }
+.help-body section { margin-top: 10px; }
+.help-body h3 { margin: 6px 0; }
+.help-body p { margin: 0 0 8px; color: var(--fg-2); font-size: 14px; }
+.help-list, .help-key { margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--fg-2); }
+.help-list li, .help-key li { margin: 0 0 8px; }
+.help-list b { color: var(--fg); }
+.help-key li { display: flex; align-items: flex-start; gap: 8px; }
+.key-line { flex: none; width: 28px; height: 0; margin-top: 9px; border-top: 3px solid #f06595; border-radius: 2px; }
+.key-line.solid { border-top-color: #4dabf7; }
+.key-line.dashed { border-top: 2px dashed #ff922b; }
+.key-diamond { flex: none; width: 9px; height: 9px; margin: 5px 3px 0; transform: rotate(45deg); background: #9fb4d8; }
+.key-diamond.ts { background: #e0a050; }
+.key-diamond.hp { background: #5ab0ff; }
+.dm-help { display: inline-flex; align-items: center; gap: 6px; }
+.dm-help svg { width: 20px; height: 20px; fill: currentColor; }
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1199px) {
+  #app:not([data-sheet="peek"]) .chapbar { left: calc(var(--rail-w) + var(--drawer-w, min(380px, 58vw))); }
+}

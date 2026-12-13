@@ -732,6 +732,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // restores them (v1 openSystemView / closeSystemView). The rotation is
   // shared while inside, as in v1.
   let curScope = 'solar', solarSaved = null;
+  let scaleOnResize = false; // default scale still owed (scope set before first resize)
   function syncScope(s) {
     const P = scopePrimary(s.scope);
     const helio = s.scope === 'heliosphere'; // v2 (F21)
@@ -745,6 +746,9 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       cam.helio.scale = defaultHelioScale(cam.visibleW(), cam.visibleH());
       cam.helio.panX = 0; cam.helio.panY = -20; cam.helio.follow = null;
       cam.hold = false; cam.target = null;
+      // Entered before the first resize (a ?scope=Heliosphere boot URL): the
+      // view still has its placeholder size, so take the scale again then.
+      scaleOnResize = cam.visibleW() < 100 || cam.visibleH() < 100;
     } else if (P) {
       if (curScope === 'solar') solarSaved = { yaw: cam.yaw, pitch: cam.pitch, hold: cam.hold, target: cam.target };
       cam.scope = 'system';
@@ -752,6 +756,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       cam.sys.kmPerPx = defaultKmPerPx(P, cam.visibleW(), cam.visibleH());
       cam.sys.panX = 0; cam.sys.panY = 0;
       cam.hold = false; cam.target = null;
+      scaleOnResize = cam.visibleW() < 100 || cam.visibleH() < 100;
     } else {
       cam.scope = 'solar';
       cam.sys.primary = null;
@@ -1108,6 +1113,11 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       canvas.height = Math.round(h * dpr);
       canvas.style.width = w + 'px';
       canvas.style.height = h + 'px';
+      if (scaleOnResize && cam.visibleW() >= 100 && cam.visibleH() >= 100) {
+        scaleOnResize = false;
+        if (cam.scope === 'helio') cam.helio.scale = defaultHelioScale(cam.visibleW(), cam.visibleH());
+        else if (cam.scope === 'system') cam.sys.kmPerPx = defaultKmPerPx(cam.sys.primary, cam.visibleW(), cam.visibleH());
+      }
       requestRedraw();
     },
     render,
