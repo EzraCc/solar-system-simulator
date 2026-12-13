@@ -278,7 +278,14 @@ export function refPoleBasis(elements) {
   return (elements._refBasis = [X, Y, p]);
 }
 
+// v2 (engine 0.8.0, PL1c): a moon whose elements carry a `_fix` hook
+// (moonfixes.js: Horizons-fitted corrections, loaded by system and
+// decade) returns that instead; the model itself stays exported as
+// computeSatelliteOffsetAnalytic.
 export function computeSatelliteOffset(elements, daysSinceEpoch) {
+  return elements._fix ? elements._fix(daysSinceEpoch) : computeSatelliteOffsetAnalytic(elements, daysSinceEpoch);
+}
+export function computeSatelliteOffsetAnalytic(elements, daysSinceEpoch) {
   const a = elements.aKm;
   const e = elements.e;
   const i = elements.iDeg * D2R;

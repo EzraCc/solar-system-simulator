@@ -59,6 +59,7 @@ REPO_ROOT = os.path.dirname(HERE)
 SRC_FLIGHTS = os.path.join(REPO_ROOT, "data", "flights")
 SRC_BODIES = os.path.join(REPO_ROOT, "data", "bodies", "info.json")
 SRC_PLANET_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "planet_fixes.json")  # PL1; optional
+SRC_MOON_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "moon_fixes.json")  # PL1c system layer; optional
 SRC_CREDITS = os.path.join(REPO_ROOT, "data", "images", "credits.json")
 OUT_DIR = os.path.join(REPO_ROOT, "v2", "data")
 
@@ -171,6 +172,36 @@ def split_planet_fixes(w, src):
             bodies[name] = {"method": b.get("method", "hermite"), "fixes": rows[i0:i1 + 1]}
         chunk = {"id": cid, "from": lo, "to": hi, "fixColumns": src["fixColumns"], "bodies": bodies}
         out["chunks"].append({"id": cid, "from": lo, "to": hi, "file": w.add(f"planets/{cid}", chunk)})
+    return out
+
+
+def split_moon_fixes(w, src):
+    """data/bodies/moon_fixes.json -> planets/moons/meta (sources and
+    per-chunk errors, never fetched by the app) and one
+    planets/moons/<system>/<decade> file per system and decade, holding
+    every moon's fit for that decade (engine moonfixes.js). Each fit covers
+    its own [from, to); chunks never need a neighbour's data."""
+    keep = ("from", "to", "T0", "dk", "nb", "f", "c")
+    meta = {k: v for k, v in src.items() if k != "moons"}
+    meta["moons"] = {n: {**{k: v for k, v in m.items() if k != "chunks"},
+                         "chunks": {cid: {**{k: v for k, v in ch.items() if k != "pieces"},
+                                          "pieces": [{k: v for k, v in p.items() if k != "c"} for p in ch["pieces"]]}
+                                    for cid, ch in m["chunks"].items()}}
+                     for n, m in src["moons"].items()}
+    out = {"meta": w.add("planets/moons/meta", meta), "chunks": {}}
+    by_sys = {}
+    for name, m in src["moons"].items():
+        for cid, ch in m["chunks"].items():
+            by_sys.setdefault(m["system"], {}).setdefault(cid, {})[name] = [{k: p[k] for k in keep} for p in ch["pieces"]]
+    for system in sorted(by_sys):
+        table = []
+        for cid in sorted(by_sys[system]):
+            moons = by_sys[system][cid]
+            lo = min(p["from"] for ps in moons.values() for p in ps)
+            hi = max(p["to"] for ps in moons.values() for p in ps)
+            chunk = {"system": system, "id": cid, "from": lo, "to": hi, "moons": moons}
+            table.append({"id": cid, "from": lo, "to": hi, "file": w.add(f"planets/moons/{system}/{cid}", chunk)})
+        out["chunks"][system] = table
     return out
 
 
@@ -465,6 +496,9 @@ def build(derived_override=None, run_derive=True):
     # file: no key, v1's analytic planets.
     if os.path.exists(SRC_PLANET_FIXES):
         index["planets"] = split_planet_fixes(w, load_json(SRC_PLANET_FIXES))
+    # PL1c: moon fixes, lazily by system and decade (loaded by system views).
+    if os.path.exists(SRC_MOON_FIXES):
+        index["moons"] = split_moon_fixes(w, load_json(SRC_MOON_FIXES))
     index_rel = w.add("index", index)
     generated = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     w.add("manifest", {"schema": SCHEMA, "generated": generated, "index": index_rel}, hashed=False)

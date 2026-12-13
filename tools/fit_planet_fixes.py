@@ -32,6 +32,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 
@@ -44,16 +45,23 @@ from check_planets_horizons import hz_vectors, run_engine_js, J2000_JD, AU_KM, S
 from fit_horizons_path import kepler_states  # noqa: E402
 
 REL_POS, TIMING_S = 1e-5, 60.0
-BODIES = [("Mercury", "199", "1 d"), ("Venus", "299", "2 d"), ("Earth", "399", "2 d"), ("Mars", "499", "2 d"),
-          ("Jupiter", "599", "10 d"), ("Saturn", "699", "10 d"), ("Uranus", "799", "10 d"),
-          ("Neptune", "899", "10 d"), ("Pluto", "999", "20 d")]
+# PL1c (engine 0.8.0): the Sol layer fixes the system barycentres
+# (Horizons 1..9; 1 and 2 equal Mercury's and Venus's centres, 3 is the
+# Earth-Moon barycentre). Position bound only: the 60 s timing bound was
+# dropped for planets (user decision, 2026-12-13).
+BODIES = [("Mercury", "1", "1 d"), ("Venus", "2", "2 d"), ("Earth", "3", "2 d"), ("Mars", "4", "2 d"),
+          ("Jupiter", "5", "10 d"), ("Saturn", "6", "10 d"), ("Uranus", "7", "10 d"),
+          ("Neptune", "8", "10 d"), ("Pluto", "9", "20 d")]
+CENTRES = {"Mercury": "199", "Venus": "299", "Earth": "399", "Mars": "499", "Jupiter": "599", "Saturn": "699",
+           "Uranus": "799", "Neptune": "899", "Pluto": "999"}
+BOUND = "rel"
 OUT = os.path.join(ROOT, "data", "bodies", "planet_fixes.json")
-# Per body, the cheaper interpolation at both bounds (--compare, 2026-12-12):
-# two-body arcs for Mercury (317 vs 1,197 fixes) and Venus (324 vs 636);
-# the Hermite correction elsewhere (Earth 351 vs 4,444; outer planets
-# 147-224 vs 776-2,045, where the moons' pull on the planet's centre and
-# the other planets' perturbations defeat two-body arcs).
-METHOD = {"Mercury": "kepler", "Venus": "kepler"}
+# Per body, the cheaper interpolation at the position bound (--compare,
+# 2026-12-13, barycentres): two-body arcs for Mercury (306 vs 1,174 fixes),
+# Venus (315 vs 621) and the Earth-Moon barycentre (261 vs 346); the
+# Hermite correction elsewhere (Mars 266 vs 300, outer planets and Pluto
+# 25-73 vs 110-232).
+METHOD = {"Mercury": "kepler", "Venus": "kepler", "Earth": "kepler"}
 # A little past check_planets_horizons.py's 1955-2040 span on both sides,
 # so its every sample lies between two fixes.
 FIT_START, FIT_STOP = dt.datetime(1954, 12, 1), dt.datetime(2041, 2, 1)
@@ -80,7 +88,7 @@ def hermite(t0, t1, p0, v0, p1, v1, t):
 
 
 class Fit:
-    def __init__(self, jd, tp, tv, bp, bv, margin, method="hermite", bound="both"):
+    def __init__(self, jd, tp, tv, bp, bv, margin, method="hermite", bound=BOUND):
         self.method, self.bound = method, bound
         self.t = jd - J2000_JD
         self.tp, self.tv = tp, tv
@@ -167,6 +175,45 @@ class Fit:
         return (float(np.median(out)), float(np.min(out))) if out else (None, None)
 
 
+def hz_ephemeris(texts):
+    """The ephemeris Horizons names for the target ('DE441', 'sat441', ...)."""
+    for t in texts:
+        m = re.search(r"Target body name:.*?\{source:\s*([^}]+?)\s*\}", t)
+        if m:
+            return m.group(1)
+    return None
+
+
+CLOSURE_JS = """async ({ jobs }) => {
+  const E = await import('/engine/index.js');
+  const out = {};
+  for (const job of jobs) out[job.id] = job.ts.map((t) => E.planetCentreOffset(job.name, t).pos);
+  return out;
+}"""
+
+
+def closure(bodies):
+    """Planet centre minus barycentre: Horizons (x99 @ barycentre) against the engine's moons."""
+    jobs, truth = [], {}
+    for name, hid, _ in bodies:
+        truth[name] = hz_vectors(CENTRES[name], hid, "5 d", start=dt.datetime(1955, 1, 1), stop=dt.datetime(2041, 1, 1), chunk_years=30)
+        if truth[name]:
+            jobs.append({"id": name, "name": name, "ts": [r[0] - J2000_JD for r in truth[name]]})
+    eng = run_engine_js(CLOSURE_JS, {"jobs": jobs})
+    print("| System | Horizons centre - barycentre, max km | Engine offset error, max km | by decade (km) |")
+    print("|---|---|---|---|")
+    for name, hid, _ in bodies:
+        if not truth[name]:  # hz_vectors drops all-zero rows: the centre is the barycentre
+            print(f"| {name} | 0 (Horizons: centre = barycentre at every date) | 0 | |")
+            continue
+        tp = np.array([r[1] for r in truth[name]]) * AU_KM
+        ep = np.array(eng[name]) * AU_KM
+        err = np.linalg.norm(tp - ep, axis=1)
+        yrs = np.array([(dt.datetime(2000, 1, 1) + dt.timedelta(days=r[0] - 2451544.5)).year // 10 * 10 for r in truth[name]])
+        bydec = ", ".join(f"{d}s {err[yrs == d].max():.1f}" for d in sorted(set(yrs)) if d <= 2040)
+        print(f"| {name} | {np.linalg.norm(tp, axis=1).max():,.1f} | {err.max():,.2f} | {bydec} |")
+
+
 def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
@@ -178,7 +225,11 @@ def main():
     ap.add_argument("--only", help="comma-separated bodies")
     ap.add_argument("--out", default=OUT, help="with --write: a scratch path skips the clean-tree rule (stamped 'uncommitted')")
     ap.add_argument("--compare", action="store_true", help="also cost the alternatives (bounds alone; two-body arcs)")
+    ap.add_argument("--closure", action="store_true", help="check the planet centres against the barycentres (system layer) and exit")
     a = ap.parse_args()
+    if a.closure:
+        closure([b for b in BODIES if not a.only or b[0] in a.only.split(",")])
+        return
     dirty = git("status", "--porcelain", "--", "engine", "tools")
     if a.write and os.path.abspath(a.out) == OUT:
         if dirty:
@@ -209,7 +260,8 @@ def main():
             for bound in ("rel", "timing"):
                 alt[bound] = len(Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, bound=bound).place())
             alt["kepler"] = len(Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, method="kepler").place())
-            print(f"  {name}: Hermite, 1e-5 r alone {alt['rel']}, 60 s alone {alt['timing']}; two-body arcs (both bounds) {alt['kepler']}", file=sys.stderr)
+            alt["hermite"] = len(Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, method="hermite").place())
+            print(f"  {name} (1e-5 r): Hermite {alt['hermite']}, two-body arcs {alt['kepler']}", file=sys.stderr)
         tot, rel, timing = fit.errors(fixes)
         before = np.linalg.norm(fit.dp, axis=1) * AU_KM
         hz_med, hz_min = fit.forward_horizon_days(np.linspace(0, len(jd) - 2, 40).astype(int))
@@ -222,18 +274,23 @@ def main():
                          "baseMaxKm": round(float(before.max()), 1),
                          "twoBodyHorizonDays": {"median": round(hz_med, 1), "min": round(hz_min, 1)}}
         summary[name]["method"] = method
-        out_bodies[name] = {"target": hid, "source": f"hz-{hid}", "method": method,
+        yr = [dt.datetime(2000, 1, 1) + dt.timedelta(days=float(j - 2451544.5)) for j in jd]
+        dec = np.array([y.year // 10 * 10 for y in yr])
+        summary[name]["byDecadeKm"] = {str(d): {"before": round(float(before[dec == d].max()), 1), "after": round(float(tot[dec == d].max()), 2)}
+                                       for d in sorted(set(dec)) if 1950 <= d <= 2040}
+        out_bodies[name] = {"target": hid, "source": f"hz-{hid}", "method": method, "byDecadeKm": summary[name]["byDecadeKm"],
                             "fixes": [[jd[i], *rows[i][1], *rows[i][2]] for i in fixes]}
     if not a.write:
         return
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     doc = {
         "schemaVersion": 2,
-        "about": "Planet fixes (PL1): JPL Horizons states of the planets' centres that the engine anchors its analytic planets to "
-                 "(engine/planetfixes.js). Between fixes the engine adds a cubic Hermite of (Horizons - base model) to the base model. "
+        "about": "Planet fixes (PL1c Sol layer): JPL Horizons states of the system barycentres (1..9) that the engine anchors its analytic "
+                 "planets to (engine/planetfixes.js). Between fixes the engine adds a cubic Hermite of (Horizons - base model) to the base "
+                 "model; the planet centre is the barycentre plus the offset its moons give (planetCentreOffset). "
                  "Without this file every planet is the analytic model, as in v1.",
-        "sources": [{"id": f"hz-{hid}", "type": "horizons", "target": hid,
-                     "fetched": now, "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
+        "sources": [{"id": f"hz-{hid}", "type": "horizons", "target": hid, "centre": "500@10",
+                     "ephemeris": hz_ephemeris(texts[name]), "fetched": now, "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
                                                "OUT_UNITS": "AU-D", "TIME_TYPE": "UT", "STEP_SIZE": step,
                                                "START_TIME": f"{FIT_START:%Y-%m-%d}", "STOP_TIME": f"{FIT_STOP:%Y-%m-%d}"},
                      "sha256": hashlib.sha256("".join(texts[name]).encode()).hexdigest()}
@@ -243,8 +300,8 @@ def main():
         "bodies": out_bodies,
         "calculated": {
             "engine": base["version"], "tool": f"fit_planet_fixes.py@{head}", "generated": now,
-            "model": "hermite: base (analytic elements at TDB; Earth's geocentre via the AA low-precision Moon; outer planets' centres via their moons) plus a cubic Hermite of Horizons - base through the fixes. kepler: two-body arcs from the two neighbouring fixes, smoothstep-blended. Outside the fixes: base plus the end correction, held.",
-            "tolerances": {"relPos": REL_POS, "timingS": TIMING_S, "margin": a.margin, "floor": "Horizons (DE440/441), below the bounds"},
+            "model": "hermite: base (analytic elements at TDB = the system barycentre) plus a cubic Hermite of Horizons - base through the fixes. kepler: two-body arcs from the two neighbouring fixes, smoothstep-blended. Outside the fixes: base plus the end correction, held. Planet centre = barycentre + planetCentreOffset (moons).",
+            "tolerances": {"relPos": REL_POS, "margin": a.margin, "timing": "none (dropped for planets, 2026-12-13)", "floor": "Horizons (DE441), below the bound"},
             "bodies": summary,
         },
     }

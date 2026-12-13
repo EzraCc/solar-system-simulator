@@ -84,6 +84,7 @@ view.onNeedData((keys) => {
 view.onNeedParts((reqs) => {
   for (const r of reqs) {
     const p = r.part === 'planets' ? loader.loadPlanetFixes(r.years)
+      : r.part === 'moons' ? loader.loadMoonFixes(r.primary, r.years)
       : r.part === 'helio' ? loader.loadHelio() // F21: heliosphere scope
       : r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
     p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);

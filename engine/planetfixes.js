@@ -1,36 +1,31 @@
-// planetfixes.js -- planets in the right places (engine 0.7.0, PL1).
+// planetfixes.js -- planets in the right places (engine 0.7.0, PL1; two layers since 0.8.0, PL1c).
 //
 // The planets' analytic model (JPL's "Approximate Positions of the
 // Planets" mean elements with rates, computeStateVectorAnalytic) is off
 // from JPL's ephemeris by up to ~2e-4 of the distance for the inner
 // planets and ~3e-3 for Jupiter and Saturn over 1955-2040, i.e. up to
 // 4.5 million km at Saturn (docs/fit-reports/planets.md). Craft fixes
-// from Horizons are on JPL's planets, so flybys and system views were off.
-//
-// The fix, like the craft's: Horizons states ("planet fixes",
+// from Horizons are on JPL's planets, so flybys // The fix, like the craft's: Horizons states ("planet fixes",
 // data/bodies/planet_fixes.json, source layer as received), and between
 // them the analytic model plus a correction interpolated through the
-// fixes. The correction (Horizons minus model, position and velocity at
-// each fix) is smooth, so a cubic Hermite through it meets the plan §7.1
-// bounds (|dr| <= 1e-5 r, timing <= 60 s) with a fix every ~0.3-3 years;
-// tools/fit_planet_fixes.py places them (greedy at the worst error, then
-// thinned).
+// fixes. Since 0.8.0 (PL1c) the fixes are the system barycentres (the Sol
+// layer, below), the bound is position only (|dr| <= 1e-5 r; the 60 s
+// timing bound was dropped for planets, user decision 2026-12-13), and
+// the planet centre is the barycentre plus its moons' offset (the system
+// layer, planetCentreOffset). tools/fit_planet_fixes.py places the fixes
+// (greedy at the worst error, then thinned): a cubic Hermite of the
+// correction (Mars, outer planets, Pluto) or blended two-body arcs
+// (Mercury, Venus, the Earth-Moon barycentre).
 //
 // The base model the correction is applied to, used only when fixes are
 // loaded (without them every planet is exactly the analytic model, as v1):
-//   - the analytic elements evaluated at TDB = UTC + (TT - UTC), since
-//     JPL's elements are in TDB and the catalog's dates are UTC;
-//   - Jupiter..Neptune and Pluto: the elements are the system barycentre;
-//     the centre is offset from it by the big moons (wobbleAU below);
-//   - Earth: the analytic elements are the Earth-Moon barycentre; the
-//     geocentre is that minus mu * the Moon's geocentric vector, from the
-//     Astronomical Almanac's low-precision lunar formulae (~0.3 deg is
-//     plenty: the offset is 4,671 km).
+// the analytic elements evaluated at TDB = UTC + (TT - UTC), since JPL's
+// elements are in TDB and the catalog's dates are UTC.
 // Before the first fix and after the last, the correction is held at its
 // end value.
 
 import { DAYS_PER_CENTURY, D2R, AU_KM } from './constants.js';
-import { computeStateVectorAnalytic, computeSmallBodyStateAnalytic, computeSatelliteOffset, stateVectorToElements } from './kepler.js';
+import { computeStateVectorAnalytic, computeSmallBodyStateAnalytic, computeSatelliteOffsetAnalytic, stateVectorToElements } from './kepler.js';
 import { computeFlightPosition } from './flights.js';
 import { computeFlightVelocity } from './gravityAssist.js';
 import { PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
@@ -104,39 +99,54 @@ const SYSTEM_GM = { Jupiter: 126712764.8, Saturn: 37940585.2, Uranus: 5794556.4,
 const MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3,
   Enceladus: 7.2, Tethys: 41.2, Dione: 73.1, Rhea: 153.9, Titan: 8978.1, Iapetus: 120.5,
   Miranda: 4.3, Ariel: 83.4, Umbriel: 85.1, Titania: 228.4, Oberon: 205.3, Triton: 1428.5, Nereid: 2.0 };
-function wobbleAU(name, t) {
-  const out = [0, 0, 0];
-  const add = (el, gm) => {
-    const m = computeSatelliteOffset(el, t).posAU, k = gm / SYSTEM_GM[name];
-    for (let j = 0; j < 3; j++) out[j] -= k * m[j];
-  };
-  if (name === 'Pluto') add(CHARON_ELEMENTS, 106.1);
-  else for (const moon of OUTER_MOONS[name] || []) if (MOON_GM[moon.name]) add(moon.elements, MOON_GM[moon.name]);
-  return out;
-}
 
-// ---- the base model (fixes on)
+// ---- the two layers (engine 0.8.0, PL1c)
+// Sol layer: the fixes are Horizons states of the *system barycentres*
+// (Horizons 1..9: Mercury and Venus have no moons, so barycentre = centre;
+// 3 is the Earth-Moon barycentre), which is what the analytic elements
+// describe. The base model under them is the analytic elements at TDB.
+// System layer: the planet's centre is the barycentre plus an offset set
+// by its moons (planetCentreOffset): Earth = EMB - mu_Moon * Moon
+// (geocentric), outer planets and Pluto = barycentre - sum(GM_moon /
+// GM_system * moon). The moons here are the engine's own models, never
+// the moon fixes (moonfixes.js): a planet's position then depends only on
+// the planet chunks, so paths don't change when a system view loads its
+// moons. Closure against Horizons' planet centres (x99 relative to the
+// barycentre, tools/fit_planet_fixes.py --closure, 1955-2040): Earth
+// <= 28.5 km (the low-precision Moon), Jupiter 1.2, Saturn 0.5, Uranus
+// 1.4, Neptune 2.9, Pluto 2.1 km; Mars 0 (Phobos and Deimos move it by
+// < 1 m); Mercury and Venus have no moons.
 function elementsOf(name) {
   return name === 'Pluto' ? SMALL_BODIES.pluto.elements : PLANET_ELEMENTS[name];
 }
 function basePos(name, t) {
   const tdb = t + ttMinusUtcSeconds(t) / 86400;
-  if (name === 'Pluto' || SYSTEM_GM[name]) {
-    const p = name === 'Pluto' ? computeSmallBodyStateAnalytic(SMALL_BODIES.pluto.elements, tdb).pos
-      : computeStateVectorAnalytic(PLANET_ELEMENTS[name], tdb).pos;
-    const w = wobbleAU(name, t);
-    return [p[0] + w[0], p[1] + w[1], p[2] + w[2]];
-  }
-  const p = computeStateVectorAnalytic(PLANET_ELEMENTS[name], tdb).pos;
-  if (name !== 'Earth') return p;
-  const m = moonLowPrecisionGeocentricKm(tdb);
-  return [0, 1, 2].map((j) => p[j] - MU_MOON * m[j] / AU_KM);
+  return name === 'Pluto' ? computeSmallBodyStateAnalytic(SMALL_BODIES.pluto.elements, tdb).pos
+    : computeStateVectorAnalytic(PLANET_ELEMENTS[name], tdb).pos;
 }
 const BASE_DT = 0.01; // days; central difference, ~1e-9 relative even for Mercury
-// The base model's state at t: position (AU) and its time derivative (AU/day).
+// The base model's state at t (the system barycentre): position (AU) and
+// its time derivative (AU/day).
 export function planetBaseState(name, t) {
   const a = basePos(name, t - BASE_DT), b = basePos(name, t + BASE_DT);
   return { pos: basePos(name, t), vel: [0, 1, 2].map((j) => (b[j] - a[j]) / (2 * BASE_DT)) };
+}
+// The planet centre minus its system barycentre at t: {pos (AU), vel (AU/day)}.
+export function planetCentreOffset(name, t) {
+  const pos = [0, 0, 0], vel = [0, 0, 0];
+  const add = (el, k) => {
+    const m = computeSatelliteOffsetAnalytic(el, t);
+    for (let j = 0; j < 3; j++) { pos[j] -= k * m.posAU[j]; vel[j] -= k * m.velAU[j]; }
+  };
+  if (name === 'Earth') {
+    // The AA low-precision Moon (~0.3 deg: <= 29 km on Earth's centre),
+    // better than the drawn Moon's mean elements.
+    const tdb = t + ttMinusUtcSeconds(t) / 86400, h = 0.01;
+    const m = moonLowPrecisionGeocentricKm(tdb), a = moonLowPrecisionGeocentricKm(tdb - h), b = moonLowPrecisionGeocentricKm(tdb + h);
+    for (let j = 0; j < 3; j++) { pos[j] = -MU_MOON * m[j] / AU_KM; vel[j] = -MU_MOON * (b[j] - a[j]) / (2 * h) / AU_KM; }
+  } else if (name === 'Pluto') add(CHARON_ELEMENTS, 106.1 / SYSTEM_GM.Pluto);
+  else if (SYSTEM_GM[name]) for (const moon of OUTER_MOONS[name] || []) if (MOON_GM[moon.name]) add(moon.elements, MOON_GM[moon.name] / SYSTEM_GM[name]);
+  return { pos, vel };
 }
 
 // ---- the correction through the fixes (cubic Hermite, per component)
@@ -233,9 +243,13 @@ function rebuild(name) {
       if (!x) return s;
       return { ...s, pos: [0, 1, 2].map((j) => s.pos[j] + x[j]), vel: x.length > 3 ? [0, 1, 2].map((j) => s.vel[j] + x[3 + j]) : s.vel };
     }
-    if (arcs && t > t0 && t < t1) return { ...analytic(el, t), ...arcs(t) };
+    const o = planetCentreOffset(name, t);
+    if (arcs && t > t0 && t < t1) {
+      const s = arcs(t);
+      return { ...analytic(el, t), pos: [0, 1, 2].map((j) => s.pos[j] + o.pos[j]), vel: [0, 1, 2].map((j) => s.vel[j] + o.vel[j]) };
+    }
     const b = planetBaseState(name, t), c = corr(t);
-    return { ...analytic(el, t), pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j]) };
+    return { ...analytic(el, t), pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j] + o.pos[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j] + o.vel[j]) };
   }
   if (fx.length) _installed[name] = { count: fx.length, first: t0, last: t1, method: _method[name] || 'hermite' };
 }

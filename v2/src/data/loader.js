@@ -3,6 +3,7 @@
 // Semantics are documented in ./README.md. No DOM beyond fetch.
 import { registerFlight, mergeFlightPart, hasPart } from '../../../engine/registry.js';
 import { declarePlanetFixChunks, addPlanetFixChunk, addPlanetStates } from '../../../engine/planetfixes.js';
+import { declareMoonFixChunks, addMoonFixChunk } from '../../../engine/moonfixes.js';
 
 let base = null;          // URL of v2/data/
 let index = null;
@@ -50,6 +51,8 @@ export function init(baseUrl = new URL('../../data/', import.meta.url), { planet
     index = await fetchJson(manifest.index);
     usePlanetFixes = !!(planetFixes && index.planets && index.planets.chunks);
     if (usePlanetFixes) declarePlanetFixChunks(index.planets.chunks, { meta: index.planets.meta });
+    // PL1c: moon-fix chunks per system (index.moons.chunks), loaded by the system views.
+    if (usePlanetFixes && index.moons) declareMoonFixChunks(index.moons.chunks);
     for (const key of index.order) {
       const { planetStates, ...rec } = index.flights[key];
       if (planetStates && usePlanetFixes) addPlanetStates(planetStates);
@@ -69,6 +72,16 @@ export async function loadPlanetFixes(ids) {
   await Promise.all(ids.map(String).map((id) => {
     const c = table.find((x) => x.id === id);
     return c ? fetchJson(c.file).then((chunk) => { addPlanetFixChunk(chunk); }) : null;
+  }));
+}
+
+// Moon-fix chunks of one system by id (engine.moonFixesMissing(system, t)).
+export async function loadMoonFixes(system, ids) {
+  if (!index) throw new Error('loader: call init() first');
+  const table = (index.moons && index.moons.chunks && index.moons.chunks[system]) || [];
+  await Promise.all(ids.map(String).map((id) => {
+    const c = table.find((x) => x.id === id);
+    return c ? fetchJson(c.file).then((chunk) => { addMoonFixChunk(chunk); }) : null;
   }));
 }
 

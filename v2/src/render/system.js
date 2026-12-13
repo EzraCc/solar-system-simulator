@@ -32,7 +32,7 @@ import {
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, SMALL_BODIES, AU_KM, SYSTEM_VIEW_PRIMARIES,
   // v2 (P3.1b): the Earth system
-  isMultiLeg, getFlightDates, getVersion, planetFixesGeneration, planetFixesMissing, flightPositionAt, lastContactDays, computeStateVector,
+  isMultiLeg, getFlightDates, getVersion, planetFixesGeneration, planetFixesMissing, moonFixesMissing, flightPositionAt, lastContactDays, computeStateVector,
   sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
   getDepartureModel, // v2 (P3.1c): physical Earth departures (engine/departure.js)
 } from '../../../engine/index.js';
@@ -271,6 +271,12 @@ function drawSystemSunMarker(primary, primaryHelio, px, py) {
 export function systemNeeds(primary, t, selectedFlightKey) {
   const paths = [], parts = [];
   const year = String(dateFromDaysSinceJ2000(t).getUTCFullYear());
+  // PL1c: the moons' fixes for this system and decade (and the next one
+  // within 30 days, so playing across a decade edge doesn't stall).
+  if (moonFixesMissing) {
+    const miss = moonFixesMissing(primary, t, 30);
+    if (miss.length) parts.push({ key: '', part: 'moons', primary, years: miss });
+  }
   for (const key of listFlights()) {
     const raw = getRaw(key);
     if (!raw) continue;

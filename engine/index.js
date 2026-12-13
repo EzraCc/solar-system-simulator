@@ -17,3 +17,4 @@ export * from './timeline.js';
 export * from './departure.js';
 export * from './velocity.js';
 export * from './planetfixes.js';
+export * from './moonfixes.js';

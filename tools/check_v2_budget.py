@@ -8,6 +8,8 @@
     any sys legs file     <= 80 KB
     any orbit-year file   <= 40 KB
     any planet chunk      <= 25 KB (PL1, one decade; lazy)
+    any moon chunk        <= 80 KB (PL1c, one system and decade; lazy,
+                                    loaded by that system's view; provisional)
 
 Reads v2/data/manifest.json, follows it to the index and every file the index
 names, and prints one row per category (file count, total and largest gzip
@@ -40,8 +42,11 @@ BUDGETS = {
     # PL1 planet fixes, one chunk per decade, fetched lazily around the
     # view's date (boot: one or two; check_v2_ui.py checks that).
     "planet chunk": (25, "each"),
+    # PL1c moon fixes, one chunk per system and decade, fetched by the
+    # system view (provisional limit, pending the moon bound decision).
+    "moon chunk": (80, "each"),
 }
-ORDER = ["manifest+index", "planet chunk", "planet meta", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
+ORDER = ["manifest+index", "planet chunk", "planet meta", "moon chunk", "moon meta", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
 
 
 def read(rel):
@@ -62,6 +67,10 @@ def referenced_files(index_rel, index):
     if index.get("planets"):  # PL1 planet fixes (optional), lazy chunks + provenance
         cats["planet meta"].append(index["planets"]["meta"])
         cats["planet chunk"].extend(c["file"] for c in index["planets"]["chunks"])
+    if index.get("moons"):  # PL1c moon fixes (optional), lazy per system + provenance
+        cats["moon meta"].append(index["moons"]["meta"])
+        for table in index["moons"]["chunks"].values():
+            cats["moon chunk"].extend(c["file"] for c in table)
     for key in index["order"]:
         files = index["flights"][key]["files"]
         if "path" in files:

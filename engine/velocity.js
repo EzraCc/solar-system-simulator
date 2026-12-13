@@ -8,7 +8,7 @@
 
 import { getRaw } from './registry.js';
 import { AU_KM, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
-import { computeStateVector, computeSmallBodyState, computeSatelliteOffset } from './kepler.js';
+import { computeStateVector, computeSmallBodyState, computeSatelliteOffset, computeSatelliteOffsetAnalytic } from './kepler.js';
 import { PLANET_ELEMENTS, PLANET_META, SMALL_BODIES, MOON_ELEMENTS } from './bodies.js';
 import {
   computeGeocentricOffsetVelocityKmDay, geocentricLegElements, getLegBoundaries, getSolvedFlight,
@@ -55,7 +55,7 @@ export function keplerVelocity(el, t) {
 export function bodyVelocityAtDays(bodyKey, t) {
   if (bodyKey && typeof bodyKey === 'object' && bodyKey.fixedPos) return [0, 0, 0];
   if (bodyKey === 'Sun' || bodyKey === 'Sol') return [0, 0, 0];
-  if (bodyKey === 'Moon') { const e = planetVelocityAtDays('Earth', t), m = computeSatelliteOffset(MOON_ELEMENTS, t).velAU; return [0, 1, 2].map((j) => e[j] + m[j]); }
+  if (bodyKey === 'Moon') { const e = planetVelocityAtDays('Earth', t), m = computeSatelliteOffsetAnalytic(MOON_ELEMENTS, t).velAU; /* the model, as computeMoonStateAtDays */ return [0, 1, 2].map((j) => e[j] + m[j]); }
   const lp = typeof bodyKey === 'string' && bodyKey.match(/^([A-Za-z]+)_(L[1245])$/);
   if (lp) {
     const p = computeStateVector(PLANET_ELEMENTS[lp[1]], t).pos, v = planetVelocityAtDays(lp[1], t);

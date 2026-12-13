@@ -5,7 +5,7 @@
 // parameters, planet_stay placeholders). See ./README.md.
 
 import { GM_EARTH_KM3_S2, GM_JUPITER_KM3_S2, GM_MARS_KM3_S2, GM_MERCURY_KM3_S2, GM_NEPTUNE_KM3_S2, GM_SATURN_KM3_S2, GM_URANUS_KM3_S2, GM_VENUS_KM3_S2, SEC_PER_DAY, computeHillAU, computeSOIAU } from './constants.js';
-import { computeSatelliteOffset, computeStateVector } from './kepler.js';
+import { computeSatelliteOffset, computeSatelliteOffsetAnalytic, computeStateVector } from './kepler.js';
 
 // Mean orbital elements at J2000 epoch, plus centennial rates.
 // a(AU), aDot(AU/Cy), e, eDot(/Cy), i(deg), iDot("/Cy),
@@ -154,7 +154,9 @@ export const MOON_META = { color: "#c9c9c9", radiusKm: 1737.4, gmKm3S2: GM_MOON_
 // it's declared far above them in the file (function declarations hoist).
 export function computeMoonStateAtDays(t) {
   const earthState = computeStateVector(PLANET_ELEMENTS.Earth, t);
-  const sat = computeSatelliteOffset(MOON_ELEMENTS, t);
+  // The Moon's model, never its fixes (moonfixes.js): flight legs must not
+  // change when the Earth view loads the Moon's chunks.
+  const sat = computeSatelliteOffsetAnalytic(MOON_ELEMENTS, t);
   return {
     pos: [earthState.pos[0] + sat.posAU[0], earthState.pos[1] + sat.posAU[1], earthState.pos[2] + sat.posAU[2]],
     vel: [earthState.vel[0] + sat.velAU[0], earthState.vel[1] + sat.velAU[1], earthState.vel[2] + sat.velAU[2]],
