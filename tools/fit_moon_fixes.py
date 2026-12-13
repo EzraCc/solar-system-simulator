@@ -216,15 +216,18 @@ def next_line(t, res, tol, freqs, dk):
 
 def fit_chunk(t, q, tol, period, lo, hi):
     """Fewest-coefficient (dk, freqs, coefficients) meeting |resid| <= tol.
-    The fit uses every stride-th sample (still uniform, >= 8 per orbit);
+    The fit uses every stride-th sample (still uniform, >= 20 per orbit);
     the bound is checked at every sample."""
-    stride = max(1, int((period / 8) / (t[1] - t[0])))
+    stride = max(1, int((period / 20) / (t[1] - t[0])))   # Nyquist at 10x the orbital frequency
     ts, qs, tols = t[::stride], q[::stride], tol[::stride]
+    # knot spacings at least 3 periods (shorter splines would mimic the
+    # orbital lines themselves; Iapetus, Nereid)
+    dks = [d for d in DK_TRY if d >= 3 * period] or [float(math.ceil(3 * period))]
     # 1. lines, strongest first, found once (at the middle knot spacing)
-    dk0 = DK_TRY[len(DK_TRY) // 2]
+    dk0 = dks[len(dks) // 2]
     T0 = lo - 1.5 * dk0
     nb = int(math.floor((hi - T0) / dk0)) + 4
-    freqs = [1 / period, 2 / period]
+    freqs = [1 / period, 2 / period, 3 / period]
     hist = []
     while len(freqs) < F_MAX and nb * (1 + 2 * len(freqs)) <= MAX_COLS:
         _, res = lstsq_fit(ts, qs, tols, T0, dk0, nb, freqs)
@@ -246,19 +249,19 @@ def fit_chunk(t, q, tol, period, lo, hi):
         res = q - design(t, T0, dk, nb, freqs[:nf]) @ C
         return C, float((np.linalg.norm(res, axis=1) / tol).max())
 
-    for dk in DK_TRY:
+    for dk in dks:
         T0 = lo - 1.5 * dk
         nb = int(math.floor((hi - T0) / dk)) + 4
         nmax = min(len(freqs), (MAX_COLS // nb - 1) // 2)
         if best:
             nmax = min(nmax, (best["n"] // (3 * nb) - 1) // 2)
-        if nmax < 2:
+        if nmax < 3:
             continue
         C, ratio = attempt(dk, T0, nb, nmax)
         if ratio > 1:
             continue
         good = (nmax, C, ratio)
-        lo_n, hi_n = 1, nmax          # lo_n fails (or is below the floor), hi_n passes
+        lo_n, hi_n = 2, nmax          # lo_n fails (or is below the floor), hi_n passes
         while hi_n - lo_n > 1:
             mid = (lo_n + hi_n) // 2
             C, ratio = attempt(dk, T0, nb, mid)
@@ -271,10 +274,10 @@ def fit_chunk(t, q, tol, period, lo, hi):
         if not best or n < best["n"]:
             best = {"T0": T0, "dk": dk, "nb": nb, "f": freqs[:nf], "C": C, "n": n, "max": ratio}
     if best is None:  # best effort: the shortest knots, every line that fits
-        dk = DK_TRY[-1]
+        dk = dks[-1]
         T0 = lo - 1.5 * dk
         nb = int(math.floor((hi - T0) / dk)) + 4
-        nf = max(2, min(len(freqs), (MAX_COLS // nb - 1) // 2))
+        nf = max(3, min(len(freqs), (MAX_COLS // nb - 1) // 2))
         C, ratio = attempt(dk, T0, nb, nf)
         best = {"T0": T0, "dk": dk, "nb": nb, "f": freqs[:nf], "C": C, "n": 3 * nb * (1 + 2 * nf), "max": ratio, "unmet": True}
     return best
@@ -293,7 +296,13 @@ def hz_ephemeris(texts):
 
 
 def step_for(period):
-    return f"{max(10, int(period * 1440 / 30))} m"
+    """~1/30 of the period, on a grid that stays uniform across the yearly
+    requests (the spectrum needs uniform samples): a divisor of a day in
+    minutes, or whole days (then fetched in one request)."""
+    m = period * 1440 / 30
+    if m >= 1440:
+        return f"{int(m // 1440)} d"
+    return f"{max(d for d in range(10, 1441) if 1440 % d == 0 and d <= max(m, 10))} m"
 
 
 def jd_to_date(jd):
@@ -353,8 +362,11 @@ def main():
             hi_d = min(SPAN[1], dt.datetime(dec + 10, 1, 1))
             texts = []
             rows = hz_vectors(hid, cid, step, start=lo_d - dt.timedelta(days=PAD_DAYS), stop=hi_d + dt.timedelta(days=PAD_DAYS),
-                              chunk_years=1, texts=texts)
+                              chunk_years=1 if step.endswith(" m") else 20, texts=texts)
             jd = np.array([r[0] for r in rows])
+            gaps = np.diff(jd)
+            if gaps.max() - gaps.min() > 1e-6:
+                sys.exit(f"{name} {dec}: Horizons samples not uniform ({gaps.min()}..{gaps.max()} d)")
             t_all = jd - J2000_JD
             tp_all = np.array([r[1] for r in rows]) * AU_KM
             lo = (lo_d - dt.datetime(2000, 1, 1, 12)).total_seconds() / 86400
