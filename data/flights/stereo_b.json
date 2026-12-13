@@ -9,26 +9,48 @@
   "payload": "STEREO-B observatory (620 kg at launch, incl. propellant)",
   "status": "Lost (2014)",
   "significance": "STEREO-B was the trailing half of NASA's twin stereoscopic solar observatory: launched alongside the identical STEREO-A, then sent the opposite direction by its own later lunar gravity assist to drift behind Earth rather than ahead of it, so the pair's combined imagery could triangulate the true 3D shape and trajectory of coronal mass ejections for the first time, rather than the single, foreshortened view available from Earth alone. Together with STEREO-A the two spacecraft eventually reached opposite sides of the Sun, giving unprecedented full 360-degree simultaneous coverage of solar activity. STEREO-B's own run ended after less than eight years when a planned reset triggered an uncontrolled spin it never fully recovered from, but its data -- combined with STEREO-A's, still ongoing -- remains part of the foundation for how CMEs headed toward Earth are tracked and characterized today.",
-  "statusNote": "NASA mission, launched together with the identical STEREO-A (modeled as a separate flight here, since the two spacecraft diverged onto different real trajectories from the same launch, with STEREO-B needing an additional lunar orbit before its own gravity-assist encounter on 2007-01-21). A shared multi-week Earth-orbit phasing sequence preceded the actual lunar encounter -- simplified here as a direct Earth-to-Moon lambert leg, the same approximation this catalog already uses for Nozomi's own lunar flybys, since the spacecraft's physical distance from Earth during that phasing was utterly negligible at the AU scale being modeled. The lunar flyby's exact periapsis altitude isn't published in the sources checked; 5,000 km is a round estimate, matching the same placeholder value used for Nozomi's lunar flybys. STEREO-B's real heliocentric drift orbit (semi-major axis ~1.039 AU, ~387-day period, trailing Earth by ~22 degrees/year) is anchored through real recorded positions (JPL Horizons, target -235) roughly one orbit apart each -- close enough together that a single Lambert solve between them can't mistake the real multi-orbit drift for a short, wrong-shaped hop, the same technique used throughout this catalog for other long coasts. The flight is shown through 2010-02-19, well before STEREO-B actually lost contact (2014-10-01, during a planned reset that triggered an unrecoverable ~3 deg/second spin) -- the intervening years continued in essentially this same drifting orbit and aren't modeled leg-by-leg. Extended 2010-02-19 to 2016-09-23 (tools/extend_path.py): 2010-02-19 to 2016-09-23 from JPL Horizons (spacecraft -235).",
+  "statusNote": "NASA mission, launched together with the identical STEREO-A (modeled as a separate flight here, since the two spacecraft diverged onto different real trajectories from the same launch, with STEREO-B needing an additional lunar orbit before its own gravity-assist encounter on 2007-01-21). A shared multi-week Earth-orbit phasing sequence preceded the actual lunar encounter -- simplified here as a direct Earth-to-Moon lambert leg, the same approximation this catalog already uses for Nozomi's own lunar flybys, since the spacecraft's physical distance from Earth during that phasing was utterly negligible at the AU scale being modeled. The lunar flyby's time and periapsis altitude (2007-01-21 09:05 UTC, 7,083 km above the surface) are the closest approach in JPL Horizons' reconstructed trajectory (target -235 relative to the Moon, 5-minute steps; read 2026-12-12); until then the catalog used the date only and a 5,000 km placeholder. STEREO-B's real heliocentric drift orbit (semi-major axis ~1.039 AU, ~387-day period, trailing Earth by ~22 degrees/year) is anchored through real recorded positions (JPL Horizons, target -235) roughly one orbit apart each -- close enough together that a single Lambert solve between them can't mistake the real multi-orbit drift for a short, wrong-shaped hop, the same technique used throughout this catalog for other long coasts. The flight is shown through 2010-02-19, well before STEREO-B actually lost contact (2014-10-01, during a planned reset that triggered an unrecoverable ~3 deg/second spin) -- the intervening years continued in essentially this same drifting orbit and aren't modeled leg-by-leg. Extended 2010-02-19 to 2016-09-23 (tools/extend_path.py): 2010-02-19 to 2016-09-23 from JPL Horizons (spacecraft -235).",
   "legs": [
     {
       "type": "lambert",
       "fromBody": "Earth",
       "toBody": "Moon",
       "departDate": "2006-10-26",
-      "arrivalDate": "2007-01-21"
+      "arrivalDate": "2007-01-21T09:05:00Z"
     },
     {
       "type": "gravity_assist",
       "body": "Moon",
-      "date": "2007-01-21",
-      "periapsisKm": 5000
+      "date": "2007-01-21T09:05:00Z",
+      "periapsisKm": 7083
     },
     {
       "type": "lambert",
       "fromBody": "Moon",
+      "toBody": { "fixedPos": [-0.8902582398609299, -0.5348491640834511, -0.004326163008137839] },
+      "departDate": "2007-01-21T09:05:00Z",
+      "arrivalDate": "2007-04-23T03:05:00Z",
+      "_comment": "Split through 3 real JPL Horizons waypoint(s) (target -235, fetched 2026-12-12 by tools/split_leg_horizons.py, max 90 deg / 150 d per piece): the original single 2007-01-21T09:05:00Z -> 2008-01-31 leg's real path sweeps ~346 deg around the Sun, and once the Moon's position was corrected (2026-12-12, Moon mean-element rates) the patched-conic arc from the flyby strayed up to 0.39 AU from Horizons over that year (tools/check_horizons.py), because the Earth-to-Moon leg before it stands in for the real phasing loops and gives only an approximate arrival velocity. Each piece stays well under 180 deg so the app's zero-revolution Lambert solver can't pick the wrong orbit."
+    },
+    {
+      "type": "lambert",
+      "fromBody": { "fixedPos": [-0.8902582398609299, -0.5348491640834511, -0.004326163008137839] },
+      "toBody": { "fixedPos": [0.5611203282501201, -0.9296400747625946, -0.00322748391220308] },
+      "departDate": "2007-04-23T03:05:00Z",
+      "arrivalDate": "2007-08-03T09:05:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": { "fixedPos": [0.5611203282501201, -0.9296400747625946, -0.00322748391220308] },
+      "toBody": { "fixedPos": [0.8909072815624463, 0.5413576401806949, 0.0043772154361489] },
+      "departDate": "2007-08-03T09:05:00Z",
+      "arrivalDate": "2007-11-14T03:05:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": { "fixedPos": [0.8909072815624463, 0.5413576401806949, 0.0043772154361489] },
       "toBody": { "fixedPos": [-0.2894602652099379, 0.9634546225231382, 0.003852425544358728] },
-      "departDate": "2007-01-21",
+      "departDate": "2007-11-14T03:05:00Z",
       "arrivalDate": "2008-01-31",
       "_comment": "2008-01-31: real recorded heliocentric position (JPL Horizons, target -235)"
     },
