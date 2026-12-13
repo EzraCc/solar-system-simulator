@@ -77,7 +77,7 @@ def main():
         for dec, ch in sorted(m["chunks"].items()):
             if decades and dec not in decades:
                 continue
-            period = 1 / ch["f"][0]
+            period = 1 / ch["pieces"][0]["f"][0]
             step_min = max(7, int(period * 1440 / 7))
             lo = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=ch["from"] + step_min / 1440 / 3)
             hi = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=ch["to"])

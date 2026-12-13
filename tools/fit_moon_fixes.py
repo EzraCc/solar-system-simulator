@@ -315,7 +315,7 @@ def main():
     ap.add_argument("--decades")
     ap.add_argument("--margin", type=float, default=0.85)
     ap.add_argument("--rel", type=float, default=REL_POS, help="relative bound (default 1e-5)")
-    ap.add_argument("--floor-km", type=float, default=0.0, help="bound = max(rel * r, floor) (default 0: no floor)")
+    ap.add_argument("--floor-km", type=float, default=10.0, help="bound = max(rel * r, floor); default 10 km = half a pixel at the system view's closest zoom (20 km/px). 1e-5 alone for the inner moons (2-5 km) costs ~3x the data and is not met everywhere (Enceladus); pending a decision")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
