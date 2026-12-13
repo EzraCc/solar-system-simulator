@@ -640,7 +640,8 @@ def pack_fixes(fixes):
     rows, extras = [], {}
     for f in fixes:
         rows.append([f["id"], f["t"], f["tdbJd"], *f["pos"], *f["vel"], f["source"], f["kind"]])
-        ex = {k: v for k, v in f.items() if k not in ("id", "t", "tdbJd", "pos", "vel", "source", "kind")}
+        ex = {k: v for k, v in f.items() if k not in ("id", "t", "tdbJd", "pos", "vel", "source", "kind")
+              and v not in ([], {}, None)}
         if ex:
             extras[f["id"]] = ex
     return rows, extras

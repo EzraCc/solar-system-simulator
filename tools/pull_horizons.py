@@ -355,7 +355,7 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
     for a, b in zip(pts, pts[1:]):
         if a in ca_at:
             ca = ca_at[a]
-            ga = {"type": "gravity_assist", "body": ca["body"], "date": hf.iso(ca["t"].replace(microsecond=0)),
+            ga = {"type": "gravity_assist", "body": ca["body"], "date": hf.iso((ca["t"] + dt.timedelta(microseconds=500000)).replace(microsecond=0)),
                   "periapsisKm": round(ca["altKm"], 1), "fix": ids[a]}
             if sid:
                 ga["source"] = sid
@@ -664,8 +664,12 @@ def merge_fixes(old, new, today, spot_n, floor_km):
             merged.append(f)
             continue
         if o["pos"] == f["pos"] and o["vel"] == f["vel"]:
+            # Unchanged: the fix keeps its id and the source it was first
+            # taken from (a re-fetch confirming it adds no new source).
             f["history"] = o.get("history", [])
             f["id"] = o["id"]
+            f["source"] = o["source"]
+            f["kind"] = o.get("kind", f["kind"])
             merged.append(f)
             kept += 1
             continue
@@ -899,6 +903,16 @@ def main():
         out["frame"] = {"centre": "Sun", "plane": "ecliptic", "epoch": "J2000", "posUnit": "AU",
                         "velUnit": "AU/day", "time": "UTC",
                         "note": "default for fixes; a source with its own `frame` overrides it for its fixes"}
+        # Sources this run added but no fix uses (every fix confirmed) are
+        # dropped; flyby markers cite the source of the fix they sit on.
+        used = {f["source"] for f in merged} | {h.get("source") for f in merged for h in f.get("history", [])}
+        fsrc = {f["id"]: f["source"] for f in merged}
+        for lg in out["legs"]:
+            if lg.get("type") == "gravity_assist" and lg.get("fix") in fsrc:
+                lg["source"] = fsrc[lg["fix"]]
+        new_ids = {s["id"] for s in sources if s.get("type") == "horizons" and s["id"].endswith(f"{now:%Y-%m-%d}")}
+        sources = [s for s in sources if s["id"] not in new_ids or s["id"] in used]
+        out["sources"] = sources
         rows, extras = hf.pack_fixes(merged)
         out.pop("fixes", None); out.pop("fixColumns", None); out.pop("fixExtras", None)
         out["fixColumns"] = hf.FIX_COLUMNS
