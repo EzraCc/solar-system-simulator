@@ -31,6 +31,8 @@ from check_planets_horizons import hz_vectors, run_engine_js, J2000_JD, AU_KM  #
 from check_horizons import horizons_vectors  # noqa: E402
 from fit_moon_fixes import MOONS, OUT as MOON_FIXES  # noqa: E402
 
+BATCH = 150_000  # samples per headless call (see main)
+
 JS = """async ({ jobs, fixes, endpoints }) => {
   const E = await import('/engine/index.js');
   const run = () => {
@@ -103,7 +105,23 @@ def main():
         endpoints.append({"primary": "Saturn", "endpoint": "Titan", "t": days(sw["departDate"]), "moon": "Titan", "date": sw["departDate"],
                           "huygens": {"saturn": huy[k - 1]["toBody"]["relPos"], "titan": sw["fromBody"]["relPos"]}})
 
-    res = run_engine_js(JS, {"jobs": jobs, "fixes": fixes, "endpoints": [{k: e[k] for k in ("primary", "endpoint", "t")} for e in endpoints]})
+    # Batches of at most BATCH samples: one call with every moon (Mars alone is
+    # 860,000 samples, before and after) returns a result too big for the
+    # page, which dies ("Execution context was destroyed") at about 16 s.
+    batches, cur, n = [], [], 0
+    for job in jobs:
+        if cur and n + len(job["ts"]) > BATCH:
+            batches.append(cur); cur, n = [], 0
+        cur.append(job); n += len(job["ts"])
+    batches.append(cur)
+    eps = [{k: e[k] for k in ("primary", "endpoint", "t")} for e in endpoints]
+    res = {"before": {}, "after": {}}
+    for k, batch in enumerate(batches):
+        r = run_engine_js(JS, {"jobs": batch, "fixes": fixes, "endpoints": eps if k == 0 else []})
+        for tag in ("before", "after"):
+            if k == 0:
+                res[tag]["endpoints"] = r[tag]["endpoints"]
+            res[tag].update({j: v for j, v in r[tag].items() if j != "endpoints"})
     fails = 0
     print("| Moon | Decade | Samples | Before, max km | After, max km | After / bound |")
     print("|---|---|---|---|---|---|")
