@@ -21,6 +21,7 @@
 | `visibility.js` | 5257–5276, 5849–5966 | `isFlightVisible`, `isSatelliteVisible`, `isSmallBodyVisible`, `isSmallBodyOrbitVisible`, categories; state passed in |
 | `draw.js` | 3048–3456, 8207–8596, 8663–8681, 8964–9010, 10995–11102 | 2D drawing: orbits, flight arcs, `drawMultiLegArcs`, markers, overlays, stars, `drawBody`, atmospheres, Saturn's rings |
 | `system.js` | 8925–8962, 9236–9239, 9715–9724, 9922–9937, 9955–10398 | system scope: `drawSystemFrame`, `systemNeeds` (data requests), `fitSystemFlight`, `defaultKmPerPx`, `NARROW_RINGS`, Sun marker, scale bar |
+| `pathcache.js` | new (v2) | paths kept between frames: `legSamples`/`sliceSamples` (a solved leg sampled once, in a WeakMap on the engine's memoized object; a window is a slice with exact ends), `slidingGrid` (moon orbit lines, orbiter rings: samples on a fixed grid, only the ones entering the window computed as the date moves; a jump or new data rebuilds). Paths match the per-frame sampling to 0.14 px; at a 4x CPU slowdown, frames went from 42 to 20 ms (Voyager 1 selected) and 20 to 12 ms (Saturn system) (2026-12-14) |
 | `sphere.js` | 8597–8925 | WebGL lit/textured spheres; loaded with `import()` only when a body is drawn at ≥ `sphereMinPx` |
 
 Port rules as in `engine/`: v1 bodies and comments copied, every change marked `// v2:`. Physics come only from `engine/index.js`.

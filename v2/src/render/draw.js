@@ -21,6 +21,7 @@ import {
   PLANET_ELEMENTS, PLANET_META, BODY_ROTATION, GALACTIC_MOTION_DIR_ECLIPTIC,
   GM_SUN_AU3_DAY2, HELIO_CUTOFF_AU, DAYS_PER_CENTURY, D2R, AU_KM,
 } from '../../../engine/index.js';
+import { legSamples, sliceSamples, slidingGrids } from './pathcache.js'; // v2
 
 // v2: per-frame bindings (v1 closure globals).
 let ctx = null, cam = null, worldToScreen = null, rotateWorld = null;
@@ -117,21 +118,39 @@ export function drawFlightArc(flight, tStart, tEnd) {
   const el = flight.elements;
   const t0 = tStart !== undefined ? tStart : flight.launchDays;
   const t1 = tEnd !== undefined ? tEnd : flight.arrivalDays;
+  // v2: the whole leg is sampled once and kept (pathcache.js); a window
+  // is a slice of those samples between exact end points, instead of a
+  // fresh 91-point sweep every frame. The whole leg uses v1's count
+  // (fewer points to project); windows a denser set (denseN).
+  const whole = t0 <= flight.launchDays && t1 >= flight.arrivalDays;
+  const s = legSamples(flight, whole ? 'arc' : 'arc-dense', () => flightArcSamples(flight, whole));
+  return strokeWorld(sliceSamples(s, t0, t1, (t) => flightArcPoint(el, t)));
+}
+
+// v2: samples per leg: v1's density for a 730-day (the +-365-day
+// window's) stretch, at least v1's count for the whole leg, at most 10x.
+function denseN(base, spanDays) {
+  return Math.min(10 * base, Math.max(base, Math.ceil(base * spanDays / 730)));
+}
+
+// v2: v1's drawFlightArc sampling for the whole leg [launchDays,
+// arrivalDays] (v1 body below, from the sweep), with each sample's time
+// kept so a window can be cut from it: {t, p} (AU, heliocentric).
+function flightArcSamples(flight, whole) {
+  const el = flight.elements;
+  const t0 = flight.launchDays, t1 = flight.arrivalDays;
+  const N = whole ? 90 : denseN(90, t1 - t0);
+  const t = [], p = [];
   if (el.e >= 1) {
     // Hyperbolic leg (escaping the Sun, e.g. the Voyagers after Jupiter):
     // the eccentric-anomaly sweep below is elliptic-only (sqrt(1 - e^2)
     // is NaN), so sample positions over time instead --
     // computeFlightPosition handles hyperbolic orbits.
-    const N = 90, pts = [];
-    ctx.beginPath();
     for (let k = 0; k <= N; k++) {
-      const [X, Y, Z] = computeFlightPosition({ elements: el }, t0 + (k / N) * (t1 - t0));
-      const [sx, sy] = worldToScreen(X, Y, Z);
-      pts.push([sx, sy]);
-      if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      const tk = t0 + (k / N) * (t1 - t0);
+      t.push(tk); p.push(computeFlightPosition({ elements: el }, tk));
     }
-    ctx.stroke();
-    return pts;
+    return { t, p };
   }
   const Eat = (mAnomaly) => {
     // Eccentric anomaly at a given (unnormalized) mean anomaly, walking
@@ -151,30 +170,47 @@ export function drawFlightArc(flight, tStart, tEnd) {
   // under one full orbit, force E_arrival to be the value reached by
   // sweeping FORWARD from E_launch, not wrapped back below it.
   if (E_arrival < E_launch) E_arrival += 2 * Math.PI;
+  const M_E_launch = E_launch - el.e * Math.sin(E_launch); // v2: = M_launch mod 2 pi
+  for (let k = 0; k <= N; k++) {
+    const E = E_launch + (k / N) * (E_arrival - E_launch);
+    t.push(t0 + (E - el.e * Math.sin(E) - M_E_launch) / n); // v2: the sample's time (Kepler's equation)
+    p.push(ellipsePoint(el, E));
+  }
+  return { t, p };
+}
 
+// v2: v1's rotate() of drawFlightArc: the point at eccentric anomaly E.
+function ellipsePoint(el, E) {
+  const x = el.a * (Math.cos(E) - el.e);
+  const y = el.a * Math.sqrt(1 - el.e * el.e) * Math.sin(E);
   const cosOm = Math.cos(el.Om), sinOm = Math.sin(el.Om);
   const cosW = Math.cos(el.w), sinW = Math.sin(el.w);
   const cosI = Math.cos(el.i), sinI = Math.sin(el.i);
-  function rotate(x, y) {
-    const xw = x * cosW - y * sinW;
-    const yw = x * sinW + y * cosW;
-    const xi = xw;
-    const yi = yw * cosI;
-    const zi = yw * sinI;
-    const X = xi * cosOm - yi * sinOm;
-    const Y = xi * sinOm + yi * cosOm;
-    const Z = zi;
-    return [X, Y, Z];
-  }
+  const xw = x * cosW - y * sinW;
+  const yw = x * sinW + y * cosW;
+  const xi = xw;
+  const yi = yw * cosI;
+  const zi = yw * sinI;
+  const X = xi * cosOm - yi * sinOm;
+  const Y = xi * sinOm + yi * cosOm;
+  const Z = zi;
+  return [X, Y, Z];
+}
 
-  const N = 90;
+// v2: the exact point of a flightArcSamples path at time t (a window's ends).
+function flightArcPoint(el, t) {
+  if (el.e >= 1) return computeFlightPosition({ elements: el }, t);
+  const n = Math.sqrt(GM_SUN_AU3_DAY2 / (el.a * el.a * el.a));
+  return ellipsePoint(el, solveKepler(el.M0 + n * (t - el.epochDays), el.e));
+}
+
+// v2: project and stroke world points (AU); returns the screen points
+// (for hit-testing, as v1's arc functions did).
+function strokeWorld(world) {
   const points = [];
   ctx.beginPath();
-  for (let k = 0; k <= N; k++) {
-    const E = E_launch + (k / N) * (E_arrival - E_launch);
-    const xOrb = el.a * (Math.cos(E) - el.e);
-    const yOrb = el.a * Math.sqrt(1 - el.e * el.e) * Math.sin(E);
-    const [X, Y, Z] = rotate(xOrb, yOrb);
+  for (let k = 0; k < world.length; k++) {
+    const [X, Y, Z] = world[k];
     const [sx, sy] = worldToScreen(X, Y, Z);
     points.push([sx, sy]);
     if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
@@ -182,6 +218,21 @@ export function drawFlightArc(flight, tStart, tEnd) {
   ctx.stroke();
   return points;
 }
+
+// v2: time samples of a patched-conic segment ({elements, tStart, tEnd},
+// getGAChain), kept per segment; a window is a slice (drawFlightArcByTime's
+// sampling, densified as denseN).
+function drawSegmentByTime(seg, a, b) {
+  const at = (t) => computeFlightPosition({ elements: seg.elements }, t);
+  const whole = a <= seg.tStart && b >= seg.tEnd; // v1's count for the whole segment, denser for windows
+  const s = legSamples(seg, whole ? 'time' : 'time-dense', () => {
+    const N = whole ? 300 : denseN(300, seg.tEnd - seg.tStart), t = [], p = [];
+    for (let k = 0; k <= N; k++) { const tk = seg.tStart + (k / N) * (seg.tEnd - seg.tStart); t.push(tk); p.push(at(tk)); }
+    return { t, p };
+  });
+  return strokeWorld(sliceSamples(s, a, b, at));
+}
+const _coastGrid = slidingGrids(); // v2: per flight, the coast's last lap
 
 // One 360-degree loop of static, radians-based orbital elements (a in
 // AU, e, i/Om/w already in radians, plus M0/epochDays -- the same shape
@@ -523,7 +574,7 @@ export function drawMultiLegArcs(flightKey, opts) {
       if (seg && seg.isPatched) {
         // Post-GA orbit: may be multi-revolution; use time-step rendering.
         legStart = seg.tStart; legEnd = seg.tEnd;
-        drawFn = (t0, t1) => drawFlightArcByTime(seg.elements, t0, t1);
+        drawFn = (t0, t1) => drawSegmentByTime(seg, t0, t1); // v2: kept samples
       }
     }
     if (followsGA && !drawFn) {
@@ -663,7 +714,11 @@ export function drawMultiLegArcs(flightKey, opts) {
     if (b > a) {
       ctx.globalAlpha = 0.6 * alphaScale;
       ctx.setLineDash(ESTIMATE_DASH);
-      const pts = drawFlightArcByTime(coast.elements, a, b);
+      // v2: the lap up to now slides with the date: grid samples kept
+      // between frames (pathcache.js), v1's 300 per lap, exact ends.
+      const at = (tt) => computeFlightPosition({ elements: coast.elements }, tt);
+      const grid = _coastGrid(flightKey)(coast, coast.period / 300, a, b, at);
+      const pts = strokeWorld([at(a), ...grid, at(b)]);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1.0;
       if (pts && pts.length) { pts.estimate = true; segments.push(pts); }

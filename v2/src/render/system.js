@@ -35,7 +35,18 @@ import {
   isMultiLeg, getFlightDates, getVersion, planetFixesGeneration, planetFixesMissing, moonFixesMissing, flightPositionAt, lastContactDays, computeStateVector,
   sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
   getDepartureModel, // v2 (P3.1c): physical Earth departures (engine/departure.js)
+  moonFixesGeneration, // v2: moon orbit lines kept between frames
 } from '../../../engine/index.js';
+import { slidingGrids } from './pathcache.js'; // v2
+// v2: orbit lines kept between frames (pathcache.js): per moon its next
+// period, per fitted orbiter its current revolution.
+const _moonGrid = slidingGrids(), _orbiterGrid = slidingGrids();
+// v2: first index of a tour's samples (sorted by time) at or after t.
+function tourIndexAt(pts, t) {
+  let lo = 0, hi = pts.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (pts[mid][0] < t) lo = mid + 1; else hi = mid; }
+  return lo;
+}
 import {
   hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE,
 } from './draw.js';
@@ -519,13 +530,16 @@ export function drawSystemFrame(c, camera, opts) {
   // Moon orbits (one period sampled at the current epoch) + moons.
   systemMoons(primary).forEach((m) => {
     const P = m.elements.periodSiderealDays;
-    const orbitPts = [];
-    for (let k = 0; k <= 120; k++) {
-      orbitPts.push(svProject(computeSatelliteOffset(m.elements, t + (k / 120) * P).posAU.map((v) => v * AU_KM)));
-    }
+    // v2: v1's 120 steps a period, on a fixed grid kept between frames
+    // (pathcache.js): as the date moves, only the samples that enter the
+    // window [t, t + P] are computed; ends exact. Rebuilt when moon fixes
+    // load (their generation) or the date jumps.
+    const at = (tt) => computeSatelliteOffset(m.elements, tt).posAU.map((v) => v * AU_KM);
+    const pos = at(t);
+    const grid = _moonGrid(primary + ':' + m.name)(moonFixesGeneration() + ':' + P, P / 120, t, t + P, at);
+    const orbitPts = [pos, ...grid, at(t + P)].map(svProject);
     strokePath(orbitPts, hexWithAlpha(m.meta.color, 0.35), 1, true);
     paths.push({ name: m.name, color: m.meta.color, segments: [orbitPts] }); // v2
-    const pos = computeSatelliteOffset(m.elements, t).posAU.map((v) => v * AU_KM);
     const [sx, sy, rz] = svProject(pos);
     const rTrue = m.meta.radiusKm / cam.sys.kmPerPx;
     const r = rTrue >= 3 ? rTrue : 5;
@@ -572,8 +586,9 @@ export function drawSystemFrame(c, camera, opts) {
       // The upcoming stretch starts at the spacecraft itself, not at the
       // next sample after it -- otherwise the gap ahead is never drawn.
       if (st && a === t) pts.push(svProject(st.offsetKm));
-      for (const p of tour.pts) {
-        if (p[0] < a || p[0] > b) continue;
+      // v2: binary search for the window instead of scanning the whole tour
+      for (let k = tourIndexAt(tour.pts, a); k < tour.pts.length && tour.pts[k][0] <= b; k++) {
+        const p = tour.pts[k];
         pts.push(svProject([p[1], p[2], p[3]]));
       }
       if (st && b === t) pts.push(svProject(st.offsetKm));
@@ -627,12 +642,13 @@ export function drawSystemFrame(c, camera, opts) {
     const Mnow = (el.M0Deg + 360 * (t - ph.epochDays) / P) * rad;
     let Enow = Mnow;
     for (let it = 0; it < 30; it++) Enow -= (Enow - e * Math.sin(Enow) - Mnow) / (1 - e * Math.cos(Enow));
-    const pts = [];
-    for (let k = 0; k <= 200; k++) {
-      const E = Enow - Math.PI + (k / 200) * 2 * Math.PI;
-      const dM = (E - e * Math.sin(E)) - Mnow;
-      pts.push(svProject(orbiterOffsetKm(ph, t + (dM / (2 * Math.PI)) * P)));
-    }
+    // v2: v1's 200 steps of E, on a fixed grid of the unwrapped E kept
+    // between frames (pathcache.js); the window [Enow - pi, Enow + pi]
+    // slides with the date, ends exact. Rebuilt for a new phase.
+    const M0 = el.M0Deg * rad;
+    const atE = (E) => orbiterOffsetKm(ph, ph.epochDays + ((E - e * Math.sin(E)) - M0) / (2 * Math.PI) * P);
+    const grid = _orbiterGrid(orb.key)(ph, (2 * Math.PI) / 200, Enow - Math.PI, Enow + Math.PI, atE);
+    const pts = [atE(Enow - Math.PI), ...grid, atE(Enow + Math.PI)].map(svProject);
     strokePath(pts, hexWithAlpha(orb.color, 0.6 * dim), 1.2);
     paths.push({ name: orb.name, flightKey: orb.key, color: orb.color, segments: [pts] }); // v2
     const pos = orbiterOffsetKm(ph, t);

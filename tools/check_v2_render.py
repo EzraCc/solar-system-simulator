@@ -376,6 +376,57 @@ def planet_fix_checks(page, check):
               f"Saturn velocity consistent: vs +-60 s difference {r['fdRel']:.1e}, computeStateVector vel {r['stateVelRel']:.1e}, vs Horizons {r['hzVelRel']:.1e}")
 
 
+PATHCACHE_JS = r"""async () => {
+  const C = await import('/v2/src/render/pathcache.js');
+  const out = {};
+  // a sliding grid after a random walk (forward, back, jumps, new key) equals a fresh build
+  let calls = 0;
+  const f = (s) => { calls++; return [Math.sin(s), Math.cos(3 * s), s]; };
+  const g = C.slidingGrid();
+  let seed = 7, bad = 0, total = 0, steps = 0;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let t = 100, key = 'a';
+  for (let i = 0; i < 2000; i++) {
+    const r = rnd();
+    t += r < 0.85 ? 0.03 : r < 0.93 ? -0.05 : r < 0.98 ? (rnd() - 0.5) * 40 : 0;
+    if (r >= 0.98) key = key === 'a' ? 'b' : 'a';
+    const step = key === 'a' ? 0.1 : 0.07, w = 12;
+    const got = g(key, step, t, t + w, f).map((p) => p.join());
+    const want = [];
+    for (let k = Math.ceil(t / step); k <= Math.floor((t + w) / step); k++) want.push(f(k * step).join());
+    total++; if (got.join('|') !== want.join('|')) bad++;
+    steps++;
+  }
+  out.walkBad = bad; out.walkTotal = total;
+  // forward-only sliding computes only the new samples
+  const g2 = C.slidingGrid(); calls = 0;
+  g2('k', 0.125, 0, 12, f); const first = calls; calls = 0;   // exact binary steps
+  for (let i = 1; i <= 100; i++) g2('k', 0.125, i * 0.0625, 12 + i * 0.0625, f);
+  out.firstBuild = first; out.slideCalls = calls;            // 97, then 6.25 / 0.125 = 50
+  // a slice is the samples strictly inside plus the exact ends
+  const s = { t: [0, 1, 2, 3, 4, 5], p: [[0], [1], [2], [3], [4], [5]] };
+  const sl = (a, b) => C.sliceSamples(s, a, b, (x) => ['@' + x]).map((q) => q[0]).join();
+  out.slices = [sl(0, 5), sl(1.5, 3.5), sl(2, 3), sl(4.2, 4.8)];
+  // samples are kept per owner and kind
+  const o = {}; let built = 0;
+  C.legSamples(o, 'x', () => (built++, { t: [], p: [] })); C.legSamples(o, 'x', () => (built++, { t: [], p: [] }));
+  C.legSamples(o, 'y', () => (built++, { t: [], p: [] }));
+  out.built = built;
+  return out;
+}"""
+
+
+def pathcache_checks(page, check):
+    d = page.evaluate(PATHCACHE_JS)
+    check(d["walkBad"] == 0, f"pathcache: a sliding grid after a random walk (forward, back, jumps, key changes) equals a fresh build "
+          f"({d['walkTotal'] - d['walkBad']}/{d['walkTotal']} frames)")
+    check(d["firstBuild"] == 97 and d["slideCalls"] == 50,
+          f"pathcache: sliding forward computes only the new samples (build {d['firstBuild']}, then {d['slideCalls']} for 6.25 units at 0.125)")
+    check(d["slices"] == ["@0,1,2,3,4,@5", "@1.5,2,3,@3.5", "@2,@3", "@4.2,@4.8"],
+          f"pathcache: a slice is the samples inside plus exact ends ({d['slices']})")
+    check(d["built"] == 2, f"pathcache: leg samples built once per owner and kind ({d['built']} builds for 2 kinds)")
+
+
 def velocity_checks(page, check, pass_name):
     d = page.evaluate(VELOCITY_JS, pass_name)
     summary = ", ".join(f"{k} {v['n']} (max {v['max']:.1e})" for k, v in sorted(d["types"].items()))
@@ -822,6 +873,12 @@ def main():
             d = page.evaluate("""async () => { await __RT__.loader.loadHelio(); await __RT__.settle();
               return __RT__.view.renderedBodies.filter((b) => b.flightKey === 'voyager_1').map((b) => ({ ghost: !!b.ghost, r: b.r })); }""")
             check(all(x["ghost"] for x in d), f"solar view: Voyager 1 not drawn past its Sol-view cutoff (2026-12-11: {d})")
+            page.close()
+            print("[pathcache]")
+            page = b.new_page(viewport={"width": 800, "height": 600}, device_scale_factor=1)
+            page.goto(f"{base}/v2/dev/render-test.html?date=2018-08-12")
+            page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+            pathcache_checks(page, check)
             page.close()
             print("[velocity]")
             for pass_name in ("placeholders", "sys"):
