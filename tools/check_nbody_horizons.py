@@ -17,6 +17,8 @@ Runs (RKF 7(8), tol 1e-13 unless noted):
   +ast+ring   +ast plus the Kuiper belt ring as DE440 models it: 36 equal
               point masses on a circular orbit of 44 AU in the ecliptic,
               with the DE440 ring's GM.
+  +earth      +ast+ring plus Earth's shape: J2-J5 (DE440) about a fixed
+              pole, the mean pole of J2000 (+earth-j2: J2 only).
   +ast+kb     the same ring also carrying the GM of DE440's 30 individual
               KBOs (their states aren't used here: lumped into the ring).
               The two bracket the 30 KBOs' effect: most of their mass
@@ -29,8 +31,8 @@ The Sun's own motion: Horizons' Sun about the solar-system barycentre, the
 engine's error on it, and how far the integrated bodies' centre of mass is
 from the barycentre (Horizons' barycentre includes asteroids and KBOs).
 
-Missing physics (all runs): the planets' and the Sun's shapes (the Sun's
-J2; Earth's J2 on the Moon), tides (the Moon's recession), the bodies' own
+Missing physics (all runs): the Sun's and the other planets' shapes (the
+Sun's J2), the Moon's shape, Earth's pole precession (fixed at J2000), tides (the Moon's recession), the bodies' own
 1PN terms (DE440 integrates the full Einstein-Infeld-Hoffmann equations),
 the Sun's Lense-Thirring term, the other 339 asteroids, and the planets'
 moons other than ours (inside the system barycentres).
@@ -73,6 +75,12 @@ DE440_RING_POINT = 5.522769971698821e-13
 DE440_KBO_SUM = 5.162711005565786e-12
 HZ = {"Sun": "10", "Mercury": "1", "Venus": "2", "Earth": "399", "Moon": "301", "Mars": "4", "Jupiter": "5",
       "Saturn": "6", "Uranus": "7", "Neptune": "8", "Pluto": "9"}
+# Earth's shape, DE440 header: RE (km), J2E..J5E; its axis held at the mean
+# pole of J2000, in ecliptic J2000 (obliquity 84381.448", as Horizons' frame)
+EARTH_RE_KM = 6378.1366
+EARTH_J = [1.08262539e-3, -2.53241e-6, -1.619898e-6, -2.277345e-7]
+EPS0 = math.radians(84381.448 / 3600)
+EARTH_POLE = [0.0, -math.sin(EPS0), math.cos(EPS0)]
 HZ_AST = {"Ceres": "1;", "Vesta": "4;", "Pallas": "2;", "Hygiea": "10;"}
 EPOCH_JD = 2451544.5                     # 2000-01-01 00:00 TDB
 START, STOP, STEP = "1954-12-28", "2041-01-01", "10 d"   # the 10-day grid passes through the epoch
@@ -151,6 +159,9 @@ def main():
     def st(n):
         return {"name": n, "gm": gm_au[n], "pos": truth[n][k0][1], "vel": truth[n][k0][2]}
     base = [st(n) for n in HZ]
+    def shaped(bodies, J):
+        return [{**b, "zonal": {"R": EARTH_RE_KM / AU_KM, "J": J, "pole": EARTH_POLE}} if b["name"] == "Earth" else b
+                for b in bodies]
     emb = [st(n) for n in HZ if n not in ("Earth", "Moon")]
     emb.insert(3, st("EMB"))
     ast = base + [st(n) for n in HZ_AST]
@@ -165,6 +176,8 @@ def main():
             {"id": "1pn-tight", "bodies": base, "record": list(HZ), "opts": {**one, "tol": 1e-15}},
             {"id": "+ast", "bodies": ast, "record": list(HZ), "opts": one},
             {"id": "+ast+ring", "bodies": ast + rg, "record": list(HZ), "opts": one},
+            {"id": "+earth-j2", "bodies": shaped(ast, EARTH_J[:1]) + rg, "record": list(HZ), "opts": one},
+            {"id": "+earth", "bodies": shaped(ast, EARTH_J) + rg, "record": list(HZ), "opts": one},
             {"id": "+ast+kb", "bodies": ast + kb, "record": list(HZ), "opts": one},
             {"id": "emb-rkf", "bodies": emb, "record": rec_emb, "opts": one},
             {"id": "wh 0.5 d", "bodies": emb, "record": rec_emb, "opts": {"method": "wh", "step": 0.5, "relativity": True}},
@@ -190,7 +203,7 @@ def main():
             out.append(f"| {n} | " + " | ".join(fmt(err[(years // 10 * 10) == d].max()) for d in decades) + " |")
         return out
 
-    mx = {rid: {n: helio_err(rid, n).max() for n in planets} for rid in ("newton", "1pn", "+ast", "+ast+ring", "+ast+kb")}
+    mx = {rid: {n: helio_err(rid, n).max() for n in planets} for rid in ("newton", "1pn", "+ast", "+ast+ring", "+earth-j2", "+earth", "+ast+kb")}
     integ = {n: helio_err("1pn", n, "1pn-tight").max() for n in planets}
 
     # the Sun about the barycentre
@@ -214,13 +227,14 @@ def main():
              "physics. It shows what each piece of physics is worth, not accuracy against observations (Park et al. give that "
              "for DE440 itself).", "",
              "## Summary: maximum error 1955-2041, km", "",
-             "Each column adds to the one before it, except the last two: the Kuiper belt ring with DE440's ring mass, then "
-             "with the 30 KBOs' mass lumped into it too.", "",
-             "| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |",
-             "|---|---|---|---|---|---|---|"]
+             "Each column adds to the one before it, except the last: the Kuiper belt ring with the 30 KBOs' mass lumped into "
+             "it too (on the ring column, without Earth's shape). Earth's shape: its zonal harmonics from DE440 about the mean "
+             "pole of J2000, J2 alone, then J2 to J5.", "",
+             "| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | + Earth's J2 | + Earth's J3-J5 | ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for n in planets:
         lines.append(f"| {n} | {fmt(mx['newton'][n])} | {fmt(mx['1pn'][n])} | {fmt(mx['+ast'][n])} | {fmt(mx['+ast+ring'][n])} "
-                     f"| {fmt(mx['+ast+kb'][n])} | {integ[n]:.3f} |")
+                     f"| {fmt(mx['+earth-j2'][n])} | {fmt(mx['+earth'][n])} | {fmt(mx['+ast+kb'][n])} | {integ[n]:.3f} |")
     lines += ["", "Run times in the browser: " + ", ".join(f"{r['id']} {res[r['id']]['ms'] / 1000:.1f} s" for r in runs) + ".", ""]
 
     lines += ["## The Sun moves", "",
@@ -240,6 +254,7 @@ def main():
     lines += ["## With the Sun's 1PN term, by decade", ""] + decade_table("1pn") + [""]
     lines += ["## With the Sun's 1PN term, 4 asteroids and the Kuiper belt ring, by decade", ""] + decade_table("+ast+ring") + [""]
 
+    lines += ["## With Earth's J2-J5 as well, by decade", ""] + decade_table("+earth") + [""]
     lines += ["## Wisdom-Holman against RKF 7(8)", "",
               "Same bodies (the Earth-Moon barycentre as one body, Horizons 3), both with the Sun's 1PN term: the map's own "
               "error, maximum 1955-2041, km.", "",
@@ -268,9 +283,14 @@ def main():
               f"masses at 44 AU in the ecliptic ({ring_gm * KM3S2:,.0f} km^3/s^2, estimated in the fit): together "
               f"{(ring_gm + DE440_KBO_SUM) * KM3S2 / GM['Pluto']:.0f} times the Pluto system's GM. The ring is placed here at an "
               "arbitrary phase (36 points make it nearly uniform); the KBOs' own states aren't used.",
-              "- Still missing: the Sun's J2 (DE440: 2.2e-7) and Lense-Thirring term, Earth's J2-J5 and the Moon's shape, tides, "
-              "and the planets' own 1PN terms (DE440 uses the full Einstein-Infeld-Hoffmann equations). Nothing here moves the "
-              "Moon's error (858 km); Earth's J2 is the likeliest next term for it (untested).", ""]
+              f"- Earth's shape: J2 (DE440 {EARTH_J[0]:.6e}, R {EARTH_RE_KM} km) about the mean pole of J2000 takes the Moon "
+              f"{fmt(mx['+ast+ring']['Moon'])} -> {fmt(mx['+earth-j2']['Moon'])} km and Earth {fmt(mx['+ast+ring']['Earth'])} -> "
+              f"{fmt(mx['+earth-j2']['Earth'])} km (the Earth-Moon pair now moves as DE441's does); J3-J5 then give the Moon "
+              f"{fmt(mx['+earth']['Moon'])} km. The GMs match the DE440 header (GMB, EMRAT) to 1e-8 km^3/s^2, so the rest is "
+              "physics: the Moon's own figure and librations (J2M, C22M, degree 3), Earth's tides (k2, with time lags), Earth's "
+              "precessing pole (held at J2000 here), and the Earth-Moon relativistic terms; not yet split up.",
+              "- Still missing: the Sun's J2 (DE440: 2.2e-7) and Lense-Thirring term, the Moon's shape, tides, Earth's pole "
+              "precession, and the planets' own 1PN terms (DE440 uses the full Einstein-Infeld-Hoffmann equations).", ""]
     os.makedirs(os.path.dirname(a.md), exist_ok=True)
     with open(a.md, "w") as f:
         f.write("\n".join(lines))

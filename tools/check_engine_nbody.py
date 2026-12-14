@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/nbody.js (engine 0.9.1), headless via Playwright.
+"""Self-checks of engine/nbody.js (engine 0.10.0), headless via Playwright.
 
   1. RKF 7(8) table: each row of a sums to c; the 8th-order weights sum to 1.
   2. Two-body: a star and one planet (e = 0.3), and a massless particle
@@ -18,6 +18,11 @@
      centre of mass moves on at its velocity.
   9. Momentum with the 1PN term (the star takes the reaction).
  10. frame 'star' refuses a non-zero star state.
+ 11. Zonal harmonics (a body's shape): an Earth-like planet with J2-J5,
+     a Moon and a low satellite keeps energy (with the zonal potential),
+     the angular momentum about its spin axis, and momentum; the node of
+     a low orbit regresses at the J2 rate; wh and rkf78 agree with a
+     star's J2 on a planet.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -177,6 +182,55 @@ JS = r"""async () => {
     let threw = false;
     try { N.makeSystem({ star: { name: 'S', gm: K, pos: [1, 0, 0] }, bodies: [] }); } catch (e) { threw = true; }
     check("frame 'star' refuses a non-zero star state", threw, threw ? 'refused' : 'accepted');
+  }
+
+  // 11. zonal harmonics: an Earth-like planet (J2..J5) with a Moon and a low particle
+  {
+    const GE = 8.887692e-10, GMo = GE / 81.3006, RE = 6378.1366 / 149597870.7;   // AU^3/d^2, AU
+    const eps = 23.4392911 * Math.PI / 180, pole = [0, -Math.sin(eps), Math.cos(eps)];
+    const J = [1.08262539e-3, -2.53241e-6, -1.619898e-6, -2.277345e-7];
+    const planet = (zonal) => ({ star: { name: 'E', gm: GE, ...(zonal ? { zonal: { R: RE, J: zonal, pole } } : {}) },
+      bodies: [{ name: 'Mo', gm: GMo, elements: { a: 384400 / 149597870.7, e: 0.055, i: 0.3, Om: 0.4, w: 1.0, M: 0.2 } }],
+      particles: [{ name: 'sat', elements: { a: 3 * RE, e: 0.01, i: 0.9, Om: 0.5, w: 0.3, M: 0 } }] });
+    // a. energy is conserved with the zonal potential (checks the force is its gradient, all four terms)
+    const s0 = N.makeSystem(planet(J)), E0 = N.energy(s0);
+    let maxE = 0;
+    const s1 = N.integrate(s0, 3650, { method: 'rkf78', tol: 1e-13, onStep: (q) => { maxE = Math.max(maxE, Math.abs(N.energy(q) / E0 - 1)); } });
+    const Lz = (s) => { const L = N.angularMomentum(s); return L[0] * pole[0] + L[1] * pole[1] + L[2] * pole[2]; };
+    const dLz = Math.abs(Lz(s1) / Lz(s0) - 1);
+    // and the momentum (the reaction on the planet)
+    const mom = (s) => [0, 1, 2].map((j) => s.gm[0] * s.v[j] + s.gm[1] * s.v[3 + j]);
+    const p0 = mom(s0), p1 = mom(s1), dp = dist(p0, p1) / (GMo * 0.0006);
+    check('zonal J2-J5: energy, spin-axis angular momentum and momentum kept (Earth + Moon, 10 years)', maxE < 1e-11 && dLz < 1e-11 && dp < 1e-11,
+          `|dE/E| ${maxE.toExponential(2)}, |dLz/Lz| ${dLz.toExponential(2)}, momentum ${dp.toExponential(1)}`);
+    // b. the node of a low orbit regresses at the J2 rate -3/2 n J2 (R/p)^2 cos i
+    const node = (s) => { const { pos: r, vel: v } = N.bodyState(s, 'sat', 'E');
+      const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
+      // node in the planet's equator: pole frame (e1 = x, e2 = pole x e1)
+      const e1 = [1, 0, 0], e2 = [pole[1] * 0 - pole[2] * 0, pole[2] * 1 - pole[0] * 0, pole[0] * 0 - pole[1] * 1];
+      const nv = [pole[1] * h[2] - pole[2] * h[1], pole[2] * h[0] - pole[0] * h[2], pole[0] * h[1] - pole[1] * h[0]];
+      return Math.atan2(nv[0] * e2[0] + nv[1] * e2[1] + nv[2] * e2[2], nv[0] * e1[0] + nv[1] * e1[1] + nv[2] * e1[2]); };
+    const one = N.makeSystem({ ...planet([J[0]]), bodies: [] });
+    const days = 30, sJ = N.integrate(one, days, { method: 'rkf78', tol: 1e-13 });
+    let dO = node(sJ) - node(one); dO = Math.atan2(Math.sin(dO), Math.cos(dO));
+    const a = 3 * RE, e = 0.01, nm = Math.sqrt(GE / a ** 3);
+    // inclination to the equator: the elements are in the system frame, so measure it
+    const { pos: r0, vel: v0 } = N.bodyState(one, 'sat', 'E');
+    const h0 = [r0[1] * v0[2] - r0[2] * v0[1], r0[2] * v0[0] - r0[0] * v0[2], r0[0] * v0[1] - r0[1] * v0[0]];
+    const ci = (h0[0] * pole[0] + h0[1] * pole[1] + h0[2] * pole[2]) / Math.hypot(...h0);
+    const want = -1.5 * nm * J[0] * (RE / (a * (1 - e * e))) ** 2 * ci * days;
+    check('zonal J2: node regression of a low orbit (3 Earth radii, 30 days)', Math.abs(dO / want - 1) < 0.01,
+          `${(dO * 180 / Math.PI).toFixed(4)} deg (J2 theory ${(want * 180 / Math.PI).toFixed(4)} deg)`);
+    // c. wh and rkf78 agree with the zonal kick (a star's J2 on a planet: the star's share dropped in wh)
+    const sunJ2 = N.makeSystem({ star: { name: 'S', gm: K, zonal: { R: 0.1, J: [1e-3], pole: [0, 0.1, Math.sqrt(0.99)] } },
+      bodies: [{ name: 'P', gm: K / 3e5, elements: { a: 0.4, e: 0.2, i: 0.3, Om: 1, w: 2, M: 0 } },
+               { name: 'Q', gm: K / 1e3, elements: { a: 3, e: 0.05, i: 0.05, Om: 0, w: 0, M: 1 } }] });
+    const r = N.integrate(sunJ2, 3650, { method: 'rkf78', tol: 1e-13 }), w = N.integrate(sunJ2, 3650, { method: 'wh', step: 0.05 });
+    const rn = N.integrate({ ...sunJ2, zonal: [] }, 3650, { method: 'rkf78', tol: 1e-13 });
+    const AUkm = 149597870.7, dw = dist(N.bodyState(r, 'P', 'S').pos, N.bodyState(w, 'P', 'S').pos) * AUkm;
+    const effect = dist(N.bodyState(r, 'P', 'S').pos, N.bodyState(rn, 'P', 'S').pos) * AUkm;
+    check("zonal in wh: a star's J2 on a planet, wh (0.05 d) vs rkf78, 10 years", dw < 0.01 * effect,
+          `wh vs rkf78 ${dw.toFixed(1)} km; the J2 moves the planet ${effect.toFixed(0)} km`);
   }
   return out;
 }"""
