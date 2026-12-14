@@ -1,6 +1,6 @@
-# n-body core against Horizons (engine 0.9.1)
+# n-body core against Horizons (engine 0.10.0)
 
-Generated 2026-12-13 by `tools/check_nbody_horizons.py` (`engine/nbody.js`).
+Generated 2026-12-14 by `tools/check_nbody_horizons.py` (`engine/nbody.js`).
 
 Start: Horizons states at 2000-01-01 00:00 TDB, barycentric, ecliptic J2000 (Sun 10, Mercury 1, Venus 2, Earth 399, Moon 301, Mars 4, Jupiter 5, Saturn 6, Uranus 7, Neptune 8, Pluto 9; Earth-Moon barycentre 3; Ceres, Vesta, Pallas, Hygiea; ephemeris DE441, JPL#129, JPL#36, JPL#48, JPL#74). GMs: DE440 (Park et al. 2021, AJ 161, 105, Table 2; the DE440 header for the asteroids and the Kuiper belt); Mars to Pluto are system GMs at their barycentres. Integrated with RKF 7(8) (tol 1e-13) backward to 1955 and forward to 2041 and compared with Horizons every 10 days. Error: heliocentric position (the Moon: geocentric), km.
 
@@ -8,22 +8,22 @@ A consistency test: the engine starts from DE441's own states and is asked to re
 
 ## Summary: maximum error 1955-2041, km
 
-Each column adds to the one before it, except the last two: the Kuiper belt ring with DE440's ring mass, then with the 30 KBOs' mass lumped into it too.
+Each column adds to the one before it, except the last: the Kuiper belt ring with the 30 KBOs' mass lumped into it too (on the ring column, without Earth's shape). Earth's shape: its zonal harmonics from DE440 about the mean pole of J2000, J2 alone, then J2 to J5.
 
-| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |
-|---|---|---|---|---|---|---|
-| Mercury | 8,083 | 3.92 | 4.12 | 4.12 | 4.12 | 0.004 |
-| Venus | 4,184 | 1.01 | 1.12 | 1.10 | 1.10 | 0.002 |
-| Earth | 2,756 | 14 | 11 | 11 | 11 | 0.004 |
-| Moon | 861 | 858 | 858 | 858 | 858 | 0.019 |
-| Mars | 2,037 | 22 | 11 | 11 | 11 | 0.001 |
-| Jupiter | 236 | 20 | 26 | 29 | 29 | 0.002 |
-| Saturn | 95 | 8.89 | 2.38 | 12 | 15 | 0.000 |
-| Uranus | 139 | 109 | 72 | 9.08 | 28 | 0.000 |
-| Neptune | 209 | 201 | 174 | 7.76 | 55 | 0.000 |
-| Pluto | 140 | 135 | 160 | 13 | 43 | 0.000 |
+| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | + Earth's J2 | + Earth's J3-J5 | ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |
+|---|---|---|---|---|---|---|---|---|
+| Mercury | 8,083 | 3.92 | 4.12 | 4.12 | 4.12 | 4.12 | 4.12 | 0.004 |
+| Venus | 4,184 | 1.01 | 1.12 | 1.10 | 1.10 | 1.10 | 1.10 | 0.002 |
+| Earth | 2,756 | 14 | 11 | 11 | 3.15 | 3.15 | 11 | 0.004 |
+| Moon | 861 | 858 | 858 | 858 | 186 | 186 | 858 | 0.019 |
+| Mars | 2,037 | 22 | 11 | 11 | 11 | 11 | 11 | 0.001 |
+| Jupiter | 236 | 20 | 26 | 29 | 29 | 29 | 29 | 0.002 |
+| Saturn | 95 | 8.89 | 2.38 | 12 | 12 | 12 | 15 | 0.000 |
+| Uranus | 139 | 109 | 72 | 9.08 | 9.08 | 9.08 | 28 | 0.000 |
+| Neptune | 209 | 201 | 174 | 7.76 | 7.76 | 7.76 | 55 | 0.000 |
+| Pluto | 140 | 135 | 160 | 13 | 13 | 13 | 43 | 0.000 |
 
-Run times in the browser: newton 1.1 s, 1pn 1.2 s, 1pn-tight 2.0 s, +ast 1.6 s, +ast+ring 10.1 s, +ast+kb 10.0 s, emb-rkf 0.4 s, wh 0.5 d 0.3 s, wh 2 d 0.1 s.
+Run times in the browser: newton 1.1 s, 1pn 1.2 s, 1pn-tight 2.1 s, +ast 1.7 s, +ast+ring 10.4 s, +earth-j2 11.3 s, +earth 11.8 s, +ast+kb 10.4 s, emb-rkf 0.4 s, wh 0.5 d 0.3 s, wh 2 d 0.1 s.
 
 ## The Sun moves
 
@@ -77,6 +77,21 @@ Horizons' Sun is 44,470 to 1,459,268 km from the solar-system barycentre over 19
 | Neptune | 7.76 | 6.12 | 3.23 | 1.33 | 0.30 | 0.51 | 1.82 | 3.50 | 5.42 | 5.65 |
 | Pluto | 12 | 8.76 | 5.27 | 2.69 | 0.79 | 1.03 | 3.77 | 7.65 | 12 | 13 |
 
+## With Earth's J2-J5 as well, by decade
+
+| Body | 1950s | 1960s | 1970s | 1980s | 1990s | 2000s | 2010s | 2020s | 2030s | 2040s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Mercury | 4.12 | 3.66 | 2.69 | 1.78 | 0.86 | 0.85 | 1.69 | 2.51 | 3.28 | 3.37 |
+| Venus | 0.81 | 0.74 | 0.58 | 0.40 | 0.21 | 0.23 | 0.49 | 0.77 | 1.08 | 1.10 |
+| Earth | 2.37 | 2.49 | 1.70 | 1.27 | 0.90 | 1.42 | 1.61 | 2.95 | 3.04 | 3.15 |
+| Moon | 141 | 151 | 105 | 76 | 68 | 106 | 112 | 184 | 186 | 174 |
+| Mars | 6.47 | 5.21 | 1.97 | 0.65 | 0.39 | 1.82 | 3.62 | 7.18 | 11 | 11 |
+| Jupiter | 29 | 22 | 16 | 13 | 7.31 | 6.12 | 12 | 16 | 19 | 19 |
+| Saturn | 12 | 9.28 | 8.53 | 6.74 | 1.56 | 2.13 | 6.75 | 8.51 | 10 | 11 |
+| Uranus | 9.08 | 8.44 | 5.34 | 2.10 | 0.33 | 0.60 | 1.78 | 2.26 | 2.60 | 2.78 |
+| Neptune | 7.76 | 6.12 | 3.23 | 1.33 | 0.30 | 0.51 | 1.82 | 3.50 | 5.42 | 5.65 |
+| Pluto | 12 | 8.76 | 5.27 | 2.69 | 0.79 | 1.03 | 3.77 | 7.65 | 12 | 13 |
+
 ## Wisdom-Holman against RKF 7(8)
 
 Same bodies (the Earth-Moon barycentre as one body, Horizons 3), both with the Sun's 1PN term: the map's own error, maximum 1955-2041, km.
@@ -100,4 +115,5 @@ The error grows as the step squared and is the map's own (the 1PN kick adds noth
 - Relativity: Newtonian to 1PN, Mercury 8,083 -> 3.92 km, Venus 4,184 -> 1.01, Earth 2,756 -> 14. Mostly not the perihelion advance (Mercury's 43"/century moves it about 2,000 km in 45 years, Venus's nearly circular orbit about 14 km): started from the same position and velocity, a Newtonian orbit has a slightly different period from the relativistic one, and the planet drifts along its orbit.
 - Asteroids: DE440 integrates 343 main-belt asteroids (about 90% of the belt's mass) and no main-belt ring; their GMs total 170.5 km^3/s^2 (1.3e-09 solar masses). Ceres, Vesta, Pallas and Hygiea are 58% of that.
 - Kuiper belt: DE440 adds 30 individual KBOs (2,315 km^3/s^2) and a ring of 36 equal point masses at 44 AU in the ecliptic (8,917 km^3/s^2, estimated in the fit): together 12 times the Pluto system's GM. The ring is placed here at an arbitrary phase (36 points make it nearly uniform); the KBOs' own states aren't used.
-- Still missing: the Sun's J2 (DE440: 2.2e-7) and Lense-Thirring term, Earth's J2-J5 and the Moon's shape, tides, and the planets' own 1PN terms (DE440 uses the full Einstein-Infeld-Hoffmann equations). Nothing here moves the Moon's error (858 km); Earth's J2 is the likeliest next term for it (untested).
+- Earth's shape: J2 (DE440 1.082625e-03, R 6378.1366 km) about the mean pole of J2000 takes the Moon 858 -> 186 km and Earth 11 -> 3.15 km (the Earth-Moon pair now moves as DE441's does); J3-J5 then give the Moon 186 km. The GMs match the DE440 header (GMB, EMRAT) to 1e-8 km^3/s^2, so the rest is physics: the Moon's own figure and librations (J2M, C22M, degree 3), Earth's tides (k2, with time lags), Earth's precessing pole (held at J2000 here), and the Earth-Moon relativistic terms; not yet split up.
+- Still missing: the Sun's J2 (DE440: 2.2e-7) and Lense-Thirring term, the Moon's shape, tides, Earth's pole precession, and the planets' own 1PN terms (DE440 uses the full Einstein-Infeld-Hoffmann equations).
