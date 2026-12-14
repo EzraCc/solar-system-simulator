@@ -5,7 +5,8 @@
    (moonfixes.js, so the JavaScript is checked, not the fit tool's numpy)
    against Horizons on a grid the fit never saw (step ~1/7 of the period,
    shifted by a third of a step), before (model) and after (fixes).
-   Pass: after <= 1e-5 of the moon's distance at every sample.
+   Pass: after <= max(1e-5 of the moon's distance, 10 km) at every sample
+   (bound accepted by the user 2026-12-13).
 2. Cassini (read-only, from a v2/data-cassini checkout, --cassini PATH to
    its data/flights/cassini.json): each moon-pinned flyby endpoint
    (moon + offsetKm at the leg's arrival) against Cassini (-82) from
@@ -77,7 +78,7 @@ def main():
         for dec, ch in sorted(m["chunks"].items()):
             if decades and dec not in decades:
                 continue
-            period = 1 / ch["f"][0]
+            period = 1 / ch["pieces"][0]["f"][0]
             step_min = max(7, int(period * 1440 / 7))
             lo = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=ch["from"] + step_min / 1440 / 3)
             hi = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=ch["to"])
@@ -104,13 +105,13 @@ def main():
 
     res = run_engine_js(JS, {"jobs": jobs, "fixes": fixes, "endpoints": [{k: e[k] for k in ("primary", "endpoint", "t")} for e in endpoints]})
     fails = 0
-    print("| Moon | Decade | Samples | Before, max km | After, max km | After / (1e-5 r) |")
+    print("| Moon | Decade | Samples | Before, max km | After, max km | After / bound |")
     print("|---|---|---|---|---|---|")
     for job in jobs:
         tp = truth[job["id"]]
         b = np.linalg.norm(np.array(res["before"][job["id"]]) * AU_KM - tp, axis=1)
         e = np.linalg.norm(np.array(res["after"][job["id"]]) * AU_KM - tp, axis=1)
-        q = (e / (1e-5 * np.linalg.norm(tp, axis=1))).max()
+        q = (e / np.maximum(1e-5 * np.linalg.norm(tp, axis=1), 10.0)).max()
         fails += q > 1
         print(f"| {job['name']} | {job['id'].split('/')[1]}s | {len(tp):,} | {b.max():,.0f} | {e.max():,.2f} | {q:.2f}{' FAIL' if q > 1 else ''} |")
     if a.cassini:

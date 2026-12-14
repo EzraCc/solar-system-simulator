@@ -216,15 +216,18 @@ def next_line(t, res, tol, freqs, dk):
 
 def fit_chunk(t, q, tol, period, lo, hi):
     """Fewest-coefficient (dk, freqs, coefficients) meeting |resid| <= tol.
-    The fit uses every stride-th sample (still uniform, >= 8 per orbit);
+    The fit uses every stride-th sample (still uniform, >= 20 per orbit);
     the bound is checked at every sample."""
-    stride = max(1, int((period / 8) / (t[1] - t[0])))
+    stride = max(1, int((period / 20) / (t[1] - t[0])))   # Nyquist at 10x the orbital frequency
     ts, qs, tols = t[::stride], q[::stride], tol[::stride]
+    # knot spacings at least 3 periods (shorter splines would mimic the
+    # orbital lines themselves; Iapetus, Nereid)
+    dks = [d for d in DK_TRY if d >= 3 * period] or [float(math.ceil(3 * period))]
     # 1. lines, strongest first, found once (at the middle knot spacing)
-    dk0 = DK_TRY[len(DK_TRY) // 2]
+    dk0 = dks[len(dks) // 2]
     T0 = lo - 1.5 * dk0
     nb = int(math.floor((hi - T0) / dk0)) + 4
-    freqs = [1 / period, 2 / period]
+    freqs = [1 / period, 2 / period, 3 / period]
     hist = []
     while len(freqs) < F_MAX and nb * (1 + 2 * len(freqs)) <= MAX_COLS:
         _, res = lstsq_fit(ts, qs, tols, T0, dk0, nb, freqs)
@@ -246,19 +249,19 @@ def fit_chunk(t, q, tol, period, lo, hi):
         res = q - design(t, T0, dk, nb, freqs[:nf]) @ C
         return C, float((np.linalg.norm(res, axis=1) / tol).max())
 
-    for dk in DK_TRY:
+    for dk in dks:
         T0 = lo - 1.5 * dk
         nb = int(math.floor((hi - T0) / dk)) + 4
         nmax = min(len(freqs), (MAX_COLS // nb - 1) // 2)
         if best:
             nmax = min(nmax, (best["n"] // (3 * nb) - 1) // 2)
-        if nmax < 2:
+        if nmax < 3:
             continue
         C, ratio = attempt(dk, T0, nb, nmax)
         if ratio > 1:
             continue
         good = (nmax, C, ratio)
-        lo_n, hi_n = 1, nmax          # lo_n fails (or is below the floor), hi_n passes
+        lo_n, hi_n = 2, nmax          # lo_n fails (or is below the floor), hi_n passes
         while hi_n - lo_n > 1:
             mid = (lo_n + hi_n) // 2
             C, ratio = attempt(dk, T0, nb, mid)
@@ -271,10 +274,10 @@ def fit_chunk(t, q, tol, period, lo, hi):
         if not best or n < best["n"]:
             best = {"T0": T0, "dk": dk, "nb": nb, "f": freqs[:nf], "C": C, "n": n, "max": ratio}
     if best is None:  # best effort: the shortest knots, every line that fits
-        dk = DK_TRY[-1]
+        dk = dks[-1]
         T0 = lo - 1.5 * dk
         nb = int(math.floor((hi - T0) / dk)) + 4
-        nf = max(2, min(len(freqs), (MAX_COLS // nb - 1) // 2))
+        nf = max(3, min(len(freqs), (MAX_COLS // nb - 1) // 2))
         C, ratio = attempt(dk, T0, nb, nf)
         best = {"T0": T0, "dk": dk, "nb": nb, "f": freqs[:nf], "C": C, "n": 3 * nb * (1 + 2 * nf), "max": ratio, "unmet": True}
     return best
@@ -293,7 +296,13 @@ def hz_ephemeris(texts):
 
 
 def step_for(period):
-    return f"{max(10, int(period * 1440 / 30))} m"
+    """~1/30 of the period, on a grid that stays uniform across the yearly
+    requests (the spectrum needs uniform samples): a divisor of a day in
+    minutes, or whole days (then fetched in one request)."""
+    m = period * 1440 / 30
+    if m >= 1440:
+        return f"{int(m // 1440)} d"
+    return f"{max(d for d in range(10, 1441) if 1440 % d == 0 and d <= max(m, 10))} m"
 
 
 def jd_to_date(jd):
@@ -306,8 +315,10 @@ def main():
     ap.add_argument("--decades")
     ap.add_argument("--margin", type=float, default=0.85)
     ap.add_argument("--rel", type=float, default=REL_POS, help="relative bound (default 1e-5)")
-    ap.add_argument("--floor-km", type=float, default=0.0, help="bound = max(rel * r, floor) (default 0: no floor)")
+    ap.add_argument("--floor-km", type=float, default=10.0, help="bound = max(rel * r, floor); default 10 km = half a pixel at the system view's closest zoom (20 km/px). 1e-5 alone for the inner moons (2-5 km) costs ~3x the data and is not met everywhere (Enceladus); accepted by the user 2026-12-13")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--restamp", action="store_true",
+                    help="no fitting: rewrite the existing file's descriptive fields (about, per-moon bound and ephemeris) with --write")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
     dirty = git("status", "--porcelain", "--", "engine", "tools")
@@ -335,6 +346,8 @@ def main():
         if dp > 1e-6:
             sys.exit(f"numpy moon model differs from the engine's for {name}: {dp} km")
 
+    if a.restamp:
+        sel = []
     old = {}
     if a.write and os.path.exists(a.out):
         old = json.load(open(a.out))
@@ -353,8 +366,11 @@ def main():
             hi_d = min(SPAN[1], dt.datetime(dec + 10, 1, 1))
             texts = []
             rows = hz_vectors(hid, cid, step, start=lo_d - dt.timedelta(days=PAD_DAYS), stop=hi_d + dt.timedelta(days=PAD_DAYS),
-                              chunk_years=1, texts=texts)
+                              chunk_years=1 if step.endswith(" m") else 20, texts=texts)
             jd = np.array([r[0] for r in rows])
+            gaps = np.diff(jd)
+            if gaps.max() - gaps.min() > 1e-6:
+                sys.exit(f"{name} {dec}: Horizons samples not uniform ({gaps.min()}..{gaps.max()} d)")
             t_all = jd - J2000_JD
             tp_all = np.array([r[1] for r in rows]) * AU_KM
             lo = (lo_d - dt.datetime(2000, 1, 1, 12)).total_seconds() / 86400
@@ -406,18 +422,31 @@ def main():
                   f"{'/'.join(str(len(p['f'])) for p in pieces)} | {n:,} ({len(pieces)} piece{'s' if len(pieces) > 1 else ''}) |", flush=True)
     if not a.write:
         return
+    eph = {}
+    for src in sources.values():
+        eph.setdefault((src["target"], src["centre"]), set()).add(src.get("ephemeris") or "?")
+    for name, m in doc_moons.items():
+        m["horizons"] = {"target": m["target"], "centre": m["centre"],
+                         "ephemeris": sorted(eph.get((m["target"], m["centre"]), []))}
+        m["bound"] = {"relPos": a.rel, "floorKm": a.floor_km, "km": "max(relPos * distance from the planet's centre, floorKm)",
+                      "maxKm": max(p["maxKm"] for ch in m["chunks"].values() for p in ch["pieces"])}
+    calc = {"engine": version, "tool": f"fit_moon_fixes.py@{head}", "generated": now}
+    if a.restamp and old.get("calculated"):
+        calc = {**old["calculated"], "restamped": now, "restampTool": f"fit_moon_fixes.py@{head}"}
     doc = {
         "schemaVersion": 1,
         "about": "Moon fixes (PL1c system layer): per moon and decade (in one or more pieces), a correction to the engine's moon model fitted to JPL Horizons "
-                 "(engine/moonfixes.js). Positions are relative to the planet's centre, ecliptic J2000, km; t in days since J2000 (UT).",
+                 "(engine/moonfixes.js). Positions are relative to the planet's centre, ecliptic J2000, km; t in days since J2000 (UT). "
+                 "Close, not definitive: each moon is within its bound (moons[name].bound: max(1e-5 x distance, 10 km)) of JPL Horizons "
+                 "(target, centre and ephemeris in moons[name].horizons, queries in sources). For definitive positions use Horizons: "
+                 "https://ssd.jpl.nasa.gov/horizons/",
         "model": "pos = model + R^T q, R the model's (radial, along-track, normal) frame; q(t) = sum_k B_k(u) (c0 + sum_f a cos(2 pi f (t-T0)) "
                  "+ b sin(2 pi f (t-T0))), B_k uniform cubic B-splines, u = (t - T0) / dk. c: 3 components (R, T, N) x (1 + 2 len(f)) "
                  "blocks (constant, then cos, sin per frequency) x nb spline coefficients, flattened in that order.",
         "sources": sorted(sources.values(), key=lambda s: s["id"]),
         "moons": doc_moons,
-        "calculated": {"engine": version, "tool": f"fit_moon_fixes.py@{head}", "generated": now,
-                       "tolerances": {"relPos": a.rel, "floorKm": a.floor_km, "margin": a.margin,
-                                      "of": "the moon's distance from the planet's centre (bound = max(relPos * r, floorKm))"}},
+        "calculated": {**calc, "tolerances": {"relPos": a.rel, "floorKm": a.floor_km, "margin": a.margin,
+                                              "of": "the moon's distance from the planet's centre (bound = max(relPos * r, floorKm))"}},
     }
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:

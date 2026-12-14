@@ -13,6 +13,7 @@ import { mountTabs } from './ui/tabs.js';
 import { mountSheet } from './ui/sheet.js';
 import { mountPanel } from './ui/panel.js';
 import { mountCamera } from './ui/camctl.js';
+import { mountHelp } from './ui/help.js';
 import { mountViewer, onResize } from './ui/viewer.js';
 import { mountNow, mountSelection } from './ui/now.js';
 import { mountTaps, exitMission } from './ui/taps.js';
@@ -44,6 +45,8 @@ closers.display = display.close;
 const readouts = mountReadouts(index);
 const hints = mountHints();
 for (const id of ['more-tips', 'dm-tips']) hints.bindToggle(document.getElementById(id));
+const help = mountHelp({ hints, closeOthers: (w) => closeOthers(w) });
+closers.help = () => help.close();
 
 // A selected flight's chapters need its path and info (tier 1, by intent).
 function ensure(key) {
@@ -99,10 +102,14 @@ const taps = mountTaps(view, index, { chapters, openCard: (body) => cards.openBo
 // A chapter jump frames the view: the system primary, else the whole path.
 let lastChapterJump = null;
 subscribe((s, ch) => {
-  if (!(ch.has('chapter') && ch.has('days')) || !s.selectedFlight) return;
+  // A phase jump changes the date and the phase, or (jumping to the start of
+  // the phase already showing) the date and the scope, e.g. Interstellar
+  // space -> the heliosphere scope.
+  if (!((ch.has('chapter') || ch.has('scope')) && ch.has('days')) || !s.selectedFlight) return;
   const c = chapters.chapters()[s.chapter];
-  if (!c || lastChapterJump === `${s.selectedFlight}:${s.chapter}:${s.days}`) return;
-  lastChapterJump = `${s.selectedFlight}:${s.chapter}:${s.days}`;
+  const jump = `${s.selectedFlight}:${s.chapter}:${s.days}:${s.scope}`;
+  if (!c || lastChapterJump === jump) return;
+  lastChapterJump = jump;
   try {
     if (s.scope.startsWith('system:')) view.camera.frameBody(s.scope.slice(7));
     else if (s.scope === 'heliosphere') view.camera.frameFlight(s.selectedFlight); // F21: follow the craft out there
@@ -136,5 +143,5 @@ requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
 // tap feeds synthetic pick hits to the shell's tap handler).
-window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl };
+window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl, help };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

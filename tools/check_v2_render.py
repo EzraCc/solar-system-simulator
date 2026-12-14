@@ -76,7 +76,8 @@ def earth_case(page, w, h, name, craft, where, zoom_out, check, shots):
     """Checks of one Earth-system case on a settled render-test page."""
     rt = page.evaluate("({parts: __RT__.partsLog.filter((r) => r.part !== 'planets'), need: __RT__.needLog, loaded: __RT__.loaded})")
     check(craft in rt["need"] and craft in rt["loaded"], f"onNeedData fired for {craft} and its path loaded")
-    check(not rt["parts"], f"no sys/orbit parts for the Earth system ({rt['parts'][:3]})")
+    # PL1c: the Earth view loads its moon-fix chunk ('moons'); no sys/orbit parts.
+    check(not [p for p in rt["parts"] if p.get("part") != "moons"], f"no sys/orbit parts for the Earth system ({rt['parts'][:3]})")
     drawn = page.evaluate("() => __RT__.view.renderedBodies.map((b) => b.flightKey || b.name)")
     check("Earth" in drawn and "Moon" in drawn, f"Earth and the Moon drawn ({drawn})")
     mp = page.evaluate("() => __RT__.bodyAt('Moon')")
@@ -368,8 +369,9 @@ def planet_fix_checks(page, check):
     if not check(d["enabled"] and d["saturn"], f"planet fixes loaded by the loader ({d['saturn']})"):
         return
     for r in d["out"]:
-        check(r["rel"] <= 1e-5 and abs(r["timingS"]) <= 60,
-              f"Saturn at JD {r['t'] + 2451545.0:.2f} within the §7.1 bounds of Horizons ({r['km']:,.0f} km, {r['rel']:.1e} r, {r['timingS']:.1f} s)")
+        # Planets: position bound only (user, 2026-12-13: the 60 s timing bound is dropped for planets).
+        check(r["rel"] <= 1e-5,
+              f"Saturn at JD {r['t'] + 2451545.0:.2f} within the planet position bound of Horizons ({r['km']:,.0f} km, {r['rel']:.1e} r, {r['timingS']:.1f} s)")
         check(r["fdRel"] <= 1e-6 and r["stateVelRel"] <= 1e-6 and r["hzVelRel"] <= 1e-4,
               f"Saturn velocity consistent: vs +-60 s difference {r['fdRel']:.1e}, computeStateVector vel {r['stateVelRel']:.1e}, vs Horizons {r['hzVelRel']:.1e}")
 

@@ -1,5 +1,7 @@
 # Working notes for Claude Code
 
+**Start here:** read `docs/NOW.md` (one screen: branch map, next actions, open decisions) before opening the plan.
+
 ## Push policy — check this before every `git push`
 
 **Current mode: LOCAL ONLY (v2 rebuild).** Switched 2026-12-10 at the

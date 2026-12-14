@@ -144,6 +144,8 @@ export function mountHints() {
       if (fn(s)) { if (!(c in since)) since[c] = now; } else delete since[c];
     }
     if (!enabled) { if (cur) clear(); return; }
+    // Not while the welcome card or Help is open (F20).
+    if (!document.getElementById('intro').hidden || !document.getElementById('help').hidden) { if (cur) clear(); return; }
     if (cur) {
       // Keep it attached; drop it (for now) if its context or control went away.
       const e = cur.ctx in since ? visibleTarget(cur.sel) : null;
