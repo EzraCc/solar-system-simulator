@@ -1,4 +1,4 @@
-// nbody.js -- n-body integration for any star system (engine 0.10.0).
+// nbody.js -- n-body integration for any star system (engine 0.11.0).
 //
 // A system is a central star plus bodies, each with a GM and a starting
 // state (or orbital elements about the star) at an epoch; spacecraft are
@@ -58,6 +58,10 @@
 // Shape: any body (the star too) may carry `zonal: {R, J: [J2, J3, ...],
 // pole}`, its zonal harmonics about a fixed spin axis (see
 // zonalAccelerations): e.g. Earth's J2 on the Moon, or the star's J2.
+// Rings: any body may carry `rings: [{a, gm, pole, soft}]`, circular
+// rings of mass centred on it (see ringAccelerations): a belt of many
+// small bodies too many to track, e.g. the rest of the main belt about the
+// Sun, or a planet's untracked small moons.
 //
 // Self-checks (tools/check_engine_nbody.py): energy and angular momentum
 // conservation, a two-body system against Kepler, the integrators against
@@ -116,7 +120,16 @@ export function makeSystem(def) {
     zonal.push({ k, R, J: J.slice(), pole: pole.map((q) => q / pn) });
   });
   if (parts.some((p) => p.zonal)) throw new Error('nbody: a massless particle has no shape (zonal)');
-  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal };
+  const rings = [];
+  [star, ...bodies].forEach((b, k) => {
+    for (const r of b.rings || []) {
+      const pn = Math.hypot(...(r.pole || [0, 0, 1])), soft = r.soft || 0;
+      if (!(r.a > 0) || !(r.gm > 0) || !(pn > 0) || !(soft >= 0)) throw new Error('nbody: a ring needs a > 0, gm > 0, a pole and soft >= 0');
+      rings.push({ k, a: r.a, gm: r.gm, soft2: soft * soft, pole: (r.pole || [0, 0, 1]).map((q) => q / pn) });
+    }
+  });
+  if (parts.some((p) => p.rings)) throw new Error('nbody: a massless particle carries no ring');
+  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings };
   if (frame === 'star') toBarycentric(sys);
   return sys;
 }
@@ -173,6 +186,7 @@ export function accelerations(sys, x, v, out, relativity = false) {
     }
   }
   if (sys.zonal?.length) zonalAccelerations(sys, x, out);
+  if (sys.rings?.length) ringAccelerations(sys, x, out);
   if (relativity) {
     const g0 = gm[0], c2 = sys.c * sys.c;
     for (let k = 1; k < n; k++) {
@@ -202,16 +216,18 @@ export function energy(sys) {
     }
   }
   if (sys.zonal?.length) U += zonalEnergy(sys);
-  return T + U; // in units of G x energy (with any zonal potential)
+  if (sys.rings?.length) U += ringEnergy(sys);
+  return T + U; // in units of G x energy (with any zonal or ring potential)
 }
 
 // ---- a body's shape: zonal harmonics (J2, J3, ...)
 // A body with `zonal: {R, J: [J2, J3, ...], pole: [x, y, z]}` (equatorial
 // radius in the system's length unit, unnormalised zonal coefficients from
 // n = 2, and its spin axis as a unit vector in the system's frame, held
-// fixed) pulls every other object with the gradient of
-//   V = -GM/r sum_n J_n (R/r)^n P_n(u),   u = (r . pole) / r,
-// which is
+// fixed) adds to the potential energy per unit mass of every other object
+//   V = +GM/r sum_n J_n (R/r)^n P_n(u),   u = (r . pole) / r
+// (the gravitational potential is GM/r [1 - sum_n J_n (R/r)^n P_n(u)]),
+// so the acceleration -grad V is
 //   a_n = GM J_n R^n / r^(n+2) [ ((n+1) P_n(u) + u P_n'(u)) r_hat - P_n'(u) pole ]
 // (P_n by Bonnet's recurrence, P_n' = P_(n-2)' + (2n-1) P_(n-1): no pole
 // singularity). Each massive object feels the equal and opposite
@@ -273,6 +289,98 @@ function zonalEnergy(sys) {
   return U;
 }
 
+
+// ---- rings: a belt's mass as circular rings about a host body
+// A body with `rings: [{a, gm, pole, soft}]` carries rings of mass gm,
+// radius a, in the plane normal to pole (unit vector in the system's
+// frame, held fixed; default [0, 0, 1]), centred on the body and moving
+// with it. A uniform ring's potential at a point (rho from the axis, z
+// along it, from the ring's centre) is
+//   Phi = -(2 gm / pi) K(m) / D,  D^2 = (a + rho)^2 + z^2 + s^2,
+//   m = 4 a rho / D^2,  1 - m = Dm^2 / D^2,  Dm^2 = (a - rho)^2 + z^2 + s^2,
+// with K and E the complete elliptic integrals (parameter m), and its
+// acceleration -grad Phi is
+//   a_z   = -(2 gm / pi) z E / (D Dm^2),
+//   a_rho =  (gm / (pi rho D)) [E (a^2 - rho^2 + z^2 + s^2) / Dm^2 - K].
+// s (soft, default 0) widens the ring as a ring of Plummer-softened points,
+// so the force stays finite for an object that passes through it (a real
+// belt is wide); with s = 0 it is a thin ring, exact for any object off it.
+// The host feels the reaction scaled by the masses (momentum kept), as
+// with zonal: the ring is part of the host. The ring's mass is not in the
+// host's GM and is not integrated: an axisymmetric belt, not its clumps.
+// `dropStar`: as zonalAccelerations (the Wisdom-Holman kick).
+const ELL = new Float64Array(2);
+function ellipticKE(m, m1) {
+  // K(m), E(m) by the arithmetic-geometric mean; m1 = 1 - m given
+  // separately so it keeps its precision near the ring (m -> 1)
+  let a = 1, b = Math.sqrt(m1), sum = 0.5 * m, pw = 1;
+  for (let it = 0; it < 40; it++) {
+    const c = 0.5 * (a - b);
+    sum += pw * c * c;
+    if (Math.abs(c) < 1e-16 * a) break;
+    const an = 0.5 * (a + b); b = Math.sqrt(a * b); a = an; pw *= 2;
+  }
+  ELL[0] = Math.PI / (2 * a); ELL[1] = ELL[0] * (1 - sum);
+  return ELL;
+}
+
+function ringAccelerations(sys, x, out, dropStar = false) {
+  const { gm, rings } = sys, n = gm.length;
+  for (const g of rings) {
+    const k = g.k, gk = gm[k], xk = 3 * k, [px, py, pz] = g.pole, a = g.a, s2 = g.soft2, G = g.gm;
+    for (let i = 0; i < n; i++) {
+      if (i === k) continue;
+      const xi = 3 * i;
+      const dx = x[xi] - x[xk], dy = x[xi + 1] - x[xk + 1], dz = x[xi + 2] - x[xk + 2];
+      const z = dx * px + dy * py + dz * pz;
+      const qx = dx - z * px, qy = dy - z * py, qz = dz - z * pz, rho = Math.sqrt(qx * qx + qy * qy + qz * qz);
+      const D2 = (a + rho) ** 2 + z * z + s2, Dm2 = (a - rho) ** 2 + z * z + s2, D = Math.sqrt(D2);
+      const [K, E] = ellipticKE(4 * a * rho / D2, Dm2 / D2);
+      const az = -(2 * G / Math.PI) * z * E / (D * Dm2);
+      // a_rho / rho: on the axis (rho -> 0) the radial pull vanishes with rho
+      const ar = rho > 1e-9 * a ? (G / (Math.PI * rho * D)) * (E * (a * a - rho * rho + z * z + s2) / Dm2 - K) / rho : 0;
+      const ax = ar * qx + az * px, ay = ar * qy + az * py, azz = ar * qz + az * pz;
+      if (!(dropStar && i === 0)) { out[xi] += ax; out[xi + 1] += ay; out[xi + 2] += azz; }
+      if (i < sys.nMassive && !(dropStar && k === 0)) {
+        const w = gm[i] / gk;
+        out[xk] -= w * ax; out[xk + 1] -= w * ay; out[xk + 2] -= w * azz;
+      }
+    }
+  }
+  return out;
+}
+
+// The rings' potential energy (units of G x energy, as energy()).
+function ringEnergy(sys) {
+  const { gm, x, rings, nMassive } = sys;
+  let U = 0;
+  for (const g of rings) {
+    const k = g.k, [px, py, pz] = g.pole;
+    for (let i = 0; i < nMassive; i++) {
+      if (i === k) continue;
+      const dx = x[3 * i] - x[3 * k], dy = x[3 * i + 1] - x[3 * k + 1], dz = x[3 * i + 2] - x[3 * k + 2];
+      const z = dx * px + dy * py + dz * pz, rho = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - z * z));
+      const D2 = (g.a + rho) ** 2 + z * z + g.soft2, Dm2 = (g.a - rho) ** 2 + z * z + g.soft2;
+      const [K] = ellipticKE(4 * g.a * rho / D2, Dm2 / D2);
+      U -= gm[i] * (2 * g.gm / Math.PI) * K / Math.sqrt(D2);
+    }
+  }
+  return U;
+}
+
+// Potential of the rings at a point (per unit mass), for checks: the ring
+// sum about each host, at position p.
+export function ringPotential(sys, p) {
+  let V = 0;
+  for (const g of sys.rings || []) {
+    const k = g.k, d = [0, 1, 2].map((j) => p[j] - sys.x[3 * k + j]);
+    const z = d[0] * g.pole[0] + d[1] * g.pole[1] + d[2] * g.pole[2];
+    const rho = Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - z * z));
+    const D2 = (g.a + rho) ** 2 + z * z + g.soft2, Dm2 = (g.a - rho) ** 2 + z * z + g.soft2;
+    V -= (2 * g.gm / Math.PI) * ellipticKE(4 * g.a * rho / D2, Dm2 / D2)[0] / Math.sqrt(D2);
+  }
+  return V;
+}
 
 export function angularMomentum(sys) {
   const { gm, x, v, nMassive } = sys;
@@ -437,6 +545,7 @@ function wh(sys, t1, opts) {
       }
     }
     if (s.zonal?.length) zonalAccelerations(s, Q, acc, true); // Q[0..2] = 0: the star at the origin
+    if (s.rings?.length) ringAccelerations(s, Q, acc, true);
     for (let q = 3; q < 3 * n; q++) P[q] += dt * acc[q];
   };
   const jump = (dt) => {

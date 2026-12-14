@@ -19,6 +19,14 @@ Runs (RKF 7(8), tol 1e-13 unless noted):
               with the DE440 ring's GM.
   +earth      +ast+ring plus Earth's shape: J2-J5 (DE440) about a fixed
               pole, the mean pole of J2000 (+earth-j2: J2 only).
+  +mb1        +earth plus the other 339 asteroids of DE440's 343 as one
+              ring about the Sun at their mass-weighted mean semi-major
+              axis, in the ecliptic (engine `rings`, analytic).
+  +mb         the same mass as two rings that keep the 339's moments
+              <a>, <a^2> and <a^-3> (tools/fit_belt_rings.py).
+  +mb-pts     the two rings as 36 point masses each, orbiting (they respond
+              to Jupiter, as DE440's asteroids do; the analytic rings are
+              rigid and ride on the Sun).
   +ast+kb     the same ring also carrying the GM of DE440's 30 individual
               KBOs (their states aren't used here: lumped into the ring).
               The two bracket the 30 KBOs' effect: most of their mass
@@ -34,7 +42,8 @@ from the barycentre (Horizons' barycentre includes asteroids and KBOs).
 Missing physics (all runs): the Sun's and the other planets' shapes (the
 Sun's J2), the Moon's shape, Earth's pole precession (fixed at J2000), tides (the Moon's recession), the bodies' own
 1PN terms (DE440 integrates the full Einstein-Infeld-Hoffmann equations),
-the Sun's Lense-Thirring term, the other 339 asteroids, and the planets'
+the Sun's Lense-Thirring term, the other 339 asteroids (except +mb1/+mb:
+as smooth rings), and the planets'
 moons other than ours (inside the system barycentres).
 
   --md PATH   write the report (default docs/fit-reports/nbody.md)
@@ -81,6 +90,12 @@ EARTH_RE_KM = 6378.1366
 EARTH_J = [1.08262539e-3, -2.53241e-6, -1.619898e-6, -2.277345e-7]
 EPS0 = math.radians(84381.448 / 3600)
 EARTH_POLE = [0.0, -math.sin(EPS0), math.cos(EPS0)]
+# The other 339 of DE440's asteroids as rings about the Sun, in the ecliptic
+# (tools/fit_belt_rings.py: DE440 header GMs, SBDB semi-major axes): their
+# GM is DE440_AST_SUM less the four tracked; one ring at <a>, or two rings
+# keeping <a>, <a^2> and <a^-3>.
+MB_ONE_AU = 2.9292
+MB_TWO = [(2.57555, 0.42327), (3.18881, 0.57673)]   # (AU, share of the mass)
 HZ_AST = {"Ceres": "1;", "Vesta": "4;", "Pallas": "2;", "Hygiea": "10;"}
 EPOCH_JD = 2451544.5                     # 2000-01-01 00:00 TDB
 START, STOP, STEP = "1954-12-28", "2041-01-01", "10 d"   # the 10-day grid passes through the epoch
@@ -127,14 +142,14 @@ JS = """async ({ ts, runs }) => {
 }"""
 
 
-def ring(gm_total, gm_inside):
-    """RING_N equal point masses on a circular orbit of RING_AU in the ecliptic, about the barycentre."""
-    v = math.sqrt(gm_inside / RING_AU)
+def ring(gm_total, gm_inside, R=RING_AU, n=RING_N, tag="ring"):
+    """n equal point masses on a circular orbit of R in the ecliptic, about the barycentre (default: the Kuiper ring)."""
+    v = math.sqrt(gm_inside / R)
     out = []
-    for k in range(RING_N):
-        a = 2 * math.pi * k / RING_N
-        out.append({"name": f"ring{k}", "gm": gm_total / RING_N,
-                    "pos": [RING_AU * math.cos(a), RING_AU * math.sin(a), 0.0], "vel": [-v * math.sin(a), v * math.cos(a), 0.0]})
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        out.append({"name": f"{tag}{k}", "gm": gm_total / n,
+                    "pos": [R * math.cos(a), R * math.sin(a), 0.0], "vel": [-v * math.sin(a), v * math.cos(a), 0.0]})
     return out
 
 
@@ -168,6 +183,12 @@ def main():
     ring_gm = RING_N * DE440_RING_POINT
     gm_in = sum(gm_au[b["name"]] for b in ast)
     kb, rg = ring(ring_gm + DE440_KBO_SUM, gm_in), ring(ring_gm, gm_in)
+    gm_mb = DE440_AST_SUM - sum(GM_AST.values())
+    def belt(bodies, rings):
+        return [{**b, "rings": [{"a": r, "gm": gm_mb * f, "pole": [0, 0, 1]} for r, f in rings]} if b["name"] == "Sun" else b
+                for b in bodies]
+    gm_inner = sum(gm_au[n] for n in ("Sun", "Mercury", "Venus", "Earth", "Moon", "Mars"))
+    mb_pts = sum((ring(gm_mb * f, gm_inner, r, RING_N, f"mb{r}-") for r, f in MB_TWO), [])
     planets = [n for n in HZ if n != "Sun"]
     rec_emb = [b["name"] for b in emb]
     one = {"method": "rkf78", "tol": 1e-13, "relativity": True}
@@ -178,6 +199,9 @@ def main():
             {"id": "+ast+ring", "bodies": ast + rg, "record": list(HZ), "opts": one},
             {"id": "+earth-j2", "bodies": shaped(ast, EARTH_J[:1]) + rg, "record": list(HZ), "opts": one},
             {"id": "+earth", "bodies": shaped(ast, EARTH_J) + rg, "record": list(HZ), "opts": one},
+            {"id": "+mb1", "bodies": belt(shaped(ast, EARTH_J), [(MB_ONE_AU, 1.0)]) + rg, "record": list(HZ), "opts": one},
+            {"id": "+mb", "bodies": belt(shaped(ast, EARTH_J), MB_TWO) + rg, "record": list(HZ), "opts": one},
+            {"id": "+mb-pts", "bodies": shaped(ast, EARTH_J) + rg + mb_pts, "record": list(HZ), "opts": one},
             {"id": "+ast+kb", "bodies": ast + kb, "record": list(HZ), "opts": one},
             {"id": "emb-rkf", "bodies": emb, "record": rec_emb, "opts": one},
             {"id": "wh 0.5 d", "bodies": emb, "record": rec_emb, "opts": {"method": "wh", "step": 0.5, "relativity": True}},
@@ -203,7 +227,7 @@ def main():
             out.append(f"| {n} | " + " | ".join(fmt(err[(years // 10 * 10) == d].max()) for d in decades) + " |")
         return out
 
-    mx = {rid: {n: helio_err(rid, n).max() for n in planets} for rid in ("newton", "1pn", "+ast", "+ast+ring", "+earth-j2", "+earth", "+ast+kb")}
+    mx = {rid: {n: helio_err(rid, n).max() for n in planets} for rid in ("newton", "1pn", "+ast", "+ast+ring", "+earth-j2", "+earth", "+mb1", "+mb", "+mb-pts", "+ast+kb")}
     integ = {n: helio_err("1pn", n, "1pn-tight").max() for n in planets}
 
     # the Sun about the barycentre
@@ -213,7 +237,7 @@ def main():
     comv = sum(gm_au[b["name"]] * np.array(b["vel"]) for b in base) / gsum
     com = P["1pn"]["com"]
     com_drift = np.linalg.norm(com - com[k0], axis=1) * AU_KM
-    sun_err = {rid: np.linalg.norm(P[rid]["Sun"] - T["Sun"], axis=1).max() * AU_KM for rid in ("newton", "1pn", "+ast+ring")}
+    sun_err = {rid: np.linalg.norm(P[rid]["Sun"] - T["Sun"], axis=1).max() * AU_KM for rid in ("newton", "1pn", "+ast+ring", "+mb")}
 
     lines = [f"# n-body core against Horizons (engine {ENGINE})", "",
              f"Generated {dt.datetime.now(dt.timezone.utc):%Y-%m-%d} by `tools/check_nbody_horizons.py` (`engine/nbody.js`).", "",
@@ -227,14 +251,16 @@ def main():
              "physics. It shows what each piece of physics is worth, not accuracy against observations (Park et al. give that "
              "for DE440 itself).", "",
              "## Summary: maximum error 1955-2041, km", "",
-             "Each column adds to the one before it, except the last: the Kuiper belt ring with the 30 KBOs' mass lumped into "
-             "it too (on the ring column, without Earth's shape). Earth's shape: its zonal harmonics from DE440 about the mean "
-             "pole of J2000, J2 alone, then J2 to J5.", "",
-             "| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | + Earth's J2 | + Earth's J3-J5 | ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "Each column adds to the one before it, except: the three main-belt columns are alternatives (the same mass as one "
+             "ring, as two, or as two rings of 36 orbiting points), and the last is the Kuiper belt ring with the 30 KBOs' mass lumped into it too (on the Kuiper "
+             "ring column, without Earth's shape). Earth's shape: its zonal harmonics from DE440 about the mean pole of J2000, "
+             "J2 alone, then J2 to J5. Main belt: DE440's other 339 asteroids as rings about the Sun.", "",
+             "| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | + Earth's J2 | + Earth's J3-J5 | + main belt, one ring | + main belt, two rings | two rings as orbiting points | Kuiper ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for n in planets:
         lines.append(f"| {n} | {fmt(mx['newton'][n])} | {fmt(mx['1pn'][n])} | {fmt(mx['+ast'][n])} | {fmt(mx['+ast+ring'][n])} "
-                     f"| {fmt(mx['+earth-j2'][n])} | {fmt(mx['+earth'][n])} | {fmt(mx['+ast+kb'][n])} | {integ[n]:.3f} |")
+                     f"| {fmt(mx['+earth-j2'][n])} | {fmt(mx['+earth'][n])} | {fmt(mx['+mb1'][n])} | {fmt(mx['+mb'][n])} | {fmt(mx['+mb-pts'][n])} "
+                     f"| {fmt(mx['+ast+kb'][n])} | {integ[n]:.3f} |")
     lines += ["", "Run times in the browser: " + ", ".join(f"{r['id']} {res[r['id']]['ms'] / 1000:.1f} s" for r in runs) + ".", ""]
 
     lines += ["## The Sun moves", "",
@@ -242,7 +268,8 @@ def main():
               f"({sun_r.min() / R_SUN_KM:.2f} to {sun_r.max() / R_SUN_KM:.2f} solar radii), mostly from Jupiter's and Saturn's "
               "pulls. The engine integrates the Sun as a body like the others, so it carries this motion.", "",
               f"- The engine's Sun against Horizons' (barycentric), at most: Newtonian {sun_err['newton']:,.1f} km, with the 1PN "
-              f"term {sun_err['1pn']:,.1f} km, with the asteroids and the ring {sun_err['+ast+ring']:,.1f} km.",
+              f"term {sun_err['1pn']:,.1f} km, with the asteroids and the Kuiper ring {sun_err['+ast+ring']:,.1f} km, with "
+              f"everything (Earth's shape and the main-belt rings too) {sun_err['+mb']:,.1f} km.",
               "- Horizons' barycentre includes the asteroids and the Kuiper belt, so the integrated bodies' centre of mass is not "
               f"quite at it: {np.linalg.norm(com0) * AU_KM:,.1f} km away at the start, moving at "
               f"{np.linalg.norm(comv) * AU_KM / SEC * 1e6:.3f} mm/s ({com_drift.max():,.2f} km over the span): the missing bodies "
@@ -255,6 +282,7 @@ def main():
     lines += ["## With the Sun's 1PN term, 4 asteroids and the Kuiper belt ring, by decade", ""] + decade_table("+ast+ring") + [""]
 
     lines += ["## With Earth's J2-J5 as well, by decade", ""] + decade_table("+earth") + [""]
+    lines += ["## With the main belt as two rings as well (everything), by decade", ""] + decade_table("+mb") + [""]
     lines += ["## Wisdom-Holman against RKF 7(8)", "",
               "Same bodies (the Earth-Moon barycentre as one body, Horizons 3), both with the Sun's 1PN term: the map's own "
               "error, maximum 1955-2041, km.", "",
@@ -279,6 +307,22 @@ def main():
               f"- Asteroids: DE440 integrates 343 main-belt asteroids (about 90% of the belt's mass) and no main-belt ring; their "
               f"GMs total {DE440_AST_SUM * KM3S2:,.1f} km^3/s^2 ({DE440_AST_SUM / gm_au['Sun']:.2g} solar masses). Ceres, Vesta, "
               f"Pallas and Hygiea are {ast4 / DE440_AST_SUM:.0%} of that.",
+              f"- Main belt: the other 339 ({gm_mb * KM3S2:.1f} km^3/s^2) as rings about the Sun in the ecliptic (`rings` in "
+              "engine/nbody.js: a uniform ring's pull from elliptic integrals, attached to the Sun, which takes the reaction). "
+              "None of the 339 is more than 5.5% of their mass ((511) Davida) and their spread in mean longitude is near what "
+              "random phases give, so a smooth ring fits; they spread from 1.46 to 3.94 AU (tools/fit_belt_rings.py). One ring "
+              f"at their mean semi-major axis ({MB_ONE_AU} AU), or two ({MB_TWO[0][0]} AU with {MB_TWO[0][1]:.1%} of the mass, "
+              f"{MB_TWO[1][0]} AU with the rest) that keep <a>, <a^2> (what Jupiter and Saturn feel past the monopole) and "
+              "<a^-3> (the tide Mars feels). Jupiter "
+              f"{fmt(mx['+earth']['Jupiter'])} -> {fmt(mx['+mb1']['Jupiter'])} (one) -> {fmt(mx['+mb']['Jupiter'])} km (two), "
+              f"Saturn {fmt(mx['+earth']['Saturn'])} -> {fmt(mx['+mb']['Saturn'])}; Mars {fmt(mx['+earth']['Mars'])} -> "
+              f"{fmt(mx['+mb']['Mars'])}: a smooth belt can't give Mars its passes near single asteroids. Before the rings, "
+              "the missing asteroids (acting as extra mass inside Saturn's orbit) and the Kuiper ring (pulling outward) had "
+              "partly cancelled at Saturn; with the Kuiper ring alone Saturn looked worse. The analytic rings are rigid and ride "
+              "on the Sun; as 36 orbiting points each (144 change nothing, nor does centring them on the Sun) they "
+              f"respond to Jupiter's pull and pull back: Jupiter {fmt(mx['+mb-pts']['Jupiter'])} km, the rest within a few "
+              "tenths of a km. DE440's asteroids respond too; the size of that response depends on the belt's real "
+              "eccentricities and inclinations, which a cold ring doesn't have.",
               f"- Kuiper belt: DE440 adds 30 individual KBOs ({DE440_KBO_SUM * KM3S2:,.0f} km^3/s^2) and a ring of 36 equal point "
               f"masses at 44 AU in the ecliptic ({ring_gm * KM3S2:,.0f} km^3/s^2, estimated in the fit): together "
               f"{(ring_gm + DE440_KBO_SUM) * KM3S2 / GM['Pluto']:.0f} times the Pluto system's GM. The ring is placed here at an "

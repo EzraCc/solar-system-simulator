@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/nbody.js (engine 0.10.0), headless via Playwright.
+"""Self-checks of engine/nbody.js (engine 0.11.0), headless via Playwright.
 
   1. RKF 7(8) table: each row of a sums to c; the 8th-order weights sum to 1.
   2. Two-body: a star and one planet (e = 0.3), and a massless particle
@@ -23,6 +23,11 @@
      the angular momentum about its spin axis, and momentum; the node of
      a low orbit regresses at the J2 rate; wh and rkf78 agree with a
      star's J2 on a planet.
+ 12. Rings (a belt's mass): the analytic ring's potential and pull against
+     a sum over 200,000 points on it, thin and softened, inside, outside,
+     near the ring, on its axis and far off (there: a point mass); energy
+     (with the ring's potential), the angular momentum about its axis and
+     momentum kept with a ring on the star; wh and rkf78 agree.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -231,6 +236,63 @@ JS = r"""async () => {
     const effect = dist(N.bodyState(r, 'P', 'S').pos, N.bodyState(rn, 'P', 'S').pos) * AUkm;
     check("zonal in wh: a star's J2 on a planet, wh (0.05 d) vs rkf78, 10 years", dw < 0.01 * effect,
           `wh vs rkf78 ${dw.toFixed(1)} km; the J2 moves the planet ${effect.toFixed(0)} km`);
+  }
+
+  // 12. rings: analytic against a sum over points, then conservation and wh
+  {
+    const a = 2.6, G = 1e-3 * K, pole = [0.1, -0.2, 0.97], pn = Math.hypot(...pole), nh = pole.map((q) => q / pn);
+    // two unit vectors in the ring's plane
+    const t = [1, 0, 0], d0 = t[0] * nh[0];
+    let e1 = [t[0] - d0 * nh[0], -d0 * nh[1], -d0 * nh[2]]; const l1 = Math.hypot(...e1); e1 = e1.map((q) => q / l1);
+    const e2 = [nh[1] * e1[2] - nh[2] * e1[1], nh[2] * e1[0] - nh[0] * e1[2], nh[0] * e1[1] - nh[1] * e1[0]];
+    const NPT = 200000, eps = 1e-300;
+    let worst = 0, worstV = 0, lines = [];
+    for (const soft of [0, 0.15]) {
+      for (const [rho, z, label] of [[0.5 * a, 0.1 * a, 'inside'], [2 * a, 0.3 * a, 'outside'], [1.05 * a, 0.02 * a, 'near'],
+                                     [0, 0.5 * a, 'axis'], [50 * a, 3 * a, 'far']]) {
+        const c = [0.3, -0.1, 0.05];   // the host is off the origin
+        const p = [0, 1, 2].map((j) => c[j] + rho * e1[j] + z * nh[j]);
+        const sysR = N.makeSystem({ star: { name: 'S', gm: eps, pos: c, vel: [0, 0, 0], rings: [{ a, gm: G, pole, soft }] },
+                                    bodies: [], particles: [{ name: 'x', pos: p, vel: [0, 0, 0] }], frame: 'barycentric' });
+        const acc = N.accelerations(sysR, sysR.x, sysR.v, new Float64Array(6));
+        const an = [acc[3], acc[4], acc[5]], Van = N.ringPotential(sysR, p);
+        const bf = [0, 0, 0]; let Vbf = 0;
+        for (let q = 0; q < NPT; q++) {
+          const ph = 2 * Math.PI * (q + 0.5) / NPT, cs = Math.cos(ph), sn = Math.sin(ph);
+          const dd = [0, 1, 2].map((j) => c[j] + a * (cs * e1[j] + sn * e2[j]) - p[j]);
+          const r2 = dd[0] ** 2 + dd[1] ** 2 + dd[2] ** 2 + soft * soft, r = Math.sqrt(r2);
+          for (let j = 0; j < 3; j++) bf[j] += G / NPT * dd[j] / (r2 * r);
+          Vbf -= G / NPT / r;
+        }
+        const ea = dist(an, bf) / Math.hypot(...bf), eV = Math.abs(Van / Vbf - 1);
+        worst = Math.max(worst, ea); worstV = Math.max(worstV, eV);
+        if (label === 'far') {   // far off, the ring pulls like a point mass at its centre
+          const dd = [0, 1, 2].map((j) => c[j] - p[j]), r = Math.hypot(...dd);
+          lines.push(`far vs point mass ${(dist(an, dd.map((q) => G * q / r ** 3)) / (G / r ** 2)).toExponential(1)}`);
+        }
+      }
+    }
+    check('ring: pull and potential against 200,000 points (thin and softened; inside, outside, near, axis, far)',
+          worst < 1e-9 && worstV < 1e-9, `pull ${worst.toExponential(1)}, potential ${worstV.toExponential(1)}; ${lines.join(', ')}`);
+
+    // conservation: a star with a heavy tilted ring, a planet inside it, one outside, a particle crossing its plane
+    const def = { star: { name: 'S', gm: K, rings: [{ a, gm: 1e-2 * K, pole, soft: 0.1 }] },
+      bodies: [{ name: 'P', gm: 1e-5 * K, elements: { a: 1.5, e: 0.1, i: 0.2, Om: 0.3, w: 0.4, M: 0 } },
+               { name: 'Q', gm: 1e-3 * K, elements: { a: 5.2, e: 0.05, i: 0.1, Om: 1, w: 2, M: 1 } }],
+      particles: [{ name: 'x', elements: { a: 2.6, e: 0.3, i: 0.4, Om: 0, w: 0, M: 2 } }] };
+    const s0 = N.makeSystem(def), E0 = N.energy(s0);
+    let maxE = 0;
+    const s1 = N.integrate(s0, 20000, { method: 'rkf78', tol: 1e-13, onStep: (q) => { maxE = Math.max(maxE, Math.abs(N.energy(q) / E0 - 1)); } });
+    const Lz = (s) => { const L = N.angularMomentum(s); return L[0] * nh[0] + L[1] * nh[1] + L[2] * nh[2]; };
+    const mom = (s) => [0, 1, 2].map((j) => s.gm.reduce((acc, g, k) => acc + g * s.v[3 * k + j], 0));
+    const dLz = Math.abs(Lz(s1) / Lz(s0) - 1), dp = dist(mom(s0), mom(s1)) / (1e-3 * K * 0.0076);
+    check('ring: energy, axial angular momentum and momentum kept (heavy tilted ring on the star, 55 years)', maxE < 1e-11 && dLz < 1e-11 && dp < 1e-11,
+          `|dE/E| ${maxE.toExponential(2)}, |dLz/Lz| ${dLz.toExponential(2)}, momentum ${dp.toExponential(1)}`);
+    const rk = N.integrate(s0, 3650, { method: 'rkf78', tol: 1e-13 }), whs = N.integrate(s0, 3650, { method: 'wh', step: 0.5 });
+    const none = N.integrate({ ...s0, rings: [] }, 3650, { method: 'rkf78', tol: 1e-13 });
+    const AUkm = 149597870.7, dw = dist(N.bodyState(rk, 'P', 'S').pos, N.bodyState(whs, 'P', 'S').pos) * AUkm;
+    const effect = dist(N.bodyState(rk, 'P', 'S').pos, N.bodyState(none, 'P', 'S').pos) * AUkm;
+    check('ring in wh: wh (0.5 d) vs rkf78, 10 years', dw < 0.01 * effect, `wh vs rkf78 ${dw.toFixed(1)} km; the ring moves the inner planet ${effect.toFixed(0)} km`);
   }
   return out;
 }"""
