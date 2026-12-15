@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import check_nbody_horizons as C  # noqa: E402
+from check_planets_horizons import rtn  # noqa: E402
 import fit_belt_rings as F  # noqa: E402
 
 NAMES = {511: "Davida", 704: "Interamnia", 52: "Europa", 87: "Sylvia", 15: "Eunomia", 3: "Juno"}
@@ -91,15 +92,26 @@ def main():
     T = {n: np.array([r[1] for r in truth[n]]) for n in truth}
     V = {n: np.array([r[2] for r in truth[n]]) for n in truth}
     planets = [n for n in C.HZ if n != "Sun"]
-    err, secs = {}, {}
+    # Split an offset into the body's own directions (rtn: along its velocity; across its path in the orbit
+    # plane; normal to the plane), on Horizons' heliocentric orbit (the Moon's about Earth). Only the
+    # along-track part is a timing difference (same path, reached earlier or later); the other two put the
+    # body off the path, and no time shift removes them.
+    PP = {i: {k: np.array(v) for k, v in res[i]["pos"].items()} for i, _ in runs}
+    def rel(Q, n):
+        ref = "Earth" if n == "Moon" else "Sun"
+        return Q[n] - Q[ref]
+    def split(n, mp, base):
+        _, across, along, normal, secs = rtn(base, rel(V, n), mp)
+        return {"along": np.abs(along).max(), "s": np.abs(secs).max(), "across": np.abs(across).max(),
+                "normal": np.abs(normal).max()}
+    err, vs_hz, delta = {}, {}, {}
     for i, _ in runs:
-        P = {k: np.array(v) for k, v in res[i]["pos"].items()}
         for n in planets:
-            ref = "Earth" if n == "Moon" else "Sun"
-            e = np.linalg.norm((P[n] - P[ref]) - (T[n] - T[ref]), axis=1) * C.AU_KM
-            speed = np.linalg.norm(V[n] - V[ref], axis=1) * C.AU_KM / C.SEC
+            e = np.linalg.norm(rel(PP[i], n) - rel(T, n), axis=1) * C.AU_KM
             err[i, n] = (e.max(), e[0], e[-1])
-            secs[i, n] = (e / speed).max()
+            vs_hz[i, n] = split(n, rel(PP[i], n), rel(T, n))
+            if i != "rings":   # what the option changes, against the adopted model
+                delta[i, n] = split(n, rel(PP[i], n), rel(PP["rings"], n))
 
     fmt = C.fmt
     lines = [f"# Main belt options in the n-body core (engine {C.ENGINE})", "",
@@ -122,29 +134,56 @@ def main():
         lines.append(f"| {n} | " + " | ".join(f"{fmt(err[i, n][0])} ({fmt(err[i, n][1])} / {fmt(err[i, n][2])})"
                                              for i, _ in runs) + " |")
     lines += ["", "Run times in the browser: " + ", ".join(f"{i} {res[i]['ms'] / 1000:.1f} s" for i, _ in runs) + ".", "",
-              "## The adopted model's error as time along the orbit", "",
-              "The largest error divided by the body's speed (heliocentric; the Moon's about Earth) at that moment: how early or "
-              "late the body would be if all the error were along its path.", "",
-              "| Body | max error, km | as time, s |", "|---|---|---|"]
+              "## The adopted model against Horizons, by direction", "",
+              "Maximum over 1955-2041, km, split along the body's path (along-track: the same path reached earlier or later; "
+              "shown also as seconds), across it in the orbit plane, and out of the plane. Only the along-track part is a "
+              "timing difference; the other two put the body off Horizons' path.", "",
+              "| Body | total | along-track | as time, s | across, in plane | out of plane |", "|---|---|---|---|---|---|"]
     for n in planets:
-        lines.append(f"| {n} | {fmt(err['rings', n][0])} | {secs['rings', n]:.2f} |")
-    lines += ["", "## Findings", "",
-              f"- Orbiting point rings respond to Jupiter: Jupiter {fmt(err['rings', 'Jupiter'][0])} -> "
-              f"{fmt(err['point rings', 'Jupiter'][0])} km; everything else within a few tenths of a km. Where they start "
-              f"(barycentre or Sun) hardly matters ({fmt(err['point, Sun', 'Jupiter'][0])} km); 144 points per ring gave the "
-              "same as 36 (12-14 test). About 3x the run time.",
-              f"- Tracking ten: Saturn {fmt(err['rings', 'Saturn'][0])} -> {fmt(err['10 + rings', 'Saturn'][0])} km, Jupiter "
-              f"{fmt(err['rings', 'Jupiter'][0])} -> {fmt(err['10 + rings', 'Jupiter'][0])}; Mars, the planet it was meant to "
-              f"help, {fmt(err['rings', 'Mars'][0])} -> {fmt(err['10 + rings', 'Mars'][0])} (its 2041 end better, its 1955 end "
-              "worse). Moving mass from the rings to six bodies keeps the total, so Saturn's gain has no clear cause (possibly "
-              "the tracked bodies' response to Jupiter, as with the point rings, possibly a cancellation).",
-              f"- Without rings the ten leave Jupiter at {fmt(err['10, no rings', 'Jupiter'][0])} km: the rings carry the "
-              "belt's mass; tracked bodies only add its clumps.",
-              "- Not adopted (user, 2026-12-14): what the alternatives change is a few km over 45 years, under a second along "
-              "the orbit (table above); not worth the extra Horizons states, bodies and run time. The adopted model's residuals "
-              "are a stated limit of the engine's Sol model: under a second for Mercury to Saturn, 1-3 s for Uranus to Pluto "
-              "(mostly the Kuiper belt model: DE440's 30 individual KBOs aren't tracked), and about 3 minutes for the Moon "
-              "(its own figure, tides and Earth's precessing pole aren't modelled).", ""]
+        q = vs_hz["rings", n]
+        lines.append(f"| {n} | {fmt(err['rings', n][0])} | {fmt(q['along'])} | {q['s']:.2f} | {fmt(q['across'])} "
+                     f"| {fmt(q['normal'])} |")
+    lines += ["", "## What each option changes, against the adopted model", "",
+              "The option's positions minus the adopted model's (not against Horizons): the difference the choice makes, "
+              "maximum over 1955-2041, km, split the same way.", ""]
+    for i, _ in runs[1:]:
+        lines += [f"**{i}**", "", "| Body | along-track | as time, s | across, in plane | out of plane |",
+                  "|---|---|---|---|---|"]
+        for n in planets:
+            q = delta[i, n]
+            lines.append(f"| {n} | {fmt(q['along'])} | {q['s']:.3f} | {fmt(q['across'])} | {fmt(q['normal'])} |")
+        lines.append("")
+    opt = lambda i: {n: delta[i, n] for n in planets}
+    d10, dp, dnr = opt("10 + rings"), opt("point rings"), opt("10, no rings")
+    big = lambda d, n: max(d[n]["across"], d[n]["normal"])
+    lines += ["## Findings", "",
+              "- What an option changes is almost all along-track: the bodies stay on the same paths and reach points earlier "
+              f"or later. Tracking ten moves Jupiter {fmt(d10['Jupiter']['along'])} km along its path "
+              f"({d10['Jupiter']['s']:.2f} s), Saturn {fmt(d10['Saturn']['along'])} km ({d10['Saturn']['s']:.2f} s), Mars "
+              f"{fmt(d10['Mars']['along'])} km ({d10['Mars']['s']:.2f} s); off the path at most "
+              f"{fmt(max(big(d10, n) for n in planets))} km for any planet. Point rings: Jupiter "
+              f"{fmt(dp['Jupiter']['along'])} km ({dp['Jupiter']['s']:.2f} s), off the path at most "
+              f"{fmt(max(big(dp, n) for n in planets))} km.",
+              f"- The change is not the change in the error: tracking ten moves Jupiter by up to {fmt(d10['Jupiter']['along'])} "
+              f"km, but its largest error against Horizons only goes {fmt(err['rings', 'Jupiter'][0])} -> "
+              f"{fmt(err['10 + rings', 'Jupiter'][0])} km (Saturn {fmt(err['rings', 'Saturn'][0])} -> "
+              f"{fmt(err['10 + rings', 'Saturn'][0])}, Mars {fmt(err['rings', 'Mars'][0])} -> {fmt(err['10 + rings', 'Mars'][0])}): "
+              "the shift helps at one end of the span and hurts or does nothing at the other. Saturn's gain has no clear cause "
+              "(the tracked bodies' response to Jupiter, or a cancellation).",
+              f"- Without rings the ten leave Jupiter {fmt(dnr['Jupiter']['along'])} km along its path from the "
+              "adopted model: the rings carry the belt's mass; tracked bodies only add its clumps.",
+              "- The adopted model against Horizons: Mercury to Saturn are off almost only along-track (under 0.5 s), with the "
+              f"path itself within {fmt(max(max(vs_hz['rings', n]['across'], vs_hz['rings', n]['normal']) for n in ('Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn')))} km, except Earth "
+              f"({fmt(vs_hz['rings', 'Earth']['across'])} km across, {fmt(vs_hz['rings', 'Earth']['normal'])} out of plane). "
+              f"Uranus, Neptune and Pluto are off their paths by {fmt(vs_hz['rings', 'Uranus']['across'])}, "
+              f"{fmt(vs_hz['rings', 'Neptune']['across'])} and {fmt(vs_hz['rings', 'Pluto']['across'])} km across: a shape "
+              "error, not timing (likely the Kuiper belt model: DE440's 30 individual KBOs aren't tracked; untested). The Moon is "
+              f"{fmt(vs_hz['rings', 'Moon']['along'])} km along ({vs_hz['rings', 'Moon']['s']:.0f} s) and "
+              f"{fmt(vs_hz['rings', 'Moon']['normal'])} km out of its plane (its own figure, tides, Earth's precessing pole "
+              "aren't modelled).",
+              "- Not adopted (user, 2026-12-14): the options shift timing by under a second over 45 years and move no path "
+              "by more than about 1.5 km; not worth the extra Horizons states, bodies and run time. The adopted model's "
+              "residuals above are a stated limit of the engine's Sol model.", ""]
     os.makedirs(os.path.dirname(args.md), exist_ok=True)
     with open(args.md, "w") as f:
         f.write("\n".join(lines))
