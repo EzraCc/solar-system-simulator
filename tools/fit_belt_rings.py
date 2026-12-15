@@ -41,6 +41,10 @@ SBDB_URL = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?" + urllib.parse.urlenco
     {"fields": "pdes,a,e,i,ma,om,w", "sb-kind": "a", "sb-ns": "n", "sb-cdata": '{"AND":["H|LT|13"]}'})
 UA = "belt-ring-fit/1.0 (python-urllib)"
 TRACKED = {"MA0001", "MA0002", "MA0004", "MA0010"}   # Ceres, Pallas, Vesta, Hygiea
+# The next six by DE440 GM, each over 1% of the 343's mass (tested as tracked
+# bodies in tools/check_nbody_belt_options.py; not adopted):
+# (511) Davida, (704) Interamnia, (52) Europa, (87) Sylvia, (15) Eunomia, (3) Juno
+NEXT_SIX = [511, 704, 52, 87, 15, 3]
 AU_KM, SEC = 149597870.7, 86400.0
 
 
@@ -79,14 +83,30 @@ def two_rings(a, m):
     return x, target
 
 
+def de440_asteroids(refresh=False):
+    """({'MA0001': GM AU^3/d^2, ...} for the 343, {number string: SBDB row})."""
+    const = header_constants(fetch(HEADER_URL, "header.440", refresh))
+    ma = {k: v for k, v in const.items() if k.startswith("MA") and int(k[2:]) < 8000}
+    assert len(ma) == 343, len(ma)
+    rows = {r[0]: r for r in json.loads(fetch(SBDB_URL, "sbdb_h13.json", refresh))["data"]}
+    return ma, rows
+
+
+def rings_for(tracked, refresh=False):
+    """The untracked asteroids' GM (AU^3/d^2) and their two rings [(a1, f), (a2, 1 - f)]."""
+    ma, rows = de440_asteroids(refresh)
+    rest = {k: v for k, v in ma.items() if k not in tracked}
+    a = np.array([float(rows[str(int(k[2:]))][1]) for k in rest])
+    gm = np.array(list(rest.values()))
+    (f, a1, a2), _ = two_rings(a, gm)
+    return gm.sum(), [(a1, f), (a2, 1 - f)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--refresh", action="store_true")
     args = ap.parse_args()
-    const = header_constants(fetch(HEADER_URL, "header.440", args.refresh))
-    ma = {k: v for k, v in const.items() if k.startswith("MA") and int(k[2:]) < 8000}
-    assert len(ma) == 343, len(ma)
-    rows = {r[0]: r for r in json.loads(fetch(SBDB_URL, "sbdb_h13.json", args.refresh))["data"]}
+    ma, rows = de440_asteroids(args.refresh)
     rest = {k: v for k, v in ma.items() if k not in TRACKED}
     el = np.array([[float(x) for x in rows[str(int(k[2:]))][1:]] for k in rest])   # a, e, i, M, node, peri
     a, gm = el[:, 0], np.array(list(rest.values()))
