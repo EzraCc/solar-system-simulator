@@ -1,4 +1,4 @@
-// nbody.js -- n-body integration for any star system (engine 0.11.0).
+// nbody.js -- n-body integration for any star system (engine 0.12.0).
 //
 // A system is a central star plus bodies, each with a GM and a starting
 // state (or orbital elements about the star) at an epoch; spacecraft are
@@ -62,6 +62,14 @@
 // rings of mass centred on it (see ringAccelerations): a belt of many
 // small bodies too many to track, e.g. the rest of the main belt about the
 // Sun, or a planet's untracked small moons.
+//
+// Figure: a massive body may carry `figure: {R, J2, C22, rotation, frame,
+// jd0}`, a triaxial body (degree-2 harmonics) whose axes turn with it
+// (see figureAccelerations): e.g. the Moon's shape, which Earth pulls on.
+// Tides: `tides: {R, k, tauO, tauR, spin, pole, raisers, on}`, the tides
+// raised on a body by others, with time delays (see tideAccelerations):
+// e.g. Earth's tides, which slowly move the Moon outward. Both need
+// RKF 7(8) (time- and velocity-dependent; not in energy()).
 //
 // Self-checks (tools/check_engine_nbody.py): energy and angular momentum
 // conservation, a two-body system against Kepler, the integrators against
@@ -129,7 +137,24 @@ export function makeSystem(def) {
     }
   });
   if (parts.some((p) => p.rings)) throw new Error('nbody: a massless particle carries no ring');
-  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings };
+  const figures = [], tides = [];
+  [star, ...bodies].forEach((b, k) => {
+    if (b.figure) {
+      const { R, J2 = 0, C22 = 0, rotation, frame, jd0 = 2451545.0 } = b.figure;
+      if (!(R > 0) || !rotation?.ra || !rotation?.dec || !rotation?.W) throw new Error('nbody: figure needs R and an IAU rotation {ra, dec, W}');
+      figures.push({ k, R, J2, C22, rot: rotation, M: frame || null, jd0 });
+    }
+    if (b.tides) {
+      const td = b.tides, pn = Math.hypot(...(td.pole || []));
+      if (!(td.R > 0) || td.k?.length !== 3 || td.tauO?.length !== 3 || td.tauR?.length !== 3 || !(pn > 0) || !(td.spin > 0))
+        throw new Error('nbody: tides need R, k [k20, k21, k22], tauO and tauR [3 each], spin and a pole');
+      const ix = (n) => { const q = names.indexOf(n); if (q < 0 || q >= nMassive) throw new Error('nbody tides: no massive body ' + n); return q; };
+      tides.push({ k, R: td.R, kk: td.k.slice(), tauO: td.tauO.slice(), tauR: td.tauR.slice(), spin: td.spin,
+                   pole: td.pole.map((q) => q / pn), raisers: td.raisers.map(ix), on: td.on.map(ix) });
+    }
+  });
+  if (parts.some((p) => p.figure || p.tides)) throw new Error('nbody: a massless particle has no figure or tides');
+  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides };
   if (frame === 'star') toBarycentric(sys);
   return sys;
 }
@@ -172,7 +197,7 @@ export function bodyState(sys, name, about = null) {
 // r, v relative to the star (the dominant relativistic effect in a
 // planetary system: Mercury's 43"/century), and on the star the reaction
 // -sum(GM_k a_k) / GM_star from the massive bodies (momentum kept).
-export function accelerations(sys, x, v, out, relativity = false) {
+export function accelerations(sys, x, v, out, relativity = false, t = sys.t) {
   const { gm, nMassive } = sys, n = gm.length;
   out.fill(0);
   for (let i = 0; i < nMassive; i++) {
@@ -187,7 +212,10 @@ export function accelerations(sys, x, v, out, relativity = false) {
   }
   if (sys.zonal?.length) zonalAccelerations(sys, x, out);
   if (sys.rings?.length) ringAccelerations(sys, x, out);
-  if (relativity) {
+  if (sys.figures?.length) figureAccelerations(sys, x, out, t);
+  if (sys.tides?.length) tideAccelerations(sys, x, v, out);
+  if (relativity === 'eih') eihAccelerations(sys, x, v, out);
+  else if (relativity) {
     const g0 = gm[0], c2 = sys.c * sys.c;
     for (let k = 1; k < n; k++) {
       const xk = 3 * k;
@@ -198,6 +226,195 @@ export function accelerations(sys, x, v, out, relativity = false) {
       const ax = f * (A * rx + B * ux), ay = f * (A * ry + B * uy), az = f * (A * rz + B * uz);
       out[xk] += ax; out[xk + 1] += ay; out[xk + 2] += az;
       if (k < nMassive) { const w = gm[k] / g0; out[0] -= w * ax; out[1] -= w * ay; out[2] -= w * az; }
+    }
+  }
+  return out;
+}
+
+// relativity: 'eih' -- the Einstein-Infeld-Hoffmann point-mass equations
+// (1PN, beta = gamma = 1; Moyer 2003, JPL Monograph 2, eq. 4-61; as the
+// DE ephemerides): every massive body's 1PN field on every other object,
+// not only the star's. On object i, from each massive j (r_ij = |r_j - r_i|,
+// U_i = sum_{k != i} GM_k / r_ik over massive k, a_j Newtonian):
+//   a_i += GM_j (r_j - r_i) / r_ij^3 * (1/c^2) [ -4 U_i - U_j + v_i^2 + 2 v_j^2
+//            - 4 v_i.v_j - 3/2 ((r_i - r_j).v_j / r_ij)^2 + 1/2 (r_j - r_i).a_j ]
+//        + GM_j / (c^2 r_ij^3) [ (r_i - r_j).(4 v_i - 3 v_j) ] (v_i - v_j)
+//        + 7/2 GM_j a_j / (c^2 r_ij).
+// For a test body about a star at rest this is the Schwarzschild term above.
+// Beyond it: the Earth-Moon pair's own 1PN terms and their coupling to the
+// Sun's potential and to their barycentric speeds (most of the Moon's
+// mean-motion error in Newtonian+Schwarzschild runs). Cost O(n x nMassive).
+// a_j is taken from `out` as it stands (Newtonian point masses plus any
+// zonal and ring terms): their 1PN share is far below anything measured.
+// Sources: the massive bodies with GM >= opts.eihMinGM (default all;
+// sys.eihSrc); lighter bodies still pull in Newton's form and receive the
+// 1PN terms, but their own 1PN fields (and their share of U) are dropped:
+// e.g. 36 Kuiper-ring points cost 5x the run time and change nothing.
+let EIH_U = new Float64Array(0), EIH_A = new Float64Array(0);
+function eihAccelerations(sys, x, v, out) {
+  const { gm, nMassive } = sys, n = gm.length, ic2 = 1 / (sys.c * sys.c);
+  if (EIH_U.length < n) { EIH_U = new Float64Array(n); EIH_A = new Float64Array(3 * n); }
+  const U = EIH_U, aN = EIH_A;
+  U.fill(0, 0, n);
+  aN.set(out.subarray(0, 3 * n));
+  const src = sys.eihSrc || [...Array(nMassive).keys()];
+  for (const k of src) for (let i = 0; i < n; i++) {
+    if (i === k) continue;
+    U[i] += gm[k] / Math.hypot(x[3 * i] - x[3 * k], x[3 * i + 1] - x[3 * k + 1], x[3 * i + 2] - x[3 * k + 2]);
+  }
+  for (let i = 0; i < n; i++) {
+    const xi = 3 * i, vix = v[xi], viy = v[xi + 1], viz = v[xi + 2], vi2 = vix * vix + viy * viy + viz * viz;
+    let ax = 0, ay = 0, az = 0;
+    for (const j of src) {
+      if (j === i) continue;
+      const xj = 3 * j, g = gm[j];
+      const dx = x[xj] - x[xi], dy = x[xj + 1] - x[xi + 1], dz = x[xj + 2] - x[xi + 2];   // r_j - r_i
+      const r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2), ir3 = 1 / (r2 * r);
+      const vjx = v[xj], vjy = v[xj + 1], vjz = v[xj + 2];
+      const vj2 = vjx * vjx + vjy * vjy + vjz * vjz, vij = vix * vjx + viy * vjy + viz * vjz;
+      const rvj = -(dx * vjx + dy * vjy + dz * vjz) / r;
+      const raj = dx * aN[xj] + dy * aN[xj + 1] + dz * aN[xj + 2];
+      const br = ic2 * (-4 * U[i] - U[j] + vi2 + 2 * vj2 - 4 * vij - 1.5 * rvj * rvj + 0.5 * raj);
+      const q = -ic2 * (dx * (4 * vix - 3 * vjx) + dy * (4 * viy - 3 * vjy) + dz * (4 * viz - 3 * vjz));
+      const f = g * ir3, w = 3.5 * ic2 * g / r;
+      ax += f * (br * dx + q * (vix - vjx)) + w * aN[xj];
+      ay += f * (br * dy + q * (viy - vjy)) + w * aN[xj + 1];
+      az += f * (br * dz + q * (viz - vjz)) + w * aN[xj + 2];
+    }
+    out[xi] += ax; out[xi + 1] += ay; out[xi + 2] += az;
+  }
+  return out;
+}
+
+// ---- a triaxial body: figure (degree-2 harmonics) with a rotation model
+// `figure: {R, J2, C22, rotation, frame, jd0}`: unnormalised J2 = -C20 and
+// C22 about the body's own axes (C21 = S21 = S22 = 0: the principal axes,
+// or near them), whose orientation follows an IAU WGCCRE rotation model
+// (Archinal et al. 2018), all angles in degrees:
+//   rotation: {ra: [a0, a1], dec: [d0, d1], W: [W0, W1, W2],   // a1, d1 per Julian century; W1 per day, W2 per day^2
+//              E: [[e0, e1], ...],                              // argument angles, e1 per day
+//              raSin: [...], decCos: [...], WSin: [...]}        // coefficients per argument
+//   alpha = a0 + a1 T + sum raSin_i sin E_i,  delta = d0 + d1 T + sum decCos_i cos E_i,
+//   W = W0 + W1 d + W2 d^2 + sum WSin_i sin E_i,
+// d days and T centuries from J2000.0 (TDB), d = t + jd0 - 2451545.0 (jd0:
+// the system's t = 0 as a Julian date). The model gives the pole (alpha,
+// delta) and the prime meridian W in its own frame (ICRF);
+// `frame` (3x3, rows) takes ICRF vectors into the system's frame (e.g. to
+// ecliptic J2000; default: the same frame). The figure's potential, in
+// body axes (x toward the prime meridian, z the pole):
+//   Phi = -GM R^2 [ -J2 (3 z^2 - r^2) / (2 r^5) + 3 C22 (x^2 - y^2) / r^5 ],
+// and every other object is pulled by -grad Phi; the body takes the
+// reaction, scaled by the masses (momentum kept; the torque on the body's
+// spin is left out: the rotation model is given, not integrated).
+// For the Moon, degree 2 about the IAU mean-Earth axes stands in for
+// DE440's degree 2 and 3 about its principal axes: the principal axes sit
+// where C22's torque balances degree 3's (tools/check_nbody_moon_options.py).
+function iauAxes(rot, d) {
+  const DEG = Math.PI / 180, T = d / 36525;
+  let a = rot.ra[0] + (rot.ra[1] || 0) * T, de = rot.dec[0] + (rot.dec[1] || 0) * T;
+  let W = rot.W[0] + (rot.W[1] || 0) * d + (rot.W[2] || 0) * d * d;
+  (rot.E || []).forEach(([e0, e1], i) => {
+    const E = (e0 + e1 * d) * DEG;
+    a += (rot.raSin?.[i] || 0) * Math.sin(E); de += (rot.decCos?.[i] || 0) * Math.cos(E); W += (rot.WSin?.[i] || 0) * Math.sin(E);
+  });
+  a *= DEG; de *= DEG; W *= DEG;
+  // pole Z; node N (alpha + 90 deg) on the frame's equator; X = N turned by W about Z
+  const Z = [Math.cos(de) * Math.cos(a), Math.cos(de) * Math.sin(a), Math.sin(de)], N = [-Math.sin(a), Math.cos(a), 0];
+  const ZN = [Z[1] * N[2] - Z[2] * N[1], Z[2] * N[0] - Z[0] * N[2], Z[0] * N[1] - Z[1] * N[0]];
+  const X = [0, 1, 2].map((j) => N[j] * Math.cos(W) + ZN[j] * Math.sin(W));
+  const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
+  return [X, Y, Z];
+}
+export function figureAxes(fig, t) {   // the body's axes (rows X, Y, Z) in the system's frame at t
+  const A = iauAxes(fig.rot, t + fig.jd0 - 2451545.0), M = fig.M;
+  return M ? A.map((q) => [0, 1, 2].map((r) => M[r][0] * q[0] + M[r][1] * q[1] + M[r][2] * q[2])) : A;
+}
+
+function figureAccelerations(sys, x, out, t) {
+  const { gm } = sys, n = gm.length;
+  for (const f of sys.figures) {
+    const k = f.k, gk = gm[k], xk = 3 * k, [X, Y, Z] = figureAxes(f, t), R2 = f.R * f.R;
+    for (let i = 0; i < n; i++) {
+      if (i === k) continue;
+      const xi = 3 * i;
+      const d = [x[xi] - x[xk], x[xi + 1] - x[xk + 1], x[xi + 2] - x[xk + 2]];
+      const bx = X[0] * d[0] + X[1] * d[1] + X[2] * d[2], by = Y[0] * d[0] + Y[1] * d[1] + Y[2] * d[2], bz = Z[0] * d[0] + Z[1] * d[1] + Z[2] * d[2];
+      const r2 = bx * bx + by * by + bz * bz, ir5 = 1 / (r2 * r2 * Math.sqrt(r2)), ir7 = ir5 / r2;
+      // grad of f1 = (3 z^2 - r^2) / r^5 and f2 = (x^2 - y^2) / r^5
+      const s1 = 3 * bz * bz - r2, s2 = bx * bx - by * by;
+      const g1 = [-2 * bx * ir5 - 5 * s1 * bx * ir7, -2 * by * ir5 - 5 * s1 * by * ir7, 4 * bz * ir5 - 5 * s1 * bz * ir7];
+      const g2 = [2 * bx * ir5 - 5 * s2 * bx * ir7, -2 * by * ir5 - 5 * s2 * by * ir7, -5 * s2 * bz * ir7];
+      // a = -grad Phi = GM R^2 grad[-J2 f1 / 2 + 3 C22 f2], body axes -> system frame
+      const c1 = -0.5 * f.J2 * gk * R2, c2 = 3 * f.C22 * gk * R2;
+      const ab = [0, 1, 2].map((j) => c1 * g1[j] + c2 * g2[j]);
+      const a = [0, 1, 2].map((j) => ab[0] * X[j] + ab[1] * Y[j] + ab[2] * Z[j]);
+      out[xi] += a[0]; out[xi + 1] += a[1]; out[xi + 2] += a[2];
+      if (i < sys.nMassive) { const w = gm[i] / gk; out[xk] -= w * a[0]; out[xk + 1] -= w * a[1]; out[xk + 2] -= w * a[2]; }
+    }
+  }
+  return out;
+}
+
+// ---- tides raised on a body, with time delays (DE430/DE440 form)
+// `tides: {R, k: [k20, k21, k22], tauO: [3], tauR: [3], spin, pole, raisers, on}`
+// on body E (Folkner et al. 2014, IPN Progress Report 42-196, eq. 31-32):
+// each raiser T (by name, massive; may include the target) raises a
+// degree-2 tide on E in three bands, j = 0 long-period, 1 diurnal,
+// 2 semidiurnal, with Love numbers k2j, orbital time delays tauO_j and
+// rotational ones tauR_j (days; tauR_0 = 0), E spinning at `spin` (rad/day)
+// about `pole`. T's delayed position is
+//   r*_j = Rot(pole, spin tauR_j) r_T(t - tauO_j),
+// r_T(t - tau) to second order (two-body pull about E). With r (the target
+// M from E) and r*_j split along the pole (z) and in E's equator (rho),
+// M's acceleration relative to E is
+//   a = 3/2 (m_E + m_M)/m_E GM_T R^5 / r^5 {
+//     k20 / r0*^5 ( [2 z0*^2 z + rho0*^2 rho] - 5 [(z z0*)^2 + (rho rho0*)^2 / 2] r / r^2 + r0*^2 r )
+//   + k21 / r1*^5 ( 2 [(rho.rho1*) z1* + z z1* rho1*] - 10 z z1* (rho.rho1*) r / r^2 )
+//   + k22 / r2*^5 ( [2 (rho.rho2*) rho2* - rho2*^2 rho] - 5 [(rho.rho2*)^2 - (rho rho2*)^2 / 2] r / r^2 ) },
+// shared between M and E by their masses (their barycentre is not moved;
+// as DE440, the tides' pull on the raisers' barycentric motion is left
+// out). The delays carry the dissipation: Earth's tides on the Moon give
+// its secular deceleration (-25.82"/cy^2 in DE430). With all k2j equal and
+// no delays the three bands sum to one tide:
+//   a = -3 k2 GM_T R^5 / r^8 r (m_E + m_M)/m_E  when T is the target.
+function tideAccelerations(sys, x, v, out) {
+  const { gm } = sys;
+  for (const td of sys.tides) {
+    const e = td.k, P = td.pole, R5 = td.R ** 5;
+    const sub = (arr, i) => [arr[3 * i] - arr[3 * e], arr[3 * i + 1] - arr[3 * e + 1], arr[3 * i + 2] - arr[3 * e + 2]];
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const split = (q) => { const zz = dot(q, P); return [zz, [q[0] - zz * P[0], q[1] - zz * P[1], q[2] - zz * P[2]]]; };
+    for (const m of td.on) {
+      const r = sub(x, m), r2 = dot(r, r), [z, rho] = split(r), rhon = Math.sqrt(dot(rho, rho));
+      const acc = [0, 0, 0];
+      for (const T of td.raisers) {
+        const rT = sub(x, T), vT = sub(v, T), g2 = (gm[e] + gm[T]) / dot(rT, rT) ** 1.5;
+        for (let j = 0; j < 3; j++) {
+          if (!td.kk[j]) continue;
+          const tp = td.tauO[j];
+          let rs = [0, 1, 2].map((q) => rT[q] - tp * vT[q] - 0.5 * tp * tp * g2 * rT[q]);
+          if (td.tauR[j]) {   // Rodrigues: turned about the pole by spin x tauR_j
+            const th = td.spin * td.tauR[j], c = Math.cos(th), s = Math.sin(th), d = dot(P, rs);
+            const cr = [P[1] * rs[2] - P[2] * rs[1], P[2] * rs[0] - P[0] * rs[2], P[0] * rs[1] - P[1] * rs[0]];
+            rs = [0, 1, 2].map((q) => rs[q] * c + cr[q] * s + P[q] * d * (1 - c));
+          }
+          const [zs, rhos] = split(rs), rs2 = dot(rs, rs), rs5 = rs2 * rs2 * Math.sqrt(rs2), rhos2 = dot(rhos, rhos);
+          const kf = td.kk[j] * gm[T] / rs5;
+          if (j === 0) {
+            const c1 = 5 * ((z * zs) ** 2 + 0.5 * rhon * rhon * rhos2) / r2;
+            for (let q = 0; q < 3; q++) acc[q] += kf * (2 * zs * zs * z * P[q] + rhos2 * rho[q] - c1 * r[q] + rs2 * r[q]);
+          } else if (j === 1) {
+            const rr = dot(rho, rhos), c1 = 10 * z * zs * rr / r2;
+            for (let q = 0; q < 3; q++) acc[q] += kf * (2 * (rr * zs * P[q] + z * zs * rhos[q]) - c1 * r[q]);
+          } else {
+            const rr = dot(rho, rhos), c2 = 5 * (rr * rr - 0.5 * rhon * rhon * rhos2) / r2;
+            for (let q = 0; q < 3; q++) acc[q] += kf * (2 * rr * rhos[q] - rhos2 * rho[q] - c2 * r[q]);
+          }
+        }
+      }
+      // M gets 3/2 R^5 / r^5 acc, E the reaction scaled by the masses
+      const f = 1.5 * R5 / (r2 * r2 * Math.sqrt(r2)), w = gm[m] / gm[e];
+      for (let q = 0; q < 3; q++) { out[3 * m + q] += f * acc[q]; out[3 * e + q] -= w * f * acc[q]; }
     }
   }
   return out;
@@ -417,7 +634,7 @@ export const RKF78_TABLE = { c: RK_C, a: RK_A, b8: RK_B8 };
 
 // One RKF7(8) step of the first-order system y = [x, v], y' = [v, a(x, v)].
 // Returns {x, v, err} (err: the scaled error norm; <= 1 accepts the step).
-function rkf78Step(sys, x, v, h, tol, rel, scratch) {
+function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
   const N = x.length;
   const kx = scratch.kx, kv = scratch.kv, xs = scratch.xs, vs = scratch.vs;
   for (let s = 0; s < 13; s++) {
@@ -428,7 +645,9 @@ function rkf78Step(sys, x, v, h, tol, rel, scratch) {
       xs[q] = x[q] + h * ax; vs[q] = v[q] + h * av;
     }
     kx[s].set(vs);
-    accelerations(sys, xs, vs, kv[s], rel);
+    const ts = t + RK_C[s] * h;
+    accelerations(sys, xs, vs, kv[s], rel, ts);
+    if (forces) for (const f of forces) f(ts, xs, vs, kv[s], sys);
   }
   const xn = new Float64Array(N), vn = new Float64Array(N);
   let err = 0;
@@ -445,7 +664,9 @@ function rkf78Step(sys, x, v, h, tol, rel, scratch) {
 
 function rkf78(sys, t1, opts) {
   const s = cloneSystem(sys);
-  const tol = opts.tol ?? 1e-12, rel = !!opts.relativity;
+  const tol = opts.tol ?? 1e-12, rel = opts.relativity === 'eih' ? 'eih' : !!opts.relativity;
+  const forces = opts.forces?.length ? opts.forces : null;
+  if (rel === 'eih') s.eihSrc = s.gm.map((g, k) => (k < s.nMassive && g > 0 && g >= (opts.eihMinGM ?? 0) ? k : -1)).filter((k) => k >= 0);
   const N = s.x.length;
   const scratch = { kx: Array.from({ length: 13 }, () => new Float64Array(N)), kv: Array.from({ length: 13 }, () => new Float64Array(N)),
                     xs: new Float64Array(N), vs: new Float64Array(N) };
@@ -459,7 +680,7 @@ function rkf78(sys, t1, opts) {
   const onStep = opts.onStep;
   while (dir * (t1 - s.t) > 0) {
     if (dir * (s.t + h - t1) > 0) h = t1 - s.t;
-    const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch);
+    const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch, s.t, forces);
     if (r.err <= 1 || opts.fixed) {
       s.x = r.x; s.v = r.v; s.t += h; steps++;
       if (onStep) onStep(s);
@@ -508,6 +729,8 @@ export function keplerDrift(gm, r0v, v0v, dt) {
 }
 
 function wh(sys, t1, opts) {
+  if (opts.relativity === 'eih' || opts.forces?.length || sys.figures?.length || sys.tides?.length)
+    throw new Error("nbody wh: relativity 'eih', forces, figure and tides need rkf78");
   const s = cloneSystem(sys);
   const n = s.gm.length, nM = s.nMassive, g0 = s.gm[0];
   const span = t1 - s.t;
@@ -578,7 +801,9 @@ function wh(sys, t1, opts) {
 
 // Integrate a system to t1 (forward or backward). opts:
 //   method: 'rkf78' (default; tol, h0, maxStep, onStep) or 'wh' (step);
-//   relativity: true for the star's 1PN term.
+//   relativity: true for the star's 1PN term, 'eih' for every body's (rkf78;
+//   eihMinGM: the least GM that is a 1PN source);
+//   forces: [f(t, x, v, out, sys)] extra accelerations added to out (rkf78).
 export function integrate(sys, t1, opts = {}) {
   const m = opts.method || 'rkf78';
   if (m === 'rkf78') return rkf78(sys, t1, opts);

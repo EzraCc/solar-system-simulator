@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/nbody.js (engine 0.11.0), headless via Playwright.
+"""Self-checks of engine/nbody.js (engine 0.12.0), headless via Playwright.
 
   1. RKF 7(8) table: each row of a sums to c; the 8th-order weights sum to 1.
   2. Two-body: a star and one planet (e = 0.3), and a massless particle
@@ -28,6 +28,16 @@
      near the ring, on its axis and far off (there: a point mass); energy
      (with the ring's potential), the angular momentum about its axis and
      momentum kept with a ring on the star; wh and rkf78 agree.
+ 13. EIH ('eih'): a test particle about a star at rest gets exactly the
+     star's Schwarzschild term; an equal-mass binary's periastron advances
+     6 pi GM / (c^2 a (1 - e^2)) per orbit (the bodies' own 1PN terms).
+ 14. Figure (a triaxial body, IAU rotation): J2 alone equals zonal about the
+     same pole; with C22 the pull is -grad Phi (numerical gradient);
+     momentum kept with a turning figure; the IAU axes (X at node + W).
+ 15. Tides (DE430 three-band form): without delays the bands sum to one
+     degree-2 tide (raised by the moon and by a far star); a delayed
+     semidiurnal tide moves a moon out at da/dt = 3 k2 (m/M)(R/a)^5 a n sin 2delta.
+ 16. wh refuses relativity 'eih', a figure and extra forces.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -293,6 +303,108 @@ JS = r"""async () => {
     const AUkm = 149597870.7, dw = dist(N.bodyState(rk, 'P', 'S').pos, N.bodyState(whs, 'P', 'S').pos) * AUkm;
     const effect = dist(N.bodyState(rk, 'P', 'S').pos, N.bodyState(none, 'P', 'S').pos) * AUkm;
     check('ring in wh: wh (0.5 d) vs rkf78, 10 years', dw < 0.01 * effect, `wh vs rkf78 ${dw.toFixed(1)} km; the ring moves the inner planet ${effect.toFixed(0)} km`);
+  }
+
+  // 13. EIH: the test-particle limit, and a binary's periastron advance
+  {
+    const s = N.makeSystem({ star: { name: 'S', gm: K }, bodies: [],
+      particles: [{ name: 'x', elements: { a: 0.39, e: 0.2, i: 0.1, Om: 0.3, w: 0.5, M: 1 } }] });
+    const a1 = N.accelerations(s, s.x, s.v, new Float64Array(6), true), a2 = N.accelerations(s, s.x, s.v, new Float64Array(6), 'eih');
+    const an = N.accelerations(s, s.x, s.v, new Float64Array(6), false);
+    const d1 = [3, 4, 5].map((q) => a1[q] - an[q]), d2 = [3, 4, 5].map((q) => a2[q] - an[q]);
+    const rel = dist(d1, d2) / Math.hypot(...d1);
+    check("eih: a test particle about a star at rest gets the star's 1PN (Schwarzschild) term", rel < 1e-9,
+          `|eih - schwarzschild| / 1PN term ${rel.toExponential(1)}`);
+    // two equal masses: the relative orbit's periastron advances 6 pi G M / (c^2 a (1 - e^2)) per orbit (M the total);
+    // c is lowered so the advance is large; measured from the Laplace-Runge-Lenz vector after whole orbits
+    const c = 30, a = 0.3, e = 0.3, M = K;
+    const bin = N.makeSystem({ star: { name: 'A', gm: M / 2 }, bodies: [{ name: 'B', gm: M / 2, elements: { a, e, i: 0, Om: 0, w: 0, M: 0 } }], c });
+    const P = 2 * Math.PI * Math.sqrt(a ** 3 / M), orbits = 60;
+    const peri = (q) => { const { pos: r, vel: v } = N.bodyState(q, 'B', 'A'), rn = Math.hypot(...r), rv = r[0] * v[0] + r[1] * v[1];
+      const v2 = v[0] ** 2 + v[1] ** 2, ex = (v2 - M / rn) * r[0] - rv * v[0], ey = (v2 - M / rn) * r[1] - rv * v[1];
+      return Math.atan2(ey, ex); };
+    const b1 = N.integrate(bin, orbits * P, { method: 'rkf78', tol: 1e-14, relativity: 'eih' });
+    const b0 = N.integrate(bin, orbits * P, { method: 'rkf78', tol: 1e-14 });
+    let dw = peri(b1) - peri(b0); dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+    const want = orbits * 6 * Math.PI * M / (c * c * a * (1 - e * e));
+    check('eih: an equal-mass binary advances its periastron 6 pi GM/(c^2 a (1-e^2)) per orbit', Math.abs(dw / want - 1) < 0.02,
+          `${(dw * 180 / Math.PI).toFixed(5)} deg in ${orbits} orbits (theory ${(want * 180 / Math.PI).toFixed(5)})`);
+  }
+
+  // 14. figure: J2 alone equals zonal; the pull is -grad Phi; momentum kept; IAU axes
+  {
+    const R = 0.01, DEG = Math.PI / 180, ra = 40, de = 60;
+    const pole = [Math.cos(de * DEG) * Math.cos(ra * DEG), Math.cos(de * DEG) * Math.sin(ra * DEG), Math.sin(de * DEG)];
+    const rot = { ra: [ra, 0], dec: [de, 0], W: [10, 3] };
+    const pts = [[0.03, 0.01, -0.02], [-0.05, 0.02, 0.04], [0.002, -0.04, 0.01]];
+    const mk = (body) => N.makeSystem({ star: { name: 'S', gm: K, ...body }, bodies: [],
+      particles: pts.map((p, q) => ({ name: 'p' + q, pos: p, vel: [0, 0, 0] })) });
+    const sz = mk({ zonal: { R, J: [1e-3], pole } }), sf = mk({ figure: { R, J2: 1e-3, rotation: rot } });
+    const az = N.accelerations(sz, sz.x, sz.v, new Float64Array(12)), af = N.accelerations(sf, sf.x, sf.v, new Float64Array(12), false, 7.3);
+    let worst = 0;
+    for (let q = 1; q <= 3; q++) worst = Math.max(worst, dist(az.slice(3 * q, 3 * q + 3), af.slice(3 * q, 3 * q + 3)) / Math.hypot(...az.slice(3 * q, 3 * q + 3)));
+    // with C22: against a numerical gradient of Phi = -GM R^2 [-J2 (3z^2 - r^2)/(2r^5) + 3 C22 (x^2 - y^2)/r^5] in body axes
+    const C22 = 4e-4, t = 7.3, fig = { R, J2: 1e-3, C22, rotation: rot };
+    const sc = mk({ figure: fig }), s0 = mk({});
+    const a0 = N.accelerations(s0, s0.x, s0.v, new Float64Array(12)), ac = N.accelerations(sc, sc.x, sc.v, new Float64Array(12), false, t).map((q, j) => q - a0[j]);   // the figure's share
+    const ax = N.figureAxes({ rot, jd0: 2451545.0, M: null }, t);
+    const Phi = (p) => { const b = ax.map((A) => A[0] * p[0] + A[1] * p[1] + A[2] * p[2]), r2 = b[0] ** 2 + b[1] ** 2 + b[2] ** 2, r5 = r2 * r2 * Math.sqrt(r2);
+      return -K * R * R * (-1e-3 * (3 * b[2] ** 2 - r2) / (2 * r5) + 3 * C22 * (b[0] ** 2 - b[1] ** 2) / r5); };
+    let wg = 0;
+    pts.forEach((p, q) => {
+      const g = [0, 1, 2].map((j) => { const h = 1e-6, u = p.slice(), w = p.slice(); u[j] += h; w[j] -= h; return -(Phi(u) - Phi(w)) / (2 * h); });
+      wg = Math.max(wg, dist(g, ac.slice(3 * q + 3, 3 * q + 6)) / Math.hypot(...g));
+    });
+    // momentum: a planet with a turning triaxial figure and a heavy moon
+    const pm = N.makeSystem({ star: { name: 'S', gm: K, figure: { R, J2: 1e-3, C22, rotation: { ra: [0, 0], dec: [80, 0], W: [0, 50] } } },
+      bodies: [{ name: 'm', gm: 0.05 * K, elements: { a: 0.04, e: 0.1, i: 0.3, Om: 0, w: 0, M: 0 } }] });
+    const mom = (s) => [0, 1, 2].map((j) => s.gm.reduce((acc, g, k) => acc + g * s.v[3 * k + j], 0));
+    const pm1 = N.integrate(pm, 30, { method: 'rkf78', tol: 1e-13 }), dp = dist(mom(pm), mom(pm1)) / (0.05 * K * Math.hypot(...pm.v.slice(3, 6)));
+    // IAU axes: pole at dec 90, ra 0: X at ra = 90 deg + W on the equator
+    const A90 = N.figureAxes({ rot: { ra: [0, 0], dec: [90, 0], W: [30, 0] }, jd0: 2451545.0, M: null }, 0);
+    const dX = dist(A90[0], [Math.cos(120 * DEG), Math.sin(120 * DEG), 0]);
+    check('figure: J2 alone equals zonal; with C22 the pull is -grad Phi; momentum kept; IAU axes (X at node + W)',
+          worst < 1e-12 && wg < 1e-7 && dp < 1e-11 && dX < 1e-12,
+          `vs zonal ${worst.toExponential(1)}, vs grad ${wg.toExponential(1)}, momentum ${dp.toExponential(1)}, axes ${dX.toExponential(1)}`);
+  }
+
+  // 15. tides: the bands sum to one tide without delays; a delayed tide moves the moon out at the theory's rate
+  {
+    const GE = K, Gm = 0.01 * K, Gs = 50 * K, R = 0.002, pole = [0.1, 0.2, 0.97];
+    const td = (lagO, lagR, k = [0.3, 0.3, 0.3]) => ({ R, k, tauO: lagO, tauR: lagR, spin: 5, pole, raisers: ['m', 's'], on: ['m'] });
+    const def = (tides) => ({ star: { name: 'E', gm: GE, tides }, bodies: [{ name: 'm', gm: Gm, elements: { a: 0.01, e: 0.1, i: 0.4, Om: 0.2, w: 0.3, M: 1 } },
+                                                                         { name: 's', gm: Gs, elements: { a: 1.5, e: 0, i: 0.1, Om: 1, w: 0, M: 2 } }] });
+    const s0 = N.makeSystem(def(td([0, 0, 0], [0, 0, 0]))), sn = N.makeSystem(def(null));
+    const at = N.accelerations(s0, s0.x, s0.v, new Float64Array(9)), an = N.accelerations(sn, sn.x, sn.v, new Float64Array(9));
+    const relA = [0, 1, 2].map((j) => (at[3 + j] - an[3 + j]) - (at[j] - an[j]));   // m relative to E
+    const r = [0, 1, 2].map((j) => s0.x[3 + j] - s0.x[j]), r2 = r[0] ** 2 + r[1] ** 2 + r[2] ** 2, rn = Math.sqrt(r2);
+    const want = [0, 0, 0];
+    for (const [T, G] of [[1, Gm], [2, Gs]]) {   // one tide: 3 k2 GM_T R^5 / (2 r*^5 r^5) [2 (r*.r) r* + (r*^2 - 5 (r*.r)^2 / r^2) r] x (m_E + m_m)/m_E
+      const rs = [0, 1, 2].map((j) => s0.x[3 * T + j] - s0.x[j]), rs2 = rs[0] ** 2 + rs[1] ** 2 + rs[2] ** 2, rr = rs[0] * r[0] + rs[1] * r[1] + rs[2] * r[2];
+      const f = 1.5 * 0.3 * G * R ** 5 / (rs2 ** 2.5 * r2 ** 2.5) * (GE + Gm) / GE;
+      for (let j = 0; j < 3; j++) want[j] += f * (2 * rr * rs[j] + (rs2 - 5 * rr * rr / r2) * r[j]);
+    }
+    const e1 = dist(relA, want) / Math.hypot(...want);
+    // a delayed semidiurnal tide on a circular equatorial orbit: da/dt = 3 k2 (m/M) (R/a)^5 a n sin(2 delta), delta = spin tauR
+    const a = 0.01, n = Math.sqrt((GE + Gm) / a ** 3), spin = 10 * n, tau = 0.02 / spin, k2 = 0.3;
+    const eq = N.makeSystem({ star: { name: 'E', gm: GE, tides: { R, k: [0, 0, k2], tauO: [0, 0, 0], tauR: [0, 0, tau], spin, pole: [0, 0, 1], raisers: ['m'], on: ['m'] } },
+      bodies: [{ name: 'm', gm: Gm, elements: { a, e: 0, i: 0, Om: 0, w: 0, M: 0 } }] });
+    const semi = (q) => { const { pos: p, vel: v } = N.bodyState(q, 'm', 'E'); return 1 / (2 / Math.hypot(...p) - (v[0] ** 2 + v[1] ** 2 + v[2] ** 2) / (GE + Gm)); };
+    const days = 200 * 2 * Math.PI / n, eq1 = N.integrate(eq, days, { method: 'rkf78', tol: 1e-13 });
+    const da = semi(eq1) - semi(eq), wantDa = 3 * k2 * (Gm / GE) * (R / a) ** 5 * a * n * Math.sin(2 * spin * tau) * days;
+    check('tides: three bands without delays sum to one tide (Moon- and Sun-raised); a delayed tide gives da/dt = 3 k2 (m/M)(R/a)^5 a n sin 2delta',
+          e1 < 1e-9 && Math.abs(da / wantDa - 1) < 0.02,
+          `one tide ${e1.toExponential(1)}; da ${(da / a).toExponential(3)} a in 200 orbits (theory ${(wantDa / a).toExponential(3)})`);
+  }
+
+  // 16. wh refuses what it can't integrate
+  {
+    let n = 0;
+    const base = { star: { name: 'S', gm: K }, bodies: [{ name: 'P', gm: 1e-6 * K, elements: { a: 1, e: 0.1 } }] };
+    const tries = [[base, { relativity: 'eih' }], [{ ...base, star: { ...base.star, figure: { R: 0.01, J2: 1e-3, rotation: { ra: [0, 0], dec: [90, 0], W: [0, 1] } } } }, {}],
+                   [base, { forces: [() => {}] }]];
+    for (const [d, o] of tries) { try { N.integrate(N.makeSystem(d), 10, { method: 'wh', step: 1, ...o }); } catch (e) { n++; } }
+    check("wh refuses relativity 'eih', a figure and extra forces", n === 3, `${n}/3 refused`);
   }
   return out;
 }"""

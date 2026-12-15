@@ -24,6 +24,11 @@ Runs (RKF 7(8), tol 1e-13 unless noted):
               axis, in the ecliptic (engine `rings`, analytic).
   +mb         the same mass as two rings that keep the 339's moments
               <a>, <a^2> and <a^-3> (tools/fit_belt_rings.py).
+  +eih        +mb with every body's 1PN terms (Einstein-Infeld-Hoffmann,
+              as DE440) instead of the Sun's alone; 1PN sources: GM >= 1e-12.
+  +moon-fig   + the Moon's figure (J2M, C22M about IAU axes).
+  +tides      + Earth's tides on the Moon (DE430/DE440 three-band form).
+  +sun-j2     + the Sun's J2: the adopted Sol model (engine 0.12.0).
   +mb-pts     the two rings as 36 point masses each, orbiting (they respond
               to Jupiter, as DE440's asteroids do; the analytic rings are
               rigid and ride on the Sun).
@@ -39,12 +44,12 @@ The Sun's own motion: Horizons' Sun about the solar-system barycentre, the
 engine's error on it, and how far the integrated bodies' centre of mass is
 from the barycentre (Horizons' barycentre includes asteroids and KBOs).
 
-Missing physics (all runs): the Sun's and the other planets' shapes (the
-Sun's J2), the Moon's shape, Earth's pole precession (fixed at J2000), tides (the Moon's recession), the bodies' own
-1PN terms (DE440 integrates the full Einstein-Infeld-Hoffmann equations),
-the Sun's Lense-Thirring term, the other 339 asteroids (except +mb1/+mb:
-as smooth rings), and the planets'
-moons other than ours (inside the system barycentres).
+Missing physics (all runs): the other planets' shapes, the Moon's degree
+3+ harmonics and its tides, Earth's pole precession (fixed at J2000; 0.2
+km, docs/fit-reports/nbody-moon.md), the Sun's Lense-Thirring term, the
+339 smaller asteroids as bodies (as smooth rings in +mb1 on), the 30 KBOs,
+and the planets' moons other than ours (inside the system barycentres).
+Terms tried for the Moon, adopted and not: tools/check_nbody_moon_options.py.
 
   --md PATH   write the report (default docs/fit-reports/nbody.md)
 """
@@ -60,7 +65,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from check_planets_horizons import run_engine_js, AU_KM  # noqa: E402
+from check_planets_horizons import run_engine_js, AU_KM, rtn  # noqa: E402
 from fit_horizons_path import hz_get  # noqa: E402
 
 ENGINE = open(os.path.join(ROOT, "engine", "VERSION")).read().strip()
@@ -85,11 +90,43 @@ DE440_KBO_SUM = 5.162711005565786e-12
 HZ = {"Sun": "10", "Mercury": "1", "Venus": "2", "Earth": "399", "Moon": "301", "Mars": "4", "Jupiter": "5",
       "Saturn": "6", "Uranus": "7", "Neptune": "8", "Pluto": "9"}
 # Earth's shape, DE440 header: RE (km), J2E..J5E; its axis held at the mean
-# pole of J2000, in ecliptic J2000 (obliquity 84381.448", as Horizons' frame)
+# pole of J2000, in ecliptic J2000 (obliquity 84381.448", as Horizons' frame).
+# The north pole is at ecliptic longitude 90 deg: +y. (Before 2026-12-14 this
+# was -y, the pole tilted the wrong way: the Moon 69 km out of its plane;
+# docs/fit-reports/nbody-moon.md.) Its precession (0.014 deg/yr) is left out:
+# 0.2 km on the Moon (same record).
 EARTH_RE_KM = 6378.1366
 EARTH_J = [1.08262539e-3, -2.53241e-6, -1.619898e-6, -2.277345e-7]
 EPS0 = math.radians(84381.448 / 3600)
-EARTH_POLE = [0.0, -math.sin(EPS0), math.cos(EPS0)]
+EARTH_POLE = [0.0, math.sin(EPS0), math.cos(EPS0)]
+ICRF_TO_ECL = [[1.0, 0.0, 0.0], [0.0, math.cos(EPS0), math.sin(EPS0)], [0.0, -math.sin(EPS0), math.cos(EPS0)]]
+# Engine 0.12.0 terms (DE440 header constants unless noted):
+# - EIH: every body's 1PN terms (relativity 'eih'); 1PN sources the bodies
+#   with GM >= EIH_MIN_GM (AU^3/d^2): the Sun, planets, Moon and Pluto, not
+#   the asteroids or the Kuiper-ring points (they change nothing, at 2.8x the run time).
+# - The Moon's figure: J2M, C22M about the IAU mean-Earth axes (AM = 1738 km);
+#   rotation: IAU WGCCRE 2015 (Archinal et al. 2018, Celest Mech Dyn Astr 130:22).
+# - Earth's tides on the Moon (Folkner et al. 2014 eq. 31-32): K2E0..2,
+#   orbital delays TAUE0..2, rotational TAUER1..2 (days), Earth's spin.
+# - The Sun's J2: J2SUN, ASUN (696,000 km) about the IAU solar pole
+#   (RA 286.13, Dec 63.87 deg).
+EIH_MIN_GM = 1e-12
+MOON_R_KM, MOON_J2, MOON_C22 = 1738.0, 2.03214360135e-4, 2.23808505281710e-5
+MOON_ROT = {"ra": [269.9949, 0.0031], "dec": [66.5392, 0.0130], "W": [38.3213, 13.17635815, -1.4e-12],
+            "E": [[125.045, -0.0529921], [250.089, -0.1059842], [260.008, 13.0120009], [176.625, 13.3407154],
+                  [357.529, 0.9856003], [311.589, 26.4057084], [134.963, 13.0649930], [276.617, 0.3287146],
+                  [34.226, 1.7484877], [15.134, -0.1589763], [119.743, 0.0036096], [239.961, 0.1643573],
+                  [25.053, 12.9590088]],
+            "raSin": [-3.8787, -0.1204, 0.0700, -0.0172, 0, 0.0072, 0, 0, 0, -0.0052, 0, 0, 0.0043],
+            "decCos": [1.5419, 0.0239, -0.0278, 0.0068, 0, -0.0029, 0.0009, 0, 0, 0.0008, 0, 0, -0.0009],
+            "WSin": [3.5610, 0.1208, -0.0642, 0.0158, 0.0252, -0.0066, -0.0047, -0.0046, 0.0028, 0.0052, 0.0040, 0.0019, -0.0044]}
+EARTH_TIDES = {"k": [0.335, 0.277, 0.283], "tauO": [0.077, -0.01, -0.209822438268327],
+               "tauR": [0.0, 0.0119291228238776, -0.000742362752988307],
+               "spin": 2 * math.pi / 0.99726968, "raisers": ["Moon", "Sun"], "on": ["Moon"]}
+SUN_R_KM, SUN_J2 = 696000.0, 2.1961391516529825e-07
+_a0, _d0 = math.radians(286.13), math.radians(63.87)
+_sp = [math.cos(_d0) * math.cos(_a0), math.cos(_d0) * math.sin(_a0), math.sin(_d0)]
+SUN_POLE = [sum(ICRF_TO_ECL[r][j] * _sp[j] for j in range(3)) for r in range(3)]
 # The other 339 of DE440's asteroids as rings about the Sun, in the ecliptic
 # (tools/fit_belt_rings.py: DE440 header GMs, SBDB semi-major axes): their
 # GM is DE440_AST_SUM less the four tracked; one ring at <a>, or two rings
@@ -153,6 +190,29 @@ def ring(gm_total, gm_inside, R=RING_AU, n=RING_N, tag="ring"):
     return out
 
 
+def earth_shape(b, J=None, pole=None):
+    """Earth with its zonal harmonics (default J2-J5 about the J2000 mean pole)."""
+    return {**b, "zonal": {"R": EARTH_RE_KM / AU_KM, "J": EARTH_J if J is None else J, "pole": pole or EARTH_POLE}}
+
+
+def moon_terms(bodies, figure=True, tides=True, sun_j2=True):
+    """Engine 0.12.0 Sol terms on a body list (Earth keeps whatever zonal it has)."""
+    out = []
+    for b in bodies:
+        if figure and b["name"] == "Moon":
+            b = {**b, "figure": {"R": MOON_R_KM / AU_KM, "J2": MOON_J2, "C22": MOON_C22, "rotation": MOON_ROT,
+                                 "frame": ICRF_TO_ECL, "jd0": EPOCH_JD}}
+        if tides and b["name"] == "Earth":
+            b = {**b, "tides": {**EARTH_TIDES, "R": EARTH_RE_KM / AU_KM, "pole": EARTH_POLE}}
+        if sun_j2 and b["name"] == "Sun":
+            b = {**b, "zonal": {"R": SUN_R_KM / AU_KM, "J": [SUN_J2], "pole": SUN_POLE}}
+        out.append(b)
+    return out
+
+
+ADOPTED_OPTS = {"method": "rkf78", "tol": 1e-13, "relativity": "eih", "eihMinGM": EIH_MIN_GM}
+
+
 def fmt(v):
     return f"{v:,.0f}" if v >= 10 else f"{v:.2f}"
 
@@ -201,6 +261,12 @@ def main():
             {"id": "+earth", "bodies": shaped(ast, EARTH_J) + rg, "record": list(HZ), "opts": one},
             {"id": "+mb1", "bodies": belt(shaped(ast, EARTH_J), [(MB_ONE_AU, 1.0)]) + rg, "record": list(HZ), "opts": one},
             {"id": "+mb", "bodies": belt(shaped(ast, EARTH_J), MB_TWO) + rg, "record": list(HZ), "opts": one},
+            {"id": "+eih", "bodies": belt(shaped(ast, EARTH_J), MB_TWO) + rg, "record": list(HZ), "opts": ADOPTED_OPTS},
+            {"id": "+moon-fig", "bodies": moon_terms(belt(shaped(ast, EARTH_J), MB_TWO), tides=False, sun_j2=False) + rg,
+             "record": list(HZ), "opts": ADOPTED_OPTS},
+            {"id": "+tides", "bodies": moon_terms(belt(shaped(ast, EARTH_J), MB_TWO), sun_j2=False) + rg, "record": list(HZ),
+             "opts": ADOPTED_OPTS},
+            {"id": "+sun-j2", "bodies": moon_terms(belt(shaped(ast, EARTH_J), MB_TWO)) + rg, "record": list(HZ), "opts": ADOPTED_OPTS},
             {"id": "+mb-pts", "bodies": shaped(ast, EARTH_J) + rg + mb_pts, "record": list(HZ), "opts": one},
             {"id": "+ast+kb", "bodies": ast + kb, "record": list(HZ), "opts": one},
             {"id": "emb-rkf", "bodies": emb, "record": rec_emb, "opts": one},
@@ -227,7 +293,7 @@ def main():
             out.append(f"| {n} | " + " | ".join(fmt(err[(years // 10 * 10) == d].max()) for d in decades) + " |")
         return out
 
-    mx = {rid: {n: helio_err(rid, n).max() for n in planets} for rid in ("newton", "1pn", "+ast", "+ast+ring", "+earth-j2", "+earth", "+mb1", "+mb", "+mb-pts", "+ast+kb")}
+    mx = {rid: {n: helio_err(rid, n).max() for n in planets} for rid in ("newton", "1pn", "+ast", "+ast+ring", "+earth-j2", "+earth", "+mb1", "+mb", "+eih", "+moon-fig", "+tides", "+sun-j2", "+mb-pts", "+ast+kb")}
     integ = {n: helio_err("1pn", n, "1pn-tight").max() for n in planets}
 
     # the Sun about the barycentre
@@ -237,7 +303,7 @@ def main():
     comv = sum(gm_au[b["name"]] * np.array(b["vel"]) for b in base) / gsum
     com = P["1pn"]["com"]
     com_drift = np.linalg.norm(com - com[k0], axis=1) * AU_KM
-    sun_err = {rid: np.linalg.norm(P[rid]["Sun"] - T["Sun"], axis=1).max() * AU_KM for rid in ("newton", "1pn", "+ast+ring", "+mb")}
+    sun_err = {rid: np.linalg.norm(P[rid]["Sun"] - T["Sun"], axis=1).max() * AU_KM for rid in ("newton", "1pn", "+ast+ring", "+mb", "+sun-j2")}
 
     lines = [f"# n-body core against Horizons (engine {ENGINE})", "",
              f"Generated {dt.datetime.now(dt.timezone.utc):%Y-%m-%d} by `tools/check_nbody_horizons.py` (`engine/nbody.js`).", "",
@@ -252,14 +318,16 @@ def main():
              "for DE440 itself).", "",
              "## Summary: maximum error 1955-2041, km", "",
              "Each column adds to the one before it, except: the three main-belt columns are alternatives (the same mass as one "
-             "ring, as two, or as two rings of 36 orbiting points), and the last is the Kuiper belt ring with the 30 KBOs' mass lumped into it too (on the Kuiper "
+             "ring, as two, or as two rings of 36 orbiting points; the next four build on two rings), and the last is the Kuiper belt ring with the 30 KBOs' mass lumped into it too (on the Kuiper "
              "ring column, without Earth's shape). Earth's shape: its zonal harmonics from DE440 about the mean pole of J2000, "
-             "J2 alone, then J2 to J5. Main belt: DE440's other 339 asteroids as rings about the Sun.", "",
-             "| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | + Earth's J2 | + Earth's J3-J5 | + main belt, one ring | + main belt, two rings | two rings as orbiting points | Kuiper ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "J2 alone, then J2 to J5. Main belt: DE440's other 339 asteroids as rings about the Sun. EIH: every body's 1PN terms "
+             "(the Sun's alone before). The last of the four (+ Sun's J2) is the adopted model.", "",
+             "| Body | Newtonian | + Sun's 1PN | + 4 largest asteroids | + Kuiper belt ring | + Earth's J2 | + Earth's J3-J5 | + main belt, one ring | + main belt, two rings | + EIH | + Moon's figure | + Earth's tides | + Sun's J2 | two rings as orbiting points | Kuiper ring + KBOs' mass | integrator's own (tol 1e-13 vs 1e-15) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for n in planets:
         lines.append(f"| {n} | {fmt(mx['newton'][n])} | {fmt(mx['1pn'][n])} | {fmt(mx['+ast'][n])} | {fmt(mx['+ast+ring'][n])} "
-                     f"| {fmt(mx['+earth-j2'][n])} | {fmt(mx['+earth'][n])} | {fmt(mx['+mb1'][n])} | {fmt(mx['+mb'][n])} | {fmt(mx['+mb-pts'][n])} "
+                     f"| {fmt(mx['+earth-j2'][n])} | {fmt(mx['+earth'][n])} | {fmt(mx['+mb1'][n])} | {fmt(mx['+mb'][n])} | {fmt(mx['+eih'][n])} "
+                     f"| {fmt(mx['+moon-fig'][n])} | {fmt(mx['+tides'][n])} | {fmt(mx['+sun-j2'][n])} | {fmt(mx['+mb-pts'][n])} "
                      f"| {fmt(mx['+ast+kb'][n])} | {integ[n]:.3f} |")
     lines += ["", "Run times in the browser: " + ", ".join(f"{r['id']} {res[r['id']]['ms'] / 1000:.1f} s" for r in runs) + ".", ""]
 
@@ -269,7 +337,7 @@ def main():
               "pulls. The engine integrates the Sun as a body like the others, so it carries this motion.", "",
               f"- The engine's Sun against Horizons' (barycentric), at most: Newtonian {sun_err['newton']:,.1f} km, with the 1PN "
               f"term {sun_err['1pn']:,.1f} km, with the asteroids and the Kuiper ring {sun_err['+ast+ring']:,.1f} km, with "
-              f"everything (Earth's shape and the main-belt rings too) {sun_err['+mb']:,.1f} km.",
+              f"Earth's shape and the main-belt rings too {sun_err['+mb']:,.1f} km, the adopted model {sun_err['+sun-j2']:,.1f} km.",
               "- Horizons' barycentre includes the asteroids and the Kuiper belt, so the integrated bodies' centre of mass is not "
               f"quite at it: {np.linalg.norm(com0) * AU_KM:,.1f} km away at the start, moving at "
               f"{np.linalg.norm(comv) * AU_KM / SEC * 1e6:.3f} mm/s ({com_drift.max():,.2f} km over the span): the missing bodies "
@@ -282,7 +350,20 @@ def main():
     lines += ["## With the Sun's 1PN term, 4 asteroids and the Kuiper belt ring, by decade", ""] + decade_table("+ast+ring") + [""]
 
     lines += ["## With Earth's J2-J5 as well, by decade", ""] + decade_table("+earth") + [""]
-    lines += ["## With the main belt as two rings as well (everything), by decade", ""] + decade_table("+mb") + [""]
+    lines += ["## With the main belt as two rings as well, by decade", ""] + decade_table("+mb") + [""]
+    lines += ["## The adopted model (EIH, the Moon's figure, Earth's tides, the Sun's J2 too), by decade", ""] + decade_table("+sun-j2") + [""]
+    Vh = {n: np.array([r[2] for r in truth[n]]) for n in truth}
+    lines += ["## The adopted model, by direction", "",
+              "Maximum over 1955-2041, km, split along the body's path (along-track: the same path reached earlier or later; "
+              "also as seconds), across it in the orbit plane, and out of the plane, on Horizons' heliocentric orbit (the Moon: "
+              "geocentric). Only the along-track part is timing.", "",
+              "| Body | total | along-track | as time, s | across, in plane | out of plane |", "|---|---|---|---|---|---|"]
+    for n in planets:
+        ref = "Earth" if n == "Moon" else "Sun"
+        tot, acr, alo, nor, secs = rtn(T[n] - T[ref], Vh[n] - Vh[ref], P["+sun-j2"][n] - P["+sun-j2"][ref])
+        lines.append(f"| {n} | {fmt(tot.max())} | {fmt(np.abs(alo).max())} | {np.abs(secs).max():.2f} | {fmt(np.abs(acr).max())} "
+                     f"| {fmt(np.abs(nor).max())} |")
+    lines += [""]
     lines += ["## Wisdom-Holman against RKF 7(8)", "",
               "Same bodies (the Earth-Moon barycentre as one body, Horizons 3), both with the Sun's 1PN term: the map's own "
               "error, maximum 1955-2041, km.", "",
@@ -331,10 +412,18 @@ def main():
               f"{fmt(mx['+ast+ring']['Moon'])} -> {fmt(mx['+earth-j2']['Moon'])} km and Earth {fmt(mx['+ast+ring']['Earth'])} -> "
               f"{fmt(mx['+earth-j2']['Earth'])} km (the Earth-Moon pair now moves as DE441's does); J3-J5 then give the Moon "
               f"{fmt(mx['+earth']['Moon'])} km. The GMs match the DE440 header (GMB, EMRAT) to 1e-8 km^3/s^2, so the rest is "
-              "physics: the Moon's own figure and librations (J2M, C22M, degree 3), Earth's tides (k2, with time lags), Earth's "
-              "precessing pole (held at J2000 here), and the Earth-Moon relativistic terms; not yet split up.",
-              "- Still missing: the Sun's J2 (DE440: 2.2e-7) and Lense-Thirring term, the Moon's shape, tides, Earth's pole "
-              "precession, and the planets' own 1PN terms (DE440 uses the full Einstein-Infeld-Hoffmann equations).", ""]
+              "physics, split up in docs/fit-reports/nbody-moon.md.",
+              f"- The Moon, by term (each column adds one): EIH {fmt(mx['+mb']['Moon'])} -> {fmt(mx['+eih']['Moon'])} km (the "
+              "Earth-Moon pair's 1PN terms in the Sun's field: the pull between them is effectively ~5e-8 stronger, a mean-motion "
+              f"drift); the Moon's figure -> {fmt(mx['+moon-fig']['Moon'])} (its J2M and C22M pull on Earth, ~1e-8); Earth's tides -> "
+              f"{fmt(mx['+tides']['Moon'])} (the secular deceleration, -25.8\"/cy^2). Earth's precessing pole and the Moon's degree-3 "
+              "field change it by a few tenths of a km (not adopted; the record).",
+              f"- The Sun's J2 (DE440 {SUN_J2:.4e}, R {SUN_R_KM:,.0f} km, IAU pole): Mercury {fmt(mx['+tides']['Mercury'])} -> "
+              f"{fmt(mx['+sun-j2']['Mercury'])} km, Earth {fmt(mx['+tides']['Earth'])} -> {fmt(mx['+sun-j2']['Earth'])}. With the "
+              f"Sun's 1PN term alone Mercury was {fmt(mx['+mb']['Mercury'])} km: the missing J2 and the missing EIH terms had "
+              "partly cancelled.",
+              "- Still missing: the Sun's Lense-Thirring term, the other planets' shapes, the Moon's degree 3+ field, librations "
+              "as integrated (here an IAU rotation model) and tides, Earth's pole precession and nutation.", ""]
     os.makedirs(os.path.dirname(a.md), exist_ok=True)
     with open(a.md, "w") as f:
         f.write("\n".join(lines))
