@@ -23,28 +23,93 @@ All runs: the Sun's 1PN term, Earth's J2-J5, DE440's Kuiper belt ring; Ceres, Ve
 | Neptune | 6.34 (3.80 / 6.34) | 6.34 (3.75 / 6.34) | 6.35 (3.81 / 6.35) | 6.71 (5.16 / 6.71) | 8.32 (8.32 / 5.40) |
 | Pluto | 16 (16 / 13) | 16 (16 / 13) | 16 (16 / 13) | 16 (16 / 14) | 13 (13 / 13) |
 
-Run times in the browser: rings 16.6 s, point rings 51.1 s, point, Sun 51.1 s, 10 + rings 19.7 s, 10, no rings 14.1 s.
+Run times in the browser: rings 17.7 s, point rings 53.8 s, point, Sun 53.8 s, 10 + rings 20.7 s, 10, no rings 14.8 s.
 
-## The adopted model's error as time along the orbit
+## The adopted model against Horizons, by direction
 
-The largest error divided by the body's speed (heliocentric; the Moon's about Earth) at that moment: how early or late the body would be if all the error were along its path.
+Maximum over 1955-2041, km, split along the body's path (along-track: the same path reached earlier or later; shown also as seconds), across it in the orbit plane, and out of the plane. Only the along-track part is a timing difference; the other two put the body off Horizons' path.
 
-| Body | max error, km | as time, s |
-|---|---|---|
-| Mercury | 4.15 | 0.11 |
-| Venus | 0.68 | 0.02 |
-| Earth | 2.28 | 0.08 |
-| Moon | 186 | 172.56 |
-| Mars | 12 | 0.47 |
-| Jupiter | 6.09 | 0.47 |
-| Saturn | 4.66 | 0.50 |
-| Uranus | 12 | 1.66 |
-| Neptune | 6.34 | 1.16 |
-| Pluto | 16 | 2.95 |
+| Body | total | along-track | as time, s | across, in plane | out of plane |
+|---|---|---|---|---|---|
+| Mercury | 4.15 | 4.15 | 0.11 | 0.68 | 0.21 |
+| Venus | 0.68 | 0.68 | 0.02 | 0.01 | 0.05 |
+| Earth | 2.28 | 2.17 | 0.07 | 2.13 | 1.06 |
+| Moon | 186 | 179 | 165.54 | 8.55 | 69 |
+| Mars | 12 | 12 | 0.47 | 0.34 | 0.12 |
+| Jupiter | 6.09 | 6.09 | 0.47 | 0.61 | 0.30 |
+| Saturn | 4.66 | 4.63 | 0.50 | 0.59 | 0.19 |
+| Uranus | 12 | 10 | 1.48 | 5.36 | 0.97 |
+| Neptune | 6.34 | 3.61 | 0.67 | 6.16 | 1.18 |
+| Pluto | 16 | 13 | 2.77 | 14 | 2.72 |
+
+## What each option changes, against the adopted model
+
+The option's positions minus the adopted model's (not against Horizons): the difference the choice makes, maximum over 1955-2041, km, split the same way.
+
+**point rings**
+
+| Body | along-track | as time, s | across, in plane | out of plane |
+|---|---|---|---|---|
+| Mercury | 0.00 | 0.000 | 0.00 | 0.00 |
+| Venus | 0.01 | 0.000 | 0.00 | 0.00 |
+| Earth | 0.01 | 0.000 | 0.00 | 0.00 |
+| Moon | 0.02 | 0.023 | 0.00 | 0.00 |
+| Mars | 0.46 | 0.017 | 0.08 | 0.00 |
+| Jupiter | 4.57 | 0.352 | 0.52 | 0.00 |
+| Saturn | 0.07 | 0.008 | 0.07 | 0.00 |
+| Uranus | 0.06 | 0.009 | 0.06 | 0.00 |
+| Neptune | 0.06 | 0.011 | 0.07 | 0.00 |
+| Pluto | 0.06 | 0.012 | 0.06 | 0.02 |
+
+**point, Sun**
+
+| Body | along-track | as time, s | across, in plane | out of plane |
+|---|---|---|---|---|
+| Mercury | 0.00 | 0.000 | 0.00 | 0.00 |
+| Venus | 0.00 | 0.000 | 0.00 | 0.00 |
+| Earth | 0.00 | 0.000 | 0.00 | 0.00 |
+| Moon | 0.02 | 0.023 | 0.00 | 0.00 |
+| Mars | 0.27 | 0.011 | 0.04 | 0.00 |
+| Jupiter | 4.18 | 0.322 | 0.28 | 0.00 |
+| Saturn | 0.06 | 0.006 | 0.02 | 0.00 |
+| Uranus | 0.02 | 0.003 | 0.01 | 0.00 |
+| Neptune | 0.02 | 0.003 | 0.01 | 0.00 |
+| Pluto | 0.01 | 0.002 | 0.02 | 0.00 |
+
+**10 + rings**
+
+| Body | along-track | as time, s | across, in plane | out of plane |
+|---|---|---|---|---|
+| Mercury | 0.00 | 0.000 | 0.00 | 0.00 |
+| Venus | 0.03 | 0.001 | 0.00 | 0.00 |
+| Earth | 0.04 | 0.001 | 0.01 | 0.01 |
+| Moon | 0.01 | 0.006 | 0.00 | 0.00 |
+| Mars | 3.57 | 0.143 | 0.28 | 0.06 |
+| Jupiter | 10 | 0.825 | 0.48 | 0.16 |
+| Saturn | 3.76 | 0.404 | 0.55 | 0.02 |
+| Uranus | 1.92 | 0.274 | 0.45 | 0.01 |
+| Neptune | 1.36 | 0.252 | 0.64 | 0.01 |
+| Pluto | 0.51 | 0.091 | 1.44 | 0.05 |
+
+**10, no rings**
+
+| Body | along-track | as time, s | across, in plane | out of plane |
+|---|---|---|---|---|
+| Mercury | 0.09 | 0.002 | 0.01 | 0.01 |
+| Venus | 0.37 | 0.011 | 0.00 | 0.02 |
+| Earth | 1.02 | 0.034 | 0.02 | 0.01 |
+| Moon | 0.01 | 0.010 | 0.00 | 0.00 |
+| Mars | 4.76 | 0.180 | 0.57 | 0.10 |
+| Jupiter | 30 | 2.399 | 1.41 | 0.25 |
+| Saturn | 17 | 1.781 | 1.95 | 0.03 |
+| Uranus | 11 | 1.505 | 2.58 | 0.01 |
+| Neptune | 4.08 | 0.756 | 2.81 | 0.01 |
+| Pluto | 2.50 | 0.470 | 1.68 | 0.06 |
 
 ## Findings
 
-- Orbiting point rings respond to Jupiter: Jupiter 6.09 -> 3.40 km; everything else within a few tenths of a km. Where they start (barycentre or Sun) hardly matters (3.37 km); 144 points per ring gave the same as 36 (12-14 test). About 3x the run time.
-- Tracking ten: Saturn 4.66 -> 0.88 km, Jupiter 6.09 -> 4.46; Mars, the planet it was meant to help, 12 -> 13 (its 2041 end better, its 1955 end worse). Moving mass from the rings to six bodies keeps the total, so Saturn's gain has no clear cause (possibly the tracked bodies' response to Jupiter, as with the point rings, possibly a cancellation).
-- Without rings the ten leave Jupiter at 24 km: the rings carry the belt's mass; tracked bodies only add its clumps.
-- Not adopted (user, 2026-12-14): what the alternatives change is a few km over 45 years, under a second along the orbit (table above); not worth the extra Horizons states, bodies and run time. The adopted model's residuals are a stated limit of the engine's Sol model: under a second for Mercury to Saturn, 1-3 s for Uranus to Pluto (mostly the Kuiper belt model: DE440's 30 individual KBOs aren't tracked), and about 3 minutes for the Moon (its own figure, tides and Earth's precessing pole aren't modelled).
+- What an option changes is almost all along-track: the bodies stay on the same paths and reach points earlier or later. Tracking ten moves Jupiter 10 km along its path (0.83 s), Saturn 3.76 km (0.40 s), Mars 3.57 km (0.14 s); off the path at most 1.44 km for any planet. Point rings: Jupiter 4.57 km (0.35 s), off the path at most 0.52 km.
+- The change is not the change in the error: tracking ten moves Jupiter by up to 10 km, but its largest error against Horizons only goes 6.09 -> 4.46 km (Saturn 4.66 -> 0.88, Mars 12 -> 13): the shift helps at one end of the span and hurts or does nothing at the other. Saturn's gain has no clear cause (the tracked bodies' response to Jupiter, or a cancellation).
+- Without rings the ten leave Jupiter 30 km along its path from the adopted model: the rings carry the belt's mass; tracked bodies only add its clumps.
+- The adopted model against Horizons: Mercury to Saturn are off almost only along-track (under 0.5 s), with the path itself within 0.68 km, except Earth (2.13 km across, 1.06 out of plane). Uranus, Neptune and Pluto are off their paths by 5.36, 6.16 and 14 km across: a shape error, not timing (likely the Kuiper belt model: DE440's 30 individual KBOs aren't tracked; untested). The Moon is 179 km along (166 s) and 69 km out of its plane (its own figure, tides, Earth's precessing pole aren't modelled).
+- Not adopted (user, 2026-12-14): the options shift timing by under a second over 45 years and move no path by more than about 1.5 km; not worth the extra Horizons states, bodies and run time. The adopted model's residuals above are a stated limit of the engine's Sol model.
