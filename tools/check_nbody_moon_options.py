@@ -208,15 +208,17 @@ def main():
               f"{fmt(d('+Sun J2', 'Mercury')['along'])} km and the adopted model has it at {fmt(h('adopted', 'Mercury')['tot'])} km "
               "(the two missing terms had partly cancelled). No new code (`zonal` on the Sun). Adopted.",
               f"- Not adopted: Earth's precessing pole ({fmt(d('+precession')['along'])} km along, "
-              f"{fmt(d('+precession')['normal'])} km out of plane; {fmt(d('adopted + precession')['along'])} km on the adopted "
-              "model): the pole moves 0.6 deg over the span, and J2's pull on the Moon barely notices. The locked figure (worse "
+              f"{fmt(d('+precession')['normal'])} km out of plane alone; on the adopted model it takes the Moon "
+              f"{fmt(h('adopted')['tot'])} -> {fmt(h('adopted + precession')['tot'])} km, most of what is left, but that is under a "
+              "second along and a fifth of a km off the path over 86 years): the pole moves 0.6 deg over the span, and J2's pull "
+              "on the Moon barely notices. The locked figure (worse "
               "than the IAU axes, no cheaper in run time). Degree 3 about the principal axes (no gain over degree 2; seven more "
               "constants and a frame rotation).",
               f"- Left in the adopted model: the Moon {fmt(h('adopted')['tot'])} km over 1955-2041 "
               f"({fmt(h('adopted')['along'])} km along, {h('adopted')['s']:.2f} s; {fmt(h('adopted')['normal'])} km out of plane), "
               f"from 186 km. Earth {fmt(h('adopted', 'Earth')['tot'])} km, Mercury {fmt(h('adopted', 'Mercury')['tot'])} km. A "
-              "stated limit of the engine's Sol model: the Moon's degree 3+ field, its integrated librations and tides, "
-              "Earth's precession and nutation, the Sun's Lense-Thirring term.", ""]
+              "stated limit of the engine's Sol model: mostly Earth's pole precession (above), then the Moon's degree 3+ field, "
+              "its integrated librations and tides, nutation, the Sun's Lense-Thirring term.", ""]
     os.makedirs(os.path.dirname(args.md), exist_ok=True)
     with open(args.md, "w") as f:
         f.write("\n".join(lines))

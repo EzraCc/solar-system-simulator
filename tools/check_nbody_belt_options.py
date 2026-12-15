@@ -23,7 +23,7 @@ the Moon's figure, Earth's tides, the Sun's J2; check_nbody_horizons.py),
 DE440's Kuiper belt ring; RKF 7(8), tol 1e-13; 1955-2041 from Horizons
 states at 2000-01-01 TDB. (First run 2026-12-14 on engine 0.11.0, with the
 Sun's 1PN term alone and Earth's pole sign wrong; the belt options' deltas
-were the same to 0.1 km.)
+were the same to 0.02 km.)
 
     tools/.venv/bin/python tools/check_nbody_belt_options.py [--md PATH]
 """
