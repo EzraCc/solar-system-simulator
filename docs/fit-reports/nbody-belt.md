@@ -1,8 +1,8 @@
-# Main belt options in the n-body core (engine 0.11.0)
+# Main belt options in the n-body core (engine 0.12.0)
 
 Generated 2026-12-15 by `tools/check_nbody_belt_options.py`. A record of models tried and not adopted; the adopted one is `rings` (also run +mb in `docs/fit-reports/nbody.md`).
 
-All runs: the Sun's 1PN term, Earth's J2-J5, DE440's Kuiper belt ring; Ceres, Vesta, Pallas and Hygiea tracked; RKF 7(8) from Horizons states at 2000-01-01 TDB, 1955-2041. Asteroid states: Horizons ((511) Davida JPL#128, (704) Interamnia JPL#179, (52) Europa JPL#143, (87) Sylvia JPL#130, (15) Eunomia JPL#109, (3) Juno JPL#144); GMs: DE440 header.
+All runs: the rest of the adopted model (EIH, Earth's J2-J5, the Moon's figure, Earth's tides, the Sun's J2), DE440's Kuiper belt ring; Ceres, Vesta, Pallas and Hygiea tracked; RKF 7(8) from Horizons states at 2000-01-01 TDB, 1955-2041. Asteroid states: Horizons ((511) Davida JPL#128, (704) Interamnia JPL#179, (52) Europa JPL#143, (87) Sylvia JPL#130, (15) Eunomia JPL#109, (3) Juno JPL#144); GMs: DE440 header.
 
 - **rings** (adopted): DE440's other 339 asteroids as two rigid rings about the Sun (2.576 AU with 42.3%, 3.189 AU), `tools/fit_belt_rings.py`.
 - **point rings**: the same rings as 36 orbiting point masses each, about the barycentre; **point, Sun**: started about the Sun.
@@ -12,18 +12,18 @@ All runs: the Sun's 1PN term, Earth's J2-J5, DE440's Kuiper belt ring; Ceres, Ve
 
 | Body | rings | point rings | point, Sun | 10 + rings | 10, no rings |
 |---|---|---|---|---|---|
-| Mercury | 4.15 (4.10 / 3.22) | 4.15 (4.10 / 3.22) | 4.15 (4.10 / 3.22) | 4.15 (4.09 / 3.22) | 4.12 (4.07 / 3.19) |
-| Venus | 0.68 (0.33 / 0.66) | 0.68 (0.33 / 0.66) | 0.67 (0.33 / 0.66) | 0.65 (0.31 / 0.64) | 1.00 (0.70 / 0.98) |
-| Earth | 2.28 (1.07 / 1.63) | 2.28 (1.07 / 1.62) | 2.28 (1.07 / 1.63) | 2.28 (1.08 / 1.63) | 2.98 (1.83 / 1.86) |
-| Moon | 186 (114 / 136) | 186 (114 / 136) | 186 (114 / 136) | 186 (114 / 136) | 186 (114 / 136) |
-| Mars | 12 (12 / 5.77) | 12 (12 / 6.20) | 12 (12 / 5.85) | 13 (13 / 2.21) | 8.28 (7.96 / 6.30) |
-| Jupiter | 6.09 (1.67 / 5.84) | 3.40 (3.22 / 3.04) | 3.37 (2.77 / 2.52) | 4.46 (0.94 / 4.46) | 24 (24 / 24) |
-| Saturn | 4.66 (4.66 / 3.46) | 4.70 (4.70 / 3.49) | 4.60 (4.60 / 3.42) | 0.88 (0.88 / 0.08) | 12 (12 / 11) |
-| Uranus | 12 (3.62 / 12) | 12 (3.56 / 12) | 12 (3.61 / 12) | 12 (2.82 / 12) | 8.62 (8.61 / 4.77) |
-| Neptune | 6.34 (3.80 / 6.34) | 6.34 (3.75 / 6.34) | 6.35 (3.81 / 6.35) | 6.71 (5.16 / 6.71) | 8.32 (8.32 / 5.40) |
+| Mercury | 0.46 (0.07 / 0.46) | 0.46 (0.07 / 0.45) | 0.46 (0.07 / 0.46) | 0.46 (0.08 / 0.46) | 0.54 (0.10 / 0.49) |
+| Venus | 0.33 (0.06 / 0.31) | 0.33 (0.06 / 0.31) | 0.33 (0.06 / 0.31) | 0.30 (0.07 / 0.29) | 0.65 (0.32 / 0.64) |
+| Earth | 0.47 (0.47 / 0.03) | 0.47 (0.47 / 0.04) | 0.47 (0.47 / 0.04) | 0.44 (0.44 / 0.05) | 0.95 (0.55 / 0.95) |
+| Moon | 0.25 (0.12 / 0.16) | 0.23 (0.11 / 0.16) | 0.23 (0.11 / 0.16) | 0.23 (0.11 / 0.16) | 0.23 (0.11 / 0.16) |
+| Mars | 12 (12 / 5.45) | 12 (12 / 5.87) | 12 (12 / 5.53) | 13 (13 / 1.89) | 8.59 (8.34 / 5.98) |
+| Jupiter | 5.77 (1.32 / 5.50) | 3.58 (3.58 / 2.70) | 3.14 (3.14 / 2.18) | 4.80 (1.32 / 4.80) | 25 (25 / 24) |
+| Saturn | 4.60 (4.60 / 3.38) | 4.63 (4.63 / 3.41) | 4.54 (4.54 / 3.34) | 0.82 (0.82 / 0.08) | 12 (12 / 11) |
+| Uranus | 12 (3.50 / 12) | 12 (3.44 / 12) | 12 (3.49 / 12) | 12 (2.78 / 12) | 8.78 (8.78 / 4.65) |
+| Neptune | 6.33 (3.83 / 6.33) | 6.33 (3.78 / 6.33) | 6.33 (3.85 / 6.33) | 6.69 (5.20 / 6.69) | 8.36 (8.36 / 5.39) |
 | Pluto | 16 (16 / 13) | 16 (16 / 13) | 16 (16 / 13) | 16 (16 / 14) | 13 (13 / 13) |
 
-Run times in the browser: rings 17.7 s, point rings 53.8 s, point, Sun 53.8 s, 10 + rings 20.7 s, 10, no rings 14.8 s.
+Run times in the browser: rings 43.6 s, point rings 105.6 s, point, Sun 104.9 s, 10 + rings 46.4 s, 10, no rings 40.8 s.
 
 ## The adopted model against Horizons, by direction
 
@@ -31,16 +31,16 @@ Maximum over 1955-2041, km, split along the body's path (along-track: the same p
 
 | Body | total | along-track | as time, s | across, in plane | out of plane |
 |---|---|---|---|---|---|
-| Mercury | 4.15 | 4.15 | 0.11 | 0.68 | 0.21 |
-| Venus | 0.68 | 0.68 | 0.02 | 0.01 | 0.05 |
-| Earth | 2.28 | 2.17 | 0.07 | 2.13 | 1.06 |
-| Moon | 186 | 179 | 165.54 | 8.55 | 69 |
-| Mars | 12 | 12 | 0.47 | 0.34 | 0.12 |
-| Jupiter | 6.09 | 6.09 | 0.47 | 0.61 | 0.30 |
-| Saturn | 4.66 | 4.63 | 0.50 | 0.59 | 0.19 |
-| Uranus | 12 | 10 | 1.48 | 5.36 | 0.97 |
-| Neptune | 6.34 | 3.61 | 0.67 | 6.16 | 1.18 |
-| Pluto | 16 | 13 | 2.77 | 14 | 2.72 |
+| Mercury | 0.46 | 0.46 | 0.01 | 0.05 | 0.01 |
+| Venus | 0.33 | 0.33 | 0.01 | 0.01 | 0.01 |
+| Earth | 0.47 | 0.47 | 0.02 | 0.03 | 0.02 |
+| Moon | 0.25 | 0.20 | 0.18 | 0.00 | 0.18 |
+| Mars | 12 | 12 | 0.48 | 0.34 | 0.12 |
+| Jupiter | 5.77 | 5.77 | 0.45 | 0.61 | 0.30 |
+| Saturn | 4.60 | 4.57 | 0.49 | 0.60 | 0.19 |
+| Uranus | 12 | 10 | 1.46 | 5.31 | 0.97 |
+| Neptune | 6.33 | 3.64 | 0.68 | 6.14 | 1.18 |
+| Pluto | 16 | 13 | 2.76 | 14 | 2.72 |
 
 ## What each option changes, against the adopted model
 
@@ -53,7 +53,7 @@ The option's positions minus the adopted model's (not against Horizons): the dif
 | Mercury | 0.00 | 0.000 | 0.00 | 0.00 |
 | Venus | 0.01 | 0.000 | 0.00 | 0.00 |
 | Earth | 0.01 | 0.000 | 0.00 | 0.00 |
-| Moon | 0.02 | 0.023 | 0.00 | 0.00 |
+| Moon | 0.03 | 0.030 | 0.00 | 0.00 |
 | Mars | 0.46 | 0.017 | 0.08 | 0.00 |
 | Jupiter | 4.57 | 0.352 | 0.52 | 0.00 |
 | Saturn | 0.07 | 0.008 | 0.07 | 0.00 |
@@ -68,7 +68,7 @@ The option's positions minus the adopted model's (not against Horizons): the dif
 | Mercury | 0.00 | 0.000 | 0.00 | 0.00 |
 | Venus | 0.00 | 0.000 | 0.00 | 0.00 |
 | Earth | 0.00 | 0.000 | 0.00 | 0.00 |
-| Moon | 0.02 | 0.023 | 0.00 | 0.00 |
+| Moon | 0.03 | 0.025 | 0.00 | 0.00 |
 | Mars | 0.27 | 0.011 | 0.04 | 0.00 |
 | Jupiter | 4.18 | 0.322 | 0.28 | 0.00 |
 | Saturn | 0.06 | 0.006 | 0.02 | 0.00 |
@@ -80,10 +80,10 @@ The option's positions minus the adopted model's (not against Horizons): the dif
 
 | Body | along-track | as time, s | across, in plane | out of plane |
 |---|---|---|---|---|
-| Mercury | 0.00 | 0.000 | 0.00 | 0.00 |
+| Mercury | 0.01 | 0.000 | 0.00 | 0.00 |
 | Venus | 0.03 | 0.001 | 0.00 | 0.00 |
 | Earth | 0.04 | 0.001 | 0.01 | 0.01 |
-| Moon | 0.01 | 0.006 | 0.00 | 0.00 |
+| Moon | 0.03 | 0.027 | 0.00 | 0.00 |
 | Mars | 3.57 | 0.143 | 0.28 | 0.06 |
 | Jupiter | 10 | 0.825 | 0.48 | 0.16 |
 | Saturn | 3.76 | 0.404 | 0.55 | 0.02 |
@@ -95,21 +95,21 @@ The option's positions minus the adopted model's (not against Horizons): the dif
 
 | Body | along-track | as time, s | across, in plane | out of plane |
 |---|---|---|---|---|
-| Mercury | 0.09 | 0.002 | 0.01 | 0.01 |
+| Mercury | 0.10 | 0.002 | 0.01 | 0.01 |
 | Venus | 0.37 | 0.011 | 0.00 | 0.02 |
 | Earth | 1.02 | 0.034 | 0.02 | 0.01 |
-| Moon | 0.01 | 0.010 | 0.00 | 0.00 |
+| Moon | 0.02 | 0.021 | 0.00 | 0.00 |
 | Mars | 4.76 | 0.180 | 0.57 | 0.10 |
 | Jupiter | 30 | 2.399 | 1.41 | 0.25 |
 | Saturn | 17 | 1.781 | 1.95 | 0.03 |
-| Uranus | 11 | 1.505 | 2.58 | 0.01 |
+| Uranus | 11 | 1.506 | 2.58 | 0.01 |
 | Neptune | 4.08 | 0.756 | 2.81 | 0.01 |
 | Pluto | 2.50 | 0.470 | 1.68 | 0.06 |
 
 ## Findings
 
 - What an option changes is almost all along-track: the bodies stay on the same paths and reach points earlier or later. Tracking ten moves Jupiter 10 km along its path (0.83 s), Saturn 3.76 km (0.40 s), Mars 3.57 km (0.14 s); off the path at most 1.44 km for any planet. Point rings: Jupiter 4.57 km (0.35 s), off the path at most 0.52 km.
-- The change is not the change in the error: tracking ten moves Jupiter by up to 10 km, but its largest error against Horizons only goes 6.09 -> 4.46 km (Saturn 4.66 -> 0.88, Mars 12 -> 13): the shift helps at one end of the span and hurts or does nothing at the other. Saturn's gain has no clear cause (the tracked bodies' response to Jupiter, or a cancellation).
+- The change is not the change in the error: tracking ten moves Jupiter by up to 10 km, but its largest error against Horizons only goes 5.77 -> 4.80 km (Saturn 4.60 -> 0.82, Mars 12 -> 13): the shift helps at one end of the span and hurts or does nothing at the other. Saturn's gain has no clear cause (the tracked bodies' response to Jupiter, or a cancellation).
 - Without rings the ten leave Jupiter 30 km along its path from the adopted model: the rings carry the belt's mass; tracked bodies only add its clumps.
-- The adopted model against Horizons: Mercury to Saturn are off almost only along-track (under 0.5 s), with the path itself within 0.68 km, except Earth (2.13 km across, 1.06 out of plane). Uranus, Neptune and Pluto are off their paths by 5.36, 6.16 and 14 km across: a shape error, not timing (likely the Kuiper belt model: DE440's 30 individual KBOs aren't tracked; untested). The Moon is 179 km along (166 s) and 69 km out of its plane (its own figure, tides, Earth's precessing pole aren't modelled).
+- The adopted model against Horizons: Mercury to Saturn are off almost only along-track, with the path itself within 0.61 km, except Earth (0.03 km across, 0.02 out of plane). Uranus, Neptune and Pluto are off their paths by 5.31, 6.14 and 14 km across: a shape error, not timing (likely the Kuiper belt model: DE440's 30 individual KBOs aren't tracked; untested). The Moon is 0.20 km along (0 s) and 0.18 km out of its plane (the Moon's terms: docs/fit-reports/nbody-moon.md).
 - Not adopted (user, 2026-12-14): the options shift timing by under a second over 45 years and move no path by more than about 1.5 km; not worth the extra Horizons states, bodies and run time. The adopted model's residuals above are a stated limit of the engine's Sol model.
