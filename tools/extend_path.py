@@ -46,7 +46,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-CACHE = os.path.join(HERE, ".cache", "extend")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("extend_path")
 HZ = "https://ssd.jpl.nasa.gov/api/horizons.api"
 UA = "solar-simulator-catalog-check/1.0"
 AU_KM = 1.495978707e8

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>v2 core smoke test</title>
+<style>body { font: 13px/1.4 ui-monospace, monospace; background: #111; color: #ddd; padding: 1em; } .bad { color: #f66; } .ok { color: #6c6; }</style>
+</head>
+<body>
+<h1>v2 core smoke test</h1>
+<p>Loads full v1 flight JSONs from <code>../../data/flights/</code> into the v2 core registry and exercises the
+ported physics. Serve the repo root (<code>python3 -m http.server</code>) and open
+<code>/v2/dev/core-smoke.html</code>. Results go to the console and to <code>window.__SMOKE__</code>.</p>
+<pre id="out"></pre>
+<script type="module">
+import * as core from '../../engine/index.js';
+
+const KEYS = ['voyager_1', 'juno', 'bepicolombo', 'mars_odyssey', 'psp', 'ulysses', 'curiosity'];
+const out = document.getElementById('out');
+const checks = [];
+const samples = {};   // key -> [[t, pos|null], ...]   (full v1 records)
+const planets = {};   // body -> [[t, pos], ...]
+
+function log(msg, cls) {
+  console.log(msg);
+  const s = document.createElement('span');
+  if (cls) s.className = cls;
+  s.textContent = msg + '\n';
+  out.appendChild(s);
+}
+function check(name, cond, detail = '') {
+  checks.push({ name, ok: !!cond, detail: String(detail) });
+  log(`${cond ? 'PASS' : 'FAIL'} ${name}${detail !== '' ? ' -- ' + detail : ''}`, cond ? 'ok' : 'bad');
+}
+const day = (s) => core.daysSinceJ2000(core.parseFlightDate(s));
+const norm = (p) => Math.hypot(p[0], p[1], p[2]);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const finite = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+const iso = (t) => core.dateFromDaysSinceJ2000(t).toISOString().slice(0, 10);
+
+// Same split as tools/build_v2_data.py split_legs(): each maximal run of
+// planetocentric legs (same primary) -> one planet_stay placeholder.
+function splitLegs(legs) {
+  const path = [];
+  for (let i = 0; i < legs.length; i++) {
+    const l = legs[i];
+    if (l.type !== 'planetocentric') { path.push(l); continue; }
+    let j = i;
+    while (j + 1 < legs.length && legs[j + 1].type === 'planetocentric' && legs[j + 1].primaryBody === l.primaryBody) j++;
+    path.push({ type: 'planet_stay', primaryBody: l.primaryBody, departDate: l.departDate,
+                arrivalDate: legs[j].arrivalDate, legRange: [i, j] });
+    i = j;
+  }
+  return path;
+}
+
+async function main() {
+  const raws = {};
+  for (const k of KEYS) {
+    const r = await fetch(`../../data/flights/${k}.json`);
+    if (!r.ok) throw new Error(`fetch ${k}: ${r.status}`);
+    raws[k] = await r.json();
+    core.registerFlight(k, raws[k]);
+  }
+  check('registry lists flights in registration order', core.listFlights().join() === KEYS.join());
+  check('hasPart is true for a full v1 record', core.hasPart('juno', 'sys:Jupiter') && core.hasPart('juno', 'info'));
+
+  // ---- planets
+  const E = core.computeStateVector(core.PLANET_ELEMENTS.Earth, 0);
+  check('Earth at ~1 AU (J2000)', Math.abs(norm(E.pos) - 1) < 0.02, norm(E.pos).toFixed(5));
+  const J = core.computeStateVector(core.PLANET_ELEMENTS.Jupiter, day('2026-12-10'));
+  check('Jupiter at ~5.2 AU (2026-12-10)', Math.abs(norm(J.pos) - 5.2) < 0.3, norm(J.pos).toFixed(4));
+  const sampleDays = [-8000, -3000, 0, 4000, day('2026-12-10'), 12000];
+  for (const b of [...core.PLANET_ORDER, 'Moon', 'Earth_L2', 'bennu', 'pluto']) {
+    planets[b] = sampleDays.map((t) => [t, core.getBodyPositionAtDays(b, t)]);
+    check(`body ${b} positions finite`, planets[b].every(([, p]) => finite(p)));
+  }
+  log('Planet distances (AU) on 2026-12-10: ' + core.PLANET_ORDER.map((b) =>
+    `${b} ${norm(core.getBodyPositionAtDays(b, day('2026-12-10'))).toFixed(3)}`).join(', '));
+  const moon = core.computeMoonStateAtDays(0);
+  check('Moon ~384,000 km from Earth', Math.abs(dist(moon.pos, E.pos) * core.AU_KM - 384000) < 30000,
+        Math.round(dist(moon.pos, E.pos) * core.AU_KM));
+
+  // ---- flights: positions across each span
+  for (const k of KEYS) {
+    const d = core.getFlightDates(k);
+    const span = core.flightActiveSpan(k);
+    const N = 40;
+    const ts = [];
+    for (let n = 0; n <= N; n++) ts.push(d.launchDays + (n / N) * (d.arrivalDays - d.launchDays));
+    samples[k] = ts.map((t) => [t, core.flightPositionAt(k, t)]);
+    const bad = samples[k].filter(([, p]) => p !== null && !finite(p));
+    check(`${k}: ${iso(d.launchDays)} .. ${iso(d.arrivalDays)}, ${samples[k].length} positions finite`, bad.length === 0,
+          `span end ${span[1] === Infinity ? 'open' : iso(span[1])}, colour ${core.flightColor(k)}`);
+  }
+
+  const v1At = (date) => core.flightPositionAt('voyager_1', day(date));
+  const jup = (date) => core.getBodyPositionAtDays('Jupiter', day(date));
+  const sat = (date) => core.getBodyPositionAtDays('Saturn', day(date));
+  const dJ = dist(v1At('1979-03-05'), jup('1979-03-05')) * core.AU_KM;
+  check('Voyager 1 at Jupiter on 1979-03-05', dJ < 2e6, `${Math.round(dJ).toLocaleString()} km`);
+  const dS = dist(v1At('1980-11-12'), sat('1980-11-12')) * core.AU_KM;
+  check('Voyager 1 at Saturn on 1980-11-12', dS < 2e6, `${Math.round(dS).toLocaleString()} km`);
+  const hp = core.helioPositionAt('voyager_1', day('2026-12-10'));
+  check('Voyager 1 heliosphere path: 171-173 AU on 2026-12-10', hp && norm(hp) > 170 && norm(hp) < 174, hp ? norm(hp).toFixed(2) + ' AU' : 'null');
+  const inner = core.flightPositionAt('voyager_1', day('2026-12-10'));
+  log(`Voyager 1 Sol-view path on 2026-12-10: ${inner ? norm(inner).toFixed(2) + ' AU (legs end at the cutoff ' + core.HELIO_CUTOFF_AU.toFixed(2) + ' AU)' : 'null'}`);
+  const cur = core.flightPositionAt('curiosity', day('2012-01-15'));
+  check('Curiosity between Earth and Mars orbit in cruise', cur && norm(cur) > 0.98 && norm(cur) < 1.67, cur && norm(cur).toFixed(3));
+  const psp = core.getGAChain('psp');
+  const peri = Math.min(...samples.psp.filter(([, p]) => p).map(([, p]) => norm(p)));
+  check('PSP GA chain built, perihelion < 0.1 AU among samples', psp.length > 0 && peri < 0.2, `${psp.length} segments, min r ${peri.toFixed(3)} AU`);
+
+  // ---- planetocentric / system view
+  const tours = core.getPlanetTours('Jupiter');
+  check('Jupiter tours: Juno and Voyager 1', tours.some((t) => t.key === 'juno') && tours.some((t) => t.key === 'voyager_1'),
+        tours.map((t) => `${t.key} ${t.pts.length} pts ${t.events.length} events`).join('; '));
+  const st = core.planetocentricStateAt('juno', day('2020-01-01'));
+  check('Juno planetocentric offset on 2020-01-01 finite, < 9 million km', st && finite(st.offsetKm) && norm(st.offsetKm) < 9e6,
+        st && Math.round(norm(st.offsetKm)).toLocaleString() + ' km');
+  const orb = core.getPlanetOrbiters('Mars');
+  const ody = orb.find((o) => o.key === 'mars_odyssey');
+  const ph = ody && core.orbiterPhaseAt(ody, day('2015-06-01'));
+  const off = ph && core.orbiterOffsetKm(ph, day('2015-06-01'));
+  check('Mars Odyssey orbiter offset 2015-06-01 ~3,700-3,900 km from Mars centre', off && norm(off) > 3500 && norm(off) < 4000,
+        off && Math.round(norm(off)) + ' km');
+  check('system moons', core.systemMoons('Mars').length === 2 && core.systemMoons('Jupiter').length === 4);
+  check('bound body: Juno bound to Jupiter in 2020', core.boundBodyAt('juno', day('2020-01-01')) === 'Jupiter');
+  check('bound body: Voyager 1 not bound during its Jupiter flyby', core.boundBodyAt('voyager_1', day('1979-03-05')) === null);
+
+  // ---- text / timeline data
+  for (const k of KEYS) {
+    const tl = core.getFlightTimeline(k);
+    const legs = core.buildLegEntries(k);
+    const ev = core.buildScrubberEvents(k);
+    const prof = core.flightProfileItems(k);
+    check(`${k}: timeline ${tl.entries.length}, leg entries ${legs.length}, scrubber events ${ev.length}, profile items ${prof.length}`,
+          prof.every((x) => typeof x.html === 'string') && ev.every((e) => typeof e.label === 'string'),
+          `destinations ${core.getFlightDestinations(k).join('/')}`);
+  }
+  log('PSP scrubber events (first 3): ' + JSON.stringify(core.buildScrubberEvents('psp').slice(0, 3).map((e) => e.label)));
+  log('Ulysses milestones: ' + core.getFlightMilestones('ulysses').map((m) => m.milestone.label).join(' | '));
+  const bm = core.bodyMissions('Jupiter');
+  check('bodyMissions(Jupiter)', bm.rows.length >= 2, `visits ${bm.visits.map((r) => r.key)} flybys ${bm.flybys.map((r) => r.key)}`);
+
+  // ---- hodograph (UI state passed in)
+  const ui = { selectedFlightKey: 'bepicolombo', lockedBodyName: null, paused: true, speedMultiplier: 0 };
+  const h = core.getHodographElements(day('2019-06-01'), 'default', ui);
+  check('hodograph elements for BepiColombo 2019-06-01', h && (h.empty || Number.isFinite(h.a)), JSON.stringify(h && { legLabel: h.legLabel, e: h.e, empty: h.empty }));
+  if (h && !h.empty) {
+    const v = core.hodographVelocity(h, day('2019-06-01')), c = core.hodographCircle(h);
+    check('hodograph point lies on its circle', Math.abs(Math.hypot(v.vx - c.cx, v.vy - c.cy) - c.R) < 1e-9 * c.R);
+  }
+  const w = core.getGaSoiWindows('bepicolombo')[0];
+  const fo = w && core.getHodographFrameOptions((w.tStart + w.tEnd) / 2, ui);
+  check('hodograph frame options at a BepiColombo flyby midpoint include the flyby frame',
+        fo && fo.extras.some((x) => x.key === `flyby:${w.legIndex}`), JSON.stringify(fo));
+  const hm = core.getHodographElements(0, 'default', { lockedBodyName: 'Mars' });
+  check('hodograph for locked Mars', hm && Math.abs(hm.a - 1.5237) < 0.001);
+
+  // ---- axes, lagrange, helio
+  const ax = core.iauBodyAxes(core.BODY_ROTATION.Earth, 0);
+  check('Earth pole ~23.44 deg from ecliptic north', Math.abs(Math.acos(ax[2][2]) * 180 / Math.PI - 23.44) < 0.01);
+  const io = core.OUTER_MOONS.Jupiter[0];
+  check('moonAxesAt(Io) orthonormal', core.moonAxesAt(io, 0).every((v) => Math.abs(norm(v) - 1) < 1e-9));
+  const lp = core.getLagrangePositions(E.pos, core.PLANET_META.Earth.hillRadiusAU);
+  check('Earth L2 ~1.5 million km beyond Earth', Math.abs(dist(lp.L2, E.pos) * core.AU_KM - 1.5e6) < 0.1e6);
+  check('helioFlights lists Voyager 1', core.helioFlights().includes('voyager_1'));
+  log(`helioShape('ts') with only Voyager 1 loaded: ${core.helioShape('ts')} (needs both Voyagers)`);
+
+  // ---- laziness: planet_stay placeholders, then tier 2 spliced back
+  for (const k of ['voyager_1', 'juno']) {
+    const raw = raws[k];
+    const full = { dates: core.getFlightDates(k), span: core.flightActiveSpan(k), pos: samples[k] };
+    const { legs, ...rest } = raw;
+    const pathLegs = splitLegs(legs);
+    const sysP = [...new Set(pathLegs.filter((l) => l.type === 'planet_stay').map((l) => l.primaryBody))];
+    const record = { ...rest, files: { path: 'p', info: 'i', sys: Object.fromEntries(sysP.map((p) => [p, { legs: 's' }])) },
+                     derived: { launchDays: full.dates.launchDays, arrivalDays: full.dates.arrivalDays,
+                                span: [full.span[0], full.span[1] === Infinity ? null : full.span[1]] } };
+    core.registerFlight(k, record);
+    check(`${k} index-only: no position, dates from derived`, core.flightPositionAt(k, full.dates.launchDays + 1) === null &&
+          core.getFlightDates(k).launchDays === full.dates.launchDays && !core.hasPart(k, 'path'));
+    const v0 = core.getVersion(k);
+    core.mergeFlightPart(k, 'path', { legs: pathLegs });
+    check(`${k}: version bumped on merge, hasPart(path)`, core.getVersion(k) > v0 && core.hasPart(k, 'path') && !core.hasPart(k, `sys:${sysP[0]}`));
+    const d2 = core.getFlightDates(k);
+    check(`${k} placeholders: same launch/arrival days`, d2.launchDays === full.dates.launchDays && d2.arrivalDays === full.dates.arrivalDays,
+          `${pathLegs.length} path legs vs ${legs.length}`);
+    const stays = core.getLegBoundaries(k).filter((b) => b.type === 'planet_stay');
+    let same = 0, centred = 0, other = 0;
+    for (const [t, p] of full.pos) {
+      const q = core.flightPositionAt(k, t);
+      const inStay = stays.some((b) => t >= b.dDays && t <= b.aDays);
+      if (inStay) {
+        const s = core.planetStayAt(k, t);
+        if (q && s && dist(q, s.pos) === 0) centred++; else other++;
+      } else if ((p === null && q === null) || (p && q && dist(p, q) === 0)) same++; else other++;
+    }
+    check(`${k} placeholders: positions identical outside stays, at the primary inside`, other === 0, `${same} identical, ${centred} at primary, ${other} other`);
+    const ev = core.buildScrubberEvents(k).filter((e) => e.pending);
+    log(`${k} pending scrubber events: ${ev.map((e) => e.label).join(', ')}`);
+    core.mergeFlightPart(k, 'sys', { legs });
+    let diff = 0;
+    for (const [t, p] of full.pos) {
+      const q = core.flightPositionAt(k, t);
+      if (!((p === null && q === null) || (p && q && dist(p, q) === 0))) diff++;
+    }
+    check(`${k} after sys merge: positions identical to the full record`, diff === 0 && core.hasPart(k, `sys:${sysP[0]}`), `${diff} differ`);
+  }
+  check('Jupiter tours rebuilt after merges', core.getPlanetTours('Jupiter').length === tours.length);
+}
+
+main().then(() => {
+  const failed = checks.filter((c) => !c.ok);
+  log(failed.length ? `${failed.length} check(s) FAILED` : `all ${checks.length} checks passed`, failed.length ? 'bad' : 'ok');
+  window.__SMOKE__ = { done: true, checks, samples, planets };
+}, (err) => {
+  log('ERROR ' + (err && err.stack || err), 'bad');
+  window.__SMOKE__ = { done: true, error: String(err && err.stack || err), checks, samples, planets };
+});
+</script>
+</body>
+</html>

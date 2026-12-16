@@ -9,6 +9,15 @@ from here.
 **Last full pass: 2026-11-25** (process: `docs/project-transfer.md` §3.4;
 start with `tools/refresh_check.py`).
 
+**Held, not to be spot-fixed (user, 2026-12-13): fix after the n-body engine and the W1 consistency checker (docs/v2-port-plan.md), which decide physics vs. waypoint vs. bad point:**
+- [ ] STEREO-A: add Horizons waypoints with `tools/split_leg_horizons.py`, as was done for STEREO-B in PR #54. A routine pull won't move these legs (they're between fixed waypoints, and Horizons' STEREO data isn't revised), so they need waypoints added by hand. `check_horizons stereo_a` (2026-12-13):
+  - leg 2 (Moon flyby 2006-12-15 to 2007-11-15): 0.046 AU max, about 6.9M km;
+  - leg 20 (2023-06-19 to 2024-05-19): 0.073 AU;
+  - leg 4 (2008-10 to 2009-09): 0.060 AU;
+  - leg 3: 0.036 AU.
+  Fix in v1 (own branch, PR), then rebuild v2 data.
+- [ ] Sweep all flights with `check_horizons.py` for other legs over about 0.02 AU and give them the same treatment.
+
 Done in the 2026-11-25 pass:
 - [x] `tools/refresh_check.py`: read-only staleness report (Horizons
   revisions vs `tools/horizons_baseline.json`, dated placeholders,
@@ -59,7 +68,7 @@ Still open:
   2029-12) with `tools/extend_path.py`.
 
 <!-- pulls:start -->
-**Last data pull: 2026-12-10** (0 days ago; log: `docs/data-pulls.md`).
+**Last data pull: 2026-12-10** (4 days ago; log: `docs/data-pulls.md`).
 Next pull due after 2026-12-20.
 <!-- pulls:end -->
 
@@ -242,8 +251,19 @@ In the app: lightweight previews only, linking to the full-quality data.
   growing, the left-hand list needs a search box and filters (agency,
   destination, decade, status) plus other orderings. Alphabetical stays
   the default (maintainer, 2026-11-27).
+  Planned for v2 (Missions tab: search + filter chips; `docs/ux-plan.md` §3.5).
 - [ ] **`#bottom-right-controls`:** this wrapper blocks canvas clicks
   behind it.
+
+## 5a. v2: mobile-first rebuild (in progress)
+
+Separate app in `v2/`; v1 stays untouched. Personas, feature mapping,
+design, data tiers and phases: **`docs/ux-plan.md`**. Local-only `v2/*`
+branches until tried on a phone (CLAUDE.md push policy).
+- [x] Phase 0: plan doc (2026-12-10).
+- [ ] Phase 1: ported physics core + `tools/build_v2_data.py` (data tiers).
+- [ ] Phases 2–8: shell, mission mode, story, browse, learn,
+  rockets/agencies, onboarding.
 
 ## 5b. Sources
 
@@ -256,6 +276,9 @@ In the app: lightweight previews only, linking to the full-quality data.
   `docs/source-conflicts.md`. Add to it whenever sources disagree.
 
 ## 6. Story view (plan only)
+
+First piece planned in v2 as mission chapters + flyby narrative, Voyager 1
+first (`docs/ux-plan.md` §3.3).
 
 The app reads like an encyclopedia of facts so far. Keep that, and add a
 **story view**: what would this look like with a master storyteller

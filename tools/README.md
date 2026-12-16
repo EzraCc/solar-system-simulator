@@ -93,7 +93,7 @@ heliocentric ecliptic-J2000 position at the same instants. Reports the
 worst separation per leg and how the leg is drawn (plain Lambert arc,
 patched-conic propagation, or not drawn at all because `getGAChain`
 rejected the fit). Spacecraft IDs live in `horizons_ids.json`; responses are
-cached in `tools/.horizons_cache/` (gitignored). Needs Playwright, like the
+cached in `sources/horizons/check_horizons/` (gitignored). Needs Playwright, like the
 sweep script; no other dependencies.
 
 ```sh
@@ -131,6 +131,33 @@ always re-run `check_horizons.py` on the whole flight afterwards. The
 flight-profile timeline in the app merges each waypoint chain back into a
 single coast entry, so splitting doesn't clutter the UI.
 
+## `fit_horizons_path.py` — how far off, and what a tight fit costs
+
+Report only (work package H1 in `docs/v2-port-plan.md` §7); it never
+touches `data/flights/`.
+
+```sh
+tools/.venv/bin/python tools/fit_horizons_path.py psp --report               # also writes docs/fit-reports/psp.md
+tools/.venv/bin/python tools/fit_horizons_path.py psp --json /tmp/psp.json   # every number
+tools/.venv/bin/python tools/fit_horizons_path.py psp --refresh              # ignore the cache after a Horizons revision
+```
+
+Compares the engine's rendered position and velocity (run headless with
+Playwright) against dense Horizons vectors: 6-hourly, hourly within
+0.05 AU of Venus or Earth. Per leg: position error split radial /
+along-track / cross-track, timing error, speed error. Overall: distance
+travelled, stored waypoints that have moved since they were fetched, the
+velocity jump at every waypoint, manoeuvres visible in Horizons' own track,
+and the error at each perihelion. Ends with a dry-run greedy refinement
+that counts the waypoints each §7.1 bound would need. It records the
+Horizons revision, fit-to-tracking date and kernel list. It also detects
+Horizons coverage defects (all-zero or frozen states) and leaves those
+dates out. Comparisons use the TDB clock reading as the date, the
+convention the existing waypoints were built on; the report also gives the
+UTC-basis numbers. Raw responses are cached in `sources/horizons/fit_horizons_path/`.
+Hand-written notes between `<!-- notes -->` markers in the markdown report
+survive a rerun.
+
 ## `extend_path.py` — paths to last contact
 
 Appends legs to a flight whose drawn path stops before the craft did: to
@@ -154,7 +181,7 @@ python3 tools/extend_path.py zond_3 --from-app --fit-dist 1965-07-29:2.2e6 ...  
 coverage by running its first state backwards (Hayabusa 2007-2009). Each
 flight's statusNote records what was added and from where; the commands
 used for the 2026-11-28 pass are listed in its PR. Responses are cached in
-`tools/.cache/extend/`.
+`sources/horizons/extend_path/`.
 
 ## `flight_categories.py` — near-Earth and Lagrange craft
 
@@ -251,6 +278,43 @@ To add a body:
 
 Check the longitude convention against a known surface feature and note
 it in the comment above `SOURCES`.
+
+## `build_v2_data.py` / `check_v2_budget.py` — v2 app data
+
+`build_v2_data.py` splits v1's `data/` (flights, bodies, image credits)
+into the v2 app's lazily loaded tiers under `v2/data/`. The contract is
+`docs/v2-port-plan.md` §1.2:
+- `manifest.json` (unhashed) points at `index.<h>.json`: every flight's
+  light record plus the names of its other files;
+- per flight: heliocentric legs (`paths/`), v1 text (`info/`) and
+  planet-centred legs and orbit years (`sys/<Primary>/`);
+- `helio`, `bodies` and `credits` files.
+
+`<h>` is a content hash, so the files can be cached forever. The build
+checks that every flight's legs rebuild exactly from its path and sys
+files, and deletes files it no longer writes. Each index record's
+`derived` fields come from running the v2 JS core headless (`v2_derive.py`,
+run by default); `--derived <json>` uses a precomputed file instead and
+`--no-derive` leaves them null.
+
+`check_v2_budget.py` checks gzip sizes against the plan's budgets. A
+breach is a warning; with `--strict` it fails.
+
+`check_v2_loader.py` runs `v2/dev/loader-test.html` headless against
+`v2/data/`; it starts and stops its own server and exits 1 on a failure.
+
+- `check_v2_core.py`: headless smoke test of the physics engine (`engine/`, used by v2), including a v1-vs-v2 position comparison through v1's `window.__VERIFY__` hook. Exits 1 on any failure or a difference over 1 km.
+- `v2_derive.py`: runs `v2/dev/derive.html` headless to compute every flight's `derived` index fields with the v2 core; `build_v2_data.py` calls it, `-o file` writes them for `--derived`.
+- `check_v2_parity.py`: full v1-vs-v2 parity (plan §1.3) over all flights through the real loader and `v2/data/` (`v2/dev/parity.html`) against v1's `__VERIFY__`: positions path-only and with tier 2, bodies, planet-centred offsets, flyby speeds and hodograph frames, derived fields. Exits 1 over 1 km or on any mismatch.
+
+```
+tools/.venv/bin/python tools/build_v2_data.py
+tools/.venv/bin/python tools/check_v2_budget.py [--strict]
+tools/.venv/bin/python tools/check_v2_loader.py [--real]
+```
+
+**`v2/data/` is generated:** never hand-edit it. Edit `data/` and re-run
+the build, and commit the regenerated output with the change.
 
 ## `check_lambert_sweep.py` — multi-revolution screening
 

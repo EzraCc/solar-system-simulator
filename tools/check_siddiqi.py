@@ -8,7 +8,8 @@ one entry per mission, with launch date and time and the main events,
 including the Soviet, Japanese and European missions NSSDCA can't serve.
 It's a free NASA publication.
 
-The PDF (9 MB) is downloaded once from nasa.gov into tools/.cache/siddiqi/.
+The PDF (9 MB) is downloaded once from nasa.gov into sources/pdfs/ (its text
+extract stays in tools/.cache/siddiqi/).
 Text extraction needs PyMuPDF (`fitz`) or pypdf.
 
     python3 tools/check_siddiqi.py            # report
@@ -28,7 +29,8 @@ from check_nssdca import ROOT, UA, flight_dates, prose_dates  # noqa: E402
 
 PDF_URL = "https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf"
 CACHE = os.path.join(ROOT, "tools", ".cache", "siddiqi")
-PDF = os.path.join(CACHE, "beyond-earth.pdf")
+from source_store import pdf_path  # noqa: E402
+PDF = pdf_path("beyond-earth.pdf")
 TXT = os.path.join(CACHE, "beyond-earth.txt")
 CITE = "A. A. Siddiqi, Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016 (NASA SP-2018-4041)"
 

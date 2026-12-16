@@ -44,7 +44,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_helios import propagate, MU_SUN, J2000  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-CACHE = os.path.join(ROOT, "tools", ".cache", "solar_orbit")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("build_solar_orbit")
 UA = "solar-simulator-orbit-build/1.0"
 LEGS_PER_ORBIT = 10  # waypoints are exactly period/10 apart, starting at launch, so the
                      # laps line up and their dashes coincide (with arbitrary leg

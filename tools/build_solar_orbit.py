@@ -40,7 +40,8 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-CACHE = os.path.join(ROOT, "tools", ".cache", "solar_orbit")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("build_solar_orbit")
 GM = 0.01720209895 ** 2          # AU^3 / day^2 (Gaussian constant)
 J2000 = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 UA = "solar-simulator-catalog-check/1.0"

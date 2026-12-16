@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>v2 parity (v2 side)</title>
+</head>
+<body>
+<p>v2 side of the v1-vs-v2 parity check (docs/v2-port-plan.md 1.3). Loads data through the real loader from
+<code>v2/data/</code> into the v2 core. <code>tools/check_v2_parity.py</code> calls
+<code>window.runParity(query)</code> with the dates to sample and compares the result with v1's
+<code>window.__VERIFY__</code>.</p>
+<pre id="out"></pre>
+<script type="module">
+import * as core from '../../engine/index.js';
+import * as loader from '../src/data/loader.js';
+
+const yearOf = (t) => core.dateFromDaysSinceJ2000(t).getUTCFullYear();
+const pick = (el) => el && { a: el.a, e: el.e, i: el.i, Om: el.Om, w: el.w, M0: el.M0, epochDays: el.epochDays };
+
+// query: { order, flights: {key: [t]}, tours: {key: {P: [t]}}, orbits: {key: {P: [t]}},
+//          bodies: {name: [t]}, moons: {planet: [t]}, gaMid: {key: [{legIndex, t}]} }
+window.runParity = async (q) => {
+  // ?data=<url> points the loader at another build (default: v2/data/).
+  const dataParam = new URLSearchParams(location.search).get('data');
+  // ?planetFixes=1 loads all the planet-fix chunks (PL1); off by default so v1 parity
+  // compares like with like (v1 has the analytic planets only).
+  const fixes = new URLSearchParams(location.search).get('planetFixes') === '1';
+  const index = await (dataParam ? loader.init(new URL(dataParam, location.href), { planetFixes: fixes })
+    : loader.init(undefined, { planetFixes: fixes }));
+  // Every chunk (all dates are sampled at once here).
+  if (fixes && index.planets) await loader.loadPlanetFixes(index.planets.chunks.map((c) => c.id));
+  const res = { derivedIndex: {}, flights: {}, tours: {}, orbits: {}, bodies: {}, moons: {}, ga: {}, frames: {},
+                orbitEls: {}, after: {}, errors: [] };
+  for (const k of q.order) res.derivedIndex[k] = core.getRaw(k).derived;
+
+  // Positions: path-only, then with the planet-centred legs spliced back.
+  for (const k of q.order) {
+    try {
+      const files = index.flights[k].files;
+      const ts = q.flights[k];
+      await loader.loadPath(k);
+      const pathOnly = ts.map((t) => (core.planetStayAt(k, t) ? 'stay' : core.flightPositionAt(k, t)));
+      const sysPrims = Object.keys(files.sys || {}).filter((P) => files.sys[P].legs);
+      if (sysPrims.length) await loader.loadSystem(k, sysPrims[0]);
+      const full = ts.map((t) => core.flightPositionAt(k, t));
+      res.flights[k] = { pathOnly, full };
+    } catch (err) { res.errors.push(`${k} positions: ${err.stack || err}`); }
+  }
+
+  // Planet-centred offsets (tier 2).
+  for (const [k, byP] of Object.entries(q.tours)) {
+    res.tours[k] = {};
+    for (const [P, ts] of Object.entries(byP)) {
+      try {
+        await loader.loadSystem(k, P);
+        res.tours[k][P] = ts.map((t) => { const s = core.planetocentricStateAt(k, t); return s ? s.offsetKm : null; });
+      } catch (err) { res.errors.push(`${k} tour ${P}: ${err.stack || err}`); }
+    }
+  }
+  for (const [k, byP] of Object.entries(q.orbits)) {
+    res.orbits[k] = {};
+    for (const [P, ts] of Object.entries(byP)) {
+      try {
+        await loader.loadOrbitYears(k, P, [...new Set(ts.map(yearOf))]);
+        const orb = core.getPlanetOrbiters(P).find((o) => o.key === k);
+        res.orbits[k][P] = ts.map((t) => { const ph = orb && core.orbiterPhaseAt(orb, t); return ph ? core.orbiterOffsetKm(ph, t) : null; });
+      } catch (err) { res.errors.push(`${k} orbit ${P}: ${err.stack || err}`); }
+    }
+  }
+
+  // Bodies (Lagrange points at whole days only: v1's cache is per day and call-order dependent).
+  for (const [b, ts] of Object.entries(q.bodies)) {
+    try { res.bodies[b] = ts.map((t) => core.getBodyPositionAtDays(b, t)); }
+    catch (err) { res.errors.push(`body ${b}: ${err.stack || err}`); }
+  }
+  for (const [P, ts] of Object.entries(q.moons)) {
+    res.moons[P] = core.OUTER_MOONS[P].map((m) => ts.map((t) => {
+      const s = core.computeSatelliteOffset(m.elements, t);
+      return [...s.posAU, ...s.velAU];
+    }));
+  }
+
+  // Gravity assists: per-flyby speeds and SOI windows, and hodograph frame
+  // options at each flyby's midpoint (paused, so no display padding).
+  for (const k of q.order) {
+    try {
+      if (!core.isMultiLeg(core.getRaw(k))) continue;
+      const ev = core.getGAEvents(k);
+      if (!ev.length) continue;
+      res.ga[k] = ev.map((e) => ({ legIndex: e.legIndex, body: e.body, speedInKmS: e.speedInKmS, speedOutKmS: e.speedOutKmS ?? null,
+        eHyp: e.eHyp, rPeriKm: e.rPeriKm, soi: e.soiWindow ? [e.soiWindow.tStart, e.soiWindow.tEnd] : null }));
+      res.frames[k] = (q.gaMid[k] || []).map(({ t }) => core.getHodographFrameOptions(t, { selectedFlightKey: k, paused: true, speedMultiplier: 0 }));
+    } catch (err) { res.errors.push(`${k} GA: ${err.stack || err}`); }
+  }
+
+  // Current-orbit elements at the flight dates (velocity-derived quantities).
+  for (const k of q.order) {
+    try {
+      res.orbitEls[k] = q.flights[k].map((t) => {
+        const o = core.getCurrentOrbitElements(k, t);
+        return o ? { legType: o.legType, legLabel: o.legLabel, el: pick(o.elements), center: o.centerAU } : null;
+      });
+    } catch (err) { res.errors.push(`${k} orbit elements: ${err.stack || err}`); }
+  }
+
+  // With every tier loaded: the core's own dates and span, against derived and v1.
+  try {
+    await loader.loadHelio();
+    for (const k of q.order) await loader.loadInfo(k);
+    for (const k of q.order) {
+      const d = core.getFlightDates(k), s = core.flightActiveSpan(k);
+      res.after[k] = { launchDays: d.launchDays, arrivalDays: d.arrivalDays, span: [s[0], s[1] === Infinity ? null : s[1]],
+                       color: core.flightColor(k) };
+    }
+  } catch (err) { res.errors.push(`after: ${err.stack || err}`); }
+  res.palette = core.FLIGHT_PALETTE;
+  return res;
+};
+window.__CORE__ = core;
+window.__PARITY_READY__ = true;
+document.getElementById('out').textContent = 'ready';
+</script>
+</body>
+</html>

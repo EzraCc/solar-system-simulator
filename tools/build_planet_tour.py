@@ -18,7 +18,7 @@ What it does:
      {relPos: [km]}.
 
 Pure Python (no numpy dependency), so it runs with the system python3. Horizons responses are cached in
-tools/.horizons_cache/.
+sources/horizons/check_horizons/.
 
 Usage:
     python3 tools/build_planet_tour.py juno --primary Jupiter \\
@@ -42,7 +42,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-CACHE_DIR = os.path.join(HERE, ".horizons_cache")
+from source_store import horizons_dir  # noqa: E402
+CACHE_DIR = horizons_dir("check_horizons")
 HZ = "https://ssd.jpl.nasa.gov/api/horizons.api"
 
 PRIMARIES = {

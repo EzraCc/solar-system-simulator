@@ -10,7 +10,7 @@ check planet closest approaches against published values.
     python3 tools/moon_passes.py -31 Jupiter 1979-02-28 1979-03-12 --json out.json
 
 Distances are from the body's centre, in km. Responses are cached in
-tools/.cache/moon_passes/.
+sources/horizons/moon_passes/.
 """
 import argparse
 import datetime as dt
@@ -22,7 +22,8 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.path.join(HERE, ".cache", "moon_passes")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("moon_passes")
 UA = "solar-simulator-catalog-check/1.0"
 
 # Planet Horizons ID, then the moons modelled in app.js OUTER_MOONS.

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>v2 derived fields</title>
+</head>
+<body>
+<p>Computes every flight's <code>derived</code> index fields (docs/v2-port-plan.md 1.2) by running the v2 core on
+the full v1 flight files, all registered in manifest order. Run by <code>tools/v2_derive.py</code>; the result is
+<code>window.__DERIVED__</code> ({key: derived}) or <code>window.__DERIVED_ERROR__</code>.</p>
+<pre id="out"></pre>
+<script type="module">
+import * as core from '../../engine/index.js';
+
+async function json(url) {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.json();
+}
+
+// Planet-system primaries a flight shows up in: its planetocentric runs (in
+// leg order), then its fitted planetOrbit's primary.
+function primaries(raw) {
+  const out = [];
+  (raw.legs || []).forEach((l) => { if (l.type === 'planetocentric' && !out.includes(l.primaryBody)) out.push(l.primaryBody); });
+  const po = raw.planetOrbit;
+  if (po && po.phases && po.phases.length && !out.includes(po.primaryBody)) out.push(po.primaryBody);
+  return out;
+}
+
+async function main() {
+  const manifest = await json('../../data/flights/manifest.json');
+  const raws = await Promise.all(manifest.order.map((k) => json(`../../data/flights/${k}.json`)));
+  core.resetRegistry();
+  manifest.order.forEach((k, i) => core.registerFlight(k, raws[i]));
+  const colors = core.buildFlightColorMap();
+  const out = {};
+  for (const k of manifest.order) {
+    const raw = core.getRaw(k);
+    const d = core.getFlightDates(k);
+    const span = core.flightActiveSpan(k);
+    const colorIndex = core.FLIGHT_PALETTE.indexOf(colors[k]);
+    if (colorIndex < 0) throw new Error(`${k}: colour ${colors[k]} not in FLIGHT_PALETTE`);
+    const ep = core.flightEndpoints(raw);
+    out[k] = {
+      launchDays: d.launchDays,
+      arrivalDays: d.arrivalDays,
+      span: [span[0], span[1] === Infinity ? null : span[1]],
+      colorIndex,
+      primaries: primaries(raw),
+      destinations: core.getFlightDestinations(k),
+      endpoints: { launchBody: ep.launchBody, launchDate: ep.launchDate, destinationBody: ep.destinationBody, arrival: ep.arrival },
+    };
+  }
+  return out;
+}
+
+main().then((d) => {
+  window.__DERIVED__ = d;
+  document.getElementById('out').textContent = `${Object.keys(d).length} flights derived`;
+}, (err) => {
+  window.__DERIVED_ERROR__ = String(err && err.stack || err);
+  document.getElementById('out').textContent = window.__DERIVED_ERROR__;
+});
+</script>
+</body>
+</html>

@@ -41,7 +41,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-CACHE = os.path.join(HERE, ".cache", "heliosphere")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("build_heliosphere_path")
 UA = "solar-simulator-catalog-check/1.0"
 
 

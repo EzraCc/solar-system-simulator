@@ -14,7 +14,7 @@ Planet tours: for each (primary, start, stop) in TOURS the heliocentric
 path stops at the craft's real position at `start`, the tour's
 planetocentric legs follow (built by
 `tools/build_planet_tour.py <flight> --primary P --start S --stop E
---flyby-km 250000 --max-days 1 --legs-out tools/.cache/voyager/<file>`),
+--flyby-km 250000 --max-days 1 --legs-out sources/horizons/build_voyager/<file>`),
 and the heliocentric path resumes from the real position at `stop`.
 Encounters without a tour yet (Voyager 2 at Uranus and Neptune, until
 those system views exist) get dense heliocentric waypoints instead.
@@ -44,7 +44,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-CACHE = os.path.join(HERE, ".cache", "voyager")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("build_voyager")
 HZ = "https://ssd.jpl.nasa.gov/api/horizons.api"
 
 PLUTO_A, PLUTO_E = 39.58862938517124, 0.2518378778576892  # app.js SMALL_BODIES.pluto

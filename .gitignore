@@ -19,7 +19,7 @@ debug/screenshots/*
 # tools/README.md) -- not project content, not a runtime dependency.
 tools/.venv*/
 
-# Horizons API response cache for tools/check_horizons.py -- regenerable.
+# Old Horizons cache location (moved to sources/horizons/ 2026-12-16).
 tools/.horizons_cache/
 
 # Downloaded source maps for tools/build_textures.py -- regenerable.
@@ -32,3 +32,11 @@ tools/.helios_cache/
 
 # Fetched source pages (tools/check_nssdca.py)
 tools/.cache/
+
+# Local source archives (tools/source_store.py): PDFs we read and raw JPL
+# Horizons responses. Kept on disk, not in the project; only each
+# folder's CITATIONS.md is tracked.
+sources/pdfs/*
+!sources/pdfs/CITATIONS.md
+sources/horizons/*
+!sources/horizons/CITATIONS.md

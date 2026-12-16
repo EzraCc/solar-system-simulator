@@ -1,0 +1,147 @@
+// v2 entry point. Boot order (docs/v2-port-plan.md 5.1): manifest -> index
+// -> first paint (HUD, sheet, planets) -> path files of active flights in
+// the background. Kept thin: the shell lives in ui/, the view in render/.
+import * as engine from '../../engine/index.js';
+import * as loader from './data/loader.js';
+import * as state from './state.js';
+import { get, set, subscribe } from './state.js';
+import { requestRedraw, onFrame } from './clock.js';
+import { createSolarView } from './render/solar.js';
+import { startRouter } from './ui/router.js';
+import { mountHud } from './ui/hud.js';
+import { mountTabs } from './ui/tabs.js';
+import { mountSheet } from './ui/sheet.js';
+import { mountPanel } from './ui/panel.js';
+import { mountCamera } from './ui/camctl.js';
+import { mountHelp } from './ui/help.js';
+import { mountViewer, onResize } from './ui/viewer.js';
+import { mountNow, mountSelection } from './ui/now.js';
+import { mountTaps, exitMission } from './ui/taps.js';
+import { mountChapters } from './ui/chapters.js';
+import { mountMissions } from './ui/missions.js';
+import { mountCards } from './ui/cards.js';
+import { mountBodies } from './ui/bodies.js';
+import { mountDisplay, mountReadouts } from './ui/display.js';
+import { watchInsets } from './ui/insets.js';
+import { layout } from './ui/layout.js';
+import { mountHints } from './ui/hints.js';
+
+const index = await loader.init();
+
+startRouter({ hasFlight: (k) => k in index.flights });
+mountViewer();
+mountTabs();
+mountSheet();
+const panel = mountPanel();
+const now = mountNow(index);
+mountSelection(index);
+// Only one HUD popover open at a time.
+const closers = {};
+const closeOthers = (who) => { for (const [k, c] of Object.entries(closers)) if (k !== who) c(); };
+const hud = mountHud({ onDateChip: () => now.openDateEntry(), index, exitMission, closeOthers });
+const display = mountDisplay({ closeOthers });
+closers.hud = (w) => hud.close(w);
+closers.display = display.close;
+const readouts = mountReadouts(index);
+const hints = mountHints();
+for (const id of ['more-tips', 'dm-tips']) hints.bindToggle(document.getElementById(id));
+const help = mountHelp({ hints, closeOthers: (w) => closeOthers(w) });
+closers.help = () => help.close();
+
+// A selected flight's chapters need its path and info (tier 1, by intent).
+function ensure(key) {
+  for (const load of [loader.loadPath, loader.loadInfo]) {
+    load(key).catch((e) => console.warn('v2: load', key, e)).finally(requestRedraw);
+  }
+}
+const chapters = mountChapters(index, { ensure, onTitle: (k) => cards.openMission(k), onExit: exitMission });
+// Cards in the sheet (P4b): mission (info file) and body (bodies catalog).
+const cards = mountCards(index, { chapters });
+mountMissions(index, { cards });
+mountBodies(index, { cards });
+document.getElementById('sel-info').addEventListener('click', () => { const k = get().selectedFlight; if (k) cards.openMission(k); });
+document.getElementById('more-display').addEventListener('click', () => document.getElementById('hud-display').click());
+
+// P2.4: the solar view. Surface maps for the lazy sphere renderer come from
+// v1's texture manifest, fetched after first paint (the view never fetches).
+let textures = {};
+// Assets the view reads each frame; filled after first paint. launchSites:
+// the launch-site table for Earth-view departures (P3.1c); until it loads,
+// departures use the engine's fallback.
+const assets = { textureSrc: (name) => (textures[name] ? '../' + textures[name].file : null), launchSites: null };
+const view = createSolarView(document.getElementById('scene'), {
+  engine, state,
+  assets,
+});
+view.camera.setFromURL(new URLSearchParams(location.search));
+const camctl = mountCamera(view, index);
+onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
+onFrame(() => view.render());
+// Paths of flights that become visible load in the background.
+view.onNeedData((keys) => {
+  for (const key of keys) loader.loadPath(key).catch((e) => console.warn('v2: path', key, e)).finally(requestRedraw);
+});
+// Visible area for framing: the sheet, chapter bar and drawer cover the view.
+// Planet-system data (system scope): planet-centred legs and fitted
+// orbit years, requested by the view, loaded here (render never fetches).
+view.onNeedParts((reqs) => {
+  for (const r of reqs) {
+    const p = r.part === 'planets' ? loader.loadPlanetFixes(r.years)
+      : r.part === 'moons' ? loader.loadMoonFixes(r.primary, r.years)
+      : r.part === 'helio' ? loader.loadHelio() // F21: heliosphere scope
+      : r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+    p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);
+  }
+});
+if (view.setInsets) watchInsets((i) => { view.setInsets(i); requestRedraw(); });
+
+// Canvas taps: mission lock, route popover, disambiguation picker (ui/taps.js).
+// "Open card" from the route popover opens the body card.
+const taps = mountTaps(view, index, { chapters, openCard: (body) => cards.openBody(body) });
+
+// A chapter jump frames the view: the system primary, else the whole path.
+let lastChapterJump = null;
+subscribe((s, ch) => {
+  // A phase jump changes the date and the phase, or (jumping to the start of
+  // the phase already showing) the date and the scope, e.g. Interstellar
+  // space -> the heliosphere scope.
+  if (!((ch.has('chapter') || ch.has('scope')) && ch.has('days')) || !s.selectedFlight) return;
+  const c = chapters.chapters()[s.chapter];
+  const jump = `${s.selectedFlight}:${s.chapter}:${s.days}:${s.scope}`;
+  if (!c || lastChapterJump === jump) return;
+  lastChapterJump = jump;
+  try {
+    if (s.scope.startsWith('system:')) view.camera.frameBody(s.scope.slice(7));
+    else if (s.scope === 'heliosphere') view.camera.frameFlight(s.selectedFlight); // F21: follow the craft out there
+    else view.camera.frameFlight(s.selectedFlight);
+  } catch (e) { console.warn('v2: frame', e); }
+});
+engine.onFlightChange((k) => { if (!k || k === get().selectedFlight) readouts.refresh(); });
+// F21: a selected flight with a heliosphere path needs the helio tier for
+// its position past the Sol-view cutoff (readouts, the heliosphere scope).
+function helioForSelection(s) {
+  const rec = s.selectedFlight && index.flights[s.selectedFlight];
+  if (rec && rec.files && rec.files.helio) loader.loadHelio().catch((e) => console.warn('v2: helio', e)).finally(requestRedraw);
+}
+subscribe((s, ch) => { if (ch.has('selectedFlight')) helioForSelection(s); });
+helioForSelection(get());
+
+setTimeout(() => fetch('../data/catalog/launch_sites.json')
+  .then((r) => r.json()).then((t) => { assets.launchSites = t; requestRedraw(); }).catch(() => {}), 0);
+setTimeout(() => fetch('../data/images/textures/manifest.json')
+  .then((r) => r.json()).then((t) => { textures = t; requestRedraw(); }).catch(() => {}), 0);
+
+// P2.5: service worker for offline revisits, registered after first paint.
+// ?nosw=1 skips it (debugging); the checks run with a fresh profile.
+if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('nosw')) {
+  // main.js awaits the index first, so 'load' may already have fired.
+  const registerSW = () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('v2: sw', e));
+  if (document.readyState === 'complete') registerSW(); else addEventListener('load', registerSW);
+}
+
+requestRedraw(); // start the clock (it stops itself when paused or closed)
+
+// Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
+// tap feeds synthetic pick hits to the shell's tap handler).
+window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl, help };
+console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

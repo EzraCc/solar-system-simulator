@@ -25,7 +25,7 @@ How:
      the window is halved (down to --min-days) -- aerobraking and maneuvers
      end up in short windows automatically.
 
-Needs numpy (tools/.venv). Horizons responses are cached in tools/.horizons_cache/.
+Needs numpy (tools/.venv). Horizons responses are cached in sources/horizons/check_horizons/.
 
     tools/.venv/bin/python3 tools/build_orbit_phases.py mro --primary Mars \\
         --arrival 2006-03-10 --stop 2026-11-17 --dry-run
@@ -47,7 +47,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-CACHE_DIR = os.path.join(HERE, ".horizons_cache")
+from source_store import horizons_dir  # noqa: E402
+CACHE_DIR = horizons_dir("check_horizons")
 HZ = "https://ssd.jpl.nasa.gov/api/horizons.api"
 J2000_JD = 2451545.0
 
