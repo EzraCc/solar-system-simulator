@@ -37,6 +37,21 @@ Check: `v2/dev/core-smoke.html`, an ES-module page run headless with Playwright.
 
 Modules export their top-level names. Private memo caches stay unexported unless another module needs one. No two modules share a top-level name, so `export *` is unambiguous.
 
+## Frames and signs
+
+Pinned to data by `tools/check_frames.py`: run it after touching any frame, pole or rotation code. A sign
+change must name the check that pins it; if none does, add one there first (a data anchor, not a derivation:
+the Earth pole was once derived, wrongly, and passed every check that only compared copies with each other).
+
+| Convention | Which way | Pinned by |
+|---|---|---|
+| Equatorial (ICRF) to ecliptic J2000 | tilt about +x by the obliquity, 84381.448" (23.4392911 deg): y' = cos e y + sin e z, z' = -sin e y + cos e z; one copy in the engine, `axes.js` `eqToEcl` | Horizons' own rotation, fitted from the same vectors in both frames |
+| Earth's north pole in ecliptic J2000 | ecliptic longitude 90 deg: [0, +sin e, cos e] | the same; the Sun at declination +23.44 in June |
+| IAU pole (RA, Dec) and prime meridian W | pole from (RA, Dec) in ICRF, node at RA + 90 deg, X turned from the node by +W about the pole | `check_engine_nbody.py` (axes), the Moon's long axis at Earth on average in `check_frames.py` |
+| IAU series time | d days from J2000.0 = JD 2451545.0 TDB; a system's t = 0 given as `jd0` (the Sol checks start at JD 2451544.5) | the Moon's long axis at Earth (half a day off turns it 6.6 deg) |
+| Tide lag | the bulge leads: turned by +spin x tauR about the pole (right-handed), T's position at t - tauO | `check_engine_nbody.py`: a delayed tide moves the moon outward at the theory's rate |
+| Moon principal axes from mean-Earth axes | v_PA = Rz(c) Ry(b) Rx(a) v_ME, frame rotations, (a, b, c) = (0.30, 78.56, 67.92)" | `check_nbody_moon_options.py`: this sign makes C22's torque cancel degree 3's (the other doubles it) |
+
 ## Public API notes (where it differs from v1)
 
 - **Flights are looked up by key in the registry.** Use `getRaw(key)` and `listFlights()` (manifest order).

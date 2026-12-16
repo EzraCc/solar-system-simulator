@@ -202,7 +202,7 @@ JS = r"""async () => {
   // 11. zonal harmonics: an Earth-like planet (J2..J5) with a Moon and a low particle
   {
     const GE = 8.887692e-10, GMo = GE / 81.3006, RE = 6378.1366 / 149597870.7;   // AU^3/d^2, AU
-    const eps = 23.4392911 * Math.PI / 180, pole = [0, -Math.sin(eps), Math.cos(eps)];
+    const eps = 23.4392911 * Math.PI / 180, pole = [0, Math.sin(eps), Math.cos(eps)];   // north pole at ecliptic longitude 90 (tools/check_frames.py)
     const J = [1.08262539e-3, -2.53241e-6, -1.619898e-6, -2.277345e-7];
     const planet = (zonal) => ({ star: { name: 'E', gm: GE, ...(zonal ? { zonal: { R: RE, J: zonal, pole } } : {}) },
       bodies: [{ name: 'Mo', gm: GMo, elements: { a: 384400 / 149597870.7, e: 0.055, i: 0.3, Om: 0.4, w: 1.0, M: 0.2 } }],
