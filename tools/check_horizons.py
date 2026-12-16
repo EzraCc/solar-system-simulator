@@ -24,7 +24,7 @@ with how the leg is drawn (plain Lambert arc / patched-conic propagation /
 not drawn because getGAChain rejected the fit).
 
 Spacecraft IDs live in tools/horizons_ids.json. Horizons responses are
-cached in tools/.horizons_cache/ (gitignored) so reruns are fast and polite.
+cached in sources/horizons/check_horizons/ (gitignored) so reruns are fast and polite.
 
 ## Reading the output
 
@@ -62,7 +62,8 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 IDS_PATH = os.path.join(HERE, "horizons_ids.json")
-CACHE_DIR = os.path.join(HERE, ".horizons_cache")
+from source_store import horizons_dir  # noqa: E402
+CACHE_DIR = horizons_dir("check_horizons")
 J2000_JD = 2451545.0
 HORIZONS_URL = "https://ssd.jpl.nasa.gov/api/horizons.api"
 PRIMARY_IDS = {"Mercury": "199", "Venus": "299", "Mars": "499", "Jupiter": "599", "Saturn": "699", "Uranus": "799", "Neptune": "899", "Pluto": "999"}

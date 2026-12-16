@@ -4,19 +4,21 @@
 
 ## Push policy — check this before every `git push`
 
-**Current mode: LOCAL ONLY (v2 rebuild).** Switched 2026-12-10 at the
-user's request: the mobile-first v2 app (`v2/`, plan in
-`docs/ux-plan.md`) stays on local `v2/*` branches until the user has
-tried it on a phone. Don't push any `v2/*` branch or open PRs for it
-until they say so. (Before this: PUSH FREELY on feature branches from
-2026-11-25, "Let's start pushing on these changes. Make branches for
-the parallel tasks and push them"; push verified work to its topic
-branch and open a PR, never straight to `main`. Earlier history:
-LOCAL ONLY from 2026-11-17 for the system-view prototype, pushed to main
-2026-11-25; the textured-sphere branch was local-only until this switch.)
+**Current mode: PUSH FREELY (v2 included).** Switched 2026-12-16 at the
+user's request ("change the git push rules so v2 pushes, then push and
+merge things. I need to test it live. v1 should be isolated"): `v2/*`
+branches are pushed like any feature branch and reach `main` through a
+PR, so the v2 app is live on GitHub Pages under `/v2/`. v1 stays
+isolated: a v2 merge must not change `index.html`, `src/` or other v1
+files (check `git diff --name-only origin/main...HEAD` before merging).
+(Before this: LOCAL ONLY for the v2 rebuild from 2026-12-10 until the
+user could try it on a phone; PUSH FREELY on feature branches from
+2026-11-25; LOCAL ONLY from 2026-11-17 for the system-view prototype.)
 
-The other mode is **PUSH FREELY**: OK to push after each verified,
-working commit without asking each time.
+The other mode is **LOCAL ONLY**: commit locally, don't push or open
+PRs until the user says so. In PUSH FREELY it is OK to push after each
+verified, working commit to its topic branch without asking each time;
+never push straight to `main`.
 
 To change modes, edit the bolded line above. Whoever changes it should
 say so out loud in the conversation too, since the file alone is easy to
@@ -38,6 +40,14 @@ miss mid-session.
 hodograph dashboard locally only, but it got pushed anyway once
 verification passed, because there was no durable record of that
 instruction outside the conversation itself.)
+
+## Source archives (git-ignored)
+
+PDFs we read go in `sources/pdfs/`, raw JPL Horizons responses in
+`sources/horizons/` (via `tools/source_store.py`); each folder's
+`CITATIONS.md` is tracked and lists sources with access dates. Don't
+re-poll Horizons for data we hold: fetch only for active and new craft,
+add files only, then run `tools/source_store.py --citations`.
 
 ## Data pulls — check at the start of each session
 

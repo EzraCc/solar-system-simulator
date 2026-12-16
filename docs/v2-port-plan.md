@@ -418,7 +418,7 @@ The Earth–Moon system view is the gate for M5 and later. It belongs in v2 as a
 
 ### 7.1 The tool: `tools/fit_horizons_path.py <flight> [--tol-km N] [--report|--write]`
 1. **Truth:** the dense Horizons vectors (position and velocity, Sun-centred, ecliptic J2000): 6-hourly, and hourly within a planet's sphere of influence.
-   - Cached in a git-ignored `tools/.cache/horizons/` (not committed).
+   - Cached in a git-ignored `sources/horizons/fit_horizons_path/` (not committed).
    - The Horizons revision date is recorded so `refresh_check.py` knows when to refit.
 2. **Model:** the engine run headless (Playwright, like `check_v2_parity.py`) gives our position and velocity at every truth time.
 3. **Refine:** while any leg's error is over tolerance, add a waypoint at the worst point.

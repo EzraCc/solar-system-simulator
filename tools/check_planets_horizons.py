@@ -25,7 +25,7 @@ speed <= 60 s. Floor: Horizons' own accuracy (DE440/441 planets: well
 below these bounds everywhere; see the report).
 
 Writes docs/fit-reports/planets.md (or --out) and prints a table.
-Horizons responses are cached in tools/.cache/horizons (shared with
+Horizons responses are cached in sources/horizons/fit_horizons_path (shared with
 fit_horizons_path.py).
 
   tools/.venv/bin/python tools/check_planets_horizons.py [--fixes] [--no-moons] [--json out.json]

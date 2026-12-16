@@ -6,7 +6,7 @@ Updated 2026-12-16 (late). Read this first. Open plan sections (docs/v2-port-pla
 | Branch (worktree) | Holds | State |
 |---|---|---|
 | `main` (live v1) | v1, PRs to #55 | live, `app.js?v=130` |
-| `v2/core-data` (this checkout) | v2 app, F1-F22, heliosphere, Moon fix, **PL1-PL1c planets + 21 moons (engine 0.8.0)** | local only, base for merges; engine 0.12.0; all checks pass except Nereid moon fix |
+| `v2/core-data` (this checkout) | v2 app, F1-F22, heliosphere, Moon fix, **PL1-PL1c planets + 21 moons (engine 0.8.0)** | pushed + merged to main 2026-12-16 (v2 live at /v2/), base for merges; engine 0.12.0; all checks pass except Nereid moon fix |
 | `v2/planets` (../ss-planets) | merged into core-data 2026-12-13 | can delete |
 | `v2/nbody` (../ss-nbody) | merged into core-data 2026-12-13 (engine 0.9.1) | can delete; v2 suite re-run 12-14 on core-data: all pass except Nereid (below) |
 | `v2/data-cassini` (../ss-cassini) | Cassini-Huygens data, sub-craft, targets fix, SOI flyby speeds (engine 0.6.3) | ready, merges after v2/planets |
@@ -32,6 +32,7 @@ Done 12-16 (5b8f4b2): tools/check_frames.py pins frame and sign conventions to H
 - Saturn tour refit option.
 
 ## Standing rules (details in CLAUDE.md and memory)
-- v2/* stays local. Code commits before data commits. Fix v1 too for shared bugs.
+- v2/* pushes and merges to main by PR since 2026-12-16 (live at /v2/; v1 files untouched). Code commits before data commits.
+- Source archives (git-ignored): sources/pdfs/, sources/horizons/ with tracked CITATIONS.md; Horizons fetches only for active/new craft (tools/source_store.py). Fix v1 too for shared bugs.
 - No spot-fixing missions with waypoints: physics first, then W1.
 - Agent models: Sonnet for data/checks, Haiku for mechanical work, Opus for physics/review.

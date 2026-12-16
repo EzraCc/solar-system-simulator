@@ -93,7 +93,7 @@ heliocentric ecliptic-J2000 position at the same instants. Reports the
 worst separation per leg and how the leg is drawn (plain Lambert arc,
 patched-conic propagation, or not drawn at all because `getGAChain`
 rejected the fit). Spacecraft IDs live in `horizons_ids.json`; responses are
-cached in `tools/.horizons_cache/` (gitignored). Needs Playwright, like the
+cached in `sources/horizons/check_horizons/` (gitignored). Needs Playwright, like the
 sweep script; no other dependencies.
 
 ```sh
@@ -154,7 +154,7 @@ Horizons revision, fit-to-tracking date and kernel list. It also detects
 Horizons coverage defects (all-zero or frozen states) and leaves those
 dates out. Comparisons use the TDB clock reading as the date, the
 convention the existing waypoints were built on; the report also gives the
-UTC-basis numbers. Raw responses are cached in `tools/.cache/horizons/`.
+UTC-basis numbers. Raw responses are cached in `sources/horizons/fit_horizons_path/`.
 Hand-written notes between `<!-- notes -->` markers in the markdown report
 survive a rerun.
 
@@ -181,7 +181,7 @@ python3 tools/extend_path.py zond_3 --from-app --fit-dist 1965-07-29:2.2e6 ...  
 coverage by running its first state backwards (Hayabusa 2007-2009). Each
 flight's statusNote records what was added and from where; the commands
 used for the 2026-11-28 pass are listed in its PR. Responses are cached in
-`tools/.cache/extend/`.
+`sources/horizons/extend_path/`.
 
 ## `flight_categories.py` — near-Earth and Lagrange craft
 

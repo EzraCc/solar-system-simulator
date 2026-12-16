@@ -16,7 +16,7 @@ and prints them with how uniform the 339 are: the largest body's share,
 and the mass-weighted spread in mean longitude (a smooth ring assumes
 none beyond what random phases give).
 
-Sources (cached in tools/.cache/belt/; --refresh to fetch again):
+Sources (cached in sources/horizons/fit_belt_rings/; --refresh to fetch again):
   DE440 header: GMs of the 343 asteroids (MA0001...; Park et al. 2021)
     https://ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440
   JPL Small-Body Database query API: osculating a, e, i, M, node, peri of
@@ -35,7 +35,8 @@ import urllib.request
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.path.join(HERE, ".cache", "belt")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("fit_belt_rings")
 HEADER_URL = "https://ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440"
 SBDB_URL = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?" + urllib.parse.urlencode(
     {"fields": "pdes,a,e,i,ma,om,w", "sb-kind": "a", "sb-ns": "n", "sb-cdata": '{"AND":["H|LT|13"]}'})

@@ -57,7 +57,7 @@ and reports separately what the 69 s label offset adds on a true UTC basis.
     tools/.venv/bin/python tools/fit_horizons_path.py psp --json /tmp/psp_fit.json
     tools/.venv/bin/python tools/fit_horizons_path.py psp --no-md --skip-cost
 
-Raw Horizons responses are cached in tools/.cache/horizons/ (git-ignored),
+Raw Horizons responses are cached in sources/horizons/fit_horizons_path/ (git-ignored),
 so reruns make no requests. Requests are sequential, chunked by year, with
 a pause between them and back-off on errors; if Horizons keeps failing the
 tool stops and says so instead of looping.
@@ -84,7 +84,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-CACHE = os.path.join(HERE, ".cache", "horizons")
+from source_store import horizons_dir  # noqa: E402
+CACHE = horizons_dir("fit_horizons_path")
 HZ = "https://ssd.jpl.nasa.gov/api/horizons.api"
 # Generic client name: no project or personal details in requests.
 UA = "horizons-vector-client/1.0 (python-urllib)"
