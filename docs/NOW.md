@@ -1,13 +1,13 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-16 (late; Nereid fix merged as #61). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-16 (end of session; Nereid fix merged as #61; ready for /clear). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 Everything is on `main` (PRs #56, #57, #60, #61): v1, the v2 app, engine 0.14.0 (Nereid two-body-arc fix), Cassini-Huygens schema 2. Nothing in flight.
 | Branch (worktree) | State |
 |---|---|
 | `main` | live: v1 (`app.js?v=131`) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
-| `v2/core-data` (this checkout) | = main (1885120); keep as the v2 working branch, branch topics off it or main |
+| `v2/core-data` (this checkout) | main (1885120) + NOW/plan doc commits, go to main with the next PR; keep as the v2 working branch, branch topics off it or main |
 | `v2/nereid-fix` | merged as #61; delete with the cleanup |
 | `v2/planets` (../ss-planets), `v2/nbody` (../ss-nbody), `v2/moon-fix` (../ss-moon-v2), `v2/data-cassini` (../ss-cassini) | fully merged; delete branches + worktrees when the user OKs cleanup |
 | `v2/plan` | old plan drafts, superseded by docs/ux-plan.md on main; delete with the cleanup |
