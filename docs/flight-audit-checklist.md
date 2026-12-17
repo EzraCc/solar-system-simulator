@@ -49,6 +49,11 @@ Rules that apply throughout:
 - [ ] **End:** last contact (date and source), end type (planned end, lost, impact, deorbit, retired), and the "dead craft disappear" rule applied.
 - [ ] Heliosphere crossings for the outer-system craft (termination shock, heliopause) with sources.
 
+**Bodies the craft interacted with** (inclusion rule, docs/satellite-addition-spec.md §0, user 2026-12-16; moved into the audit 2026-12-16)
+- [ ] List every body the craft (and each sub-craft) flew by, orbited, landed on, hit, used for a gravity assist or observed as a target (imaged or measured on purpose, at any distance), including the moons passed during a planet flyby and the moons of target asteroids (Dactyl, Dimorphos). Each one as a `timeline[].body` (or leg/craft-event body) entry with a source, so the "Mission bodies only" view option can read it from the data.
+- [ ] Check each against the drawn bodies (`engine/bodies.js`: planets, moons, `SMALL_BODIES`). For each missing one record its size, Horizons ID and the missions that interacted with it, then add it whatever its size: elements first (`tools/fit_moon_elements.py` or SBDB), then fixes to its own bound as for the other drawn moons. Engine/body changes go in the batch's code PR, the fitted data in its data PR.
+- [ ] Seed list to confirm (from memory, not yet checked against the data): Proteus, Larissa, Puck (Voyager 2); Mimas, Hyperion, Phoebe, Janus, Epimetheus and other small Saturn moons (Voyager, Cassini); Amalthea (Galileo); Nix, Hydra, Arrokoth (New Horizons); Dactyl (Galileo); Dimorphos as a drawn moon (DART, Hera); Juno's and JUICE's moon flybys.
+
 ## 4. Instruments (payload)
 - [ ] Every instrument: name, acronym, type (camera, spectrometer, magnetometer, radar, ...), what it measures, PI or institution, and the providing agency or country. NSSDCA experiment lists are the starting source.
 - [ ] Per-instrument status over time (failed, switched off, extended mission).

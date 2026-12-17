@@ -1,4 +1,4 @@
-// nbody.js -- n-body integration for any star system (engine 0.12.0).
+// nbody.js -- n-body integration for any star system (engine 0.15.0).
 //
 // A system is a central star plus bodies, each with a GM and a starting
 // state (or orbital elements about the star) at an epoch; spacecraft are
@@ -55,21 +55,44 @@
 // error this adds is of order (step x the 1PN acceleration), tiny for
 // planets.
 //
+// Every physical term below is optional and costs nothing when absent;
+// each has a simple form that is a special case of an advanced one, so a
+// model can start from point masses and add one term at a time (teaching,
+// or a theoretical system), or carry an ephemeris' full set. A run can
+// leave any of them out without rebuilding the system: integrate(...,
+// {off: ['zonal', 'rings', 'figure', 'tides']}). `reach` (zonal, figure)
+// skips objects farther than that from the body: a planet's shape acts on
+// its moons, and computing it on the star and the other planets costs
+// time for nothing.
+//
 // Shape: any body (the star too) may carry `zonal: {R, J: [J2, J3, ...],
 // pole}`, its zonal harmonics about a fixed spin axis (see
 // zonalAccelerations): e.g. Earth's J2 on the Moon, or the star's J2.
+// With `rotation` (an IAU model, as figure's; W not needed), `frame` and
+// `jd0` instead of `pole`, the axis moves: precession and nutation (e.g.
+// Neptune's pole, which Triton turns; Saturn's, Jacobson 2022's series).
 // Rings: any body may carry `rings: [{a, gm, pole, soft}]`, circular
 // rings of mass centred on it (see ringAccelerations): a belt of many
 // small bodies too many to track, e.g. the rest of the main belt about the
 // Sun, or a planet's untracked small moons.
 //
-// Figure: a massive body may carry `figure: {R, J2, C22, rotation, frame,
-// jd0}`, a triaxial body (degree-2 harmonics) whose axes turn with it
-// (see figureAccelerations): e.g. the Moon's shape, which Earth pulls on.
+// Figure: a massive body may carry `figure: {R, J2, C22, terms, rotation,
+// frame, jd0, reach}`, a gravity field fixed in the body and turning with
+// it. Simple form: J2 and C22, a triaxial body (the Moon's shape, which
+// Earth pulls on). Advanced form: `terms: [[n, m, C, S], ...]`, any degree
+// and order (unnormalised; `unnormalise(n, m)` converts normalised ones),
+// e.g. Mars's field, which drives Phobos; J2 and C22 are the terms
+// [2, 0, -J2, 0] and [2, 2, C22, 0], and both forms may be given (they
+// add). rotation: an IAU model {ra, dec, W, ...}, or {locked: host} for a
+// synchronous moon (long axis at the host, no librations).
 // Tides: `tides: {R, k, tauO, tauR, spin, pole, raisers, on}`, the tides
-// raised on a body by others, with time delays (see tideAccelerations):
-// e.g. Earth's tides, which slowly move the Moon outward. Both need
-// RKF 7(8) (time- and velocity-dependent; not in energy()).
+// raised on a body by others, in three bands with time delays (see
+// tideAccelerations): e.g. Earth's tides, which slowly move the Moon
+// outward. Simple form: {R, k2, lag, spin, pole, on} (raisers default to
+// on), one Love number and one time lag (Mignard's constant time lag; lag
+// may also be {raiser: lag}, as the satellite ephemerides give per moon).
+// Figure, tides and a moving pole need RKF 7(8) (time- and velocity-
+// dependent; not in energy()).
 //
 // Self-checks (tools/check_engine_nbody.py): energy and angular momentum
 // conservation, a two-body system against Kepler, the integrators against
@@ -123,9 +146,16 @@ export function makeSystem(def) {
   const zonal = [];
   [star, ...bodies].forEach((b, k) => {
     if (!b.zonal) return;
-    const { R, J, pole } = b.zonal, pn = Math.hypot(...pole);
-    if (!(R > 0) || !J?.length || !(pn > 0)) throw new Error('nbody: zonal needs R > 0, J [J2, ...] and a pole');
-    zonal.push({ k, R, J: J.slice(), pole: pole.map((q) => q / pn) });
+    const { R, J, pole, rotation, frame, jd0 = 2451545.0, reach = Infinity } = b.zonal;
+    if (!(R > 0) || !J?.length) throw new Error('nbody: zonal needs R > 0 and J [J2, ...]');
+    if (rotation) {   // a moving pole: the Z axis of an IAU rotation model (W not needed)
+      if (!rotation.ra || !rotation.dec) throw new Error('nbody: zonal rotation needs {ra, dec}');
+      zonal.push({ k, R, J: J.slice(), pole: null, rot: rotation, M: frame || null, jd0, reach });
+    } else {
+      const pn = Math.hypot(...(pole || []));
+      if (!(pn > 0)) throw new Error('nbody: zonal needs a pole (or a rotation)');
+      zonal.push({ k, R, J: J.slice(), pole: pole.map((q) => q / pn), reach });
+    }
   });
   if (parts.some((p) => p.zonal)) throw new Error('nbody: a massless particle has no shape (zonal)');
   const rings = [];
@@ -140,20 +170,41 @@ export function makeSystem(def) {
   const figures = [], tides = [];
   [star, ...bodies].forEach((b, k) => {
     if (b.figure) {
-      const { R, J2 = 0, C22 = 0, rotation, frame, jd0 = 2451545.0 } = b.figure;
-      if (!(R > 0) || !rotation?.ra || !rotation?.dec || !rotation?.W) throw new Error('nbody: figure needs R and an IAU rotation {ra, dec, W}');
-      figures.push({ k, R, J2, C22, rot: rotation, M: frame || null, jd0 });
+      const { R, J2 = 0, C22 = 0, terms = [], rotation, frame, jd0 = 2451545.0, reach = Infinity } = b.figure;
+      const locked = rotation?.locked;
+      if (!(R > 0) || !(locked || (rotation?.ra && rotation?.dec && rotation?.W)))
+        throw new Error('nbody: figure needs R and a rotation: IAU {ra, dec, W} or {locked: host}');
+      // the simple form is the degree-2 case of the field: J2 = -C20, C22
+      const T = [...(J2 ? [[2, 0, -J2, 0]] : []), ...(C22 ? [[2, 2, C22, 0]] : []), ...terms];
+      for (const [n, m] of T) if (!(n >= 2 && m >= 0 && m <= n && Number.isInteger(n) && Number.isInteger(m)))
+        throw new Error('nbody: figure terms are [n, m, C, S] with n >= 2, 0 <= m <= n');
+      if (!T.length) throw new Error('nbody: figure needs J2, C22 or terms');
+      const nmax = Math.max(...T.map((q) => q[0])), S = nmax + 2;
+      figures.push({ k, R, J2, C22, terms: T, nmax, rot: locked ? null : rotation, locked: locked || null,
+                     M: frame || null, jd0, reach, V: new Float64Array(S * S), W: new Float64Array(S * S) });
     }
     if (b.tides) {
-      const td = b.tides, pn = Math.hypot(...(td.pole || []));
+      let td = b.tides;
+      let by = null;   // per-raiser delays [tauO, tauR]
+      if (td.k2 != null && !td.k) {   // simple form: one Love number and a time lag (Mignard's constant time lag)
+        const raisers = td.raisers || td.on, lagOf = (n) => (typeof td.lag === 'object' ? td.lag?.[n] ?? 0 : td.lag || 0);
+        by = raisers.map((n) => { const l = lagOf(n); return [[l, l, l], [0, l, l]]; });
+        td = { ...td, k: [td.k2, td.k2, td.k2], tauO: by[0]?.[0] || [0, 0, 0], tauR: by[0]?.[1] || [0, 0, 0], raisers };
+      }
+      const pn = Math.hypot(...(td.pole || []));
       if (!(td.R > 0) || td.k?.length !== 3 || td.tauO?.length !== 3 || td.tauR?.length !== 3 || !(pn > 0) || !(td.spin > 0))
         throw new Error('nbody: tides need R, k [k20, k21, k22], tauO and tauR [3 each], spin and a pole');
       const ix = (n) => { const q = names.indexOf(n); if (q < 0 || q >= nMassive) throw new Error('nbody tides: no massive body ' + n); return q; };
-      tides.push({ k, R: td.R, kk: td.k.slice(), tauO: td.tauO.slice(), tauR: td.tauR.slice(), spin: td.spin,
-                   pole: td.pole.map((q) => q / pn), raisers: td.raisers.map(ix), on: td.on.map(ix) });
+      tides.push({ k, R: td.R, kk: td.k.slice(), spin: td.spin, pole: td.pole.map((q) => q / pn), raisers: td.raisers.map(ix), on: td.on.map(ix),
+                   delays: by || td.raisers.map(() => [td.tauO.slice(), td.tauR.slice()]) });
     }
   });
   if (parts.some((p) => p.figure || p.tides)) throw new Error('nbody: a massless particle has no figure or tides');
+  for (const f of figures) if (f.locked) {
+    const q = names.indexOf(f.locked);
+    if (q < 0 || q >= nMassive || q === f.k) throw new Error('nbody figure: locked needs another massive body, not ' + f.locked);
+    f.host = q;
+  }
   const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides };
   if (frame === 'star') toBarycentric(sys);
   return sys;
@@ -210,10 +261,11 @@ export function accelerations(sys, x, v, out, relativity = false, t = sys.t) {
       if (k < nMassive) { const gk = gm[k]; out[xi] += gk * dx * ir3; out[xi + 1] += gk * dy * ir3; out[xi + 2] += gk * dz * ir3; }
     }
   }
-  if (sys.zonal?.length) zonalAccelerations(sys, x, out);
-  if (sys.rings?.length) ringAccelerations(sys, x, out);
-  if (sys.figures?.length) figureAccelerations(sys, x, out, t);
-  if (sys.tides?.length) tideAccelerations(sys, x, v, out);
+  const off = sys.off;
+  if (sys.zonal?.length && !off?.zonal) zonalAccelerations(sys, x, out, false, t);
+  if (sys.rings?.length && !off?.rings) ringAccelerations(sys, x, out);
+  if (sys.figures?.length && !off?.figure) figureAccelerations(sys, x, v, out, t);
+  if (sys.tides?.length && !off?.tides) tideAccelerations(sys, x, v, out);
   if (relativity === 'eih') eihAccelerations(sys, x, v, out);
   else if (relativity) {
     const g0 = gm[0], c2 = sys.c * sys.c;
@@ -286,10 +338,11 @@ function eihAccelerations(sys, x, v, out) {
   return out;
 }
 
-// ---- a triaxial body: figure (degree-2 harmonics) with a rotation model
-// `figure: {R, J2, C22, rotation, frame, jd0}`: unnormalised J2 = -C20 and
+// ---- a body's gravity field: figure, turning with a rotation model
+// `figure: {R, J2, C22, terms, rotation, frame, jd0}`: unnormalised J2 = -C20 and
 // C22 about the body's own axes (C21 = S21 = S22 = 0: the principal axes,
-// or near them), whose orientation follows an IAU WGCCRE rotation model
+// or near them), plus any `terms` [n, m, C, S] (fieldPull below), whose
+// orientation follows an IAU WGCCRE rotation model
 // (Archinal et al. 2018), all angles in degrees:
 //   rotation: {ra: [a0, a1], dec: [d0, d1], W: [W0, W1, W2],   // a1, d1 per Julian century; W1 per day, W2 per day^2
 //              E: [[e0, e1], ...],                              // argument angles, e1 per day
@@ -312,7 +365,7 @@ function eihAccelerations(sys, x, v, out) {
 function iauAxes(rot, d) {
   const DEG = Math.PI / 180, T = d / 36525;
   let a = rot.ra[0] + (rot.ra[1] || 0) * T, de = rot.dec[0] + (rot.dec[1] || 0) * T;
-  let W = rot.W[0] + (rot.W[1] || 0) * d + (rot.W[2] || 0) * d * d;
+  let W = rot.W ? rot.W[0] + (rot.W[1] || 0) * d + (rot.W[2] || 0) * d * d : 0;
   (rot.E || []).forEach(([e0, e1], i) => {
     const E = (e0 + e1 * d) * DEG;
     a += (rot.raSin?.[i] || 0) * Math.sin(E); de += (rot.decCos?.[i] || 0) * Math.cos(E); W += (rot.WSin?.[i] || 0) * Math.sin(E);
@@ -330,26 +383,84 @@ export function figureAxes(fig, t) {   // the body's axes (rows X, Y, Z) in the 
   return M ? A.map((q) => [0, 1, 2].map((r) => M[r][0] * q[0] + M[r][1] * q[1] + M[r][2] * q[2])) : A;
 }
 
-function figureAccelerations(sys, x, out, t) {
+// The axes of a figure locked on its host (a synchronous moon): X toward
+// the host, Z along the orbit normal (r x v about the host), Y = Z x X.
+// No librations: the long axis points exactly at the host.
+function lockedAxes(f, x, v) {
+  const k = 3 * f.k, h = 3 * f.host;
+  const r = [x[h] - x[k], x[h + 1] - x[k + 1], x[h + 2] - x[k + 2]], u = [v[h] - v[k], v[h + 1] - v[k + 1], v[h + 2] - v[k + 2]];
+  const n = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]];
+  const rn = Math.hypot(r[0], r[1], r[2]), nn = Math.hypot(n[0], n[1], n[2]);
+  const X = r.map((q) => q / rn), Z = n.map((q) => q / nn);
+  return [X, [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]], Z];
+}
+
+// Pull of a field {R, terms: [[n, m, C, S]], nmax} on a point at body-
+// frame position (x, y, z), per unit GM, into acc (body frame). Cunningham's
+// recurrences (Montenbruck & Gill 2000, Satellite Orbits, sec. 3.2.4-3.2.5):
+//   V_nm + i W_nm = (R/r)^(n+1) P_nm(sin lat) e^(i m lon),
+// built from V_00 = R/r by
+//   V_mm = (2m-1) [x0 V_(m-1)(m-1) - y0 W_(m-1)(m-1)],  W_mm = (2m-1) [x0 W + y0 V],
+//   V_nm = [(2n-1) z0 V_(n-1)m - (n+m-1) rho V_(n-2)m] / (n-m)   (W the same),
+// x0 = R x / r^2 (y0, z0 alike), rho = R^2 / r^2, and the pull
+//   a_x = 1/R^2 sum { m = 0: -C V_(n+1)1;  m > 0: 1/2 [-C V_(n+1)(m+1) - S W_(n+1)(m+1)
+//          + (n-m+2)(n-m+1) (C V_(n+1)(m-1) + S W_(n+1)(m-1))] },
+//   a_y = 1/R^2 sum { m = 0: -C W_(n+1)1;  m > 0: 1/2 [-C W_(n+1)(m+1) + S V_(n+1)(m+1)
+//          + (n-m+2)(n-m+1) (-C W_(n+1)(m-1) + S V_(n+1)(m-1))] },
+//   a_z = 1/R^2 sum (n-m+1) [-C V_(n+1)m - S W_(n+1)m].
+// Exact gradient, no pole singularity, cost ~ (nmax + 2)^2.
+function fieldPull(f, x, y, z, acc) {
+  const R = f.R, N = f.nmax + 1, S = N + 1, V = f.V, W = f.W;
+  const r2 = x * x + y * y + z * z, x0 = R * x / r2, y0 = R * y / r2, z0 = R * z / r2, rho = R * R / r2;
+  V[0] = R / Math.sqrt(r2); W[0] = 0;
+  for (let n = 1; n <= N; n++) {
+    V[n * S] = ((2 * n - 1) * z0 * V[(n - 1) * S] - (n > 1 ? (n - 1) * rho * V[(n - 2) * S] : 0)) / n;
+    W[n * S] = 0;
+  }
+  for (let m = 1; m <= N; m++) {
+    const d = (m - 1) * S + m - 1, q = m * S + m;
+    V[q] = (2 * m - 1) * (x0 * V[d] - y0 * W[d]); W[q] = (2 * m - 1) * (x0 * W[d] + y0 * V[d]);
+    if (m < N) { V[q + S] = (2 * m + 1) * z0 * V[q]; W[q + S] = (2 * m + 1) * z0 * W[q]; }
+    for (let n = m + 2; n <= N; n++) {
+      const i = n * S + m, i1 = i - S, i2 = i - 2 * S;
+      V[i] = ((2 * n - 1) * z0 * V[i1] - (n + m - 1) * rho * V[i2]) / (n - m);
+      W[i] = ((2 * n - 1) * z0 * W[i1] - (n + m - 1) * rho * W[i2]) / (n - m);
+    }
+  }
+  let ax = 0, ay = 0, az = 0;
+  for (const [n, m, C, Sn] of f.terms) {
+    const b = (n + 1) * S;
+    if (m === 0) { ax -= C * V[b + 1]; ay -= C * W[b + 1]; }
+    else {
+      const fac = (n - m + 2) * (n - m + 1);
+      ax += 0.5 * (-C * V[b + m + 1] - Sn * W[b + m + 1] + fac * (C * V[b + m - 1] + Sn * W[b + m - 1]));
+      ay += 0.5 * (-C * W[b + m + 1] + Sn * V[b + m + 1] + fac * (-C * W[b + m - 1] + Sn * V[b + m - 1]));
+    }
+    az += (n - m + 1) * (-C * V[b + m] - Sn * W[b + m]);
+  }
+  const iR2 = 1 / (R * R);
+  acc[0] = ax * iR2; acc[1] = ay * iR2; acc[2] = az * iR2;
+  return acc;
+}
+const FIELD_ACC = new Float64Array(3);
+
+function figureAccelerations(sys, x, v, out, t) {
   const { gm } = sys, n = gm.length;
   for (const f of sys.figures) {
-    const k = f.k, gk = gm[k], xk = 3 * k, [X, Y, Z] = figureAxes(f, t), R2 = f.R * f.R;
+    const k = f.k, gk = gm[k], xk = 3 * k, [X, Y, Z] = f.locked ? lockedAxes(f, x, v) : figureAxes(f, t), reach2 = f.reach * f.reach;
     for (let i = 0; i < n; i++) {
       if (i === k) continue;
       const xi = 3 * i;
-      const d = [x[xi] - x[xk], x[xi + 1] - x[xk + 1], x[xi + 2] - x[xk + 2]];
-      const bx = X[0] * d[0] + X[1] * d[1] + X[2] * d[2], by = Y[0] * d[0] + Y[1] * d[1] + Y[2] * d[2], bz = Z[0] * d[0] + Z[1] * d[1] + Z[2] * d[2];
-      const r2 = bx * bx + by * by + bz * bz, ir5 = 1 / (r2 * r2 * Math.sqrt(r2)), ir7 = ir5 / r2;
-      // grad of f1 = (3 z^2 - r^2) / r^5 and f2 = (x^2 - y^2) / r^5
-      const s1 = 3 * bz * bz - r2, s2 = bx * bx - by * by;
-      const g1 = [-2 * bx * ir5 - 5 * s1 * bx * ir7, -2 * by * ir5 - 5 * s1 * by * ir7, 4 * bz * ir5 - 5 * s1 * bz * ir7];
-      const g2 = [2 * bx * ir5 - 5 * s2 * bx * ir7, -2 * by * ir5 - 5 * s2 * by * ir7, -5 * s2 * bz * ir7];
-      // a = -grad Phi = GM R^2 grad[-J2 f1 / 2 + 3 C22 f2], body axes -> system frame
-      const c1 = -0.5 * f.J2 * gk * R2, c2 = 3 * f.C22 * gk * R2;
-      const ab = [0, 1, 2].map((j) => c1 * g1[j] + c2 * g2[j]);
-      const a = [0, 1, 2].map((j) => ab[0] * X[j] + ab[1] * Y[j] + ab[2] * Z[j]);
-      out[xi] += a[0]; out[xi + 1] += a[1]; out[xi + 2] += a[2];
-      if (i < sys.nMassive) { const w = gm[i] / gk; out[xk] -= w * a[0]; out[xk + 1] -= w * a[1]; out[xk + 2] -= w * a[2]; }
+      const d0 = x[xi] - x[xk], d1 = x[xi + 1] - x[xk + 1], d2 = x[xi + 2] - x[xk + 2];
+      if (d0 * d0 + d1 * d1 + d2 * d2 > reach2) continue;
+      const bx = X[0] * d0 + X[1] * d1 + X[2] * d2, by = Y[0] * d0 + Y[1] * d1 + Y[2] * d2, bz = Z[0] * d0 + Z[1] * d1 + Z[2] * d2;
+      const ab = fieldPull(f, bx, by, bz, FIELD_ACC);
+      // a = GM grad U (U the field's potential per unit GM), body axes -> system frame
+      const a0 = gk * (ab[0] * X[0] + ab[1] * Y[0] + ab[2] * Z[0]);
+      const a1 = gk * (ab[0] * X[1] + ab[1] * Y[1] + ab[2] * Z[1]);
+      const a2 = gk * (ab[0] * X[2] + ab[1] * Y[2] + ab[2] * Z[2]);
+      out[xi] += a0; out[xi + 1] += a1; out[xi + 2] += a2;
+      if (i < sys.nMassive) { const w = gm[i] / gk; out[xk] -= w * a0; out[xk + 1] -= w * a1; out[xk + 2] -= w * a2; }
     }
   }
   return out;
@@ -387,14 +498,14 @@ function tideAccelerations(sys, x, v, out) {
     for (const m of td.on) {
       const r = sub(x, m), r2 = dot(r, r), [z, rho] = split(r), rhon = Math.sqrt(dot(rho, rho));
       const acc = [0, 0, 0];
-      for (const T of td.raisers) {
-        const rT = sub(x, T), vT = sub(v, T), g2 = (gm[e] + gm[T]) / dot(rT, rT) ** 1.5;
+      td.raisers.forEach((T, ri) => {
+        const rT = sub(x, T), vT = sub(v, T), g2 = (gm[e] + gm[T]) / dot(rT, rT) ** 1.5, [tauO, tauR] = td.delays[ri];
         for (let j = 0; j < 3; j++) {
           if (!td.kk[j]) continue;
-          const tp = td.tauO[j];
+          const tp = tauO[j];
           let rs = [0, 1, 2].map((q) => rT[q] - tp * vT[q] - 0.5 * tp * tp * g2 * rT[q]);
-          if (td.tauR[j]) {   // Rodrigues: turned about the pole by spin x tauR_j
-            const th = td.spin * td.tauR[j], c = Math.cos(th), s = Math.sin(th), d = dot(P, rs);
+          if (tauR[j]) {   // Rodrigues: turned about the pole by spin x tauR_j
+            const th = td.spin * tauR[j], c = Math.cos(th), s = Math.sin(th), d = dot(P, rs);
             const cr = [P[1] * rs[2] - P[2] * rs[1], P[2] * rs[0] - P[0] * rs[2], P[0] * rs[1] - P[1] * rs[0]];
             rs = [0, 1, 2].map((q) => rs[q] * c + cr[q] * s + P[q] * d * (1 - c));
           }
@@ -411,7 +522,7 @@ function tideAccelerations(sys, x, v, out) {
             for (let q = 0; q < 3; q++) acc[q] += kf * (2 * rr * rhos[q] - rhos2 * rho[q] - c2 * r[q]);
           }
         }
-      }
+      });
       // M gets 3/2 R^5 / r^5 acc, E the reaction scaled by the masses
       const f = 1.5 * R5 / (r2 * r2 * Math.sqrt(r2)), w = gm[m] / gm[e];
       for (let q = 0; q < 3; q++) { out[3 * m + q] += f * acc[q]; out[3 * e + q] -= w * f * acc[q]; }
@@ -432,8 +543,8 @@ export function energy(sys) {
       U -= gm[i] * gm[k] / d;
     }
   }
-  if (sys.zonal?.length) U += zonalEnergy(sys);
-  if (sys.rings?.length) U += ringEnergy(sys);
+  if (sys.zonal?.length && !sys.off?.zonal) U += zonalEnergy(sys);
+  if (sys.rings?.length && !sys.off?.rings) U += ringEnergy(sys);
   return T + U; // in units of G x energy (with any zonal or ring potential)
 }
 
@@ -454,15 +565,18 @@ export function energy(sys) {
 // `dropStar` (the Wisdom-Holman kick, democratic heliocentric): nothing is
 // applied to the star (index 0); its share goes to the other object of
 // the pair through the star-relative coordinates.
-function zonalAccelerations(sys, x, out, dropStar = false) {
+const zonalPole = (z, t) => z.pole || figureAxes(z, t)[2];
+function zonalAccelerations(sys, x, out, dropStar = false, t = sys.t) {
   const { gm, zonal } = sys, n = gm.length;
   for (const z of zonal) {
-    const k = z.k, gk = gm[k], xk = 3 * k, [px, py, pz] = z.pole, J = z.J, R = z.R;
+    const k = z.k, gk = gm[k], xk = 3 * k, [px, py, pz] = zonalPole(z, t), J = z.J, R = z.R, reach2 = z.reach * z.reach;
     for (let i = 0; i < n; i++) {
       if (i === k) continue;
       const xi = 3 * i;
       const rx = x[xi] - x[xk], ry = x[xi + 1] - x[xk + 1], rz = x[xi + 2] - x[xk + 2];
-      const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2);
+      const r2 = rx * rx + ry * ry + rz * rz;
+      if (r2 > reach2) continue;
+      const r = Math.sqrt(r2);
       const u = (rx * px + ry * py + rz * pz) / r;
       // Legendre P_n(u) and P_n'(u), n = 0 .. J.length + 1
       let P0 = 1, P1 = u, D0 = 0, D1 = 1, Rr = R / r, fac = gk * Rr / r2, A = 0, B = 0;
@@ -489,11 +603,12 @@ function zonalEnergy(sys) {
   const { gm, x, zonal, nMassive } = sys;
   let U = 0;
   for (const z of zonal) {
-    const k = z.k, [px, py, pz] = z.pole;
+    const k = z.k, [px, py, pz] = zonalPole(z, sys.t);
     for (let i = 0; i < nMassive; i++) {
       if (i === k) continue;
       const rx = x[3 * i] - x[3 * k], ry = x[3 * i + 1] - x[3 * k + 1], rz = x[3 * i + 2] - x[3 * k + 2];
       const r = Math.hypot(rx, ry, rz), u = (rx * px + ry * py + rz * pz) / r;
+      if (r > z.reach) continue;
       let P0 = 1, P1 = u, s = 0, Rr = z.R / r; // (R/r)^n from n = 2
       for (let m = 2; m < z.J.length + 2; m++) {
         const P2 = ((2 * m - 1) * u * P1 - (m - 1) * P0) / m;
@@ -664,6 +779,7 @@ function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
 
 function rkf78(sys, t1, opts) {
   const s = cloneSystem(sys);
+  s.off = offSet(opts.off);
   const tol = opts.tol ?? 1e-12, rel = opts.relativity === 'eih' ? 'eih' : !!opts.relativity;
   const forces = opts.forces?.length ? opts.forces : null;
   if (rel === 'eih') s.eihSrc = s.gm.map((g, k) => (k < s.nMassive && g > 0 && g >= (opts.eihMinGM ?? 0) ? k : -1)).filter((k) => k >= 0);
@@ -729,9 +845,12 @@ export function keplerDrift(gm, r0v, v0v, dt) {
 }
 
 function wh(sys, t1, opts) {
-  if (opts.relativity === 'eih' || opts.forces?.length || sys.figures?.length || sys.tides?.length)
-    throw new Error("nbody wh: relativity 'eih', forces, figure and tides need rkf78");
+  const off = offSet(opts.off);
+  if (opts.relativity === 'eih' || opts.forces?.length || (sys.figures?.length && !off?.figure) || (sys.tides?.length && !off?.tides)
+      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)))
+    throw new Error("nbody wh: relativity 'eih', forces, figure, tides and a moving zonal pole need rkf78");
   const s = cloneSystem(sys);
+  s.off = off;
   const n = s.gm.length, nM = s.nMassive, g0 = s.gm[0];
   const span = t1 - s.t;
   if (!span) return s;
@@ -767,8 +886,8 @@ function wh(sys, t1, opts) {
         acc[3 * k] += f * (A * rx + B * ux); acc[3 * k + 1] += f * (A * ry + B * uy); acc[3 * k + 2] += f * (A * rz + B * uz);
       }
     }
-    if (s.zonal?.length) zonalAccelerations(s, Q, acc, true); // Q[0..2] = 0: the star at the origin
-    if (s.rings?.length) ringAccelerations(s, Q, acc, true);
+    if (s.zonal?.length && !off?.zonal) zonalAccelerations(s, Q, acc, true); // Q[0..2] = 0: the star at the origin
+    if (s.rings?.length && !off?.rings) ringAccelerations(s, Q, acc, true);
     for (let q = 3; q < 3 * n; q++) P[q] += dt * acc[q];
   };
   const jump = (dt) => {
@@ -799,11 +918,31 @@ function wh(sys, t1, opts) {
   return s;
 }
 
+// Terms a run leaves out: opts.off, e.g. ['figure', 'tides'] or {tides: true}.
+const TERMS = ['zonal', 'rings', 'figure', 'tides'];
+function offSet(off) {
+  if (!off) return null;
+  const o = Array.isArray(off) ? Object.fromEntries(off.map((q) => [q, true])) : { ...off };
+  for (const q of Object.keys(o)) if (!TERMS.includes(q)) throw new Error('nbody: off takes ' + TERMS.join(', ') + ', not ' + q);
+  return o;
+}
+
+// Normalised to unnormalised coefficients: C_nm = unnormalise(n, m) Cbar_nm
+// (Kaula's normalisation; gravity models such as Mars's are often given
+// normalised): sqrt((2 - delta_m0)(2n + 1)(n - m)! / (n + m)!).
+export function unnormalise(n, m) {
+  let f = (m === 0 ? 1 : 2) * (2 * n + 1);
+  for (let k = n - m + 1; k <= n + m; k++) f /= k;
+  return Math.sqrt(f);
+}
+
 // Integrate a system to t1 (forward or backward). opts:
 //   method: 'rkf78' (default; tol, h0, maxStep, onStep) or 'wh' (step);
 //   relativity: true for the star's 1PN term, 'eih' for every body's (rkf78;
 //   eihMinGM: the least GM that is a 1PN source);
-//   forces: [f(t, x, v, out, sys)] extra accelerations added to out (rkf78).
+//   forces: [f(t, x, v, out, sys)] extra accelerations added to out (rkf78);
+//   off: terms the system carries but this run leaves out ('zonal', 'rings',
+//   'figure', 'tides'), e.g. to see what each one does.
 export function integrate(sys, t1, opts = {}) {
   const m = opts.method || 'rkf78';
   if (m === 'rkf78') return rkf78(sys, t1, opts);
