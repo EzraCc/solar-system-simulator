@@ -29,7 +29,7 @@ Everything is on `main` (PRs #56, #57, #60, #61): v1, the v2 app, engine 0.14.0 
 
 ## Next actions, in order
 Record of the 12-14/16 engine work (n-body 0.9-0.12, belt, Moon, frames check): docs/v2-port-plan.md session log, engine/README.md, docs/fit-reports/nbody-*.md.
-1. Planet-moon systems: tested 2026-12-17 (docs/fit-reports/nbody-systems.md, tools/check_nbody_systems.py). Even with every term, no system holds max(1e-5 r, 10 km) for decades, so the simulator keeps drawing moons from Horizons fixes. Next, waiting on the user's pick: add moving pole, rotating tesseral field (analytic gradient), locked moon figures and tidal lags to engine/nbody.js as options, off by default, with self-checks and a version bump. Open: Triton out of plane, Uranus outer moons, Dione, Phobos (report summary).
+1. Planet-moon systems: tested 2026-12-17 (docs/fit-reports/nbody-systems.md, tools/check_nbody_systems.py). Even with every term, no system holds max(1e-5 r, 10 km) for decades, so the simulator keeps drawing moons from Horizons fixes. Engine 0.15.0 (v2/nbody-systems, pushed, PR not opened) adds the terms as options for others: gravity field of any degree, locked moon figures, moving pole, tides {k2, lag}, reach, off. Open: Triton out of plane, Uranus outer moons, Dione, Phobos (report summary).
 2. Drawing speed-ups: system views spend 40-56% in sphere texture drawImage; the solar view's cost is projection (rotateWorld) of many points. Profile at 4x CPU.
 3. W1 whole-trajectory consistency checker (plan, "Waypoint policy").
 4. Verify on real hardware (user): GPU check of `textured-spheres`, phone test of /v2/; then fix what they find.
