@@ -12,8 +12,8 @@ the Moon's path (timing), across it in the plane, and out of the plane:
   base              the same with the pole fixed: the reference.
   +EIH              every body's 1PN terms (Einstein-Infeld-Hoffmann, as
                     DE440); 1PN sources GM >= 1e-12 (engine 'eih', eihMinGM).
-  +EIH all sources  the same with the asteroids and Kuiper-ring points as
-                    1PN sources too (cost only).
+  +EIH all sources  the same with the asteroids and KBOs as 1PN sources too
+                    (cost only).
   +Moon figure      J2M, C22M about the IAU mean-Earth axes (engine `figure`).
   +Earth tides      DE430/DE440 three-band tides (engine `tides`).
   +Sun J2           the Sun's J2 (engine `zonal`).
@@ -73,12 +73,12 @@ def main():
 
     g4, r4 = F.rings_for({"MA0001", "MA0002", "MA0004", "MA0010"})
     raw = [st(n) for n in C.HZ] + [st(n) for n in C.HZ_AST]
-    kb = C.ring(C.RING_N * C.DE440_RING_POINT, sum(b["gm"] for b in raw))
+    kbos = C.kbo_states()
 
     def model(pole=None, earth_zonal=True, **terms):
         bs = [C.earth_shape(b, pole=pole) if b["name"] == "Earth" and earth_zonal else b for b in raw]
         bs = [{**b, "rings": [{"a": a, "gm": g4 * f, "pole": [0, 0, 1]} for a, f in r4]} if b["name"] == "Sun" else b for b in bs]
-        return C.moon_terms(bs, **{"figure": False, "tides": False, "sun_j2": False, **terms}) + kb
+        return C.kuiper(C.moon_terms(bs, **{"figure": False, "tides": False, "sun_j2": False, **terms}), kbos)
 
     old = {"method": "rkf78", "tol": 1e-13, "relativity": True}
     eih = C.ADOPTED_OPTS
@@ -133,7 +133,7 @@ def main():
              "terms tried for the Moon: which were adopted (engine 0.12.0; also the last columns of "
              "`docs/fit-reports/nbody.md`), which were not, and why.", "",
              "All runs: Horizons states at 2000-01-01 TDB, the Sun, planets, Moon and Pluto, Ceres, Vesta, Pallas, Hygiea, the "
-             "other 339 of DE440's asteroids as two rings about the Sun, DE440's Kuiper belt ring, Earth's J2-J5 (DE440) about "
+             "other 339 of DE440's asteroids as two rings about the Sun, DE440's Kuiper belt ring (analytic, about the Sun) and its 30 KBOs tracked (since 2026-12-16), Earth's J2-J5 (DE440) about "
              "the J2000 mean pole; RKF 7(8) (tol 1e-13) 1955-2041, compared with Horizons (DE441) every 10 days. Constants: "
              "the DE440 header (https://ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440); force models: Folkner et al. "
              "2014 (IPN Progress Report 42-196, eq. 27 and 31-32); the Moon's rotation: IAU WGCCRE 2015 (Archinal et al. 2018); "
@@ -189,7 +189,7 @@ def main():
               f"- EIH: {d('+EIH')['lin']:,.0f} km/century, {fmt(d('+EIH')['along'])} km ({d('+EIH')['s']:.0f} s) along the "
               "path by 1955 and 2041: the Earth-Moon pair's own 1PN terms and their coupling to the Sun's potential and to "
               "their barycentric speed (~30 km/s) make their mutual pull effectively ~5e-8 stronger than Newton's in these "
-              f"coordinates. Cost: {ms['+EIH']:.0f} s against {ms['base']:.0f} s (with every asteroid and Kuiper-ring point as a "
+              f"coordinates. Cost: {ms['+EIH']:.0f} s against {ms['base']:.0f} s (with every asteroid and KBO as a "
               f"1PN source {ms['+EIH all sources']:.0f} s, changing the Moon {fmt(abs(d('+EIH all sources')['along'] - d('+EIH')['along']))} "
               "km). Adopted.",
               f"- The Moon's figure: {d('+Moon figure')['lin']:,.0f} km/century, {fmt(d('+Moon figure')['along'])} km "

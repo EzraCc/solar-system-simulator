@@ -18,9 +18,9 @@ data, bodies and run time). Kept so the choice can be re-made:
                  (87) Sylvia, (15) Eunomia, (3) Juno; rings for the other 333.
   10, no rings   the ten alone.
 
-All runs: the rest of the adopted model (engine 0.12.0: EIH, Earth's J2-J5,
-the Moon's figure, Earth's tides, the Sun's J2; check_nbody_horizons.py),
-DE440's Kuiper belt ring; RKF 7(8), tol 1e-13; 1955-2041 from Horizons
+All runs: the rest of the adopted model (EIH, Earth's J2-J5, the Moon's
+figure, Earth's tides, the Sun's J2; DE440's Kuiper belt as an analytic
+ring and its 30 KBOs tracked, since 2026-12-16; check_nbody_horizons.py); RKF 7(8), tol 1e-13; 1955-2041 from Horizons
 states at 2000-01-01 TDB. (First run 2026-12-14 on engine 0.11.0, with the
 Sun's 1PN term alone and Earth's pole sign wrong; the belt options' deltas
 were the same to 0.02 km.)
@@ -85,12 +85,13 @@ def main():
     g10, r10 = F.rings_for(ten)
     a4 = shaped([st(n) for n in C.HZ] + [st(n) for n in C.HZ_AST])
     a10 = a4 + [st(n) for n in extra]
-    kb = C.ring(C.RING_N * C.DE440_RING_POINT, sum(b["gm"] for b in a4))
+    kbos = C.kbo_states()
+    K = lambda bs: C.kuiper(bs, kbos)   # DE440's Kuiper ring (analytic, about the Sun) and its 30 KBOs
     one = C.ADOPTED_OPTS
     T_ = C.moon_terms
-    runs = [("rings", T_(belt(a4, g4, r4)) + kb), ("point rings", T_(a4) + kb + points(g4, r4)),
-            ("point, Sun", T_(a4) + kb + points(g4, r4, True)), ("10 + rings", T_(belt(a10, g10, r10)) + kb),
-            ("10, no rings", T_(a10) + kb)]
+    runs = [("rings", K(T_(belt(a4, g4, r4)))), ("point rings", K(T_(a4)) + points(g4, r4)),
+            ("point, Sun", K(T_(a4)) + points(g4, r4, True)), ("10 + rings", K(T_(belt(a10, g10, r10)))),
+            ("10, no rings", K(T_(a10)))]
     res = C.run_engine_js(C.JS, {"ts": list(jd - C.EPOCH_JD),
                                  "runs": [{"id": i, "bodies": b, "record": list(C.HZ), "opts": one} for i, b in runs]})
 
@@ -122,8 +123,8 @@ def main():
     lines = [f"# Main belt options in the n-body core (engine {C.ENGINE})", "",
              f"Generated {dt.datetime.now(dt.timezone.utc):%Y-%m-%d} by `tools/check_nbody_belt_options.py`. A record of models "
              "tried and not adopted; the adopted one is `rings` (also run +mb in `docs/fit-reports/nbody.md`).", "",
-             "All runs: the rest of the adopted model (EIH, Earth's J2-J5, the Moon's figure, Earth's tides, the Sun's J2), "
-             "DE440's Kuiper belt ring; Ceres, Vesta, Pallas and Hygiea tracked; "
+             "All runs: the rest of the adopted model (EIH, Earth's J2-J5, the Moon's figure, Earth's tides, the Sun's J2, "
+             "DE440's Kuiper belt ring as an analytic ring and its 30 KBOs tracked); Ceres, Vesta, Pallas and Hygiea tracked; "
              "RKF 7(8) from Horizons states at 2000-01-01 TDB, 1955-2041. Asteroid states: Horizons ("
              + ", ".join(f"({n}) {NAMES[n]} {eph[f'A{n}']}" for n in F.NEXT_SIX) + "); GMs: DE440 header.", "",
              "- **rings** (adopted): DE440's other 339 asteroids as two rigid rings about the Sun "
@@ -182,8 +183,8 @@ def main():
               f"path itself within {fmt(max(max(vs_hz['rings', n]['across'], vs_hz['rings', n]['normal']) for n in ('Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn')))} km, except Earth "
               f"({fmt(vs_hz['rings', 'Earth']['across'])} km across, {fmt(vs_hz['rings', 'Earth']['normal'])} out of plane). "
               f"Uranus, Neptune and Pluto are off their paths by {fmt(vs_hz['rings', 'Uranus']['across'])}, "
-              f"{fmt(vs_hz['rings', 'Neptune']['across'])} and {fmt(vs_hz['rings', 'Pluto']['across'])} km across: a shape "
-              "error, not timing (likely the Kuiper belt model: DE440's 30 individual KBOs aren't tracked; untested). The Moon is "
+              f"{fmt(vs_hz['rings', 'Neptune']['across'])} and {fmt(vs_hz['rings', 'Pluto']['across'])} km across (5-14 km "
+              "before DE440's 30 KBOs were tracked, 2026-12-16). The Moon is "
               f"{fmt(vs_hz['rings', 'Moon']['along'])} km along ({vs_hz['rings', 'Moon']['s']:.0f} s) and "
               f"{fmt(vs_hz['rings', 'Moon']['normal'])} km out of its plane (the Moon's terms: docs/fit-reports/nbody-moon.md).",
               "- Not adopted (user, 2026-12-14): the options shift timing by under a second over 45 years and move no path "
