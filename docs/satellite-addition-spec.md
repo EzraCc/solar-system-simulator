@@ -28,6 +28,32 @@ the named-constants pattern.
 
 ---
 
+## 0. Which bodies are included (rule, user decision 2026-12-16)
+
+A moon (or any other body: asteroid, comet, dwarf planet, small moon of an
+asteroid) is included if **either**:
+
+1. **Size:** an outer-planet moon of at least 450 km diameter (the original
+   cutoff, from the first moon sets); or
+2. **A mission interacted with it:** any flight in our catalog flew by it,
+   orbited it, landed on or hit it, used it for a gravity assist, or
+   observed it as a target (imaged or measured it on purpose, at any
+   distance). This applies to every body, whatever its size, and it is
+   automatic: no separate decision is needed.
+
+Size is not a reason to leave a body out when rule 2 applies. Why it is
+written down: Nereid (~340 km, under the cutoff) was added with the
+Neptune system view because Voyager 2 imaged it, but nothing recorded why,
+and on 2026-12-16 its expensive refit was questioned on size grounds. The
+same rule covers Phobos and Deimos (Mariner 7 imaged Phobos; MMX, Hope,
+Hera) and any future case.
+
+Whether a body is needed for the physics is a separate question: the
+drawn moons are each placed on JPL Horizons by their own fix, which
+already includes every other moon's pull, so no drawn moon exists to make
+another moon's motion right. A body included by rule 2 still gets fixes
+to its own bound, as any other drawn body.
+
 ## 1. The Complete Touch-Point Checklist
 
 **For moons added to `OUTER_MOONS`** (all outer planet moons — the right pattern for

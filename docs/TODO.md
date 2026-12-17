@@ -102,6 +102,16 @@ In the app: lightweight previews only, linking to the full-quality data.
 
 ## 5. Catalog and views
 
+- [ ] **Bodies missions interacted with but we don't draw** (inclusion rule,
+  `docs/satellite-addition-spec.md` §0, 2026-12-16: any body a catalog
+  mission flew by, orbited, landed on, hit or observed as a target is
+  included, whatever its size). Audit the flight files for such bodies.
+  Candidates from memory, to confirm from the flight data: Proteus, Larissa
+  (Voyager 2); Mimas, Hyperion, Phoebe, Janus, Epimetheus and Saturn's
+  other small moons (Voyager, Cassini); Amalthea (Galileo); Puck (Voyager
+  2); Nix, Hydra (New Horizons). Each then needs elements and fixes to its
+  own bound, like the other drawn moons.
+
 - [ ] **Mission list, all years: built 2026-11-28** (`docs/mission-list.md`,
   `data/catalog/missions.json`, page `sources.html`). Scope: everything that
   left Earth orbit or tried to, including the Moon and the Sun–Earth and
