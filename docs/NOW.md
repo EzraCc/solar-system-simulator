@@ -1,9 +1,9 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-17 (end of session; planet-moon systems + engine 0.15.0 merged as #62; ready for /clear). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-17 (drawing speed-ups part 1 on `v2/draw-speed`, PR open). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
-Everything is on `main` (PRs #56, #57, #60, #61, #62): v1, the v2 app, engine 0.15.0 (optional n-body terms), Cassini-Huygens schema 2. Nothing in flight.
+Everything is on `main` (PRs #56, #57, #60, #61, #62): v1, the v2 app, engine 0.15.0 (optional n-body terms), Cassini-Huygens schema 2. In flight: `v2/draw-speed` (render speed-ups).
 | Branch (worktree) | State |
 |---|---|
 | `main` | live: v1 (`app.js?v=131`) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
@@ -36,7 +36,7 @@ Everything is on `main` (PRs #56, #57, #60, #61, #62): v1, the v2 app, engine 0.
 ## Next actions, in order
 Record of the 12-14/16 engine work (n-body 0.9-0.12, belt, Moon, frames check): docs/v2-port-plan.md session log, engine/README.md, docs/fit-reports/nbody-*.md.
 1. Planet-moon systems: done (above). Open, engine accuracy only (not the simulator), only if the user asks: Triton 75 km out of plane (pole model), Uranus Ariel-Oberon 200-570 km along-track (GMs, start state), Dione 628 km (Enceladus resonance, Helene), Phobos 19 km/yr (libration, seasonal J2, rotation model).
-2. Drawing speed-ups: system views spend 40-56% in sphere texture drawImage; the solar view's cost is projection (rotateWorld) of many points. Profile at 4x CPU.
+2. Drawing speed-ups, part 1 done 12-17 (branch `v2/draw-speed`): sphere sprite cache, shared Saturn ring pieces, cached starfield; at 4x CPU Saturn 8.0 -> 4.2 ms, Solar System 17.1 -> 13.0 (tools/profile_v2_frames.py). The old "40-56% in drawImage" did not reproduce: on the main thread drawImage is ~0.1 ms (only queued); the sphere's real cost is on the GPU, which headless WSL can't measure (software GL only), so the sprite cache's gain needs the phone test. Next: the Solar System view's path strokes (strokeWorld 7.5 ms a frame: drop sub-pixel points, no per-point arrays).
 3. W1 whole-trajectory consistency checker (plan, "Waypoint policy").
 4. Verify on real hardware (user): GPU check of `textured-spheres`, phone test of /v2/; then fix what they find.
 5. Data pull, not before 2026-12-20 (docs/TODO.md §1): active craft only, new data only, into sources/horizons/. In it: Solar Orbiter Venus flyby 12-24 as flown, Mars orbiter fits end 2027-01-15, BepiColombo Mio (MOSIF ejection 12-16, no Horizons track).
