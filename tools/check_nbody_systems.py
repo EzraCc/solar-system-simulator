@@ -31,9 +31,10 @@ Models (RKF 7(8), tol 1e-13):
             the planet's J2 about its J2000 pole,
             the Sun and the other planets, Newtonian.
   +Jn       the planet's J2..Jn (all the ephemeris has), J2000 pole.
-  +pole     J2 about the moving pole (precession, nutation series).
+  +pole     J2 about the moving pole (precession, nutation series; engine
+            zonal with a rotation).
   +figures  the moons' J2/C22 (where the ephemeris has them), long axis
-            locked on the planet (tools/nbody_system_terms.js).
+            locked on the planet (engine figure, rotation {locked}).
   +tides    the planet's k2 tides raised by the moons, no delay (engine `tides`).
   +eih      every body's 1PN terms (engine relativity 'eih').
   -planets  base without the other planets (Sun only).
@@ -41,12 +42,14 @@ Models (RKF 7(8), tol 1e-13):
             the epoch, fetched with --fetch-epoch), FOLD's GM in the planet.
   +rings    Saturn's rings as annuli (engine `rings`), SAT441's ring GMs.
   +field    the planet's tesseral harmonics (m >= 1) turning with it (Mars,
-            MAR099 header to degree 6; tools/nbody_system_terms.js).
+            MAR099 header to degree 6; engine figure terms).
   +lags     the planet's tides with each moon's time lag (header {id}LAG,
-            seconds; Mignard's constant time lag, tools/nbody_system_terms.js).
+            seconds; Mignard's constant time lag, engine tides {k2, lag}).
   all       base + every term above.
-Not modelled (each ephemeris has them; see the report): tidal delays (per-moon LAG), Saturn's ring masses,
-Mars's tesseral field and the moons' librations.
+Every term is an engine option (engine 0.15.0); "reach" 0.05 AU keeps the
+moving pole, figures and field off the Sun and planets, where they are nil.
+Not modelled (the ephemerides have them): the moons' librations, Phobos's
+libration, Mars's seasonal J2.
 
     tools/.venv/bin/python tools/check_nbody_systems.py [--systems Jupiter,Saturn] [--md PATH] [--years 2]
 """
@@ -215,6 +218,14 @@ def system_model(name):
             "undrawn": {n: g for n, g in h["gm"].items() if n not in drawn and n != planet_name and g > 0}}
 
 
+def iau_rotation(P):
+    """The pole series (T centuries from POLTIM) as an engine IAU rotation (T from J2000, periodic terms per day)."""
+    Tp = (P["poltim"] - 2451545.0) / 36525
+    return {"ra": [P["ra0"] - P["dra"] * Tp, P["dra"]], "dec": [P["de0"] - P["dde"] * Tp, P["dde"]],
+            "E": [[q["faze"] - q["freq"] * Tp, q["freq"] / 36525] for q in P["terms"]],
+            "raSin": [q["ra"] for q in P["terms"]], "decCos": [q["de"] for q in P["terms"]]}
+
+
 def pole_vec(P):
     """The pole at POLTIM without the nutation series (the J2000 mean pole), ecliptic J2000."""
     ra, de = math.radians(P["ra0"]), math.radians(P["de0"])
@@ -262,12 +273,10 @@ def moon_truth(hid, cid, period):
 
 JS = """async ({ ts, runs, planet, moons }) => {
   const N = await import('/engine/nbody.js');
-  const T = await import('/tools/nbody_system_terms.js');
   const out = {};
   for (const run of runs) {
     const sys0 = N.makeSystem({ star: run.bodies[0], bodies: run.bodies.slice(1), epoch: 0, frame: 'barycentric' });
-    const forces = (run.terms || []).map((q) => q.type === 'zonal' ? T.movingZonal(q) : q.type === 'lag' ? T.tidalLag(q) : q.type === 'field' ? T.tesseralField(q) : T.lockedFigure(q));
-    const opts = { ...run.opts, forces };
+    const opts = run.opts;
     const res = {};
     for (const n of moons) res[n] = new Array(ts.length);
     const i0 = ts.findIndex((t) => t >= 0);
@@ -339,7 +348,12 @@ def check_system(name, years=None):
     fold_gm = sum(M["undrawn"].get(n, 0.0) for n in FOLD.get(name, []))
     extra = {n: epoch_state(hid, S["planet"]) for n, hid in EXTRA.get(name, [])}
 
-    def bodies(planets=True, zonal_J=None, tides=False, small=False, rings=False):
+    jd0 = 2451544.5 + tdbu(EPOCH) / 86400
+    ECL = C.ICRF_TO_ECL
+    REACH = 0.05   # AU: the planet's and moons' shapes act within the system only
+    fig_of = {f["moon"]: f for f in M["figs"] if f["R"]}
+
+    def bodies(planets=True, zonal_J=None, tides=False, small=False, rings=False, moving=False, figs=False, field=False, lags=False):
         out = [{"name": "Sun", "gm": gm_sol["Sun"], "pos": list(sol["Sun"][0]), "vel": list(sol["Sun"][1])}]
         if planets:
             for n, (p, v) in sol.items():
@@ -348,25 +362,30 @@ def check_system(name, years=None):
         pl = {"name": name, "gm": (M["planet_gm"] + (fold_gm if small else 0.0)) / KM3S2, "pos": list(cp), "vel": list(cv)}
         if rings and M["rings"]:
             pl["rings"] = [{"a": a / au, "gm": g / KM3S2, "pole": pole_vec(M["pole"])} for a, g in M["rings"]]
-        if zonal_J:
+        if zonal_J and moving:
+            pl["zonal"] = {"R": M["R"] / au, "J": zonal_J, "rotation": iau_rotation(M["pole"]), "frame": ECL, "jd0": jd0, "reach": REACH}
+        elif zonal_J:
             pl["zonal"] = {"R": M["R"] / au, "J": zonal_J, "pole": pole_vec(M["pole"])}
+        if field and M["tess"]:
+            r = M["rot"]
+            pl["figure"] = {"R": M["R"] / au, "terms": M["tess"], "frame": ECL, "jd0": jd0, "reach": REACH,
+                            "rotation": {"ra": [r["ra0"], r["dra"]], "dec": [r["de0"], r["dde"]], "W": [r["W0"], r["Wd"]]}}
         if tides and M["k2"]:
-            pl["tides"] = {"R": M["R"] / au, "k": [M["k2"]] * 3, "tauO": [0, 0, 0], "tauR": [0, 0, 0],
-                           "spin": math.radians(M["spin"]), "pole": pole_vec(M["pole"]), "raisers": list(tr), "on": list(tr)}
+            pl["tides"] = {"R": M["R"] / au, "k2": M["k2"], "spin": math.radians(M["spin"]), "pole": pole_vec(M["pole"]), "on": list(tr),
+                           "lag": {m: v for m, v in M["lags"].items() if m in tr} if lags else 0}
         out.append(pl)
-        for m in tr:
-            out.append({"name": m, "gm": M["moon_gm"][m] / KM3S2, "pos": list(cp + rel_p[m]), "vel": list(cv + rel_v[m])})
+        moons = [(m, M["moon_gm"][m], cp + rel_p[m], cv + rel_v[m]) for m in tr]
         if small:
-            for n, (p, v) in extra.items():
-                out.append({"name": n, "gm": M["undrawn"][n] / KM3S2, "pos": list(cp + p), "vel": list(cv + v)})
+            moons += [(n, M["undrawn"][n], cp + p, cv + v) for n, (p, v) in extra.items()]
+        for m, g, p, v in moons:
+            b = {"name": m, "gm": g / KM3S2, "pos": list(p), "vel": list(v)}
+            if figs and m in fig_of:
+                f_ = fig_of[m]
+                b["figure"] = {"R": f_["R"] / au, "J2": f_["J2"], "C22": f_["C22"], "rotation": {"locked": name}, "reach": REACH}
+            out.append(b)
         return out
 
-    jd0 = 2451544.5 + tdbu(EPOCH) / 86400
-    figs_all = [{"type": "figure", "moon": f["moon"], "planet": name, "R": f["R"] / au, "J2": f["J2"], "C22": f["C22"]}
-                for f in M["figs"] if (f["moon"] in tr or f["moon"] in extra) and f["R"]]
-    figs = [f for f in figs_all if f["moon"] in tr]
-    moving = [{"type": "zonal", "planet": name, "R": M["R"] / au, "J": M["J"][:1], "pole": M["pole"], "jd0": jd0}]
-    moving_all = [{**moving[0], "J": M["J"]}]
+    has_figs = any(m in fig_of for m in tr)
     base_opts = {"method": "rkf78", "tol": TOL[0]}
     eih = {**base_opts, "relativity": "eih", "eihMinGM": 0}
     # 'all' has relativity where the ephemeris does: RELSCL in the header, or (SAT441) Jacobson 2022 sec. 2,
@@ -374,37 +393,24 @@ def check_system(name, years=None):
     # and Charon fits better without (2026-12-17 trial).
     full_opts = eih if (M["rel"] or name == "Saturn") else base_opts
     J2 = M["J"][:1]
-    field = [{"type": "field", "planet": name, "R": M["R"] / au, "terms": M["tess"], "rot": M["rot"], "jd0": jd0}] if M["tess"] else []
-    lag = [{"type": "lag", "planet": name, "k2": M["k2"], "R": M["R"] / au, "pole": pole_vec(M["pole"]),
-            "spin": math.radians(M["spin"]), "lags": {m: v for m, v in M["lags"].items() if m in tr}}] if M["lags"] and M["k2"] else []
     runs = [
         {"id": "base", "bodies": bodies(zonal_J=J2), "opts": base_opts},
         {"id": "+Jn", "bodies": bodies(zonal_J=M["J"]), "opts": base_opts},
-        {"id": "+pole", "bodies": bodies(), "terms": moving, "opts": base_opts},
-        {"id": "+figures", "bodies": bodies(zonal_J=J2), "terms": figs, "opts": base_opts},
+        {"id": "+pole", "bodies": bodies(zonal_J=J2, moving=True), "opts": base_opts},
+        {"id": "+figures", "bodies": bodies(zonal_J=J2, figs=True), "opts": base_opts},
         {"id": "+tides", "bodies": bodies(zonal_J=J2, tides=True), "opts": base_opts},
         {"id": "+eih", "bodies": bodies(zonal_J=J2), "opts": eih},
         {"id": "-planets", "bodies": bodies(planets=False, zonal_J=J2), "opts": base_opts},
         {"id": "+small", "bodies": bodies(zonal_J=J2, small=True), "opts": base_opts},
-        {"id": "+field", "bodies": bodies(zonal_J=J2), "terms": field, "opts": base_opts},
+        {"id": "+field", "bodies": bodies(zonal_J=J2, field=True), "opts": base_opts},
         {"id": "+rings", "bodies": bodies(zonal_J=J2, rings=True), "opts": base_opts},
-        {"id": "+lags", "bodies": bodies(zonal_J=J2, tides=True), "terms": lag, "opts": base_opts},
-        {"id": "all", "bodies": bodies(tides=True, small=True, rings=True), "terms": moving_all + figs_all + lag + field, "opts": full_opts},
+        {"id": "+lags", "bodies": bodies(zonal_J=J2, tides=True, lags=True), "opts": base_opts},
+        {"id": "all", "bodies": bodies(zonal_J=M["J"], moving=True, figs=True, tides=True, lags=True, small=True, rings=True, field=True),
+         "opts": full_opts},
     ]
-    if not figs:
-        runs = [r for r in runs if r["id"] != "+figures"]
-    if not M["k2"]:
-        runs = [r for r in runs if r["id"] != "+tides"]
-    if not field:
-        runs = [r for r in runs if r["id"] != "+field"]
-    if not M["rings"]:
-        runs = [r for r in runs if r["id"] != "+rings"]
-    if not lag:
-        runs = [r for r in runs if r["id"] != "+lags"]
-    if not extra and not fold_gm:
-        runs = [r for r in runs if r["id"] != "+small"]
-    if len(M["J"]) < 2:
-        runs = [r for r in runs if r["id"] != "+Jn"]
+    drop = {"+figures": not has_figs, "+tides": not M["k2"], "+field": not M["tess"], "+rings": not M["rings"],
+            "+lags": not (M["lags"] and M["k2"]), "+small": not extra and not fold_gm, "+Jn": len(M["J"]) < 2}
+    runs = [r for r in runs if not drop.get(r["id"])]
     t0 = time.time()
     res = run_engine_js(JS, {"ts": ts, "runs": runs, "planet": name, "moons": list(tr)})
     wall = time.time() - t0

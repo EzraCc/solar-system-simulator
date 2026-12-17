@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/nbody.js (engine 0.12.0), headless via Playwright.
+"""Self-checks of engine/nbody.js (engine 0.15.0), headless via Playwright.
 
   1. RKF 7(8) table: each row of a sums to c; the 8th-order weights sum to 1.
   2. Two-body: a star and one planet (e = 0.3), and a massless particle
@@ -37,7 +37,18 @@
  15. Tides (DE430 three-band form): without delays the bands sum to one
      degree-2 tide (raised by the moon and by a far star); a delayed
      semidiurnal tide moves a moon out at da/dt = 3 k2 (m/M)(R/a)^5 a n sin 2delta.
- 16. wh refuses relativity 'eih', a figure and extra forces.
+ 16. wh refuses relativity 'eih', a figure, extra forces and a moving
+     zonal pole, and runs a figure switched off.
+ 17. Field (figure terms, any degree and order): the pull equals a
+     numerical gradient of the harmonic potential to degree 6; the simple
+     form (J2, C22) equals the same terms.
+ 18. Moving pole (zonal with a rotation): a still rotation equals the fixed
+     pole; a turning one follows the IAU model (rates, periodic terms).
+ 19. Locked figure: equals an IAU-rotation figure pointed at the host;
+     momentum kept.
+ 20. Tides {k2, lag}: the delay gives Mignard's constant-time-lag pull; the
+     simple form equals the three-band form it maps to; lag per raiser.
+ 21. off: a run with terms switched off equals the system without them.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -402,9 +413,125 @@ JS = r"""async () => {
     let n = 0;
     const base = { star: { name: 'S', gm: K }, bodies: [{ name: 'P', gm: 1e-6 * K, elements: { a: 1, e: 0.1 } }] };
     const tries = [[base, { relativity: 'eih' }], [{ ...base, star: { ...base.star, figure: { R: 0.01, J2: 1e-3, rotation: { ra: [0, 0], dec: [90, 0], W: [0, 1] } } } }, {}],
-                   [base, { forces: [() => {}] }]];
+                   [base, { forces: [() => {}] }],
+                   [{ ...base, star: { ...base.star, zonal: { R: 0.01, J: [1e-3], rotation: { ra: [0, 1], dec: [90, 0] } } } }, {}]];
     for (const [d, o] of tries) { try { N.integrate(N.makeSystem(d), 10, { method: 'wh', step: 1, ...o }); } catch (e) { n++; } }
-    check("wh refuses relativity 'eih', a figure and extra forces", n === 3, `${n}/3 refused`);
+    // ... but runs a figure the run switches off
+    let okOff = false;
+    try { N.integrate(N.makeSystem(tries[1][0]), 10, { method: 'wh', step: 1, off: ['figure'] }); okOff = true; } catch (e) { /* */ }
+    check("wh refuses relativity 'eih', a figure, extra forces and a moving zonal pole (runs with the figure off)", n === 4 && okOff, `${n}/4 refused; off ${okOff}`);
+  }
+
+  // 17. field (figure terms, any degree and order): the pull is grad U, against a numerical gradient of
+  // U = GM/r sum (R/r)^n P_nm(sin lat) (C cos m lon + S sin m lon) (unnormalised, no Condon-Shortley phase);
+  // the simple form (J2, C22) equals the same terms
+  {
+    const R = 0.01, t = 3.1, rot = { ra: [40, 0], dec: [60, 0], W: [10, 3] };
+    const terms = [[2, 0, -1.9e-3, 0], [2, 1, 3e-6, -2e-6], [2, 2, -5.5e-5, 3.1e-5], [3, 0, 3.1e-5, 0], [3, 1, 3.9e-6, 2.5e-5],
+                   [3, 3, 3.5e-6, 2.5e-6], [4, 2, -1.6e-7, -8.6e-7], [5, 5, -1.2e-8, 4e-9], [6, 0, 7e-7, 0], [6, 4, 2e-9, -3e-9]];
+    const pts = [[0.03, 0.01, -0.02], [-0.015, 0.02, 0.012], [0.002, -0.04, 0.035], [0.0, 0.0, 0.025]];
+    const mk = (fig) => N.makeSystem({ star: { name: 'S', gm: K, ...(fig ? { figure: fig } : {}) }, bodies: [],
+      particles: pts.map((p, q) => ({ name: 'p' + q, pos: p, vel: [0, 0, 0] })) });
+    const s0 = mk(null), a0 = N.accelerations(s0, s0.x, s0.v, new Float64Array(15));
+    const sf = mk({ R, terms, rotation: rot }), af = N.accelerations(sf, sf.x, sf.v, new Float64Array(15), false, t).map((q, j) => q - a0[j]);
+    const ax = N.figureAxes({ rot, jd0: 2451545.0, M: null }, t);
+    const leg = (nmax, u) => { const P = Array.from({ length: nmax + 1 }, () => new Array(nmax + 1).fill(0)), c = Math.sqrt(1 - u * u);
+      P[0][0] = 1; for (let m = 1; m <= nmax; m++) P[m][m] = P[m - 1][m - 1] * (2 * m - 1) * c;
+      for (let m = 0; m < nmax; m++) P[m + 1][m] = u * (2 * m + 1) * P[m][m];
+      for (let m = 0; m <= nmax; m++) for (let n = m + 2; n <= nmax; n++) P[n][m] = ((2 * n - 1) * u * P[n - 1][m] - (n + m - 1) * P[n - 2][m]) / (n - m);
+      return P; };
+    const U = (p) => { const b = ax.map((A) => A[0] * p[0] + A[1] * p[1] + A[2] * p[2]), r = Math.hypot(...b), P = leg(6, b[2] / r), lon = Math.atan2(b[1], b[0]);
+      let u = 0; for (const [n, m, C, S] of terms) u += (R / r) ** n * P[n][m] * (C * Math.cos(m * lon) + S * Math.sin(m * lon)); return K * u / r; };
+    let wg = 0;
+    pts.forEach((p, q) => {
+      const g = [0, 1, 2].map((j) => { const h = 1e-7, u = p.slice(), w = p.slice(); u[j] += h; w[j] -= h; return (U(u) - U(w)) / (2 * h); });
+      wg = Math.max(wg, dist(g, af.slice(3 * q + 3, 3 * q + 6)) / Math.hypot(...g));
+    });
+    const s1 = mk({ R, J2: 1e-3, C22: 4e-4, rotation: rot }), s2 = mk({ R, terms: [[2, 0, -1e-3, 0], [2, 2, 4e-4, 0]], rotation: rot });
+    const b1 = N.accelerations(s1, s1.x, s1.v, new Float64Array(15), false, t), b2 = N.accelerations(s2, s2.x, s2.v, new Float64Array(15), false, t);
+    const simple = Math.max(...b1.map((q, j) => Math.abs(q - b2[j]))) / Math.max(...b1.map(Math.abs));
+    const un = Math.abs(N.unnormalise(2, 2) - Math.sqrt(5 / 12)) + Math.abs(N.unnormalise(2, 0) - Math.sqrt(5)) + Math.abs(N.unnormalise(3, 1) - Math.sqrt(7 * 2 / 12));
+    check('field: unnormalise(n, m) is Kaula\'s factor', un < 1e-15, `error ${un.toExponential(1)}`);
+    check('field: terms to degree 6 (zonal, tesseral, sectoral) pull as grad U; J2, C22 equal the same terms',
+          wg < 1e-6 && simple < 1e-15, `vs numerical gradient ${wg.toExponential(1)}, simple vs terms ${simple.toExponential(1)}`);
+  }
+
+  // 18. moving pole (zonal with a rotation): a still pole equals the fixed one; a turning pole follows the IAU model
+  {
+    const R = 0.01, DEG = Math.PI / 180, ra = 40, de = 60;
+    const pole = [Math.cos(de * DEG) * Math.cos(ra * DEG), Math.cos(de * DEG) * Math.sin(ra * DEG), Math.sin(de * DEG)];
+    const pts = [[0.03, 0.01, -0.02], [-0.05, 0.02, 0.04]];
+    const mk = (zonal) => N.makeSystem({ star: { name: 'S', gm: K, zonal }, bodies: [], particles: pts.map((p, q) => ({ name: 'p' + q, pos: p, vel: [0, 0, 0] })) });
+    const J = [1e-3, -2e-6, 1e-6];
+    const sa = mk({ R, J, pole }), sb = mk({ R, J, rotation: { ra: [ra, 0], dec: [de, 0] } });
+    const aa = N.accelerations(sa, sa.x, sa.v, new Float64Array(9)), ab = N.accelerations(sb, sb.x, sb.v, new Float64Array(9), false, 500);
+    const still = Math.max(...aa.map((q, j) => Math.abs(q - ab[j]))) / Math.max(...aa.map(Math.abs));
+    // turning: ra 40 + 3600 deg/cy T + 0.5 sin(E), E = 10 + 2 deg/day: at t the same as a fixed pole there
+    const rot = { ra: [ra, 3600], dec: [de, -100], E: [[10, 2]], raSin: [0.5], decCos: [0.2] }, tt = 1234.5;
+    const sm = mk({ R, J, rotation: rot }), Z = N.figureAxes({ rot, jd0: 2451545.0, M: null }, tt)[2];
+    const sz = mk({ R, J, pole: Z });
+    const am = N.accelerations(sm, sm.x, sm.v, new Float64Array(9), false, tt), az = N.accelerations(sz, sz.x, sz.v, new Float64Array(9));
+    const turning = Math.max(...am.map((q, j) => Math.abs(q - az[j]))) / Math.max(...am.map(Math.abs));
+    const T = tt / 36525, raT = (ra + 3600 * T + 0.5 * Math.sin((10 + 2 * tt) * DEG)) * DEG, deT = (de - 100 * T + 0.2 * Math.cos((10 + 2 * tt) * DEG)) * DEG;
+    const dZ = dist(Z, [Math.cos(deT) * Math.cos(raT), Math.cos(deT) * Math.sin(raT), Math.sin(deT)]);
+    check('moving pole: zonal with a still rotation equals the fixed pole; a turning pole follows the IAU model',
+          still < 1e-15 && turning < 1e-15 && dZ < 1e-14, `still ${still.toExponential(1)}, turning ${turning.toExponential(1)}, pole ${dZ.toExponential(1)}`);
+  }
+
+  // 19. locked figure: equals an IAU-rotation figure whose X points at the host at that instant; momentum kept
+  {
+    const Gp = K, Gm = 1e-3 * K, a = 0.003, fig = { R: 2e-5, J2: 0.03, C22: 0.009 };
+    const def = (rotation) => ({ star: { name: 'P', gm: Gp }, bodies: [{ name: 'm', gm: Gm, figure: { ...fig, rotation }, elements: { a, e: 0.05, i: 0, Om: 0, w: 0, M: 0 } },
+                                                                        { name: 'q', gm: 1e-4 * K, elements: { a: 0.002, e: 0, i: 0, Om: 0, w: 0, M: 2 } }] });
+    const sl = N.makeSystem(def({ locked: 'P' }));
+    // at M = 0 on a prograde orbit in the xy plane: the moon at +x from P, normal +z; X toward P = -x: dec 90, ra 0, W 90
+    const si = N.makeSystem(def({ ra: [0, 0], dec: [90, 0], W: [90, 0] }));
+    const al = N.accelerations(sl, sl.x, sl.v, new Float64Array(9)), ai = N.accelerations(si, si.x, si.v, new Float64Array(9));
+    const same = Math.max(...al.map((q, j) => Math.abs(q - ai[j]))) / Math.max(...al.map(Math.abs));
+    const mom = (s) => [0, 1, 2].map((j) => s.gm.reduce((acc, g, k) => acc + g * s.v[3 * k + j], 0));
+    const s1 = N.integrate(sl, 20, { method: 'rkf78', tol: 1e-13 }), dp = dist(mom(sl), mom(s1)) / (Gm * Math.hypot(...sl.v.slice(3, 6)));
+    check('locked figure: equals the IAU figure pointed at the host; momentum kept', same < 1e-13 && dp < 1e-11,
+          `vs IAU ${same.toExponential(1)}, momentum ${dp.toExponential(1)}`);
+  }
+
+  // 20. tides, simple form {k2, lag}: the delayed part is Mignard's constant-time-lag pull
+  //   a = -(3 k2 GM_m R^5 / r^10) dt [2 r (r.v) + r^2 (r x w + v)] x (m_E + m_m)/m_E (the moon relative to E)
+  {
+    const GE = K, Gm = 0.01 * K, R = 0.002, spin = 5, pole = [0.1, 0.2, 0.97], pn = Math.hypot(...pole), k2 = 0.3, lag = 1e-5;
+    const def = (l) => ({ star: { name: 'E', gm: GE, tides: { R, k2, lag: l, spin, pole, on: ['m'] } },
+                          bodies: [{ name: 'm', gm: Gm, elements: { a: 0.01, e: 0.1, i: 0.4, Om: 0.2, w: 0.3, M: 1 } }] });
+    const sd = N.makeSystem(def(lag)), s0 = N.makeSystem(def(0));
+    const ad = N.accelerations(sd, sd.x, sd.v, new Float64Array(6)), a0 = N.accelerations(s0, s0.x, s0.v, new Float64Array(6));
+    const got = [0, 1, 2].map((j) => (ad[3 + j] - a0[3 + j]) - (ad[j] - a0[j]));
+    const r = [0, 1, 2].map((j) => sd.x[3 + j] - sd.x[j]), v = [0, 1, 2].map((j) => sd.v[3 + j] - sd.v[j]), w = pole.map((q) => spin * q / pn);
+    const r2 = r[0] ** 2 + r[1] ** 2 + r[2] ** 2, rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
+    const rw = [r[1] * w[2] - r[2] * w[1], r[2] * w[0] - r[0] * w[2], r[0] * w[1] - r[1] * w[0]];
+    const c = -3 * k2 * Gm * R ** 5 / r2 ** 5 * lag * (GE + Gm) / GE;
+    const want = [0, 1, 2].map((j) => c * (2 * r[j] * rv + r2 * (rw[j] + v[j])));
+    const e = dist(got, want) / Math.hypot(...want);
+    // and the simple form equals the advanced one it maps to
+    const sa = N.makeSystem({ ...def(0), star: { name: 'E', gm: GE, tides: { R, k: [k2, k2, k2], tauO: [lag, lag, lag], tauR: [0, lag, lag], spin, pole, raisers: ['m'], on: ['m'] } } });
+    const aa = N.accelerations(sa, sa.x, sa.v, new Float64Array(6)), same = Math.max(...aa.map((q, j) => Math.abs(q - ad[j])));
+    const sm = N.makeSystem({ ...def(0), star: { name: 'E', gm: GE, tides: { R, k2, lag: { m: lag }, spin, pole, on: ['m'] } } });
+    const am = N.accelerations(sm, sm.x, sm.v, new Float64Array(6)), byRaiser = Math.max(...am.map((q, j) => Math.abs(q - ad[j])));
+    check('tides {k2, lag}: the delay gives Mignard\'s constant-time-lag pull; the simple form equals the three-band form; lag per raiser',
+          e < 1e-3 && same === 0 && byRaiser === 0, `vs Mignard ${e.toExponential(1)} (first order in the lag), vs three bands ${same}, per raiser ${byRaiser}`);
+  }
+
+  // 21. off: a run with terms switched off equals the system built without them
+  {
+    const rot = { ra: [0, 0], dec: [80, 0], W: [0, 50] };
+    const moons = [{ name: 'm', gm: 0.05 * K, elements: { a: 0.04, e: 0.1, i: 0.3, Om: 0, w: 0, M: 0 } }];
+    const full = N.makeSystem({ star: { name: 'S', gm: K, zonal: { R: 0.01, J: [1e-3], pole: [0, 0, 1] }, figure: { R: 0.01, C22: 4e-4, rotation: rot },
+      tides: { R: 0.01, k2: 0.3, lag: 1e-3, spin: 5, pole: [0, 0, 1], on: ['m'] } }, bodies: moons });
+    const bare = N.makeSystem({ star: { name: 'S', gm: K, zonal: { R: 0.01, J: [1e-3], pole: [0, 0, 1] } }, bodies: moons });
+    const f1 = N.integrate(full, 30, { method: 'rkf78', tol: 1e-12, off: ['figure', 'tides'] }), b1 = N.integrate(bare, 30, { method: 'rkf78', tol: 1e-12 });
+    const d = dist(N.bodyState(f1, 'm').pos, N.bodyState(b1, 'm').pos);
+    const on = dist(N.bodyState(N.integrate(full, 30, { method: 'rkf78', tol: 1e-12 }), 'm').pos, N.bodyState(b1, 'm').pos);
+    let bad = false;
+    try { N.integrate(full, 1, { off: ['shape'] }); } catch (e) { bad = true; }
+    check('off: a run with figure and tides off equals the system without them (and they do move the moon); unknown names refused',
+          d === 0 && on > 1e-9 && bad, `off ${d}, on ${on.toExponential(1)} AU, unknown refused ${bad}`);
   }
   return out;
 }"""
