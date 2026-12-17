@@ -665,7 +665,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
         else {
           const rot = b.primary === "Sol" ? BODY_ROTATION[b.name] : null;
           const axes = rot ? iauBodyAxes(rot, tNow, sphereDaysPerFrame) : (b.axes || null);
-          drawn = sphereGL.draw(ctx, { sx: b.sx, sy: b.sy, r: b.screenR, color: b.color, viewRows,
+          drawn = sphereGL.draw(ctx, { sx: b.sx, sy: b.sy, r: b.screenR, color: b.color, viewRows, cacheKey: 'helio:' + b.name,
             light: toSol, axes, textureName: axes ? b.name : null,
             flattening: rot ? rot.flattening : 0, ambient: 0.12, limb: LIMB_DARKENING[b.name] || 0,
             // The rings' shadow on the planet only once it's big enough to
@@ -1122,6 +1122,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     },
     render,
     pick,
+    // v2: sphere sprite-cache counters ({hits, renders}), for profiling.
+    sphereStats: () => (sphereGL ? { ...sphereGL.stats } : null),
     camera: {
       reset() {
         // v2 (P3.1): in a system scope, back to v1's starting system view.

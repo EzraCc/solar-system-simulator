@@ -49,7 +49,7 @@ function tourIndexAt(pts, t) {
   return lo;
 }
 import {
-  hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE,
+  hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE, saturnRingQuads,
 } from './draw.js';
 import { SYS_MIN_KM_PER_PX, SYS_MAX_KM_PER_PX } from './camera.js';
 
@@ -415,7 +415,7 @@ export function drawSystemFrame(c, camera, opts) {
   items.push({ rz: jz, draw: () => {
     if (jrTrue >= 5) {
       const rot = BODY_ROTATION[primary];
-      const ok = sphereDraw({ sx: jx, sy: jy, r: jr, color: meta.color, light: lightWorld, viewRows,
+      const ok = sphereDraw({ sx: jx, sy: jy, r: jr, color: meta.color, light: lightWorld, viewRows, cacheKey: 'sys:' + primary,
         axes: rot ? iauBodyAxes(rot, t) : null, textureName: primary, flattening: rot ? rot.flattening : 0,
         rings: bodyRingsForShader(primary), limb: LIMB_DARKENING[primary] || 0 });
       if (!ok) drawBody(jx, jy, jr, meta.color, false, lightX, lightY);
@@ -472,45 +472,16 @@ export function drawSystemFrame(c, camera, opts) {
   // Saturn's rings, in sectors so each sorts in depth against the planet
   // (the far half goes behind the disc, the near half in front).
   if (primary === "Saturn") {
-    const B = refPoleBasis(SATURN_POLE);
-    const pole = B[2];
-    const N = 180;
-    const dot3 = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-    const ringW = (r, th) => [0, 1, 2].map((k) => r * (Math.cos(th) * B[0][k] + Math.sin(th) * B[1][k]));
-    // Saturn's shadow on the rings: a point is shadowed when it lies on
-    // the night side and within the planet's (oblate) cross-section seen
-    // from the Sun.
-    const Req = meta.radiusKm, Rpol = Req * (1 - BODY_ROTATION.Saturn.flattening);
-    const inShadow = (w) => {
-      const sL = dot3(w, lightWorld);
-      if (sL >= 0) return 0;
-      const perp = [w[0] - sL * lightWorld[0], w[1] - sL * lightWorld[1], w[2] - sL * lightWorld[2]];
-      const pp = dot3(perp, pole);
-      const pe2 = Math.max(0, dot3(perp, perp) - pp * pp);
-      return pe2 / (Req * Req) + (pp * pp) / (Rpol * Rpol) < 1 ? 1 : 0;
-    };
-    // Seen from the side the Sun isn't on, the rings glow only by light
-    // scattered through them: much dimmer. Brightness also falls as the
-    // Sun's elevation above the ring plane drops (zero at equinox).
-    const sunUp = dot3(pole, lightWorld), viewUp = dot3(pole, viewRows[2]);
-    const litSide = Math.sign(sunUp) === Math.sign(viewUp);
-    const bright = (litSide ? 1 : 0.4) * (0.45 + 0.55 * Math.min(1, Math.abs(sunUp) / 0.4));
-    SATURN_RINGS.forEach((ring) => {
-      for (let k = 0; k < N; k++) {
-        const th0 = (k / N) * 2 * Math.PI, th1 = ((k + 1.04) / N) * 2 * Math.PI;
-        const w = [ringW(ring.r0, th0), ringW(ring.r1, th0), ringW(ring.r1, th1), ringW(ring.r0, th1)];
-        const q = w.map(svProject);
-        const rz = (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4;
-        const shade = (inShadow(w[0]) + inShadow(w[1]) + inShadow(w[2]) + inShadow(w[3])) / 4;
-        const f = bright * (1 - 0.92 * shade);
-        const fill = `rgba(${Math.round(216 * f)},${Math.round(200 * f)},${Math.round(160 * f)},${ring.alpha * (0.6 + 0.4 * (1 - shade))})`;
-        items.push({ rz, draw: () => {
-          ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]);
-          for (let j = 1; j < 4; j++) ctx.lineTo(q[j][0], q[j][1]);
-          ctx.closePath();
-          ctx.fillStyle = fill; ctx.fill();
-        } });
-      }
+    // v2: shared ring pieces (saturnRingQuads): 48-180 sectors by size on
+    // screen, each edge point projected and shadow-tested once.
+    const outerPx = SATURN_RINGS[SATURN_RINGS.length - 1].r1 / cam.sys.kmPerPx;
+    saturnRingQuads(svProject, lightWorld, viewRows, outerPx, { minN: 48, maxN: 180 }).forEach(({ q, rz, fill }) => {
+      items.push({ rz, draw: () => {
+        ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]);
+        for (let j = 1; j < 4; j++) ctx.lineTo(q[j][0], q[j][1]);
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+      } });
     });
   }
 
@@ -554,7 +525,7 @@ export function drawSystemFrame(c, camera, opts) {
     hits.push({ x: sx, y: sy, r: Math.max(r, 10), rz, kind: "moon", name: m.name, bodyR: r });
     items.push({ rz, draw: () => {
       if (rTrue >= 3) {
-        const ok = sphereDraw({ sx, sy, r, color: m.meta.color, light: lightWorld, viewRows,
+        const ok = sphereDraw({ sx, sy, r, color: m.meta.color, light: lightWorld, viewRows, cacheKey: 'sys:' + m.name,
           axes: moonAxesAt(m, t), textureName: m.name });
         if (!ok) drawBody(sx, sy, r, m.meta.color, false, lightX, lightY);
         drawAtmosphere(ctx, m.name, sx, sy, r);
