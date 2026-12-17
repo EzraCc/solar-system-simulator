@@ -111,6 +111,21 @@ In the app: lightweight previews only, linking to the full-quality data.
   other small moons (Voyager, Cassini); Amalthea (Galileo); Puck (Voyager
   2); Nix, Hydra (New Horizons). Each then needs elements and fixes to its
   own bound, like the other drawn moons.
+  Do it as part of the mission audit: for each flight audited, add every
+  body the craft interacted with (user, 2026-12-16).
+- [ ] **View options: bodies shown** (docs/ux-plan.md §3.1 "Bodies shown",
+  user 2026-12-16): toggles per kind (planets, dwarf planets, moons,
+  asteroids, comets, ...) with a minimum-diameter slider and number field,
+  adapting between the Sol view and planet views; a **"Mission bodies
+  only"** toggle (only bodies the selected mission(s) interacted with,
+  with a one-line explanation). Hiding a body changes the display only:
+  the physics keeps using every body.
+- [ ] **Phone cost of computing hidden bodies** (test later, user
+  2026-12-16): measure at 4x CPU throttling and on a real phone what it
+  costs to keep every body's position current when many are hidden. If it
+  is too much, give hidden bodies a simplified model (e.g. the analytic
+  ellipse without fixes, or updates only when the date jumps), while
+  anything the physics or a shown path depends on keeps full accuracy.
 
 - [ ] **Mission list, all years: built 2026-11-28** (`docs/mission-list.md`,
   `data/catalog/missions.json`, page `sources.html`). Scope: everything that
