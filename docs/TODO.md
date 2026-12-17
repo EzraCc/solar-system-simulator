@@ -102,17 +102,11 @@ In the app: lightweight previews only, linking to the full-quality data.
 
 ## 5. Catalog and views
 
-- [ ] **Bodies missions interacted with but we don't draw** (inclusion rule,
-  `docs/satellite-addition-spec.md` §0, 2026-12-16: any body a catalog
-  mission flew by, orbited, landed on, hit or observed as a target is
-  included, whatever its size). Audit the flight files for such bodies.
-  Candidates from memory, to confirm from the flight data: Proteus, Larissa
-  (Voyager 2); Mimas, Hyperion, Phoebe, Janus, Epimetheus and Saturn's
-  other small moons (Voyager, Cassini); Amalthea (Galileo); Puck (Voyager
-  2); Nix, Hydra (New Horizons). Each then needs elements and fixes to its
-  own bound, like the other drawn moons.
-  Do it as part of the mission audit: for each flight audited, add every
-  body the craft interacted with (user, 2026-12-16).
+- Bodies missions interacted with but we don't draw: **moved into the full
+  mission audit** (user, 2026-12-16), which goes mission by mission and
+  makes sure every body each craft interacted with is drawn
+  (`docs/flight-audit-checklist.md` §3 "Bodies the craft interacted with";
+  rule in `docs/satellite-addition-spec.md` §0).
 - [ ] **View options: bodies shown** (docs/ux-plan.md §3.1 "Bodies shown",
   user 2026-12-16): toggles per kind (planets, dwarf planets, moons,
   asteroids, comets, ...) with a minimum-diameter slider and number field,
