@@ -286,6 +286,27 @@ steps: `docs/v2-port-plan.md`, `docs/NOW.md`. Live at `/v2/` since
 - [ ] Phase 1: ported physics core + `tools/build_v2_data.py` (data tiers).
 - [ ] Phases 2–8: shell, mission mode, story, browse, learn,
   rockets/agencies, onboarding.
+- [ ] **Physics education layer** (user, 2026-12-17): walk a student new
+  to astrophysics through our physics engine, one term at a time.
+  - **Path:** start with gravity between two point masses (mass and
+    distance only), then add terms and concepts one by one, each adding
+    accuracy: the n-body pull of other bodies, a planet's shape (J2 and
+    the other zonal harmonics Jn, then the rotating tesseral field, e.g.
+    Mars's for Phobos), the pole and its motion, tides and tidal lag,
+    relativity (1PN / EIH), rings and small bodies. The engine's own
+    check results (docs/fit-reports/nbody*.md) show how much each term
+    buys, e.g. Phobos 623 km -> 2.9 km over 60 days with Mars's field.
+  - **"Unbox" the notation:** maths is usually written book-style, dense
+    with symbols. Each symbol and concept in an equation can be opened
+    in place when the learner needs it (what J2 is, why there's an R/r
+    factor, what the Legendre polynomial does), with animations (a
+    flattened planet tilting a moon's orbit; the node swinging round).
+  - **First look, then build:** survey what already exists (interactive
+    equation explainers, explorable explanations, existing astrodynamics
+    teaching tools) before building our own; build only if nothing fits.
+  - **Flexible:** our physics is the baseline and first content, but the
+    format should carry other maths too (not tied to orbital mechanics).
+  - Relates to the Learn tab's 8 lessons (docs/ux-plan.md §3.6).
 
 ## 5b. Sources
 
@@ -302,6 +323,13 @@ steps: `docs/v2-port-plan.md`, `docs/NOW.md`. Live at `/v2/` since
   Luna 11 note, check what Siddiqi's 2002 *Deep Space Chronicle* says.
 - How conflicting sources are settled, and the register of decisions:
   `docs/source-conflicts.md`. Add to it whenever sources disagree.
+- [ ] **How NASA's Eyes on the Solar System gets its positions** (user,
+  2026-12-17): does it read JPL ephemerides (Horizons / SPICE kernels,
+  pre-built position tables) or run a physics engine of its own? Look at
+  its published docs and what it downloads (data files, kernel names,
+  update cadence), and compare with our split (Horizons-fitted fixes for
+  drawing, the n-body core checked against Horizons). Note anything worth
+  borrowing (data tiers, how it handles craft without published tracks).
 
 ## 6. Story view (plan only)
 
