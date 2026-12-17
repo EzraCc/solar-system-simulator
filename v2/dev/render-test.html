@@ -85,7 +85,9 @@ try {
       const p = r.part === 'planets' ? loader.loadPlanetFixes(r.years)
         : r.part === 'moons' ? loader.loadMoonFixes(r.primary, r.years)
         : r.part === 'helio' ? loader.loadHelio()
-        : r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+        : r.part === 'sys' ? loader.loadSystem(r.key, r.primary)
+        : r.part === 'info' ? loader.loadInfo(r.key)
+        : loader.loadOrbitYears(r.key, r.primary, r.years);
       p.then(() => { RT.partsLoaded.push(r); }, (err) => { RT.errors.push(String(err)); })
         .finally(() => { RT.inflight--; requestRedraw(); });
     }

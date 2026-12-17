@@ -355,6 +355,46 @@ export function getGaSoiWindows(flightKey) {
 //
 // For flights with no gravity_assist legs, every segment has isPatched=false
 // and the result is identical to what getSolvedLeg already produces.
+// Flyby markers between fix legs (engine 0.13.0 / v1 in step): the
+// heliocentric state where the drawn path crosses the flyby body's sphere
+// of influence, before (dir -1) or after (dir +1) closest approach tGA,
+// from the fix legs' own Lambert solves. The speeds there are the patched-
+// conic "in" and "out" speeds a gravity assist changes (at closest
+// approach the planet's own pull is still in the heliocentric speed).
+// null if no lambert leg covers the crossing or none is found in 400 days.
+function fixLegSoiState(flightKey, legs, body, tGA, soiAU, dir) {
+  const lamAt = (t) => {
+    for (let k = 0; k < legs.length; k++) {
+      const lg = legs[k];
+      if (lg.type !== 'lambert') continue;
+      const d = daysSinceJ2000(parseFlightDate(lg.departDate)), a = daysSinceJ2000(parseFlightDate(lg.arrivalDate));
+      if (t >= d && t <= a) return getSolvedLeg(flightKey, k).elements;
+    }
+    return null;
+  };
+  const dist = (t) => {
+    const el = lamAt(t);
+    if (!el) return null;
+    const p = computeFlightPosition({ elements: el }, t), b = getGAFlybyState(body, t).pos;
+    return Math.hypot(p[0] - b[0], p[1] - b[1], p[2] - b[2]);
+  };
+  let lo = tGA, hi = null;
+  for (let step = 0.05; Math.abs(lo - tGA) < 400; step *= 1.5) {
+    const t = lo + dir * step, r = dist(t);
+    if (r === null) return null;
+    if (r >= soiAU) { hi = t; break; }
+    lo = t;
+  }
+  if (hi === null) return null;
+  for (let it = 0; it < 50; it++) {
+    const mid = 0.5 * (lo + hi), r = dist(mid);
+    if (r === null) return null;
+    if (r >= soiAU) hi = mid; else lo = mid;
+  }
+  const el = lamAt(hi);
+  return { t: hi, pos: computeFlightPosition({ elements: el }, hi), vel: computeFlightVelocity(el, hi) };
+}
+
 export function getGAChain(flightKey) {
   if (_gaChainCache[flightKey]) return _gaChainCache[flightKey];
 
@@ -386,6 +426,15 @@ export function getGAChain(flightKey) {
         // No prior GA: standard Lambert solve.
         elements  = getSolvedLeg(flightKey, i).elements;
         isPatched = false;
+      } else if (leg.fromBody && typeof leg.fromBody === 'object' && leg.fromBody.fixedPos) {
+        // The flyby is a marker only (engine 0.13.0 / v1 in step): the leg
+        // after it starts at a measured fix (schema 2, e.g. Cassini), so
+        // the fix-to-fix Lambert solve is the real path and the patched
+        // roll-angle state is not used. The GA event still records the
+        // flyby (body, date, periapsis, speeds from the two Lambert legs).
+        elements  = getSolvedLeg(flightKey, i).elements;
+        isPatched = true;
+        postGA = null;
       } else {
         // After a GA: derive elements from post-flyby state vector. Two
         // ways this can be untrustworthy:
@@ -485,7 +534,9 @@ export function getGAChain(flightKey) {
         }
         postGA = null;
       }
-      if (pendingGaEvent) {
+      if (pendingGaEvent && pendingGaEvent.speedsAt === 'soi') {
+        pendingGaEvent = null; // speeds already taken at the SOI crossings
+      } else if (pendingGaEvent) {
         // Only trust a computed speed number when isPatched is true, i.e.
         // the SAME condition getGAChain already uses to trust the patched
         // state for rendering. When it's false (a long, weakly-constrained
@@ -559,6 +610,28 @@ export function getGAChain(flightKey) {
         aBeforeAU: prevEl.a, eBefore: prevEl.e,
         eHyp: postGA.eHyp, rPeriKm: postGA.rPeriKm, soiWindow,
       };
+      // A marker between fix legs (engine 0.13.0 / v1 in step): speeds, a and e
+      // in and out are taken where the path crosses the sphere of influence.
+      const nextLeg = legs[i + 1];
+      if (nextLeg && nextLeg.type === 'lambert' && nextLeg.fromBody && nextLeg.fromBody.fixedPos && meta.soiRadiusAU) {
+        const sIn = fixLegSoiState(flightKey, legs, leg.body, tGA, meta.soiRadiusAU, -1);
+        const sOut = fixLegSoiState(flightKey, legs, leg.body, tGA, meta.soiRadiusAU, +1);
+        if (sIn && sOut) {
+          // The Sun-only orbits through the SOI entry and exit states, both
+          // evaluated at closest approach: the speed change between them is
+          // the flyby's own, without the Sun's pull over the SOI passage
+          // (months at Jupiter).
+          const eIn = stateVectorToElements(sIn.pos, sIn.vel), eOut = stateVectorToElements(sOut.pos, sOut.vel);
+          const elOf = (e, t0) => ({ a: e.a, e: e.e, i: e.i, Om: e.Om, w: e.w, M0: e.M, epochDays: t0 });
+          const elIn = elOf(eIn, sIn.t), elOut = elOf(eOut, sOut.t);
+          Object.assign(pendingGaEvent, {
+            speedInKmS: v3norm(computeFlightVelocity(elIn, tGA)) * AU_KM / SEC_PER_DAY,
+            speedOutKmS: v3norm(computeFlightVelocity(elOut, tGA)) * AU_KM / SEC_PER_DAY,
+            aBeforeAU: eIn.a, eBefore: eIn.e, aAfterAU: eOut.a, eAfter: eOut.e,
+            soiInDays: sIn.t, soiOutDays: sOut.t, speedsAt: 'soi',
+          });
+        }
+      }
       gaEvents.push(pendingGaEvent);
     }
     // loiter / deepspace_maneuver: no effect on GA chain state

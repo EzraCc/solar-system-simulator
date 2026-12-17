@@ -82,7 +82,8 @@ def horizons(target, start, stop, step="6 h"):
     """[(datetime, [x,y,z], [vx,vy,vz])], AU and AU/day, ecliptic J2000.
     Clips to the target's coverage like split_leg_horizons.py does."""
     os.makedirs(CACHE, exist_ok=True)
-    key = re.sub(r"[^\w.-]", "_", f"{target}_{start}_{stop}_{step}") + ".txt"
+    # "_UT": responses fetched before the TIME_TYPE fix (TDB) must not be reused.
+    key = re.sub(r"[^\w.-]", "_", f"{target}_{start}_{stop}_{step}_UT") + ".txt"
     path = os.path.join(CACHE, key)
     if os.path.exists(path):
         text = open(path).read()
@@ -90,7 +91,9 @@ def horizons(target, start, stop, step="6 h"):
         p = {"format": "text", "COMMAND": f"'{target}'", "EPHEM_TYPE": "VECTORS",
              "CENTER": "'500@10'", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000",
              "VEC_TABLE": "2", "OUT_UNITS": "AU-D", "CSV_FORMAT": "YES", "OBJ_DATA": "NO",
-             "START_TIME": f"'{start}'", "STOP_TIME": f"'{stop}'", "STEP_SIZE": f"'{step}'"}
+             "START_TIME": f"'{start}'", "STOP_TIME": f"'{stop}'", "STEP_SIZE": f"'{step}'",
+             # UTC, the catalog's time scale (plan §7.6: TDB put waypoints ~69 s late).
+             "TIME_TYPE": "UT"}
         req = urllib.request.Request(HZ + "?" + urllib.parse.urlencode(p), headers={"User-Agent": UA})
         text = urllib.request.urlopen(req, timeout=180).read().decode()
         open(path, "w").write(text)

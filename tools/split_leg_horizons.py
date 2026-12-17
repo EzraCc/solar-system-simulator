@@ -42,6 +42,9 @@ def horizons_daily(target, start, stop, step_hours=6, _retry=False, _retry_end=F
         "CENTER": "'500@10'", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000",
         "VEC_TABLE": "1", "OUT_UNITS": "AU-D", "CSV_FORMAT": "YES", "OBJ_DATA": "NO",
         "START_TIME": f"'{start}'", "STOP_TIME": f"'{stop}'", "STEP_SIZE": f"'{step_hours} h'",
+        # UTC, the catalog's time scale (plan §7.6: without this Horizons
+        # answers in TDB and every waypoint sat ~69 s late).
+        "TIME_TYPE": "UT",
     }
     with urllib.request.urlopen(HORIZONS_URL + "?" + urllib.parse.urlencode(params), timeout=120) as r:
         text = r.read().decode()

@@ -50,10 +50,20 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
   try { entries = getFlightTimeline(key).entries; } catch (e) { entries = []; }
 
   // Events: drop moon flybys inside a tour (Cassini's Titan passes) but keep
-  // Earth's Moon; drop events at launch (the Earth "arrival" of a loop).
+  // Earth's Moon, and keep landings/entries at moons (Huygens on Titan);
+  // drop events at launch (the Earth "arrival" of a loop).
+  // Sub-craft (craft[], docs/ux-plan.md 3.9): a separation phase, and the
+  // sub-craft's name on its events at the body it lands on.
+  const subs = ((rec && rec.craft) || (getRaw(key) || {}).craft || []).filter((c) => c.role === 'sub-craft');
+  const subAt = (body) => subs.find((c) => c.landed && c.landed.body === body);
   const ev = [];
+  for (const c of subs) {
+    if (!c.separation || !c.separation.t) continue;
+    const t = daysSinceJ2000(parseFlightDate(c.separation.t));
+    ev.push({ body: c.separation.body || null, kind: 'separation', t0: t, end: t, label: `${c.name || c.key} separates`, craft: c.name || c.key });
+  }
   for (const e of entries) {
-    if (resolveLockedMoonElements(e.body) && e.body !== 'Moon') continue;
+    if (resolveLockedMoonElements(e.body) && e.body !== 'Moon' && e.kind === 'flyby') continue;
     if (e.t0 < launchDays + 1 && e.body === 'Earth' && e.kind !== 'flyby') continue;
     const end = e.t1 !== null && e.t1 !== undefined ? e.t1 : e.ongoing ? Infinity : e.t0;
     const last = ev[ev.length - 1];
@@ -66,7 +76,8 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
       if (/\d/.test(e.label || "") && !/\d/.test(last.label || "")) { last.label = e.label; last.t0 = e.t0; last.end = Math.max(end, e.t0); } // keep the one with a distance (and its date)
       continue;
     }
-    ev.push({ body: e.body, kind: e.kind, t0: e.t0, end, label: e.label });
+    const sub = (e.kind === 'landing' || e.kind === 'entry' || e.kind === 'ground') ? subAt(e.body) : null;
+    ev.push({ body: e.body, kind: e.kind, t0: e.t0, end, label: e.label, craft: sub ? (sub.name || sub.key) : null });
   }
   for (const c of HELIO_CROSSINGS) {
     if (c.flight !== key) continue;
@@ -88,9 +99,12 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
     if (e.t0 - POINT - cursor > MIN_CRUISE) {
       add({ title: name ? `Cruise → ${name}` : 'Cruise', kind: 'cruise', body: e.body, start: cursor, end: e.t0 - POINT, at: cursor, scope: 'solar' });
     }
-    const scope = e.body ? systemScopeFor(rec, e.body) || 'solar' : 'solar';
+    const subSys = e.craft ? (subs.find((c) => (c.name || c.key) === e.craft) || {}).separation : null;
+    const scope = (e.body ? systemScopeFor(rec, e.body) : null)
+      || (subSys && subSys.body ? systemScopeFor(rec, subSys.body) : null) || 'solar';
     let c;
     switch (e.kind) {
+      case 'separation': c = { title: `${e.craft} separates`, start: e.t0 - POINT, end: e.t0 + POINT, at: e.t0 - 0.5 }; break;
       case 'flyby': c = { title: `${name} flyby`, start: e.t0 - POINT, end: e.t0 + POINT, at: e.t0 - 1 }; break;
       case 'orbit': case 'arrival': c = { title: `At ${name}`, start: e.t0, end: e.end, at: e.t0 }; break;
       case 'ground': c = { title: `On ${name}`, start: e.t0, end: e.end, at: e.t0 }; break;
@@ -101,7 +115,11 @@ export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
       case 'ts': case 'hp': c = { title: e.kind === 'hp' ? 'Interstellar space' : 'Termination shock', start: e.t0, end: e.kind === 'hp' ? Infinity : e.t0 + POINT, at: e.t0 }; break;
       default: c = { title: `${name}`, start: e.t0, end: e.end, at: e.t0 };
     }
-    add({ kind: e.kind, body: e.body, label: e.label, t: e.t0, scope: e.kind === 'flyby' || e.kind === 'orbit' || e.kind === 'arrival' ? scope : 'solar', ...c });
+    if (e.craft && e.kind !== 'separation') {
+      c.title = e.kind === 'landing' ? `${e.craft} lands on ${name}` : e.kind === 'entry' ? `${e.craft}: ${name} entry` : `${e.craft} on ${name}`;
+    }
+    const sysScope = e.kind === 'flyby' || e.kind === 'orbit' || e.kind === 'arrival' || e.kind === 'separation' || !!e.craft;
+    add({ kind: e.kind, body: e.body, label: e.label, t: e.t0, scope: sysScope ? scope : 'solar', ...c });
     if (Number.isFinite(c.end)) cursor = Math.max(cursor, c.end);
     else cursor = Infinity;
   }
