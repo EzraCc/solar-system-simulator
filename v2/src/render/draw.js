@@ -921,8 +921,11 @@ export function drawSolOverlay(lockedBodyName) { // v2: lockedBodyName passed in
 
 /* --------------------------------------------------------------- bodies */
 
-// Stars: generate once, draw as fixed screen-space dots (decorative only)
-let stars = null;
+// Stars: generate once, draw as fixed screen-space dots (decorative only).
+// v2: painted once into an offscreen sprite at device resolution (redone
+// only when the canvas size changes) and copied each frame: one drawImage
+// instead of 220 arc fills.
+let stars = null, starSprite = null;
 export function drawStars() {
   if (!stars) {
     stars = [];
@@ -936,13 +939,23 @@ export function drawStars() {
       });
     }
   }
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  if (!starSprite || starSprite.width !== W || starSprite.height !== H) {
+    starSprite = starSprite || document.createElement("canvas");
+    starSprite.width = W; starSprite.height = H;
+    const g = starSprite.getContext("2d");
+    const k = W / viewW; // device px per CSS px
+    g.setTransform(k, 0, 0, k, 0, 0);
+    stars.forEach((s) => {
+      g.fillStyle = `rgba(255,255,255,${s.a})`;
+      g.beginPath();
+      g.arc(s.x * viewW, s.y * viewH, s.r, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
   ctx.save();
-  stars.forEach((s) => {
-    ctx.fillStyle = `rgba(255,255,255,${s.a})`;
-    ctx.beginPath();
-    ctx.arc(s.x * viewW, s.y * viewH, s.r, 0, Math.PI * 2);
-    ctx.fill();
-  });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(starSprite, 0, 0);
   ctx.restore();
 }
 
@@ -1052,19 +1065,27 @@ export function bodyRingsForShader(name) {
   return SATURN_RINGS.map((g) => ({ r0: g.r0 / R, r1: g.r1 / R, alpha: g.alpha }));
 }
 
-// Saturn's rings around the planet in the Solar System view: one half
-// at a time, so the far half ("back") goes under the planet and the near
-// half ("front") over it. (The system view draws its rings sector by
-// sector into its own depth sort instead.) Same lighting as there: the
-// planet's shadow, and dimmer when seen from the unlit side or with the
-// Sun low over the ring plane. sx/sy: planet centre in px; kmToPx: px
-// per km at the planet; light: unit vector toward the Sun (ecliptic).
-export function drawSaturnRingsHalf(c, half, sx, sy, kmToPx, light, viewRows) {
-  // Small on screen, the thin rings need more opacity to read at all.
-  const boost = Math.min(2, Math.max(1, 60 / (PLANET_META.Saturn.radiusKm * kmToPx)));
+// v2: Saturn's ring pieces for one frame, shared by the Solar System view
+// (drawSaturnRingsHalf) and the system view (its depth sort). Level of
+// detail: N sectors keeps the chord's sag under ~1/4 px at the outer edge
+// (N ~ pi * sqrt(2 R) for R px), between minN and maxN. Each ring edge's
+// N points are projected and shadow-tested once and shared by the
+// sectors on both sides; a sector's far corners reach 4% into the next
+// one (v1's 1.04) so separately filled pieces leave no hairline seams.
+// Shade takes 5 values (0-4 shadowed corners), so the fill strings are
+// one per ring and shade, built once.
+//   proj(w) -> [x, y, rz]: w is km from Saturn's centre (ecliptic axes);
+//   light: unit vector toward the Sun; viewRows: camera basis;
+//   outerPx: the A ring's outer radius on screen; boost: opacity factor.
+// -> [{ q: [4 x [x, y, rz]], rz (mean), fill }]
+export function saturnRingQuads(proj, light, viewRows, outerPx, { minN = 12, maxN = 96, boost = 1 } = {}) {
+  const N = Math.max(minN, Math.min(maxN, 4 * Math.ceil((Math.PI * Math.sqrt(2 * Math.max(outerPx, 1))) / 4)));
   const B = refPoleBasis(SATURN_POLE);
   const pole = B[2];
   const dot3 = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  // Saturn's shadow on the rings: a point is shadowed when it lies on the
+  // night side and within the planet's (oblate) cross-section seen from
+  // the Sun.
   const Req = PLANET_META.Saturn.radiusKm, Rpol = Req * (1 - BODY_ROTATION.Saturn.flattening);
   const inShadow = (w) => {
     const sL = dot3(w, light);
@@ -1074,28 +1095,77 @@ export function drawSaturnRingsHalf(c, half, sx, sy, kmToPx, light, viewRows) {
     const pe2 = Math.max(0, dot3(perp, perp) - pp * pp);
     return pe2 / (Req * Req) + (pp * pp) / (Rpol * Rpol) < 1 ? 1 : 0;
   };
+  // Seen from the side the Sun isn't on, the rings glow only by light
+  // scattered through them: much dimmer. Brightness also falls as the
+  // Sun's elevation above the ring plane drops (zero at equinox).
   const sunUp = dot3(pole, light), viewUp = dot3(pole, viewRows[2]);
   const bright = (Math.sign(sunUp) === Math.sign(viewUp) ? 1 : 0.4) * (0.45 + 0.55 * Math.min(1, Math.abs(sunUp) / 0.4));
-  const proj = (w) => {
-    const [rx, ry, rz] = rotateWorld(w[0], w[1], w[2]);
-    return [sx + rx * kmToPx, sy - ry * kmToPx, rz];
-  };
-  const N = 96;
-  const ringW = (r, th) => [0, 1, 2].map((k) => r * (Math.cos(th) * B[0][k] + Math.sin(th) * B[1][k]));
-  SATURN_RINGS.forEach((ring) => {
+  const cs = [], sn = [];
+  for (let k = 0; k < N; k++) { const th = (k / N) * 2 * Math.PI; cs.push(Math.cos(th)); sn.push(Math.sin(th)); }
+  const edges = new Map(); // radius -> { p: projected points, sh: shadow flags }
+  const edge = (r) => {
+    if (edges.has(r)) return edges.get(r);
+    const p = new Array(N), sh = new Array(N);
     for (let k = 0; k < N; k++) {
-      const th0 = (k / N) * 2 * Math.PI, th1 = ((k + 1.04) / N) * 2 * Math.PI;
-      const w = [ringW(ring.r0, th0), ringW(ring.r1, th0), ringW(ring.r1, th1), ringW(ring.r0, th1)];
-      const q = w.map(proj);
-      const rz = q[0][2] + q[1][2] + q[2][2] + q[3][2];
-      if ((half === "back") !== (rz > 0)) continue; // larger rz = farther from the viewer
-      const shade = (inShadow(w[0]) + inShadow(w[1]) + inShadow(w[2]) + inShadow(w[3])) / 4;
-      const f = bright * (1 - 0.92 * shade);
-      c.beginPath(); c.moveTo(q[0][0], q[0][1]);
+      const w = [r * (cs[k] * B[0][0] + sn[k] * B[1][0]), r * (cs[k] * B[0][1] + sn[k] * B[1][1]), r * (cs[k] * B[0][2] + sn[k] * B[1][2])];
+      p[k] = proj(w); sh[k] = inShadow(w);
+    }
+    const e = { p, sh };
+    edges.set(r, e);
+    return e;
+  };
+  const ext = (u, v) => [v[0] + 0.04 * (v[0] - u[0]), v[1] + 0.04 * (v[1] - u[1]), v[2]];
+  const quads = [];
+  SATURN_RINGS.forEach((ring) => {
+    const fills = [0, 1, 2, 3, 4].map((n) => {
+      const shade = n / 4, f = bright * (1 - 0.92 * shade);
+      return `rgba(${Math.round(216 * f)},${Math.round(200 * f)},${Math.round(160 * f)},${Math.min(0.85, boost * ring.alpha * (0.6 + 0.4 * (1 - shade)))})`;
+    });
+    const a = edge(ring.r0), b = edge(ring.r1);
+    for (let k = 0; k < N; k++) {
+      const k1 = (k + 1) % N;
+      const q = [a.p[k], b.p[k], ext(b.p[k], b.p[k1]), ext(a.p[k], a.p[k1])];
+      quads.push({ q, rz: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4, fill: fills[a.sh[k] + b.sh[k] + b.sh[k1] + a.sh[k1]] });
+    }
+  });
+  return quads;
+}
+
+// Saturn's rings around the planet in the Solar System view: one half
+// at a time, so the far half ("back") goes under the planet and the near
+// half ("front") over it. (The system view draws its rings sector by
+// sector into its own depth sort instead.) Same lighting as there: the
+// planet's shadow, and dimmer when seen from the unlit side or with the
+// Sun low over the ring plane. sx/sy: planet centre in px; kmToPx: px
+// per km at the planet; light: unit vector toward the Sun (ecliptic).
+// v2: the pieces are computed once for both halves (saturnRingQuads,
+// cached on the arguments) and filled in one path per colour.
+let _ringCache = null;
+export function drawSaturnRingsHalf(c, half, sx, sy, kmToPx, light, viewRows) {
+  const key = [sx, sy, kmToPx, ...light, ...viewRows[0], ...viewRows[1], ...viewRows[2]].join(",");
+  if (!_ringCache || _ringCache.key !== key) {
+    // Small on screen, the thin rings need more opacity to read at all.
+    const boost = Math.min(2, Math.max(1, 60 / (PLANET_META.Saturn.radiusKm * kmToPx)));
+    const proj = (w) => {
+      const [rx, ry, rz] = rotateWorld(w[0], w[1], w[2]);
+      return [sx + rx * kmToPx, sy - ry * kmToPx, rz];
+    };
+    _ringCache = { key, quads: saturnRingQuads(proj, light, viewRows, SATURN_RINGS[SATURN_RINGS.length - 1].r1 * kmToPx, { boost }) };
+  }
+  const byFill = new Map();
+  for (const d of _ringCache.quads) {
+    if ((half === "back") !== (d.rz > 0)) continue; // larger rz = farther from the viewer
+    if (!byFill.has(d.fill)) byFill.set(d.fill, []);
+    byFill.get(d.fill).push(d.q);
+  }
+  byFill.forEach((qs, fill) => {
+    c.beginPath();
+    for (const q of qs) {
+      c.moveTo(q[0][0], q[0][1]);
       for (let j = 1; j < 4; j++) c.lineTo(q[j][0], q[j][1]);
       c.closePath();
-      c.fillStyle = `rgba(${Math.round(216 * f)},${Math.round(200 * f)},${Math.round(160 * f)},${Math.min(0.85, boost * ring.alpha * (0.6 + 0.4 * (1 - shade)))})`;
-      c.fill();
     }
+    c.fillStyle = fill;
+    c.fill();
   });
 }
