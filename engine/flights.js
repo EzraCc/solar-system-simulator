@@ -494,8 +494,23 @@ export function getCurrentOrbitElements(flightKey, daysSinceEpoch) {
       if (followsGA && !seg.isPatched) return null; // rejected fallback fit -- no reliable shape to show
       // Label the leg by its neighboring flybys so a dashboard/readout
       // can explain WHY the shape just changed, not just that it did.
-      const prevGA = followsGA ? prevLeg.body : null;
-      const nextGA = (nextLeg && nextLeg.type === 'gravity_assist') ? nextLeg.body : null;
+      let prevGA = followsGA ? prevLeg.body : null;
+      let nextGA = (nextLeg && nextLeg.type === 'gravity_assist') ? nextLeg.body : null;
+      // Schema-2 fix legs (engine 0.13.0 / v1 in step): a flyby is a marker
+      // between two fix legs, so look past the other fix legs to the
+      // nearest flyby marker on each side (Cassini: "En route to Venus flyby").
+      const fixLeg = (l) => l && l.type === 'lambert' && l.fromBody && l.fromBody.fix && l.toBody && l.toBody.fix;
+      const cur = legs[seg.legIndex];
+      if (!prevGA && cur.fromBody && cur.fromBody.fix) {
+        let j = seg.legIndex - 1;
+        while (j >= 0 && fixLeg(legs[j])) j--;
+        if (j >= 0 && legs[j].type === 'gravity_assist' && legs[j].fix) prevGA = legs[j].body;
+      }
+      if (!nextGA && cur.toBody && cur.toBody.fix) {
+        let j = seg.legIndex + 1;
+        while (j < legs.length && fixLeg(legs[j])) j++;
+        if (j < legs.length && legs[j].type === 'gravity_assist' && legs[j].fix) nextGA = legs[j].body;
+      }
       let legLabel;
       if (prevGA && nextGA) legLabel = `Between ${prevGA} and ${nextGA} flybys`;
       else if (nextGA) legLabel = `En route to ${nextGA} flyby`;

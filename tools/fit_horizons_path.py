@@ -399,7 +399,9 @@ def free_port():
         return s.getsockname()[1]
 
 
-def run_engine(key, ts, ga_bodies):
+def run_engine(key, ts, ga_bodies, flight_url=None):
+    """flight_url: serve-relative path of the flight JSON (default
+    /data/flights/<key>.json); pull_horizons.py points it at a candidate."""
     from playwright.sync_api import sync_playwright
 
     port = free_port()
@@ -415,7 +417,7 @@ def run_engine(key, ts, ga_bodies):
             # Any same-origin page will do: the engine is imported dynamically.
             page.goto(f"http://127.0.0.1:{port}/engine/README.md")
             fd_idx = list(range(0, len(ts), max(1, len(ts) // 400)))
-            res = page.evaluate(ENGINE_JS, {"flightUrl": f"/data/flights/{key}.json", "key": key,
+            res = page.evaluate(ENGINE_JS, {"flightUrl": flight_url or f"/data/flights/{key}.json", "key": key,
                                             "ts": list(map(float, ts)), "fdIdx": fd_idx, "gaBodies": ga_bodies})
             b.close()
         if errors:

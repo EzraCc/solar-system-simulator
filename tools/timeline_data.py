@@ -109,10 +109,22 @@ T = {
               ev("Jupiter", "impact", "2003-09-21", "Deliberately entered Jupiter")],
   "juno": [bar("Jupiter", "orbit", "2016-07-05", label="Polar orbit", ongoing=True)],
   # ---- Saturn ----
-  "cassini": [bar("Saturn", "orbit", "2004-07-01", "2017-09-15", "Orbit tour"),
-              ev("Saturn", "entry", "2017-09-15", "Grand Finale: entered Saturn"),
-              ev("Titan", "landing", "2005-01-14", "Huygens probe landed (72 minutes of surface data)"),
-              bar("Titan", "ground", "2005-01-14", "2005-01-14", "Huygens on the surface (~72 min)")],
+  # Flybys: closest approach from Horizons -82 (pull_horizons.py, 2-minute
+  # samples), altitudes above the mean radius from the same pull; the cruise
+  # legs are fixes now, not gravity_assist legs, so the flybys are listed
+  # here. Huygens: NASA Science Cassini-Huygens page (entry 09:05:56 UT,
+  # touchdown 11:38:11 UT, spacecraft event time) and NASA's Jan 2005
+  # significant-events page (1 h 12 min 09 s of surface data via Cassini).
+  # Saturn entry: Horizons -82 header schedule (10:31 UTC at Saturn).
+  "cassini": [ev("Venus", "flyby", "1998-04-26T13:44:41Z", "Gravity assist · 284 km up"),
+              ev("Venus", "flyby", "1999-06-24T20:29:55Z", "Gravity assist · 603 km up"),
+              ev("Earth", "flyby", "1999-08-18T03:28:25Z", "Gravity assist · 1,179 km up"),
+              ev("Jupiter", "flyby", "2000-12-30T10:04:22Z", "Gravity assist · 9.7 million km"),
+              bar("Saturn", "orbit", "2004-07-01", "2017-09-15T10:31:00Z", "Orbit tour"),
+              ev("Saturn", "entry", "2017-09-15T10:31:00Z", "Grand Finale: entered Saturn"),
+              ev("Titan", "entry", "2005-01-14T09:05:56Z", "Huygens entered Titan's atmosphere"),
+              ev("Titan", "landing", "2005-01-14T11:38:11Z", "Huygens probe landed (72 minutes of surface data)"),
+              bar("Titan", "ground", "2005-01-14T11:38:11Z", "2005-01-14T12:50:20Z", "Huygens on the surface (1 h 12 min of data via Cassini)")],
   # ---- Small bodies ----
   "near_shoemaker": [bar("eros", "orbit", "2000-02-14", "2001-02-12", "Orbit"),
                      ev("eros", "landing", "2001-02-12", "Touched down: first landing on an asteroid"),

@@ -89,7 +89,9 @@ view.onNeedParts((reqs) => {
     const p = r.part === 'planets' ? loader.loadPlanetFixes(r.years)
       : r.part === 'moons' ? loader.loadMoonFixes(r.primary, r.years)
       : r.part === 'helio' ? loader.loadHelio() // F21: heliosphere scope
-      : r.part === 'sys' ? loader.loadSystem(r.key, r.primary) : loader.loadOrbitYears(r.key, r.primary, r.years);
+      : r.part === 'sys' ? loader.loadSystem(r.key, r.primary)
+      : r.part === 'info' ? loader.loadInfo(r.key) // v2 (engine 0.13.0, was 0.6.1 on v2/data-cassini): sub-craft, see systemNeeds
+      : loader.loadOrbitYears(r.key, r.primary, r.years);
     p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);
   }
 });

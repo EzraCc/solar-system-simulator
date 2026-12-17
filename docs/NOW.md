@@ -5,11 +5,11 @@ Updated 2026-12-16 (late). Read this first. Open plan sections (docs/v2-port-pla
 ## Branch map
 | Branch (worktree) | Holds | State |
 |---|---|---|
-| `main` (live v1) | v1, PRs to #55 | live, `app.js?v=130` |
+| `main` (live v1) | v1, PRs to #55 | live, `app.js?v=131`, v2 at /v2/ |
 | `v2/core-data` (this checkout) | v2 app, F1-F22, heliosphere, Moon fix, **PL1-PL1c planets + 21 moons (engine 0.8.0)** | pushed + merged to main 2026-12-16 (v2 live at /v2/), base for merges; engine 0.12.0; all checks pass except Nereid moon fix |
 | `v2/planets` (../ss-planets) | merged into core-data 2026-12-13 | can delete |
 | `v2/nbody` (../ss-nbody) | merged into core-data 2026-12-13 (engine 0.9.1) | can delete; v2 suite re-run 12-14 on core-data: all pass except Nereid (below) |
-| `v2/data-cassini` (../ss-cassini) | Cassini-Huygens data, sub-craft, targets fix, SOI flyby speeds (engine 0.6.3) | ready, merges after v2/planets |
+| `v2/data-cassini` (../ss-cassini) | Cassini-Huygens data, sub-craft, targets fix, SOI flyby speeds | merged into core-data and main 2026-12-16 as engine 0.13.0 (v1 app.js?v=131); can delete |
 | `v2/moon-fix` | merged into core-data | can delete |
 
 ## Paused (user, 2026-12-13: usage)
@@ -25,7 +25,7 @@ Done 12-16 (5b8f4b2): tools/check_frames.py pins frame and sign conventions to H
 1a. Nereid moon fix refit (see above).
 1b. Open n-body physics (user to pick): WH symplectic correctors (Mercury needs 0.1 d steps without them), belt bodies as an engine option, Uranus-Pluto 5-14 km off their paths (likely the 30 untracked KBOs; untested). Moon and Sun's J2: done (0.12.0).
 2. W1 whole-trajectory consistency checker (plan, "Waypoint policy").
-3. Merge v2/data-cassini. Renumber engine versions at each merge.
+3. Done 12-16: v2/data-cassini merged (engine 0.13.0); full suite passes (loader 14/14, core 62/62, schema2, subcraft, planet states, parity 0 km on 117, render 0 failures, UI 507/507).
 
 ## Open decisions (user)
 - Sign off on parity allowances: STEREO-A 137,288 km, plus PL1 planet-fix allowances.

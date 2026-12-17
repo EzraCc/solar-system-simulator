@@ -423,3 +423,20 @@ not a meaningful discrepancy) and gravity-assist v-infinity conserved to
 
 If a real discrepancy ever turns up, treat it as a genuine bug report
 against `src/js/app.js`, the same as any other verified finding.
+
+## `pull_horizons.py` + `check_schema2.py` — the schema-2 writer (H2')
+
+```
+tools/.venv/bin/python tools/pull_horizons.py cassini --part cruise --report   # dry run: fixes, legs, errors
+tools/.venv/bin/python tools/pull_horizons.py cassini --part all --write       # needs a clean engine/ + tools/
+tools/.venv/bin/python tools/pull_horizons.py cassini --part tour-measure      # existing planet-centred legs vs Horizons
+tools/.venv/bin/python tools/check_schema2.py cassini
+```
+
+Pulls Horizons on UTC (`TIME_TYPE=UT`), places fixes under the §7.1 bounds
+(forward-horizon seeding, refine, thin, then an engine-verified pass), and
+writes `sources` / `fixes` / legs / `calculated` per `data/README.md`.
+Shared maths (UTC→TDB, universal Kepler, Lambert, bounds, horizons) is in
+`horizons_fit.py`. Per-flight settings live in `PLANS` at the top of the
+writer. Commit code first; the writer refuses `--write` on a dirty tree and
+stamps `calculated.tool` with the commit.
