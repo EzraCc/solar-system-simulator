@@ -1,14 +1,14 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-16 (late; Nereid fix done on v2/nereid-fix). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-16 (late; Nereid fix merged as #61). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
-`main` has v1, the v2 app, engine 0.13.0, Cassini-Huygens schema 2 (PRs #56, #57, #60). In flight: `v2/nereid-fix` (engine 0.14.0, PR open).
+Everything is on `main` (PRs #56, #57, #60, #61): v1, the v2 app, engine 0.14.0 (Nereid two-body-arc fix), Cassini-Huygens schema 2. Nothing in flight.
 | Branch (worktree) | State |
 |---|---|
 | `main` | live: v1 (`app.js?v=131`) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
-| `v2/nereid-fix` (this checkout) | Nereid two-body-arc fix + docs; branched off v2/core-data; PR to main |
-| `v2/core-data` | main + docs commits (Nereid diagnosis, inclusion rule); keep as the v2 working branch, branch topics off it or main |
+| `v2/core-data` (this checkout) | = main (1885120); keep as the v2 working branch, branch topics off it or main |
+| `v2/nereid-fix` | merged as #61; delete with the cleanup |
 | `v2/planets` (../ss-planets), `v2/nbody` (../ss-nbody), `v2/moon-fix` (../ss-moon-v2), `v2/data-cassini` (../ss-cassini) | fully merged; delete branches + worktrees when the user OKs cleanup |
 | `v2/plan` | old plan drafts, superseded by docs/ux-plan.md on main; delete with the cleanup |
 | `textured-spheres` | 5 commits not on main, still waiting on the user's real-GPU check; keep |
@@ -16,7 +16,7 @@ Updated 2026-12-16 (late; Nereid fix done on v2/nereid-fix). Read this first. Op
 
 ## Done 2026-12-16 (this session)
 - v2/nbody-kbo merged to main as PR #60.
-- Nereid moon fix rebuilt as two-body arcs about the Neptune barycentre (branch v2/nereid-fix, engine 0.14.0): all decades within bound (0.81-0.87 checked daily through the engine), 714 fixes for 8,451 coefficients; cause was Neptune's 74 km Triton wobble aliased on the 12-d grid plus the e=0.75 pericentre. Record: docs/fit-reports/moons-nereid.md. Full v2 suite passes.
+- Nereid moon fix rebuilt as two-body arcs about the Neptune barycentre (merged as PR #61, engine 0.14.0): all decades within bound (0.81-0.87 checked daily through the engine), 714 fixes for 8,451 coefficients; cause was Neptune's 74 km Triton wobble aliased on the 12-d grid plus the e=0.75 pericentre. Record: docs/fit-reports/moons-nereid.md. Full v2 suite passes.
 - Inclusion rule (user, 12-16): any body a mission interacted with is drawn, whatever its size (docs/satellite-addition-spec.md §0); Nereid stays (Voyager 2). Audit item in TODO §5.
 - n-body item 1 (user picked option 3): DE440's 30 KBOs tracked and the Kuiper ring made analytic in the Sol model: Uranus/Neptune/Pluto 12/6.3/16 -> 1.7/1.5/1.2 km, every path within 1.2 km, run 43 s. Branch v2/nbody-kbo; record in docs/fit-reports/nbody.md, engine/README.md. Not taken: WH correctors (only if long runs need WH), belt bodies option.
 - Push policy: PUSH FREELY now includes v2/* (CLAUDE.md). v2 is live so the user can try it on a phone.
@@ -24,7 +24,6 @@ Updated 2026-12-16 (late; Nereid fix done on v2/nereid-fix). Read this first. Op
 - Merged v2/data-cassini: engine 0.6.1-0.6.3 on that branch renumbered to 0.13.0; it also changes v1 (app.js, index.html, data/flights/cassini.json). Full suite after the merge: loader 14/14, core 62/62, schema2, subcraft, planet states, parity 0 km on 117 flights, render 0 failures, UI 507/507, budgets met.
 
 ## Waiting on the user
-- PR for v2/nereid-fix (Nereid two-body-arc fix, engine 0.14.0).
 - Phone and GPU tests (step 5 below).
 - After those, OK to delete the merged branches and worktrees listed above.
 
