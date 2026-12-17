@@ -40,3 +40,5 @@ sources/pdfs/*
 !sources/pdfs/CITATIONS.md
 sources/horizons/*
 !sources/horizons/CITATIONS.md
+sources/naif/*
+!sources/naif/CITATIONS.md
