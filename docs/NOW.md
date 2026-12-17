@@ -1,20 +1,26 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-16 (end of session; Nereid fix merged as #61; ready for /clear). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-17 (end of session; planet-moon systems + engine 0.15.0 merged as #62; ready for /clear). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
-Everything is on `main` (PRs #56, #57, #60, #61): v1, the v2 app, engine 0.14.0 (Nereid two-body-arc fix), Cassini-Huygens schema 2. Nothing in flight.
+Everything is on `main` (PRs #56, #57, #60, #61, #62): v1, the v2 app, engine 0.15.0 (optional n-body terms), Cassini-Huygens schema 2. Nothing in flight.
 | Branch (worktree) | State |
 |---|---|
 | `main` | live: v1 (`app.js?v=131`) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
-| `v2/core-data` (this checkout) | main (1885120) + NOW/plan doc commits, go to main with the next PR; keep as the v2 working branch, branch topics off it or main |
-| `v2/nereid-fix` | merged as #61; delete with the cleanup |
+| `v2/core-data` (this checkout) | behind main (its doc commits went in with #62); keep as the v2 working branch, update from main before use, or branch topics off main |
+| `v2/nereid-fix`, `v2/nbody-systems` | merged as #61, #62; delete with the cleanup |
 | `v2/planets` (../ss-planets), `v2/nbody` (../ss-nbody), `v2/moon-fix` (../ss-moon-v2), `v2/data-cassini` (../ss-cassini) | fully merged; delete branches + worktrees when the user OKs cleanup |
 | `v2/plan` | old plan drafts, superseded by docs/ux-plan.md on main; delete with the cleanup |
 | `textured-spheres` | 5 commits not on main, still waiting on the user's real-GPU check; keep |
 | `data-pull-2026-12-10`, remote `map-m1`, `fix-hyperbolic-velocity` | merged; delete with the cleanup |
 
-## Done 2026-12-16 (this session)
+## Done 2026-12-17
+- Planet-moon systems tested term by term (tools/check_nbody_systems.py, docs/fit-reports/nbody-systems.md): Mars, Pluto, Neptune, Uranus, Jupiter, Saturn against Horizons, constants from the JPL satellite ephemeris headers (sources/naif/). No system holds max(1e-5 r, 10 km) for decades even with every term (along-track drift from a single start state), so the simulator keeps Horizons fixes for moons.
+- Engine 0.15.0 (PR #62): optional terms for others' use (exosystems, teaching): figure.terms (field of any degree, exact gradient), figure.rotation {locked}, zonal.rotation (moving pole), tides {k2, lag}, reach, integrate off. Self-checks 31/31; Sol tables unchanged; Mars field 15x -> 1.8x base cost.
+- TODO added: NASA Eyes positions (§5b), physics education layer (§5a).
+- Bound for moons is max(1e-5 r, 10 km); short spans for slow systems (Mars ±1 yr took 3.5 min vs 1.5 h).
+
+## Done 2026-12-16
 - v2/nbody-kbo merged to main as PR #60.
 - Nereid moon fix rebuilt as two-body arcs about the Neptune barycentre (merged as PR #61, engine 0.14.0): all decades within bound (0.81-0.87 checked daily through the engine), 714 fixes for 8,451 coefficients; cause was Neptune's 74 km Triton wobble aliased on the 12-d grid plus the e=0.75 pericentre. Record: docs/fit-reports/moons-nereid.md. Full v2 suite passes.
 - Inclusion rule (user, 12-16): any body a mission interacted with is drawn, whatever its size (docs/satellite-addition-spec.md §0); Nereid stays (Voyager 2). Adding missing interacted bodies is now part of the full mission audit (docs/flight-audit-checklist.md §3), not a separate plan item.
@@ -29,7 +35,7 @@ Everything is on `main` (PRs #56, #57, #60, #61): v1, the v2 app, engine 0.14.0 
 
 ## Next actions, in order
 Record of the 12-14/16 engine work (n-body 0.9-0.12, belt, Moon, frames check): docs/v2-port-plan.md session log, engine/README.md, docs/fit-reports/nbody-*.md.
-1. Planet-moon systems: tested 2026-12-17 (docs/fit-reports/nbody-systems.md, tools/check_nbody_systems.py). Even with every term, no system holds max(1e-5 r, 10 km) for decades, so the simulator keeps drawing moons from Horizons fixes. Engine 0.15.0 (v2/nbody-systems, pushed, PR not opened) adds the terms as options for others: gravity field of any degree, locked moon figures, moving pole, tides {k2, lag}, reach, off. Open: Triton out of plane, Uranus outer moons, Dione, Phobos (report summary).
+1. Planet-moon systems: done (above). Open, engine accuracy only (not the simulator), only if the user asks: Triton 75 km out of plane (pole model), Uranus Ariel-Oberon 200-570 km along-track (GMs, start state), Dione 628 km (Enceladus resonance, Helene), Phobos 19 km/yr (libration, seasonal J2, rotation model).
 2. Drawing speed-ups: system views spend 40-56% in sphere texture drawImage; the solar view's cost is projection (rotateWorld) of many points. Profile at 4x CPU.
 3. W1 whole-trajectory consistency checker (plan, "Waypoint policy").
 4. Verify on real hardware (user): GPU check of `textured-spheres`, phone test of /v2/; then fix what they find.
