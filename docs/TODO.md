@@ -1,6 +1,6 @@
 # To-do
 
-Open work, roughly in priority order. Move an item to `CHANGELOG.md`
+Open work by area. The order to work in is in `docs/NOW.md` ("Next actions"). Move an item to `CHANGELOG.md`
 when it ships. Plans for big items live in their own docs and are linked
 from here.
 
@@ -262,7 +262,7 @@ Separate app in `v2/`; v1 stays untouched. Personas, feature mapping,
 design, data tiers and phases: **`docs/ux-plan.md`**; status and next
 steps: `docs/v2-port-plan.md`, `docs/NOW.md`. Live at `/v2/` since
 2026-12-16 (PRs #56, #57; `v2/*` branches now push and merge by PR).
-- [ ] **Phone test of the live v2** (user), then fix what it finds.
+- [ ] **Phone test of the live v2** (user), with the textured-spheres GPU check, after the physics and speed-up work (order: `docs/NOW.md`); then fix what it finds.
 - [x] Phase 0: plan doc (2026-12-10).
 - [ ] Phase 1: ported physics core + `tools/build_v2_data.py` (data tiers).
 - [ ] Phases 2–8: shell, mission mode, story, browse, learn,
