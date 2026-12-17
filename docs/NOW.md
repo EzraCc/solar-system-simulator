@@ -14,23 +14,24 @@ Everything is on `main` (PRs #56, #57, 2026-12-16): v1, the v2 app, engine 0.13.
 | `data-pull-2026-12-10`, remote `map-m1`, `fix-hyperbolic-velocity` | merged; delete with the cleanup |
 
 ## Done 2026-12-16 (this session)
+- n-body item 1 (user picked option 3): DE440's 30 KBOs tracked and the Kuiper ring made analytic in the Sol model: Uranus/Neptune/Pluto 12/6.3/16 -> 1.7/1.5/1.2 km, every path within 1.2 km, run 43 s. Branch v2/nbody-kbo; record in docs/fit-reports/nbody.md, engine/README.md. Not taken: WH correctors (only if long runs need WH), belt bodies option.
 - Push policy: PUSH FREELY now includes v2/* (CLAUDE.md). v2 is live so the user can try it on a phone.
 - Source archives (git-ignored, `tools/source_store.py`): `sources/horizons/` (all Horizons caches moved there, ~9.7 GB, shared by every worktree) and `sources/pdfs/` (5 cited PDFs). Tracked `CITATIONS.md` in each, with access dates; `tools/source_store.py --citations` refreshes the Horizons table. Horizons policy: fetch only for active and new craft, add files only.
 - Merged v2/data-cassini: engine 0.6.1-0.6.3 on that branch renumbered to 0.13.0; it also changes v1 (app.js, index.html, data/flights/cassini.json). Full suite after the merge: loader 14/14, core 62/62, schema2, subcraft, planet states, parity 0 km on 117 flights, render 0 failures, UI 507/507, budgets met.
 
 ## Waiting on the user
-- Phone and GPU tests (step 6 below).
+- PR for v2/nbody-kbo (Sol model: 30 KBOs tracked, analytic Kuiper ring; checks and reports only, no app change).
+- Phone and GPU tests (step 5 below).
 - After those, OK to delete the merged branches and worktrees listed above.
 
 ## Next actions, in order
 Record of the 12-14/16 engine work (n-body 0.9-0.12, belt, Moon, frames check): docs/v2-port-plan.md session log, engine/README.md, docs/fit-reports/nbody-*.md.
-1. Open n-body physics (user to pick): WH symplectic correctors (Mercury needs 0.1 d steps without them), belt bodies as an engine option, Uranus-Pluto 5-14 km off their paths (likely the 30 untracked KBOs; untested).
-2. Nereid moon fix refit: fails every decade (2,600-66,000 km vs an 80 km bound); its fit samples every ~12 d and the e = 0.75 pericentre pass falls between samples. Needs denser sampling or a different fix form.
-3. Other planet-moon systems: engine 0.12.0 gave the Earth-Moon system the host's zonal harmonics (Earth J2-J5), the moon's figure (J2M, C22M), tides and EIH. Test whether the other systems need the same (Jupiter, Saturn, Uranus, Neptune, Mars, Pluto-Charon): measure each term's effect on the moons against Horizons, as tools/check_nbody_moon_options.py did for the Moon, and adopt only terms needed to bring a moon within its bound (memory: accuracy vs cost).
-4. Drawing speed-ups: system views spend 40-56% in sphere texture drawImage; the solar view's cost is projection (rotateWorld) of many points. Profile at 4x CPU.
-5. W1 whole-trajectory consistency checker (plan, "Waypoint policy").
-6. Verify on real hardware (user): GPU check of `textured-spheres`, phone test of /v2/; then fix what they find.
-7. Data pull, not before 2026-12-20 (docs/TODO.md §1): active craft only, new data only, into sources/horizons/. In it: Solar Orbiter Venus flyby 12-24 as flown, Mars orbiter fits end 2027-01-15, BepiColombo Mio (MOSIF ejection 12-16, no Horizons track).
+1. Nereid moon fix refit: fails every decade (2,600-66,000 km vs an 80 km bound); its fit samples every ~12 d and the e = 0.75 pericentre pass falls between samples. Needs denser sampling or a different fix form.
+2. Other planet-moon systems: engine 0.12.0 gave the Earth-Moon system the host's zonal harmonics (Earth J2-J5), the moon's figure (J2M, C22M), tides and EIH. Test whether the other systems need the same (Jupiter, Saturn, Uranus, Neptune, Mars, Pluto-Charon): measure each term's effect on the moons against Horizons, as tools/check_nbody_moon_options.py did for the Moon, and adopt only terms needed to bring a moon within its bound (memory: accuracy vs cost).
+3. Drawing speed-ups: system views spend 40-56% in sphere texture drawImage; the solar view's cost is projection (rotateWorld) of many points. Profile at 4x CPU.
+4. W1 whole-trajectory consistency checker (plan, "Waypoint policy").
+5. Verify on real hardware (user): GPU check of `textured-spheres`, phone test of /v2/; then fix what they find.
+6. Data pull, not before 2026-12-20 (docs/TODO.md §1): active craft only, new data only, into sources/horizons/. In it: Solar Orbiter Venus flyby 12-24 as flown, Mars orbiter fits end 2027-01-15, BepiColombo Mio (MOSIF ejection 12-16, no Horizons track).
 
 ## Open decisions (user)
 - Sign off on parity allowances: STEREO-A 137,288 km, plus PL1 planet-fix allowances.

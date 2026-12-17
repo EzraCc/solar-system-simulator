@@ -15,6 +15,7 @@ Add a row when you save a new PDF here (tools: `source_store.pdf_path()`).
 | `IBEX-Data-Release-9_Schwadron-Data.pdf` | IBEX Data Release 9 (Schwadron et al.), NASA SPDF | https://spdf.gsfc.nasa.gov/pub/data/ibex/release9/Schwadron-Data/IBEX-Data-Release-9_Schwadron-Data.pdf | 2026-12-16 | Interstellar helium flow direction (heliosphere nose) |
 | `AdityaL1_third_Cycle_AO_16072026.pdf` | ISRO, Aditya-L1 Announcement of Opportunity, third cycle (2026-07-16) | https://www.isro.gov.in/media_isro/pdf/AdityaL1_third_Cycle_AO_16072026.pdf | 2026-12-16 | Aditya-L1 mission status (`tools/mission_status_data.py`) |
 | `Gazette_Notification_OGDL.pdf` | Government of India, Government Open Data License – India (GODL-India), Gazette notification | https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf | 2026-12-16 | Licence terms for ISRO images (`docs/CREDITS.md`) |
+| `SB441_IOM392R-21-005_perturbers.pdf` | D. Farnocchia, "Small-Body Perturber Files SB441-N16 and SB441-N343", JPL IOM 392R-21-005 (2021-03-30) | https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/SB441_IOM392R-21-005_perturbers.pdf | 2026-12-16 | Table 1: names, NAIF ids and GMs of DE440/DE441's 30 Kuiper-belt objects (`tools/check_nbody_horizons.py` `KBOS`) |
 
 Cited but not stored here: T. D. Moyer, *Formulation for Observed and
 Computed Values of Deep Space Network Data Types for Navigation*, JPL
