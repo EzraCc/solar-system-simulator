@@ -45,7 +45,7 @@ Table rebuilt 2026-12-16 by `tools/source_store.py --citations` (dates are file 
 | `check_horizons/` | check_horizons.py, build_planet_tour.py, build_orbit_phases.py (JSON, keyed by query hash) | 75716 | 6669.5 MB | 2026-11-17 | 2026-12-13 |
 | `extend_path/` | extend_path.py (vector tables past a path's end) | 94 | 80.3 MB | 2026-11-29 | 2026-11-29 |
 | `fit_belt_rings/` | fit_belt_rings.py (asteroid elements for the belt rings) | 2 | 0.6 MB | 2026-12-14 | 2026-12-14 |
-| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3328 | 3253.6 MB | 2026-12-11 | 2026-12-17 |
+| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3400 | 3286.7 MB | 2026-12-11 | 2026-12-17 |
 | `moon_passes/` | moon_passes.py (lunar flyby passes) | 0 | 0.0 MB | - | - |
 <!-- access-table:end -->
 

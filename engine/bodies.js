@@ -230,7 +230,10 @@ export const OUTER_PLANET_GM_DAY2 = {
   Neptune: GM_NEPTUNE_KM3_DAY2,
 };
 
-// Outer moons with diameter >= 450 km.  Orbital elements in ecliptic J2000
+// Outer moons with diameter >= 450 km, plus every body a mission in the
+// catalog interacted with (flyby, orbit, landing, impact, gravity assist,
+// or observed as a target), whatever its size: e.g. Nereid, which Voyager 2
+// imaged (rule: docs/satellite-addition-spec.md section 0).  Orbital elements in ecliptic J2000
 // frame.  For moons orbiting close to their planet's equatorial plane, the
 // ecliptic inclination is approximately the planet's axial tilt:
 //   Jupiter  3.1°,  Saturn 26.7°,  Uranus 97.8°,  Neptune 28.3°.

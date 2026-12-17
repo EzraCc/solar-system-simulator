@@ -109,6 +109,7 @@ PHONE                                 DESKTOP
     - hodograph card.
     - Tapping a readout card expands it (the hodograph opens full-size on mobile).
   - **Layers:** planet orbits, labels, moons, small bodies, Lagrange points, other flights (all / active / selected only), current-orbit-only, true sizes.
+  - **Bodies shown** (maintainer, 2026-12-16): per kind (planets, dwarf planets, moons, asteroids, comets, ...) a toggle plus a minimum-diameter slider with a number field. The defaults and the slider's range adapt to the view: the Sol view hides small moons that would sit on their planet, a planet view shows its moons down to a smaller size. Plus one toggle, short label **"Mission bodies only"**: show only the bodies the selected mission(s) interacted with (flew by, orbited, landed on, hit, used for an assist or observed as a target; inclusion rule in docs/satellite-addition-spec.md §0), with a one-line explanation under it. Visibility is display only: the physics uses every body whether it is shown or not. On phones that may cost too much, so test it (TODO §5a); a simplified model for hidden bodies is the fallback.
   - **Data** (for power users; hidden in Simple): waypoints (Horizons-fitted points, labelled by reason: flyby / burn / drift), legs coloured by data quality (measured error, §7 of the port plan), solid vs dashed sources, the implied speed change at each waypoint.
   - **Presets:**
     - **Simple** (the default: date, speed, the distance readout in Mission mode, planet orbits, labels);
