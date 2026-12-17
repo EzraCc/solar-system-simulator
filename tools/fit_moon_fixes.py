@@ -29,6 +29,19 @@ Horizons: each moon relative to its planet's centre (500@x99), ecliptic
 J2000, TIME_TYPE=UT, sampled at ~1/30 of the moon's period, over each
 decade plus a margin.
 
+Nereid (KEPLER_MOONS) uses a second form, two-body arcs, since 2026-12-16:
+Horizons states relative to the Neptune system barycentre (500@8) as
+fixes, and between two fixes the two-body arcs from both, smoothstep-
+blended (as the planets' 'kepler' fixes); the engine adds Neptune's
+centre back (planetCentreOffset). Why: relative to Neptune's centre the
+moon carries Neptune's 74 km, 5.88-d wobble about the barycentre (Triton),
+which a ~12-d grid aliases, and its e = 0.75 pericentre needs harmonics
+to ~80 / period; the spline form needed 4,830 coefficients a decade and
+still missed the bound 2.8x, the arcs ~73 fixes (measured on the 2010s,
+docs/fit-reports/moons-nereid.md). Fixes are placed greedily at the worst
+point of a 1-d Horizons grid, then thinned; each decade has a fix at
+both of its edges, so neighbouring decades meet exactly.
+
   --only Saturn[,Jupiter...] or Saturn:Titan,...   systems or moons
   --decades 2000,2010                              chunks (default all)
   --write   write data/bodies/moon_fixes.json (merging with what is
@@ -67,6 +80,10 @@ MOONS = [
     ("Neptune", "Triton", "801", "899"), ("Neptune", "Nereid", "802", "899"),
     ("Pluto", "Charon", "901", "999"),
 ]
+# Moons fitted as two-body arcs between Horizons states about the system
+# barycentre (see the docstring): Horizons centre id, grid step, and the
+# system GM (km^3/s^2, DE440: Park et al. 2021, AJ 161, 105, Table 2).
+KEPLER_MOONS = {"Nereid": {"centre": "8", "step": "1 d", "gm": 6836527.100580}}
 DECADES = list(range(1950, 2040, 10))          # chunk ids, as the planet chunks
 SPAN = (dt.datetime(1955, 1, 1), dt.datetime(2041, 1, 1))
 PAD_DAYS = 20                                    # fit a little past each piece's edges
@@ -283,6 +300,120 @@ def fit_chunk(t, q, tol, period, lo, hi):
     return best
 
 
+# ---- two-body arcs (KEPLER_MOONS)
+def state_to_el(p, v, mu):
+    r = np.linalg.norm(p, axis=1)
+    h = np.cross(p, v)
+    hn = np.linalg.norm(h, axis=1)
+    ev = np.cross(v, h) / mu - p / r[:, None]
+    e = np.linalg.norm(ev, axis=1)
+    a = 1 / (2 / r - np.sum(v * v, 1) / mu)
+    i = np.arccos(h[:, 2] / hn)
+    Om = np.arctan2(h[:, 0], -h[:, 1])
+    nv = np.stack([np.cos(Om), np.sin(Om), 0 * Om], 1)
+    w = np.arctan2(np.sum(np.cross(nv, ev) * h, 1) / hn, np.sum(nv * ev, 1))
+    nu = np.arctan2(np.sum(np.cross(ev, p) * h, 1) / hn, np.sum(ev * p, 1))
+    E = 2 * np.arctan2(np.sqrt(1 - e) * np.sin(nu / 2), np.sqrt(1 + e) * np.cos(nu / 2))
+    return np.stack([a, e, i, Om, w, E - e * np.sin(E)], 1)
+
+
+def el_pos(el, M):
+    """Position (km) on the ellipse el = (a, e, i, Om, w, -) at mean anomalies M."""
+    a, e, i, Om, w = el[:5]
+    E = np.where(e < 0.8, M, math.pi)
+    for _ in range(60):
+        E = E - (E - e * np.sin(E) - M) / (1 - e * np.cos(E))
+    xo, yo = a * (np.cos(E) - e), a * math.sqrt(1 - e * e) * np.sin(E)
+    cO, sO, cw, sw, ci, si = math.cos(Om), math.sin(Om), math.cos(w), math.sin(w), math.cos(i), math.sin(i)
+    xw, yw = xo * cw - yo * sw, xo * sw + yo * cw
+    return np.stack([xw * cO - yw * ci * sO, xw * sO + yw * ci * cO, yw * si], 1)
+
+
+def arcs_pos(t, tf, el, mu, k0, k1):
+    """Blended two-body arcs between fixes k0 and k1 at times t (engine moonfixes.js arcState)."""
+    s = (t - tf[k0]) / (tf[k1] - tf[k0])
+    w = s * s * (3 - 2 * s)
+    pl = el_pos(el[k0], el[k0][5] + math.sqrt(mu / el[k0][0] ** 3) * (t - tf[k0]))
+    pr = el_pos(el[k1], el[k1][5] + math.sqrt(mu / el[k1][0] ** 3) * (t - tf[k1]))
+    return (1 - w)[:, None] * pl + w[:, None] * pr
+
+
+def place_arcs(t, p, v, tol, mu):
+    """Fix indices into t (first and last always): split at the worst
+    sample until every sample is within tol, then drop fixes whose removal
+    keeps the bound."""
+    el = state_to_el(p, v, mu)
+
+    def worst(k0, k1):
+        return np.linalg.norm(arcs_pos(t[k0:k1 + 1], t, el, mu, k0, k1) - p[k0:k1 + 1], axis=1) / tol[k0:k1 + 1]
+
+    fixes, todo = [0, len(t) - 1], [(0, len(t) - 1)]
+    while todo:
+        k0, k1 = todo.pop()
+        if k1 - k0 < 2:
+            continue
+        q = worst(k0, k1)
+        if q.max() <= 1:
+            continue
+        km = k0 + int(np.argmax(q[1:-1])) + 1
+        fixes.append(km)
+        todo += [(k0, km), (km, k1)]
+    fixes.sort()
+    j = 1
+    while j < len(fixes) - 1:
+        if worst(fixes[j - 1], fixes[j + 1]).max() <= 1:
+            fixes.pop(j)
+        else:
+            j += 1
+    return fixes
+
+
+def arcs_error(t, p, piece):
+    """|arcs - p| (km) at t, from a stored (rounded) piece."""
+    tf = np.array(piece["t"])
+    st = np.array(piece["s"])
+    el = state_to_el(st[:, :3], st[:, 3:], piece["mu"])
+    out = np.zeros(len(t))
+    k = np.clip(np.searchsorted(tf, t, side="right") - 1, 0, len(tf) - 2)
+    for j in np.unique(k):
+        m = k == j
+        out[m] = np.linalg.norm(arcs_pos(t[m], tf, el, piece["mu"], j, j + 1) - p[m], axis=1)
+    return out
+
+
+def fit_kepler_decade(name, el_model, hid, kc, lo_d, hi_d, rel, floor_km, margin, now):
+    """One decade of a KEPLER_MOONS moon: (piece, source entry, distances)."""
+    texts = []
+    rows = hz_vectors(hid, kc["centre"], kc["step"], start=lo_d, stop=hi_d, chunk_years=20, texts=texts)
+    t = np.array([r[0] for r in rows]) - J2000_JD
+    p = np.array([r[1] for r in rows]) * AU_KM
+    v = np.array([r[2] for r in rows]) * AU_KM
+    lo = (lo_d - dt.datetime(2000, 1, 1, 12)).total_seconds() / 86400
+    hi = (hi_d - dt.datetime(2000, 1, 1, 12)).total_seconds() / 86400
+    if abs(t[0] - lo) > 1e-6 or abs(t[-1] - hi) > 1e-6:
+        sys.exit(f"{name}: Horizons grid does not start and end on the decade's edges ({t[0]}..{t[-1]} vs {lo}..{hi})")
+    mu = kc["gm"] * 86400 ** 2  # km^3/day^2
+    r = np.linalg.norm(p, axis=1)
+    bound = np.maximum(rel * r, floor_km)
+    fixes = place_arcs(t, p, v, bound * margin, mu)
+    piece = {"from": round(lo, 6), "to": round(hi, 6), "form": "kepler", "centre": "barycentre", "mu": mu,
+             "t": [round(float(t[k]), 6) for k in fixes],
+             "s": [[round(float(x), 3) for x in p[k]] + [round(float(x), 6) for x in v[k]] for k in fixes]}
+    err = arcs_error(t, p, piece)
+    inside = t < hi
+    bp, _ = model_state(el_model, t)
+    piece.update({"maxKm": round(float(err[inside].max()), 3), "maxRel": float(f"{(err / r)[inside].max():.3g}"),
+                  "maxOfBound": round(float((err / bound)[inside].max()), 3),
+                  "beforeMaxKm": round(float(np.linalg.norm(p - bp, axis=1)[inside].max()), 1)})
+    sid = f"hz-{hid}@{kc['centre']}-{lo_d.year // 10 * 10}"
+    src = {"id": sid, "type": "horizons", "target": hid, "centre": f"500@{kc['centre']}", "ephemeris": hz_ephemeris(texts),
+           "fetched": now, "query": {"REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2", "OUT_UNITS": "AU-D",
+                                     "TIME_TYPE": "UT", "STEP_SIZE": kc["step"],
+                                     "START_TIME": f"{lo_d:%Y-%m-%d}", "STOP_TIME": f"{hi_d:%Y-%m-%d}"},
+           "sha256": hashlib.sha256("".join(texts).encode()).hexdigest()}
+    return piece, src, r
+
+
 def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
@@ -360,10 +491,22 @@ def main():
         el = els[name]
         period = el.get("periodSiderealDays") or el.get("periodAnomalisticDays")
         step = step_for(period)
+        kc = KEPLER_MOONS.get(name)
         entry = doc_moons.setdefault(name, {"system": system, "target": hid, "centre": f"500@{cid}", "chunks": {}})
+        if kc:
+            entry.update({"centre": f"500@{kc['centre']}", "form": "kepler"})
         for dec in decades:
             lo_d = max(SPAN[0], dt.datetime(dec, 1, 1))
             hi_d = min(SPAN[1], dt.datetime(dec + 10, 1, 1))
+            if kc:
+                piece, src, r = fit_kepler_decade(name, el, hid, kc, lo_d, hi_d, a.rel, a.floor_km, a.margin, now)
+                sources[src["id"]] = src
+                sources.pop(f"hz-{hid}@{cid}-{dec}", None)  # the spline form's source, replaced
+                entry["chunks"][str(dec)] = {"from": piece["from"], "to": piece["to"], "source": src["id"], "pieces": [piece]}
+                print(f"| {name} | {dec}s | {a.rel * r.min():,.1f}-{a.rel * r.max():,.1f} | {piece['beforeMaxKm']:,.0f} | "
+                      f"{piece['maxKm']:,.2f} | {piece['maxOfBound']:.2f} | two-body arcs | - | "
+                      f"{len(piece['t'])} fixes ({7 * len(piece['t']):,} numbers) |", flush=True)
+                continue
             texts = []
             rows = hz_vectors(hid, cid, step, start=lo_d - dt.timedelta(days=PAD_DAYS), stop=hi_d + dt.timedelta(days=PAD_DAYS),
                               chunk_years=1 if step.endswith(" m") else 20, texts=texts)
@@ -440,6 +583,9 @@ def main():
                  "Close, not definitive: each moon is within its bound (moons[name].bound: max(1e-5 x distance, 10 km)) of JPL Horizons "
                  "(target, centre and ephemeris in moons[name].horizons, queries in sources). For definitive positions use Horizons: "
                  "https://ssd.jpl.nasa.gov/horizons/",
+        "kepler": "pieces with form 'kepler' (moons[name].form): Horizons states s = [x, y, z (km), vx, vy, vz (km/day)] at times t, "
+                  "relative to the system barycentre (moons[name].centre); between two fixes the two-body arcs about mu (km^3/day^2) from "
+                  "both, blended with w = s^2 (3 - 2 s); the planet's centre is then taken off (engine planetCentreOffset).",
         "model": "pos = model + R^T q, R the model's (radial, along-track, normal) frame; q(t) = sum_k B_k(u) (c0 + sum_f a cos(2 pi f (t-T0)) "
                  "+ b sin(2 pi f (t-T0))), B_k uniform cubic B-splines, u = (t - T0) / dk. c: 3 components (R, T, N) x (1 + 2 len(f)) "
                  "blocks (constant, then cos, sin per frequency) x nb spline coefficients, flattened in that order.",

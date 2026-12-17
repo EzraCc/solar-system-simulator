@@ -23,11 +23,24 @@
 // change when a system view loads its moons. Planet-centred legs pinned
 // to a moon (planetocentricEndpointKm) do follow, which is the point:
 // a flyby's craft-minus-moon offset then sits on the real moon.
+//
+// Second form (engine 0.14.0), pieces with form 'kepler' (Nereid): Horizons
+// states about the system barycentre at times t (s: km, km/day), and
+// between two of them the two-body arcs about mu from both, blended with
+// w = s^2 (3 - 2 s), as the planets' 'kepler' fixes (exact at each fix,
+// velocity continuous). The planet's centre is then taken off with
+// planetCentreOffset (the moons' models, as the planet positions use), so
+// the moon is planet-centred like the others. Why Nereid: about Neptune's
+// centre it carries Neptune's 74 km, 5.88-d wobble (Triton), and its
+// e = 0.75 pericentre needs harmonics to ~80 / period; the spline form
+// can't meet its bound (docs/fit-reports/moons-nereid.md).
 
 import { AU_KM } from './constants.js';
 import { computeSatelliteOffsetAnalytic } from './kepler.js';
 import { MOON_ELEMENTS, PHOBOS_ELEMENTS, DEIMOS_ELEMENTS, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
 import { clearCaches } from './registry.js';
+import { keplerDrift } from './nbody.js';
+import { planetCentreOffset } from './planetfixes.js';
 
 const SYSTEMS = ['Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
 function moonElements(name) {
@@ -90,13 +103,37 @@ function fixedState(el, f, t) {
   return { ...s, posAU: pos.map((x) => x / AU_KM), velAU: vel.map((x) => x / AU_KM), rKm: Math.hypot(pos[0], pos[1], pos[2]) };
 }
 
+// A 'kepler' piece at t: barycentric arcs, then minus the planet's centre offset.
+function systemOf(name) {
+  if (name === 'Moon') return 'Earth';
+  if (name === 'Phobos' || name === 'Deimos') return 'Mars';
+  if (name === 'Charon') return 'Pluto';
+  for (const [sys, list] of Object.entries(OUTER_MOONS)) if (list.some((m) => m.name === name)) return sys;
+  return null;
+}
+function arcState(el, f, t, system) {
+  const ts = f.t, n = ts.length;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+  const h = ts[hi] - ts[lo], s = Math.min(1, Math.max(0, (t - ts[lo]) / h)), w = s * s * (3 - 2 * s), dw = 6 * s * (1 - s) / h;
+  const a = f.s[lo], b = f.s[hi];
+  const L = keplerDrift(f.mu, a.slice(0, 3), a.slice(3, 6), t - ts[lo]);
+  const R = keplerDrift(f.mu, b.slice(0, 3), b.slice(3, 6), t - ts[hi]);
+  const o = planetCentreOffset(system, t);
+  const pos = [0, 1, 2].map((j) => ((1 - w) * L.pos[j] + w * R.pos[j]) / AU_KM - o.pos[j]);
+  const vel = [0, 1, 2].map((j) => ((1 - w) * L.vel[j] + w * R.vel[j] + dw * (R.pos[j] - L.pos[j])) / AU_KM - o.vel[j]);
+  const s0 = computeSatelliteOffsetAnalytic(el, t);
+  return { ...s0, posAU: pos, velAU: vel, rKm: Math.hypot(pos[0], pos[1], pos[2]) * AU_KM };
+}
+
 function install(name) {
   const el = moonElements(name);
   if (!el) return;
   const list = (_fits[name] || []).slice().sort((a, b) => a.from - b.from);
   if (!list.length) { delete el._fix; return; }
+  const system = systemOf(name);
   el._fix = (t) => {
-    for (const x of list) if (t >= x.from && t < x.to) return fixedState(el, x.fit, t);
+    for (const x of list) if (t >= x.from && t < x.to) return x.fit.form === 'kepler' ? arcState(el, x.fit, t, system) : fixedState(el, x.fit, t);
     return computeSatelliteOffsetAnalytic(el, t);
   };
 }

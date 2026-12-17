@@ -183,18 +183,19 @@ def split_moon_fixes(w, src):
     planets/moons/<system>/<decade> file per system and decade, holding
     every moon's fit for that decade (engine moonfixes.js). Each fit covers
     its own [from, to); chunks never need a neighbour's data."""
-    keep = ("from", "to", "T0", "dk", "nb", "f", "c")
+    keep = ("from", "to", "T0", "dk", "nb", "f", "c",            # spline form
+            "form", "centre", "mu", "t", "s")                  # 'kepler' form (two-body arcs, Nereid)
     meta = {k: v for k, v in src.items() if k != "moons"}
     meta["moons"] = {n: {**{k: v for k, v in m.items() if k != "chunks"},
                          "chunks": {cid: {**{k: v for k, v in ch.items() if k != "pieces"},
-                                          "pieces": [{k: v for k, v in p.items() if k != "c"} for p in ch["pieces"]]}
+                                          "pieces": [{k: v for k, v in p.items() if k not in ("c", "t", "s")} for p in ch["pieces"]]}
                                     for cid, ch in m["chunks"].items()}}
                      for n, m in src["moons"].items()}
     out = {"meta": w.add("planets/moons/meta", meta), "chunks": {}}
     by_sys = {}
     for name, m in src["moons"].items():
         for cid, ch in m["chunks"].items():
-            by_sys.setdefault(m["system"], {}).setdefault(cid, {})[name] = [{k: p[k] for k in keep} for p in ch["pieces"]]
+            by_sys.setdefault(m["system"], {}).setdefault(cid, {})[name] = [{k: p[k] for k in keep if k in p} for p in ch["pieces"]]
     for system in sorted(by_sys):
         table = []
         for cid in sorted(by_sys[system]):

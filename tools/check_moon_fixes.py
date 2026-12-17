@@ -5,6 +5,7 @@
    (moonfixes.js, so the JavaScript is checked, not the fit tool's numpy)
    against Horizons on a grid the fit never saw (step ~1/7 of the period,
    shifted by a third of a step), before (model) and after (fixes).
+   Two-body-arc moons (Nereid) daily instead, shifted by 8 h.
    Pass: after <= max(1e-5 of the moon's distance, 10 km) at every sample
    (bound accepted by the user 2026-12-13).
 2. Cassini (read-only, from a v2/data-cassini checkout, --cassini PATH to
@@ -80,8 +81,11 @@ def main():
         for dec, ch in sorted(m["chunks"].items()):
             if decades and dec not in decades:
                 continue
-            period = 1 / ch["pieces"][0]["f"][0]
-            step_min = max(7, int(period * 1440 / 7))
+            if ch["pieces"][0].get("form") == "kepler":
+                step_min = 1440  # two-body arcs (Nereid): daily; period / 7 (51 d) never sees the pericentre
+            else:
+                period = 1 / ch["pieces"][0]["f"][0]
+                step_min = max(7, int(period * 1440 / 7))
             lo = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=ch["from"] + step_min / 1440 / 3)
             hi = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=ch["to"])
             rows = hz_vectors(hid, cid, f"{step_min} m", start=lo, stop=hi, chunk_years=2)
