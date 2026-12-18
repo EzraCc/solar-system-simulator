@@ -7,7 +7,7 @@ import * as state from './state.js';
 import { get, set, subscribe } from './state.js';
 import { requestRedraw, onFrame } from './clock.js';
 import { createSolarView } from './render/solar.js';
-import { startRouter } from './ui/router.js';
+import { startRouter, noteCameraMoved } from './ui/router.js';
 import { mountHud } from './ui/hud.js';
 import { mountTabs } from './ui/tabs.js';
 import { mountSheet } from './ui/sheet.js';
@@ -28,7 +28,9 @@ import { mountHints } from './ui/hints.js';
 
 const index = await loader.init();
 
-startRouter({ hasFlight: (k) => k in index.flights });
+// Camera URL params (yaw, pitch, zoom, ...) once the view exists (below).
+let cameraURL = () => null;
+startRouter({ hasFlight: (k) => k in index.flights, camera: () => cameraURL() });
 mountViewer();
 mountTabs();
 mountSheet();
@@ -76,7 +78,14 @@ const view = createSolarView(document.getElementById('scene'), {
 view.camera.setFromURL(new URLSearchParams(location.search));
 const camctl = mountCamera(view, index);
 onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
-onFrame(() => view.render());
+// The URL follows the camera, so a link (or a bug report) reproduces the view.
+let lastCam = '';
+cameraURL = () => view.camera.toURLParams();
+onFrame(() => {
+  view.render();
+  const c = JSON.stringify(cameraURL());
+  if (c !== lastCam) { if (lastCam) noteCameraMoved(); lastCam = c; }
+});
 // Paths of flights that become visible load in the background.
 view.onNeedData((keys) => {
   for (const key of keys) loader.loadPath(key).catch((e) => console.warn('v2: path', key, e)).finally(requestRedraw);

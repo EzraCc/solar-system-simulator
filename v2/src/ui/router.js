@@ -6,6 +6,10 @@
 //   viewer=mini|closed (omitted for 'full')
 //   chapter=<n>       chapter index of the selected flight (P3; with flight=)
 //   scope=<Primary>   system view scope (P3; omitted for 'solar')
+//   yaw, pitch, zoom, hold, camx, camy, skm, spx, spy
+//                     the camera (render/camera.js toURLParams), so a link
+//                     reproduces the exact view; written 0.5 s after the
+//                     camera stops moving (noteCameraMoved), replace only
 // Navigational changes (tab, flight, body, viewer) push a history entry so
 // Back (Android's included) steps out one level; date changes only replace
 // the current entry. popstate restores the navigational keys but never the
@@ -25,6 +29,8 @@ const DATE_RE = /^(-?\d{4})-(\d{2})-(\d{2})$/;
 let flightExists = () => true;
 let applying = false;      // true while popstate writes state (don't push)
 let dateTimer = 0, lastDateWrite = 0;
+let cameraParams = null, camTimer = 0; // () => camera URL params (startRouter)
+const CAM_KEYS = ['yaw', 'pitch', 'zoom', 'hold', 'camx', 'camy', 'skm', 'spx', 'spy'];
 
 // YYYY-MM-DD -> sim days at 00:00 UTC, or null if not a real date.
 export function parseDate(s) {
@@ -82,6 +88,8 @@ function toURL(s) {
   put('viewer', s.viewer === 'full' ? null : s.viewer);
   put('chapter', s.selectedFlight && s.chapter !== null && s.chapter !== undefined ? String(s.chapter) : null);
   put('scope', s.scope === 'heliosphere' ? 'Heliosphere' : s.scope && s.scope.startsWith('system:') ? s.scope.slice(7) : null);
+  const c = cameraParams && cameraParams(); // null until the view exists: keep the URL's
+  if (c) for (const k of CAM_KEYS) put(k, c[k] === undefined ? null : String(c[k]));
   return url;
 }
 
@@ -95,8 +103,16 @@ function writeDate() {
 
 // Reads the URL into state (call once at boot, after the index is loaded so
 // a flight= key can be checked) and starts mirroring state into the URL.
-export function startRouter({ hasFlight } = {}) {
+// The camera moved (main.js checks once a frame): mirror it into the URL
+// once it has been still for 0.5 s.
+export function noteCameraMoved() {
+  clearTimeout(camTimer);
+  camTimer = setTimeout(() => { camTimer = 0; writeDate(); }, 500);
+}
+
+export function startRouter({ hasFlight, camera } = {}) {
   if (hasFlight) flightExists = hasFlight;
+  if (camera) cameraParams = camera;
   const params = new URLSearchParams(location.search);
   const patch = navFromURL(params);
   const d = parseDate(params.get('date'));
