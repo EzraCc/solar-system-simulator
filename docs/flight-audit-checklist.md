@@ -82,6 +82,7 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
   
   The body gets its own precise fix at these times even when it is within its usual bound (Voyager 1 at Jupiter needs Jupiter exactly where it was).
 - [ ] Moons passed during a planet flyby get the same fixes.
+- [ ] **Between milestones** (maintainer, 2026-12-18): the event points anchor the path. In each stretch between them, test our physics against the dense Horizons samples and add waypoints only when and where needed to keep the simulator within the §0 bounds. These come out of the arc fit above (arc boundaries), not as spot fixes.
 
 **Events** (each with a source)
 - [ ] **Flybys / gravity assists:** time of closest approach (to the minute), distance (**say whether it's from the centre or altitude above the surface**), v∞ in/out (measured at the sphere-of-influence edges, not at closest approach), deflection, and the moons passed.
