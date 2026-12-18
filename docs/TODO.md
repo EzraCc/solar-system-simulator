@@ -69,7 +69,7 @@ Still open:
   2029-12) with `tools/extend_path.py`.
 
 <!-- pulls:start -->
-**Last data pull: 2026-12-10** (6 days ago; log: `docs/data-pulls.md`).
+**Last data pull: 2026-12-10** (7 days ago; log: `docs/data-pulls.md`).
 Next pull due after 2026-12-20.
 <!-- pulls:end -->
 
@@ -282,6 +282,10 @@ design, data tiers and phases: **`docs/ux-plan.md`**; status and next
 steps: `docs/v2-port-plan.md`, `docs/NOW.md`. Live at `/v2/` since
 2026-12-16 (PRs #56, #57; `v2/*` branches now push and merge by PR).
 - [ ] **Phone test of the live v2** (user), with the textured-spheres GPU check, after the physics and speed-up work (order: `docs/NOW.md`); then fix what it finds.
+- [ ] **Tabled 2026-12-18 (user: UI, display later; phone speed fine for now):**
+  - Shading bug (user, phone, 12-17): in the Solar System view Jupiter and Saturn show the side away from the Sun lit. Not reproduced headless from the default camera (pre- and post-#64 identical; there they are 2D discs, `drawBody`, ~14 px < `SPHERE_MIN_PX` 16, so not the sprite cache). Likely cause: `drawBody` takes only the Sun's on-screen direction and ignores whether the Sun is behind the planet (rz), so a tilted camera seeing the night side still shows a lit half. Next: the user shares a permalink (Display menu > Share this view, PR #65) of a broken view; fix by a phase-correct 2D disc (crescent/gibbous) or by WebGL spheres for planets in that view (cheap now with the sprite cache).
+  - Drawing speed-ups part 2: the Solar System view's path strokes (`strokeWorld`, 7.5 ms a frame at 4x CPU; drop sub-pixel points, no per-point arrays). Profile with `tools/profile_v2_frames.py`.
+  - Real-GPU/phone measure of the sphere sprite cache (#64).
 - [x] Phase 0: plan doc (2026-12-10).
 - [ ] Phase 1: ported physics core + `tools/build_v2_data.py` (data tiers).
 - [ ] Phases 2–8: shell, mission mode, story, browse, learn,
