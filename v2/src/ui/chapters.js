@@ -16,7 +16,7 @@ import {
   daysSinceJ2000, parseFlightDate, HELIO_CROSSINGS, flightColor,
 } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
-import { formatDate } from './router.js';
+import { formatDate, noteDateChosen } from './router.js';
 import { layout, onLayoutChange } from './layout.js';
 
 const POINT = 2;   // days either side of a point event (flyby, landing) that count as "in" it
@@ -277,6 +277,7 @@ export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
     const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const t = range[0] + f * (range[1] - range[0]);
     set({ days: t, playing: false });
+    noteDateChosen();
   });
 
   function rebuild() {

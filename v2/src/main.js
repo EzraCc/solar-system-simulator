@@ -7,7 +7,8 @@ import * as state from './state.js';
 import { get, set, subscribe } from './state.js';
 import { requestRedraw, onFrame } from './clock.js';
 import { createSolarView } from './render/solar.js';
-import { startRouter, noteCameraMoved } from './ui/router.js';
+import { startRouter, permalink } from './ui/router.js';
+import { mountShare } from './ui/share.js';
 import { mountHud } from './ui/hud.js';
 import { mountTabs } from './ui/tabs.js';
 import { mountSheet } from './ui/sheet.js';
@@ -28,9 +29,7 @@ import { mountHints } from './ui/hints.js';
 
 const index = await loader.init();
 
-// Camera URL params (yaw, pitch, zoom, ...) once the view exists (below).
-let cameraURL = () => null;
-startRouter({ hasFlight: (k) => k in index.flights, camera: () => cameraURL() });
+startRouter({ hasFlight: (k) => k in index.flights });
 mountViewer();
 mountTabs();
 mountSheet();
@@ -78,14 +77,10 @@ const view = createSolarView(document.getElementById('scene'), {
 view.camera.setFromURL(new URLSearchParams(location.search));
 const camctl = mountCamera(view, index);
 onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
-// The URL follows the camera, so a link (or a bug report) reproduces the view.
-let lastCam = '';
-cameraURL = () => view.camera.toURLParams();
-onFrame(() => {
-  view.render();
-  const c = JSON.stringify(cameraURL());
-  if (c !== lastCam) { if (lastCam) noteCameraMoved(); lastCam = c; }
-});
+onFrame(() => view.render());
+// Share: a permalink to this exact view (selection, date, camera).
+const sharePermalink = () => permalink(view.camera.toURLParams());
+mountShare(sharePermalink);
 // Paths of flights that become visible load in the background.
 view.onNeedData((keys) => {
   for (const key of keys) loader.loadPath(key).catch((e) => console.warn('v2: path', key, e)).finally(requestRedraw);
@@ -154,5 +149,5 @@ requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
 // tap feeds synthetic pick hits to the shell's tap handler).
-window.__v2 = { state: get, index, view, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl, help };
+window.__v2 = { state: get, index, view, permalink: sharePermalink, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl, help };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

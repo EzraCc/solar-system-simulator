@@ -41,6 +41,7 @@ gzip -9 estimate of the same files.
 import datetime
 import gzip
 import json
+import re
 import os
 import socket
 import subprocess
@@ -1102,7 +1103,9 @@ def run_f20(p, base, vp, ctx_opts, ck):
 
 
 def run_plain_boot(p, base, ck):
-    """/v2/ with no parameters: boots at today, playing; URL gets a date."""
+    """/v2/ with no parameters: boots at today, playing; the URL stays as
+    loaded while playing and while the camera moves (only pane choices write
+    it); Share's permalink reproduces the view."""
     print("[plain /v2/]")
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 412, "height": 915})
@@ -1115,7 +1118,27 @@ def run_plain_boot(p, base, ck):
     page.wait_for_timeout(1500)
     s = state(page)
     ck.check("plain", "boots playing at today", s["playing"] and s["days"] > d0, f"advanced {s['days'] - d0:.2f} d")
-    ck.check("plain", "URL carries the date while playing", url_date(page) is not None, url_date(page) or "")
+    ck.check("plain", "URL has no date while playing (only pane choices write it)", url_date(page) is None, page.url)
+    n_hist = page.evaluate("history.length")
+    u0 = page.url
+    page.evaluate("window.__v2.view.camera.step({ yaw: 0.3, pitch: -0.2, zoom: 1.5 })")
+    page.wait_for_timeout(1200)
+    ck.check("plain", "camera moves and playing leave the URL and history alone",
+             page.url == u0 and page.evaluate("history.length") == n_hist, page.url)
+    link = page.evaluate("window.__v2.permalink()")
+    lq = urllib.parse.parse_qs(urllib.parse.urlparse(link).query)
+    cam = page.evaluate("window.__v2.view.camera.toURLParams()")
+    ck.check("plain", "permalink: date to the minute and the camera",
+             re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", lq.get("date", [""])[0] or "") is not None
+             and all(lq.get(k) == [str(v)] for k, v in cam.items()), link)
+    page.goto(link, wait_until="load")
+    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+    page.wait_for_timeout(800)
+    s2 = state(page)
+    want = sim_days(lq["date"][0][:10]) + (int(lq["date"][0][11:13]) * 60 + int(lq["date"][0][14:16])) / 1440
+    ck.check("plain", "permalink reopens paused at that minute with that camera",
+             not s2["playing"] and abs(s2["days"] - want) < 1e-6 and page.evaluate("window.__v2.view.camera.toURLParams()") == cam,
+             f"days {s2['days']:.5f} vs {want:.5f}")
     ck.check("plain", "no console errors", not errors, " | ".join(errors[:3]))
     # Tier 0 (ux-plan 4.2): booting fetches no per-flight info files; they
     # load only when the user selects or opens a flight.
