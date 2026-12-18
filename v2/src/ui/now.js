@@ -7,7 +7,7 @@ import {
   daysSinceJ2000, dateFromDaysSinceJ2000, parseFlightDate,
 } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
-import { formatDate, parseDate } from './router.js';
+import { formatDate, parseDate, noteDateChosen } from './router.js';
 import { layout } from './layout.js';
 import { selectFlight, exitMission } from './taps.js';
 import { phasesFor, chapterAt } from './chapters.js';
@@ -139,6 +139,7 @@ export function mountNow(index) {
   function goTo(days) {
     if (days === null || !Number.isFinite(days)) return false;
     set({ days, playing: false });
+    noteDateChosen(); // a date chosen in a pane goes into the URL
     return true;
   }
   function showForm(open, focus) {

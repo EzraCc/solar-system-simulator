@@ -757,6 +757,10 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       cam.sys.panX = 0; cam.sys.panY = 0;
       cam.hold = false; cam.target = null;
       scaleOnResize = cam.visibleW() < 100 || cam.visibleH() < 100;
+      if (cam.pendingSys) { // v2: a boot URL's skm/spx/spy (camera.setFromURL)
+        Object.assign(cam.sys, cam.pendingSys);
+        cam.pendingSys = null; scaleOnResize = false;
+      }
     } else {
       cam.scope = 'solar';
       cam.sys.primary = null;

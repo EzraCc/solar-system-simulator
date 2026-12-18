@@ -38,6 +38,7 @@
     <div class="dm-head"><h2 id="display-title">Display</h2>
       <button type="button" class="icon-btn small" id="display-close" aria-label="Close display options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button>
     </div>
+    <button type="button" class="linklike dm-help share-btn" id="dm-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z"/></svg> <span class="share-label">Share this view</span></button>
     <div class="dm-presets" id="dm-presets" role="radiogroup" aria-label="Preset"></div>
     <div class="dm-groups" id="dm-groups"></div>
     <fieldset class="dm-group"><legend class="sec-title">Help</legend>
@@ -52,6 +53,7 @@
     <div class="pop tap-pop" id="tap-pop" role="dialog" aria-label="Body on this route" hidden></div>
     <div class="pop pick" id="pick" role="menu" aria-label="Choose what you tapped" hidden></div>
     <div class="lock-hint" id="lock-hint" role="status" hidden></div>
+    <p class="vh" id="share-live" aria-live="polite"></p>
     <p class="vh" id="cam-keys">Arrow keys rotate, Shift with arrows pans, plus and minus zoom, 0 resets the view.</p>
     <div class="camctl" id="camctl">
       <button type="button" class="icon-btn cam-toggle" id="cam-toggle" aria-expanded="false" aria-controls="cam-pad" aria-label="Camera controls">
@@ -173,6 +175,7 @@
         <ul class="link-list">
           <li><a href="../sources.html">Sources and credits</a></li>
           <li><button type="button" class="linklike" id="more-help">Help: controls and map key</button></li>
+          <li><button type="button" class="linklike dm-help share-btn" id="more-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z"/></svg> <span class="share-label">Share this view</span></button></li>
           <li><button type="button" class="linklike" id="more-display">Display options</button></li>
           <li><label class="dm-row tips-row"><span class="dm-text"><span class="dm-label">Tips</span><span class="dm-info">Short hints on controls you haven’t tried</span></span><input type="checkbox" class="switch" id="more-tips"></label></li>
           <li><a href="../index.html">Open the classic version (v1)</a></li>

@@ -158,6 +158,9 @@ export function createCamera() {
       if (num('pitch') !== null) cam.pitch = num('pitch') * Math.PI / 180;
       if (num('zoom') !== null && num('zoom') > 0) cam.pxPerAU = num('zoom');
       if (cam.hold && num('camx') !== null && num('camy') !== null) { cam.camX = num('camx'); cam.camY = num('camy'); }
+      // v2: system-scope zoom (km per px) and pan, applied when that scope
+      // is entered (solar.js syncScope), which otherwise picks defaults.
+      if (num('skm') !== null && num('skm') > 0) cam.pendingSys = { kmPerPx: num('skm'), panX: num('spx') || 0, panY: num('spy') || 0 };
       cam.clampPitch();
     },
 
@@ -170,6 +173,7 @@ export function createCamera() {
         zoom: +cam.pxPerAU.toFixed(3),
       };
       if (cam.hold) Object.assign(out, { hold: 1, camx: Math.round(cam.camX), camy: Math.round(cam.camY) });
+      if (cam.scope === 'system') Object.assign(out, { skm: +cam.sys.kmPerPx.toPrecision(5), spx: Math.round(cam.sys.panX), spy: Math.round(cam.sys.panY) });
       return out;
     },
   };
