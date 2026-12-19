@@ -8290,10 +8290,16 @@
         jumpBtn += `<div class="lp-jump-row"><button type="button" class="lp-jump-btn" data-open-helio="1">Open heliosphere view</button></div>`;
       }
       let sections = "";
-      if (raw.significance) sections += lpSectionHtml("Why it matters", raw.significance);
+      // Audited flights (docs/flight-audit-checklist.md §5) carry summary/goals/
+      // modelNote in place of the retired significance/statusNote; others
+      // still have the old two fields until their audit.
+      const para = (t) => `<p>${escapeHtml(t)}</p>`;
+      const why = raw.summary ? para(raw.summary) + (raw.goals ? para(raw.goals) : "") : raw.significance;
+      const notes = raw.summary ? (raw.modelNote ? para(raw.modelNote) : "") : raw.statusNote;
+      if (why) sections += lpSectionHtml("Why it matters", why);
       sections += flightProfileHtml(b.flightKey);
       sections += flightDestinationsHtml(b.flightKey);
-      if (raw.statusNote) sections += lpSectionHtml("Notes", raw.statusNote);
+      if (notes) sections += lpSectionHtml("Notes", notes);
       sections += trajectorySourcesHtml(raw);
       lockedPanelBody.innerHTML = rows + jumpBtn + learnMoreHtml(raw.assets) + sections + assetGalleryHtml(raw.assets);
       return;
