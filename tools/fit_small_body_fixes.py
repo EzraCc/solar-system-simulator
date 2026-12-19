@@ -325,7 +325,7 @@ def main():
     for key, dates in inter.items():
         hid = horizons_id(key, sb[key]["name"])
         windows, all_ts, all_P, all_V, all_err, all_ratio, fix_idx = [], [], [], [], [], [], []
-        texts = []
+        texts, local_used = [], set()
         for d in dates:
             t0 = hf.utc(d)
             jd_guess = hf.tdb_jd(t0)
@@ -335,6 +335,7 @@ def main():
                 jdc, dmin, vrel = jd_guess, None, None
             half = args.window_days
             ts, P, V, used, fetched = truth(hid, jdc, half, texts)
+            local_used.update(used)
             # craft distance for the bound
             if craft:
                 cj, cp, _ = ep.window(craft, ts[0], ts[-1], "1 h")
@@ -367,17 +368,21 @@ def main():
             log(f"{key} {report[-1]['ca']}: {len(ts_f)} fixes over +-{half:.0f} d ({len(ts)} samples; local files {len(used)}, "
                 f"fetched {fetched or 'none'}), max {err.max():,.1f} km, worst ratio {ratio.max():.2f}, at CA {caerr:.2f} km")
         sol = None
-        for text, _ in texts:
-            mm = re.search(r"\{source:\s*([^}]+)\}", text)
+        for text in [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), errors="replace").read() for f in sorted(local_used)]:
+            mm = re.search(r"Target body name:[^\n]*\{source:\s*([^}]+)\}", text)
             if mm:
                 sol = mm.group(1).strip()
-        sha = hashlib.sha256("".join(t for t, _ in texts).encode()).hexdigest() if texts else None
+                break
+        # sha256 over every response the states came from: fetched now and archived (sorted by path)
+        blobs = [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), "rb").read().decode("utf-8", "replace") for f in sorted(local_used)]
+        sha = hashlib.sha256("".join(blobs).encode()).hexdigest()
         sid = f"hz-{number_of(hid)}-{dt.date.today():%Y-%m-%d}"
         sources_out.append({"id": sid, "type": "horizons", "target": hid, "centre": "500@10", "solution": sol,
                             "fetched": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                             "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
                                       "OUT_UNITS": "AU-D", "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"},
-                            "sha256": sha, "note": "states read from the local archive first; only missing times fetched"})
+                            "sha256": sha, "archived": sorted(local_used), "fetchedNow": len(texts),
+                            "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"})
         bodies_out[key] = {"source": sid, "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
                            "fixes": sorted(fix_idx), "windows": windows}
     # verify in the engine itself
