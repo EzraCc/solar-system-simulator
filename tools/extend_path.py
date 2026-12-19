@@ -26,8 +26,8 @@ waypoints, the same form tools/split_leg_horizons.py writes:
   * --loiter BODY --depart DATE first holds the craft at the body it reached
     (an asteroid stay), then leaves from it.
 
-Each run also appends one sentence to the flight's statusNote saying what
-was added and from where. Files are edited as text: the new legs are
+Each run also appends one sentence to the flight's modelNote (statusNote
+on flights not yet audited) saying what was added and from where. Files are edited as text: the new legs are
 spliced in before the legs array's closing bracket.
 
     python3 tools/extend_path.py hayabusa2 --hz -37 --loiter ryugu \\
@@ -498,7 +498,7 @@ def main():
                     "bend's plane is fitted to it")
     ap.add_argument("--max-sweep", type=float, default=60.0)
     ap.add_argument("--max-days", type=float, default=120.0)
-    ap.add_argument("--note", default="", help="extra text for the statusNote sentence")
+    ap.add_argument("--note", default="", help="extra text for the modelNote/statusNote sentence")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
@@ -688,7 +688,9 @@ def main():
     text = head + ins + text[j:]
     sentence = (" Extended " + fmt(t_end_path) + " to " + fmt(t_cur) + " (tools/extend_path.py): "
                 + "; ".join(sources) + "." + (" " + a.note if a.note else ""))
-    m = re.search(r'("statusNote": ")((?:[^"\\]|\\.)*)(")', text)
+    # Audited flights keep the model notes in modelNote (statusNote retired).
+    m = (re.search(r'("modelNote": ")((?:[^"\\]|\\.)*)(")', text)
+         or re.search(r'("statusNote": ")((?:[^"\\]|\\.)*)(")', text))
     if m:
         text = text[:m.end(2)] + json.dumps(sentence, ensure_ascii=False)[1:-1] + text[m.end(2):]
     json.loads(text)
