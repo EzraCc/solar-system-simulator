@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/nbody.js (engine 0.15.0), headless via Playwright.
+"""Self-checks of engine/nbody.js (engine 0.16.0), headless via Playwright.
 
   1. RKF 7(8) table: each row of a sums to c; the 8th-order weights sum to 1.
   2. Two-body: a star and one planet (e = 0.3), and a massless particle
@@ -49,6 +49,10 @@
  20. Tides {k2, lag}: the delay gives Mignard's constant-time-lag pull; the
      simple form equals the three-band form it maps to; lag per raiser.
  21. off: a run with terms switched off equals the system without them.
+ 22. Radiation pressure (srp, engine 0.16.0): a particle with beta moves
+     exactly as Kepler about (1 - beta) GM; {cr, areaM2, massKg} gives
+     beta = cr A/m L / (4 pi c GM) (Sun: 7.65e-4 kg/m^2 x cr A/m); off
+     ['srp'] equals no srp; wh refuses it; a massive body can't carry it.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -532,6 +536,28 @@ JS = r"""async () => {
     try { N.integrate(full, 1, { off: ['shape'] }); } catch (e) { bad = true; }
     check('off: a run with figure and tides off equals the system without them (and they do move the moon); unknown names refused',
           d === 0 && on > 1e-9 && bad, `off ${d}, on ${on.toExponential(1)} AU, unknown refused ${bad}`);
+  }
+  // 22. radiation pressure: beta acts as (1 - beta) GM; the advanced form maps to beta; off; wh refuses
+  {
+    const beta = 0.02, el = { a: 1.4, e: 0.35, i: 0.3, Om: 0.5, w: 0.9, M: 0.2 };
+    const st = N.elementsToState(K, el);
+    const sys = N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel, srp: { beta } }] });
+    const T = 900, s1 = N.integrate(sys, T, { method: 'rkf78', tol: 1e-13 });
+    const want = N.keplerDrift(K * (1 - beta), st.pos, st.vel, T);
+    const e = dist(N.bodyState(s1, 'c').pos, want.pos);
+    const sun = { name: 'S', gm: K };
+    const bAdv = N.srpBeta({ cr: 1.3, areaM2: 90, massKg: 1300 }, sun);
+    const bWant = 1.3 * 90 / 1300 * 3.828e26 / (4 * Math.PI * 299792458 * K * 149597870700 ** 3 / 86400 ** 2);
+    const kgm2 = N.srpBeta({ cr: 1, areaM2: 1, massKg: 1 }, sun);
+    const plain = N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel }] });
+    const offRun = dist(N.bodyState(N.integrate(sys, 100, { tol: 1e-13, off: ['srp'] }), 'c').pos,
+                        N.bodyState(N.integrate(plain, 100, { tol: 1e-13 }), 'c').pos);
+    let whRefuses = false, bodyRefused = false;
+    try { N.integrate(sys, 10, { method: 'wh', step: 1 }); } catch (err) { whRefuses = /srp/.test(err.message); }
+    try { N.makeSystem({ star: sun, bodies: [{ name: 'b', gm: 1e-9, pos: st.pos, vel: st.vel, srp: { beta } }] }); } catch (err) { bodyRefused = true; }
+    check('srp: beta moves a particle as Kepler about (1 - beta) GM; {cr, A, m} maps to beta; off equals none; wh and massive bodies refuse',
+          e < 1e-10 && Math.abs(bAdv / bWant - 1) < 1e-12 && Math.abs(kgm2 / 7.65e-4 - 1) < 2e-3 && offRun === 0 && whRefuses && bodyRefused,
+          `vs Kepler ${e.toExponential(1)} AU after ${T} d, beta(cr 1.3, 90 m2, 1300 kg) ${bAdv.toExponential(4)}, per kg/m2 ${kgm2.toExponential(4)}, off ${offRun}`);
   }
   return out;
 }"""

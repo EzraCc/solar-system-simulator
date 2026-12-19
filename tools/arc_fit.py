@@ -26,12 +26,8 @@ sample, with DE440 GMs, the Sun's 1PN term and Earth's J2-J5 (constants
 from tools/check_nbody_horizons.py). The craft is a massless particle.
 
 With `--srp` the fit also solves for one solar-radiation-pressure
-coefficient per arc, a "cannonball" model: an outward acceleration of
-beta * GM_sun / r^2 from the Sun. This is a **trial force** passed to
-`integrate(..., {forces})`, not an engine capability: the engine has no
-SRP yet (user, 2026-12-18: missions dominated by SRP wait for an
-optional engine term). It is here to measure how much of a misfit SRP
-explains.
+coefficient per arc with the engine's own term (engine 0.16.0, particle
+`srp: {beta}`: an outward beta * GM_sun / r^2, the "cannonball" model).
 
 ## Fit
 
@@ -153,24 +149,14 @@ async (a) => {
     star: {name: 'Sun', gm: a.sunGm, pos: a.sun[0], vel: a.sun[1]},
     bodies: a.bodies.map((b) => ({name: b.name, gm: b.gm, pos: b.pos, vel: b.vel,
       ...(b.zonal ? {zonal: b.zonal} : {})})),
-    particles: a.parts.map((p, k) => ({name: 'p' + k, pos: p.pos, vel: p.vel})),
+    particles: a.parts.map((p, k) => ({name: 'p' + k, pos: p.pos, vel: p.vel,
+      ...(p.beta ? {srp: {beta: p.beta}} : {})})),
     epoch: a.t0, frame: 'barycentric'});
-  const nM = sys.nMassive, betas = a.parts.map((p) => p.beta || 0);
-  const anySrp = betas.some((b) => b !== 0);
-  const forces = anySrp ? [(t, x, v, out, s) => {
-    const g = s.gm[0];
-    for (let k = 0; k < betas.length; k++) {
-      if (!betas[k]) continue;
-      const q = 3 * (nM + k);
-      const dx = x[q] - x[0], dy = x[q + 1] - x[1], dz = x[q + 2] - x[2];
-      const r2 = dx * dx + dy * dy + dz * dz, f = betas[k] * g / (r2 * Math.sqrt(r2));
-      out[q] += f * dx; out[q + 1] += f * dy; out[q + 2] += f * dz;
-    }
-  }] : [];
+  const nM = sys.nMassive;
   const pos = [], vel0 = [];
   let s = sys;
   for (const t of a.times) {
-    if (t !== s.t) s = nb.integrate(s, t, {tol: a.tol, relativity: true, forces});
+    if (t !== s.t) s = nb.integrate(s, t, {tol: a.tol, relativity: true});
     const row = [];
     for (let k = 0; k < a.parts.length; k++) {
       const q = 3 * (nM + k);
@@ -402,17 +388,47 @@ def classify(eng, model, jd, pos, rsun, arcs, rel, floor, srp):
 VEL = None
 
 
+def list_srp(folder):
+    """Flights where solar radiation pressure matters (their file's
+    forces.srp.matters): rechecked whenever the engine's SRP model changes."""
+    import glob as _glob
+    found = 0
+    for path in sorted(_glob.glob(os.path.join(folder, "**", "*.json"), recursive=True)):
+        try:
+            d = json.load(open(path))
+        except (ValueError, OSError):
+            continue
+        srp = isinstance(d, dict) and (d.get("forces") or {}).get("srp")
+        if not (srp and srp.get("matters")):
+            continue
+        found += 1
+        r = srp.get("recheck", {})
+        print(f"{os.path.relpath(path, ROOT)}: {srp.get('model')}, engine {srp.get('engine')}, "
+              f"beta {srp.get('betaRange')}; {srp.get('evidence', {}).get('summary', '')}")
+        if r.get("command"):
+            print(f"  recheck: {r['command']}")
+    print(f"{found} flight(s) with forces.srp.matters", file=sys.stderr)
+    return 0
+
+
 def main():
     global VEL
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("flight")
-    ap.add_argument("--start", required=True, help="first sample, YYYY-MM-DD (TDB)")
-    ap.add_argument("--stop", required=True, help="last sample, YYYY-MM-DD (TDB)")
+    ap.add_argument("flight", nargs="?")
+    ap.add_argument("--start", help="first sample, YYYY-MM-DD (TDB)")
+    ap.add_argument("--stop", help="last sample, YYYY-MM-DD (TDB)")
+    ap.add_argument("--list-srp", nargs="?", const=os.path.join(ROOT, "data", "flights"), metavar="DIR",
+                    help="list flights whose file records forces.srp.matters (default data/flights; or a folder"
+                         " such as staging) with the command that rechecks each, and exit")
     ap.add_argument("--rel", type=float, default=1e-5, help="bound: this times the distance from the Sun")
     ap.add_argument("--floor-km", type=float, default=10.0)
-    ap.add_argument("--srp", action="store_true", help="fit a cannonball SRP coefficient per arc (trial force)")
+    ap.add_argument("--srp", action="store_true", help="fit a cannonball SRP coefficient per arc (engine srp term)")
     ap.add_argument("--json", help="write arcs, breaks, outliers and the header here")
     args = ap.parse_args()
+    if args.list_srp:
+        sys.exit(list_srp(args.list_srp))
+    if not (args.flight and args.start and args.stop):
+        ap.error("flight, --start and --stop are required")
 
     log = lambda *a: print(*a, file=sys.stderr, flush=True)  # noqa: E731
     target = IDS[args.flight]["id"]
@@ -448,7 +464,7 @@ def main():
             "bound": {"rel": args.rel, "floorKm": args.floor_km}, "srp": args.srp,
             "model": "engine/nbody.js rkf78 tol 1e-12; Sun 1PN; Sun, Mercury, Venus, Earth (J2-J5), Moon, "
                      "Mars-Pluto barycentres from Horizons at each arc start; DE440 GMs"
-                     + ("; cannonball SRP trial force, beta fitted per arc" if args.srp else ""),
+                     + ("; SRP (engine srp, cannonball), beta fitted per arc" if args.srp else ""),
             "horizons": {"revised": hd["revised"], "fitThrough": hd["fitThrough"], "fitLine": hd["fitLine"],
                          "kernels": hd["kernels"], "centre": "500@10 (craft) + Horizons Sun about 500@0", "step": "1 d", "timeScale": "TDB"},
             "samples": {"first": jd_iso(jd[0]), "last": jd_iso(jd[-1]), "n": int(len(jd))},
