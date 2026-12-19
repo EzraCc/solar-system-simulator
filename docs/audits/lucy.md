@@ -113,7 +113,7 @@ The orbit line was off too (10,000 km for Dinkinesh to 1.4 million km for Patroc
 
 ## Narrative: what changed
 
-- `significance` and `statusNote` each retold the mission and contradicted each other. One said eight bodies, the other seven; one called Dinkinesh main-belt, the other near-Earth (it is main-belt). Both now hold text from the new fields (summary + goals; modelNote), so v1 and v2 keep showing a card. The old text is kept under `history`. They can be retired when the UIs read the new fields.
+- `significance` and `statusNote` each retold the mission and contradicted each other. One said eight bodies, the other seven; one called Dinkinesh main-belt, the other near-Earth (it is main-belt). Both now hold text from the new fields (summary + goals; modelNote), so v1 and v2 keep showing a card. The old text is kept under `history`. **Retired 2026-12-19 (user):** both removed from Lucy; v1 and v2 read `summary` + `goals` and `modelNote` instead (PRs #73 and the v2 follow-up). `modelNote` rewritten to say what is now modelled (small-body fixes, n-body asteroids) and that SRP is measured but not applied to the drawn path.
 - New fields, each fact in one place: `summary`, `goals`, `route`, `findings[]` (3), `surprises[]` (2), `modelNote`, `milestones[]` (5), `chapters[]` (10), `story` (markdown, one subheading per chapter).
 - `timeline[]` now has all seven asteroid flybys (it had only Patroclus), each with Horizons' closest approach, distance from centre, relative speed, its fix, and the published distance where there is one.
 
@@ -136,5 +136,5 @@ Structured in the staged file's `sources[]` (authors, year, title, venue, DOI, U
 1. Accept the staged flight file into `data/` (data PR), or ask for changes.
 2. Accept the staged small-body fixes (`staging/lucy/small_body_fixes.json` into `data/bodies/`, then the v2 build) in the same data PR.
 3. Engine 0.16.0 (SRP term and small-body fixes) is in the code commits on this branch; review with PR #67.
-4. Keep `significance` / `statusNote` filled from the new fields until the UI switches, or retire them now.
+4. ~~Keep `significance` / `statusNote` filled from the new fields until the UI switches, or retire them now.~~ Retired (user, 2026-12-19).
 5. Bounds: keep §7.1 for fixes and use 1e-5 r for the arc fit (`audit-bounds.md`).
