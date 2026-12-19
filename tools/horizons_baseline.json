@@ -1,9 +1,9 @@
 {
  "_comment": "Horizons object headers at the last refresh pass. Written by tools/refresh_check.py --update-baseline; compared on the next run.",
- "date": "2026-12-10",
+ "date": "2026-12-19",
  "targets": {
   "psp": {
-   "revised": "2026-12-08",
+   "revised": "2026-12-11",
    "kernels": [
     {
      "name": "spp_nom_20180812_20251001_v041_RO8",
@@ -43,21 +43,11 @@
     {
      "name": "spp_pred_20260902_20270120_od267_V0.1",
      "start": "2026-Sep-02 00:00",
-     "stop": "2026-Sep-30 00:00"
-    },
-    {
-     "name": "spp_pred_20260930_20270217_od268_v001",
-     "start": "2026-Sep-30 00:00",
-     "stop": "2027-Nov-16 00:00"
-    },
-    {
-     "name": "spp_pred_20261116_20270405_od270_v001",
-     "start": "2026-Nov-16 00:00",
-     "stop": "2027-Apr-05 00:00"
+     "stop": "2026-Sep-24 00:00"
     },
     {
      "name": "spp_nom_20260924_20330101_v45_PostV7",
-     "start": "2027-Apr-05 00:00",
+     "start": "2026-Sep-24 00:00",
      "stop": "2033-Jan-01 00:00"
     }
    ],
@@ -101,15 +91,15 @@
    "name": "Akatsuki / VCO / Planet-C (spacecraft)"
   },
   "bepicolombo": {
-   "revised": "2026-12-08",
+   "revised": "2026-12-15",
    "kernels": [
     {
-     "name": "bc_mpo_fcp_00250_20181020_20270411_v01",
+     "name": "bc_mpo_fcp_00253_20181020_20270411_v02",
      "start": "2018-Oct-20 02:14",
      "stop": "2027-Apr-10 23:59"
     }
    ],
-   "dataFit": "2026-12-07",
+   "dataFit": "2026-12-14",
    "name": "MPO-BepiColombo / (Mercury)"
   },
   "stereo_a": {
@@ -167,7 +157,7 @@
    "name": "Europa Clipper (Spacecraft) / (Sun, Jupiter)"
   },
   "psyche": {
-   "revised": "2026-12-08",
+   "revised": "2026-12-10",
    "kernels": [],
    "dataFit": null,
    "name": "Psyche Spacecraft / Sun"
@@ -209,7 +199,7 @@
    "name": "Ulysses Spacecraft (interplanetary) / (Sun)"
   },
   "roman": {
-   "revised": "2026-12-08",
+   "revised": "2026-12-15",
    "kernels": [
     {
      "name": "RST_EPH_PRED_NOMNVR_2026242_2026270_01",
@@ -217,8 +207,8 @@
      "stop": "2026-Nov-16 13:00"
     },
     {
-     "name": "RST_EPH_PRED_LONG_2026341_2028341_01",
-     "start": "2027-Jan-04 13:00",
+     "name": "RST_EPH_PRED_LONG_2026348_2028348_01",
+     "start": "2027-Jan-11 13:00",
      "stop": "2028-Dec-06 13:00"
     }
    ],
@@ -232,11 +222,11 @@
    "name": "Martian Moons eXploration (MMX) spacecraft / Mars"
   },
   "escapade": {
-   "revised": "2026-12-08",
+   "revised": "2026-12-15",
    "kernels": [
     {
      "name": "ESCB.2026_279.LongTerm_V0.1",
-     "start": "2027-Feb-05 00:01",
+     "start": "2027-Feb-12 00:01",
      "stop": "2027-Sep-12 00:28"
     }
    ],
@@ -266,7 +256,7 @@
    "name": "Juno Spacecraft"
   },
   "mars_odyssey": {
-   "revised": "2026-12-08",
+   "revised": "2026-12-15",
    "kernels": [],
    "dataFit": null,
    "name": "Mars Odyssey (Spacecraft) / (Sun)"
@@ -802,6 +792,123 @@
    "kernels": [],
    "dataFit": null,
    "name": "Pioneer 11 Spacecraft / (Sun)"
+  },
+  "spitzer": {
+   "revised": "2021-09-13",
+   "kernels": [],
+   "dataFit": null,
+   "name": "Spitzer Space Telescope (SST) / (Sun)"
+  },
+  "kepler": {
+   "revised": "2019-02-22",
+   "kernels": [
+    {
+     "name": "KEPLER_FINAL_56_traj",
+     "start": "2009-Mar-07 04:57",
+     "stop": "2201-Feb-20 00:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Kepler (spacecraft)"
+  },
+  "marco_a": {
+   "revised": "2019-01-22",
+   "kernels": [
+    {
+     "name": "mcoa_od001a-midpoint_V0.1",
+     "start": "2018-May-05 12:42",
+     "stop": "2018-May-06 18:00"
+    },
+    {
+     "name": "mcoa_jar_od027a.V0.1",
+     "start": "2018-May-06 18:00",
+     "stop": "2018-Jun-05 00:00"
+    },
+    {
+     "name": "mcoa_jar_od038a.bsp_V0.1",
+     "start": "2018-Jun-05 00:00",
+     "stop": "2018-Aug-24 12:00"
+    },
+    {
+     "name": "mcoa_jar_od042a.bsp_V0.1",
+     "start": "2018-Aug-24 12:00",
+     "stop": "2018-Oct-03 14:31"
+    },
+    {
+     "name": "mcoa_jar_od058a.bsp_V0.1",
+     "start": "2018-Oct-03 14:31",
+     "stop": "2020-Jan-01 12:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Mars Cube One-A (spacecraft) / (Sun)"
+  },
+  "marco_b": {
+   "revised": "2019-01-22",
+   "kernels": [
+    {
+     "name": "mcob_spk_od001b-midpoint_V0.1",
+     "start": "2018-May-05 12:40",
+     "stop": "2018-May-06 18:01"
+    },
+    {
+     "name": "mcob_spk_od006b-midpoint_V0.1",
+     "start": "2018-May-06 18:01",
+     "stop": "2018-May-23 23:48"
+    },
+    {
+     "name": "mcob_spk_od010b-midpoint_V0.1",
+     "start": "2018-May-23 23:48",
+     "stop": "2018-May-29 23:43"
+    },
+    {
+     "name": "mcob_spk_od013b-midpoint_V0.1",
+     "start": "2018-May-29 23:43",
+     "stop": "2018-Jun-01 16:44"
+    },
+    {
+     "name": "mcob_spk_od015b-midpoint_V0.1",
+     "start": "2018-Jun-01 16:44",
+     "stop": "2018-Jun-05 16:09"
+    },
+    {
+     "name": "mcob_spk_od016b-midpoint_V0.1",
+     "start": "2018-Jun-05 16:09",
+     "stop": "2018-Jun-12 16:04"
+    },
+    {
+     "name": "mcob_spk_od018b-midpoint_V0.1",
+     "start": "2018-Jun-12 16:04",
+     "stop": "2018-Jun-28 00:00"
+    },
+    {
+     "name": "mcob_jar_od019b-midpoint_V0.1",
+     "start": "2018-Jun-28 00:00",
+     "stop": "2018-Jul-03 00:00"
+    },
+    {
+     "name": "mcob_jar_od031b_V0.1",
+     "start": "2018-Jul-03 00:00",
+     "stop": "2018-Sep-03 00:00"
+    },
+    {
+     "name": "mcob_jar_od033b_V0.1",
+     "start": "2018-Sep-03 00:00",
+     "stop": "2018-Oct-12 00:00"
+    },
+    {
+     "name": "mcob_jar_od055b_V0.1",
+     "start": "2018-Oct-12 00:00",
+     "stop": "2018-Nov-17 00:00"
+    },
+    {
+     "name": "mcob_jar_od056b_V0.1",
+     "start": "2018-Nov-17 00:00",
+     "stop": "2020-Jan-01 12:00"
+    }
+   ],
+   "dataFit": null,
+   "name": "Mars Cube One-B (spacecraft) / (Sun)"
   }
  }
 }
