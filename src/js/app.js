@@ -1313,6 +1313,11 @@
   // body's bodies[] record, and its locked panel, are built exactly the
   // same way any other heliocentric body's already are.
   function computeSmallBodyState(elements, t) {
+    // Small-body fixes (data/bodies/small_body_fixes.json): the body's
+    // Horizons-pinned, physics-propagated position near a mission's flyby.
+    return elements._fix ? elements._fix(t) : computeSmallBodyStateAnalytic(elements, t);
+  }
+  function computeSmallBodyStateAnalytic(elements, t) {
     const a = elements.a, e = elements.e;
     const i = elements.iDeg * D2R, Om = elements.OmDeg * D2R, w = elements.wDeg * D2R;
     let nu, r, xOrbDot, yOrbDot, M;
@@ -1365,6 +1370,179 @@
     const pos = rotate(xOrb, yOrb);
     const vel = rotate(xOrbDot, yOrbDot);
     return { pos, vel, a, e, i, Om, w, M, nu, r };
+  }
+
+  /* =========================================================================
+     SMALL-BODY FIXES (port of engine/smallbodyfixes.js, engine 0.17.0)
+     One set of osculating elements per asteroid put Lucy's seven targets
+     54,000 km to 5.8 million km from where Lucy met them. The fixes are JPL
+     Horizons states (Sun-centred, ecliptic J2000, AU, AU/day, UTC) placed by
+     tools/fit_small_body_fixes.py in a window (~+-60 days) around each
+     flyby. Inside a window: two-body arcs about the Sun from both
+     neighbouring fixes, smoothstep-blended (exact at each fix, velocity
+     continuous). Outside it, within the window's `show` interval (the
+     flight's previous event to its next: while the mission is heading to
+     the body), the body is integrated with the Sun and the eight planets on
+     their analytic orbits from the outer fixes, once, the first time a date
+     there is drawn, kept as samples every 16 days and read by cubic
+     Hermite. Beyond every show interval the body is hidden. The tool checks
+     the integration against Horizons day by day (Lucy: worst 0.11 of
+     1e-5 x the distance from the Sun). v1 integrates with fixed-step RK4
+     (1-day steps) where v2's engine uses RKF 7(8); they agree to well
+     under 1 km on Lucy's targets (tools/check_v1_small_bodies.py).
+  ========================================================================= */
+  const SB_J2000_JD = 2451545.0;
+  const SB_SAMPLE_DAYS = 16;
+  const SB_KM3S2_TO_AU3D2 = GM_SUN_AU3_DAY2 / GM_SUN_KM3_S2;
+  const SB_PERTURBERS = [["Mercury", GM_MERCURY_KM3_S2], ["Venus", GM_VENUS_KM3_S2],
+    ["Earth", GM_EARTH_KM3_S2 + GM_MOON_KM3_S2], ["Mars", GM_MARS_KM3_S2], ["Jupiter", GM_JUPITER_KM3_S2],
+    ["Saturn", GM_SATURN_KM3_S2], ["Uranus", GM_URANUS_KM3_S2], ["Neptune", GM_NEPTUNE_KM3_S2]]
+    .map(([n, gm]) => [n, gm * SB_KM3S2_TO_AU3D2]);
+  const SMALL_BODY_FIXES = {};   // key -> { windows, orbits, ext }
+
+  function sbStumpff(z) {
+    if (z > 1e-6) { const s = Math.sqrt(z); return [(1 - Math.cos(s)) / z, (s - Math.sin(s)) / (s * z)]; }
+    if (z < -1e-6) { const s = Math.sqrt(-z); return [(Math.cosh(s) - 1) / -z, (Math.sinh(s) - s) / (s * -z)]; }
+    return [1 / 2 - z / 24 + z * z / 720, 1 / 6 - z / 120 + z * z / 5040];
+  }
+  // Two-body drift about the Sun by universal variables (engine nbody.js keplerDrift).
+  function sbKeplerDrift(gm, r0v, v0v, dt) {
+    const r0 = Math.hypot(r0v[0], r0v[1], r0v[2]);
+    const vr0 = (r0v[0] * v0v[0] + r0v[1] * v0v[1] + r0v[2] * v0v[2]) / r0;
+    const v2 = v0v[0] ** 2 + v0v[1] ** 2 + v0v[2] ** 2;
+    const alpha = 2 / r0 - v2 / gm;
+    const sg = Math.sqrt(gm);
+    let chi = alpha > 0 ? sg * dt * alpha : Math.sign(dt) * Math.cbrt(Math.abs(dt)) * Math.sqrt(gm) / Math.cbrt(r0) * 0.5;
+    if (!Number.isFinite(chi)) chi = 0;
+    let C = 0, S = 0, z = 0;
+    for (let it = 0; it < 60; it++) {
+      z = alpha * chi * chi;
+      [C, S] = sbStumpff(z);
+      const F = r0 * vr0 / sg * chi * chi * C + (1 - alpha * r0) * chi ** 3 * S + r0 * chi - sg * dt;
+      const dF = r0 * vr0 / sg * chi * (1 - z * S) + (1 - alpha * r0) * chi * chi * C + r0;
+      const d = F / dF;
+      chi -= d;
+      if (Math.abs(d) < 1e-15 * Math.max(1, Math.abs(chi))) break;
+    }
+    z = alpha * chi * chi; [C, S] = sbStumpff(z);
+    const f = 1 - chi * chi / r0 * C, g = dt - chi ** 3 / sg * S;
+    const r = [0, 1, 2].map((j) => f * r0v[j] + g * v0v[j]);
+    const rn = Math.hypot(r[0], r[1], r[2]);
+    const fd = sg / (rn * r0) * (alpha * chi ** 3 * S - chi), gd = 1 - chi * chi / rn * C;
+    return { pos: r, vel: [0, 1, 2].map((j) => fd * r0v[j] + gd * v0v[j]) };
+  }
+  // Heliocentric acceleration: the Sun plus each planet's pull minus its pull on the Sun.
+  function sbAccel(t, x) {
+    const r3 = Math.hypot(x[0], x[1], x[2]) ** 3;
+    const a = [-GM_SUN_AU3_DAY2 * x[0] / r3, -GM_SUN_AU3_DAY2 * x[1] / r3, -GM_SUN_AU3_DAY2 * x[2] / r3];
+    for (const [n, gm] of SB_PERTURBERS) {
+      const p = computeStateVector(PLANET_ELEMENTS[n], t).pos;
+      const dx = p[0] - x[0], dy = p[1] - x[1], dz = p[2] - x[2];
+      const d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, p3 = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) ** 1.5;
+      a[0] += gm * (dx / d3 - p[0] / p3); a[1] += gm * (dy / d3 - p[1] / p3); a[2] += gm * (dz / d3 - p[2] / p3);
+    }
+    return a;
+  }
+  function sbRk4(t, x, v, h) {
+    const add = (p, q, s) => [p[0] + s * q[0], p[1] + s * q[1], p[2] + s * q[2]];
+    const a1 = sbAccel(t, x);
+    const x2 = add(x, v, h / 2), v2 = add(v, a1, h / 2), a2 = sbAccel(t + h / 2, x2);
+    const x3 = add(x, v2, h / 2), v3 = add(v, a2, h / 2), a3 = sbAccel(t + h / 2, x3);
+    const x4 = add(x, v3, h), v4 = add(v, a3, h), a4 = sbAccel(t + h, x4);
+    return [[0, 1, 2].map((j) => x[j] + h / 6 * (v[j] + 2 * v2[j] + 2 * v3[j] + v4[j])),
+            [0, 1, 2].map((j) => v[j] + h / 6 * (a1[j] + 2 * a2[j] + 2 * a3[j] + a4[j]))];
+  }
+  // From (t0, pos, vel) to t1: samples every SB_SAMPLE_DAYS and at t1, in time order.
+  function sbIntegrate(t0, pos, vel, t1) {
+    const dir = Math.sign(t1 - t0), n = Math.max(1, Math.ceil(Math.abs(t1 - t0) / SB_SAMPLE_DAYS));
+    const ts = [t0], P = [pos.slice()], V = [vel.slice()];
+    let x = pos.slice(), v = vel.slice(), t = t0;
+    for (let k = 1; k <= n; k++) {
+      const tb = k === n ? t1 : t0 + dir * k * SB_SAMPLE_DAYS, m = Math.max(1, Math.ceil(Math.abs(tb - t))), h = (tb - t) / m;
+      for (let i = 0; i < m; i++) { [x, v] = sbRk4(t, x, v, h); t += h; }
+      t = tb; ts.push(t); P.push(x.slice()); V.push(v.slice());
+    }
+    if (dir < 0) { ts.reverse(); P.reverse(); V.reverse(); }
+    return { t0: ts[0], t1: ts[ts.length - 1], ts, P, V };
+  }
+  function sbHermite(seg, t) {
+    const { ts, P, V } = seg;
+    let lo = 0, hi = ts.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+    const h = ts[hi] - ts[lo], u = (t - ts[lo]) / h, u2 = u * u, u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    const d00 = (6 * u2 - 6 * u) / h, d10 = 3 * u2 - 4 * u + 1, d01 = (-6 * u2 + 6 * u) / h, d11 = 3 * u2 - 2 * u;
+    const a = P[lo], b = P[hi], va = V[lo], vb = V[hi];
+    return { pos: [0, 1, 2].map((j) => h00 * a[j] + h10 * h * va[j] + h01 * b[j] + h11 * h * vb[j]),
+             vel: [0, 1, 2].map((j) => d00 * a[j] + d10 * va[j] + d01 * b[j] + d11 * vb[j]) };
+  }
+  function sbInWindow(key, t) {
+    const f = SMALL_BODY_FIXES[key];
+    return !!f && f.windows.some((w) => t >= w.from && t <= w.to);
+  }
+  function installSmallBodyFixes(key, b) {
+    const body = SMALL_BODIES[key];
+    if (!body || !b.fixes || !b.fixes.length) return;
+    const el = body.elements;
+    const fx = b.fixes.slice().sort((p, q) => p[0] - q[0]);
+    const ts = fx.map((r) => r[0] - SB_J2000_JD);
+    const P = fx.map((r) => [r[1], r[2], r[3]]), V = fx.map((r) => [r[4], r[5], r[6]]);
+    const n = ts.length, R2D = 180 / Math.PI;
+    const orbits = fx.map((r, k) => {
+      const o = stateVectorToElements(P[k], V[k]);
+      return { ...el, _fix: undefined, a: o.a, e: o.e, iDeg: o.i * R2D, OmDeg: o.Om * R2D, wDeg: o.w * R2D, M0Deg: o.M * R2D, epochDays: ts[k], _t: ts[k] };
+    });
+    const ext = [];
+    for (const w of b.windows || []) {
+      if (!w.show) continue;
+      const inside = ts.map((t, k) => k).filter((k) => ts[k] >= w.from - 1e-6 && ts[k] <= w.to + 1e-6);
+      if (!inside.length) continue;
+      const lo = inside[0], hi = inside[inside.length - 1];
+      if (w.show[0] < ts[lo]) ext.push({ t0: w.show[0], t1: ts[lo], from: lo, to: w.show[0], seg: null });
+      if (w.show[1] > ts[hi]) ext.push({ t0: ts[hi], t1: w.show[1], from: hi, to: w.show[1], seg: null });
+    }
+    SMALL_BODY_FIXES[key] = { windows: b.windows || [], orbits, ext };
+    const span = (g) => g.seg || (g.seg = sbIntegrate(ts[g.from], P[g.from], V[g.from], g.to));
+    const drift = (k, t) => sbKeplerDrift(GM_SUN_AU3_DAY2, P[k], V[k], t - ts[k]);
+    el._fix = (t) => {
+      let s;
+      const g = sbInWindow(key, t) ? null : ext.find((q) => t >= q.t0 && t <= q.t1);
+      if (g) s = sbHermite(span(g), t);
+      else if (t <= ts[0]) s = drift(0, t);
+      else if (t >= ts[n - 1]) s = drift(n - 1, t);
+      else {
+        let lo = 0, hi = n - 1;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+        const h = ts[hi] - ts[lo], u = (t - ts[lo]) / h, w = u * u * (3 - 2 * u), dw = 6 * u * (1 - u) / h;
+        const a = drift(lo, t), c = drift(hi, t);
+        s = { pos: [0, 1, 2].map((j) => (1 - w) * a.pos[j] + w * c.pos[j]),
+              vel: [0, 1, 2].map((j) => (1 - w) * a.vel[j] + w * c.vel[j] + dw * (c.pos[j] - a.pos[j])) };
+      }
+      return { ...computeSmallBodyStateAnalytic(el, t), pos: s.pos, vel: s.vel };
+    };
+  }
+  // Draw the body at t? Bodies without fixes: always (the old rules decide).
+  // With fixes: inside a window, or within a window's show interval.
+  function smallBodyShown(key, t) {
+    const f = SMALL_BODY_FIXES[key];
+    if (!f) return true;
+    if (sbInWindow(key, t)) return true;
+    return f.windows.some((w) => (w.show ? t >= w.show[0] && t <= w.show[1]
+      : w.reach ? t >= w.from - w.reach[0] && t <= w.to + w.reach[1] : true));
+  }
+  // Orbit line: the two-body orbit of the fix nearest t (built once per fix).
+  function smallBodyOrbitElements(key, t) {
+    const f = SMALL_BODY_FIXES[key];
+    if (!f || !f.orbits.length) return SMALL_BODIES[key].elements;
+    let best = f.orbits[0];
+    for (const q of f.orbits) if (Math.abs(q._t - t) < Math.abs(best._t - t)) best = q;
+    return best;
+  }
+  async function loadSmallBodyFixes() {
+    const res = await fetch(`data/bodies/small_body_fixes.json?v=${BUILD_VERSION}`);
+    if (!res.ok) throw new Error("Failed to load data/bodies/small_body_fixes.json: " + res.status);
+    const data = await res.json();
+    for (const [key, b] of Object.entries(data.bodies || {})) installSmallBodyFixes(key, b);
   }
 
   // Schema detection — multi-leg flights carry a `legs` array; simple
@@ -5993,6 +6171,9 @@
 
   const SMALL_BODY_VISIBILITY_PAD_DAYS = 365;
   function isSmallBodyVisible(key, daysSinceEpoch) {
+    // A body with small-body fixes shows only around its missions' flybys
+    // (see SMALL-BODY FIXES): beyond its show intervals its position isn't known well enough.
+    if (!smallBodyShown(key, daysSinceEpoch)) return false;
     // Focused mode strips the widened in-transit-window fallback below
     // entirely -- it's exactly isSmallBodyOrbitVisible's own (stricter)
     // rule, so delegate rather than duplicating it.
@@ -10779,13 +10960,14 @@
     // shows the dot) is not enough on its own.
     Object.entries(SMALL_BODIES).forEach(([key, body]) => {
       if (!isSmallBodyOrbitVisible(key)) return;
+      if (!smallBodyShown(key, daysSinceEpoch)) return; // past its fixes' show interval
       ctx.strokeStyle = hexWithAlpha(body.meta.color, 0.35);
       // Long-period/near-parabolic comets (crossingWindowDays set) have no
       // meaningful "whole orbit" to draw -- just the arc through their
       // real crossing, sampled by time rather than swept by true anomaly.
       const pts = body.crossingWindowDays != null
         ? drawSmallBodyArcByTime(body.elements, body.elements.epochDays - body.crossingWindowDays, body.elements.epochDays + body.crossingWindowDays)
-        : drawSmallBodyOrbitEllipse(body.elements);
+        : drawSmallBodyOrbitEllipse(smallBodyOrbitElements(key, daysSinceEpoch)); // through its fixes
       renderedPaths.push({ name: body.name, color: body.meta.color, segments: [pts] });
     });
 
@@ -11291,6 +11473,11 @@
   }, 250);
 
   async function bootstrap() {
+    // Small-body fixes: one small file, fetched alongside the flights.
+    const smallBodyFixesLoad = loadSmallBodyFixes().catch((err) => {
+      // Without it the asteroids fall back to their single elements.
+      console.error("Failed to load small-body fixes:", err);
+    });
     try {
       await loadFlightsRaw();
     } catch (err) {
@@ -11305,6 +11492,7 @@
       note.textContent = "Failed to load flight data (see console)";
       flightsRows.appendChild(note);
     }
+    await smallBodyFixesLoad;
     try {
       await loadBodyInfo();
     } catch (err) {
@@ -11345,6 +11533,7 @@
       getSolvedFlight, OUTER_MOONS, computeSatelliteOffset,
       getSolvedPlanetocentricLeg, planetocentricOffsetKm, planetocentricStateAt, primaryUnitKm, getPlanetTours, getPlanetOrbiters, orbiterPhaseAt, orbiterOffsetKm,
       getFlightTimeline, bodyTimelineRows, tlTicks, openTimeline,
+      SMALL_BODIES, computeSmallBodyState, smallBodyShown, smallBodyOrbitElements, isSmallBodyVisible,
       viewBasisRows, iauBodyAxes, lockedMoonAxes, BODY_ROTATION, rotateWorld, systemPrimary, getCam: () => ({ yaw, pitch }), svHits: () => (systemView && systemView.hits) || [],
     };
     requestAnimationFrame(frame);
