@@ -281,6 +281,10 @@ def main():
             v2.goto(base + "/v2/dev/parity.html?data=" + urllib.parse.quote("/" + args.data.strip("/") + "/")
                     + ("&planetFixes=1" if args.planet_fixes else ""))
             v2.wait_for_function("window.__PARITY_READY__", timeout=60000)
+            # v1 draws asteroids from data/bodies/small_body_fixes.json at every date; the
+            # v2 app loads each flight's share with its path. Here both sides use the whole file.
+            v2.evaluate("""async () => { const r = await fetch('/data/bodies/small_body_fixes.json');
+                if (r.ok) window.__CORE__.setSmallBodyFixes(await r.json()); }""")
             small = v2.evaluate("Object.keys(window.__CORE__.SMALL_BODIES)")
             for bname in planets + ["Moon", "Sun"] + small + [f"{P}_{L}" for P in planets for L in ("L1", "L2", "L4", "L5")]:
                 q["bodies"][bname] = body_days
