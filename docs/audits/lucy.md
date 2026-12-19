@@ -109,7 +109,7 @@ On screen Lucy missed every target by that much. Measured window: a two-body arc
 | now | 421.6 km | 966.4 | 750.3 | 440.7 | 540.5 | 750.3 | 1,326.5 |
 | Horizons | 421.6 km | 966.2 | 750.2 | 440.7 | 540.4 | 750.2 | 1,326.4 |
 
-The orbit line was off too (10,000 km for Dinkinesh to 1.4 million km for Patroclus from the body's own fixed position), so v2 now draws it from the nearest fix's orbit. Outside the windows a body is `approximate` and coasts on the end fixes' orbits; between Lucy's flybys it is never pinned.
+The orbit line was off too (10,000 km for Dinkinesh to 1.4 million km for Patroclus from the body's own fixed position), so v2 now draws it from the nearest fix's orbit. Outside the windows a body is `approximate` and coasts on the end fixes' orbits for its `reach` (60-113 days each side, from the rule in `audit-bounds.md` §3, measured within the true two-body limit for all seven), and hidden beyond.
 
 ## Narrative: what changed
 
