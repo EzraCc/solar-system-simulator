@@ -21,7 +21,7 @@ import * as E from '../../../engine/index.js';
 import {
   getRaw, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
-  computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, getCurrentOrbitElements,
+  computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, smallBodyShown, getCurrentOrbitElements,
   boundBodyAt, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
   PLANET_ORDER, PLANET_ELEMENTS, PLANET_META, MOON_ELEMENTS, MOON_META, PHOBOS_ELEMENTS, PHOBOS_META,
   DEIMOS_ELEMENTS, DEIMOS_META, OUTER_MOONS, OUTER_PLANET_GM_DAY2, SMALL_BODIES, CHARON_ELEMENTS,
@@ -377,6 +377,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     Object.entries(SMALL_BODIES).forEach(([key, body]) => {
       if (!isSmallBodyOrbitVisible(key, vs)) return;
       if (!missionKeepsSmallBody(key, body, vs)) return; // v2: mission mode
+      if (!smallBodyShown(key, daysSinceEpoch)) return;  // v2: past its fixes' reach (engine 0.16.0)
       ctx.strokeStyle = hexWithAlpha(body.meta.color, 0.35);
       // Long-period/near-parabolic comets (crossingWindowDays set) have no
       // meaningful "whole orbit" to draw -- just the arc through their
@@ -526,6 +527,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     Object.entries(SMALL_BODIES).forEach(([key, body]) => {
       if (!isSmallBodyVisible(key, daysSinceEpoch, vs)) return;
       if (!missionKeepsSmallBody(key, body, vs)) return; // v2: mission mode
+      if (!smallBodyShown(key, daysSinceEpoch)) return;  // v2: past its fixes' reach (engine 0.16.0)
       const state = computeSmallBodyState(body.elements, daysSinceEpoch);
       const [sx, sy, rz] = worldToScreen(state.pos[0], state.pos[1], state.pos[2]);
       bodies.push({

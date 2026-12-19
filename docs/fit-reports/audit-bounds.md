@@ -58,3 +58,21 @@ How long a body drawn by two-body motion from one Horizons state stays within a 
 The drawn elements today (one 2026 epoch) are 54,000 km to 5.8 million km off at Lucy's flybys. **Proposed rule (v1):** a window of fixes around each interaction. Spacing: the 100 km window (about two weeks) near closest approach, widening to the 1e-5 r window, out to the craft's approach and departure (about ±60 days; NSSDCA's encounter timeline starts 60 days before). Outside the windows the body is `approximate`. **Nereid not run yet:** it needs the same measurement in the Neptune system.
 
 **Built 2026-12-19 (engine 0.16.0).** The rule as built (`tools/fit_small_body_fixes.py`, `engine/smallbodyfixes.js`): a ±60-day window; truth hourly within 3 days, 6-hourly within 20 days and daily beyond; fixes placed greedily until every sample is within min(max(2% of the craft's distance, 10 km), 1e-5 r); two-body arcs blended between fixes. Lucy: 4 fixes per flyby; worst sample 0.06-0.16 of the bound; closest-approach distance within 0.2 km of Horizons for all seven targets.
+
+### Reach past the outer fixes (2026-12-19, `tools/measure_small_body_reach.py`)
+
+How long the path calculated from a window's outer fix stays within a bound, against Horizons daily for ±3 years around each flyby. Days from the outer fix (before / after the window):
+
+| Body (r, AU) | planets' pull, µm/s² | two-body 1e-5 r | rule 1e-5 r | two-body 1e-4 r | two-body 1e-3 r | n-body, max error over 3 years |
+|---|---|---|---|---|---|---|
+| Dinkinesh (2.2) | 0.15 / 0.11 | 86 / 102 | 77 / 92 | 312 / 287 | 925 / 863 | 4.8 / 22 km |
+| Donaldjohanson (2.0) | 0.16 / 0.06 | 71 / 121 | 70 / 119 | 222 / 354 | 524 / 739 | 0.8 / 0.6 km |
+| Eurybates (5.7) | 0.13 / 0.14 | 127 / 136 | 133 / 127 | 389 / 409 | > 3 yr | 0.7 / 2.0 km |
+| Polymele (5.7) | 0.13 / 0.13 | 131 / 137 | 131 / 130 | 395 / 404 | > 3 yr | 0.7 / 2.2 km |
+| Leucus (5.6) | 0.15 / 0.19 | 133 / 122 | 123 / 109 | 395 / 385 | > 3 yr | 1.2 / 2.5 km |
+| Orus (5.3) | 0.14 / 0.17 | 113 / 110 | 123 / 112 | 344 / 345 | 983 / 1,006 | 2.4 / 2.1 km |
+| Patroclus (5.4) | 0.13 / 0.20 | 119 / 103 | 127 / 103 | 369 / 332 | 906 / 1,037 | 1.7 / 2.5 km |
+
+- **Mass and shape don't enter.** All bodies fall alike around the Sun; the body's own pull on itself doesn't move its centre. What sets the reach is where the body is: the planets' pull there (mostly Jupiter's) against the bound, which grows with distance from the Sun.
+- **The rule** t = √(2 B / a_p) is within 10% of the measured two-body reach in all 14 cases at 1e-5 r and 1e-4 r (it overestimates at 1e-3 r, where the error stops growing as t²). With a factor 0.85 it never passes the measured value; that is what `fit_small_body_fixes.py` stores (`windows[].reach`), and the app hides the body beyond. Lucy's targets are now shown 60-113 days past each side of their ±60-day windows (264-341 days in all).
+- **The n-body model from one fix holds for years** (≤ 22 km over ±3 years). That would show a body for years from a single fix per flyby, at the cost of a one-time integration in the browser per body. Not built; a later option.

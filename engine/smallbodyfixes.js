@@ -15,14 +15,18 @@
 //
 // Outside the windows the body is still continuous: before the first fix
 // and after the last it coasts on the end fix's two-body orbit, and between
-// two windows the arcs from the windows' facing fixes are blended. Those
-// spans are `approximate` (smallBodyTier); inside a window it is `pinned`.
+// two windows the arcs from the windows' facing fixes are blended. Inside a
+// window it is `pinned`; within a window's `reach` ([days before, days
+// after], from the rule in tools/fit_small_body_fixes.py: two-body within
+// 1e-5 r) it is `approximate`; beyond every reach it is `hidden`, and the
+// app doesn't draw it (smallBodyShown). A window without `reach` (older
+// data) leaves the body `approximate` everywhere outside it.
 // A body with no fixes keeps its elements (computeSmallBodyStateAnalytic).
 //
 // Data (data/bodies/small_body_fixes.json; the v2 build copies it):
 //   { bodies: { <key>: { fixColumns: ['jdUt','x','y','z','vx','vy','vz'],
 //       fixes: [[jdUt, x, y, z, vx, vy, vz], ...],
-//       windows: [{ from, to, flight, event, ca }] (days since J2000, UT),
+//       windows: [{ from, to, flight, event, ca, reach: [before, after] }] (days since J2000, UT),
 //       kind: [...] optional per fix 'tracked' | 'predicted' } } }
 
 import { GM_SUN_AU3_DAY2 } from './constants.js';
@@ -88,11 +92,19 @@ export function setSmallBodyFixes(data) {
   else { _generation++; clearCaches(); }
 }
 
-// 'pinned' inside a fixed window, 'approximate' elsewhere (the body still
-// moves continuously there), null for a body without fixes.
+// 'pinned' inside a fixed window, 'approximate' within a window's reach
+// (or anywhere, if a window has no reach), 'hidden' beyond; null for a body
+// without fixes.
 export function smallBodyTier(key, t) {
   if (!_rows[key]) return null;
-  return (_windows[key] || []).some((w) => t >= w.from && t <= w.to) ? 'pinned' : 'approximate';
+  const ws = _windows[key] || [];
+  if (ws.some((w) => t >= w.from && t <= w.to)) return 'pinned';
+  if (ws.some((w) => !w.reach || (t >= w.from - w.reach[0] && t <= w.to + w.reach[1]))) return 'approximate';
+  return 'hidden';
+}
+// Draw the body at t? False only beyond the reach of every fixed window.
+export function smallBodyShown(key, t) {
+  return smallBodyTier(key, t) !== 'hidden';
 }
 
 export function smallBodyFixesInfo() {

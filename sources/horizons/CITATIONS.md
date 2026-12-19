@@ -39,7 +39,7 @@ Table rebuilt 2026-12-19 by `tools/source_store.py --citations` (dates are file 
 
 | Folder | Written by | Files | Size | First accessed | Last accessed |
 |---|---|---:|---:|---|---|
-| `arc_fit/` | ? | 40 | 28.1 MB | 2026-12-19 | 2026-12-19 |
+| `arc_fit/` | ? | 65 | 46.5 MB | 2026-12-19 | 2026-12-19 |
 | `build_heliosphere_path/` | build_heliosphere_path.py (outer-craft vectors) | 5 | 0.2 MB | 2026-11-28 | 2026-11-29 |
 | `build_solar_orbit/` | build_solar_orbit.py, build_solar_orbit_h.py (heliocentric craft) | 9 | 0.0 MB | 2026-11-27 | 2026-11-29 |
 | `build_voyager/` | build_voyager.py (Voyager 1/2 vectors) | 163 | 5.7 MB | 2026-11-28 | 2026-11-28 |
