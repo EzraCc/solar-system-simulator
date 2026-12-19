@@ -7,7 +7,12 @@ from here.
 ## 0. Next: mission-by-mission audit (user, 2026-12-18)
 
 Plan, scope and order: `docs/flight-audit-checklist.md`. Decisions: memory note `project_mission-audit-plan`.
-- [ ] **Pilot: Lucy**, end to end, for the user's OK before going parallel. Start with §0 (calibrate and record the bounds: STEREO-A, Cassini cruise, a clean coast; 1% gravity fraction; Nereid window), then Lucy's narrative fields, chapters, physics (arc fit, event points, waypoints between milestones only where needed), staged in `staging/lucy/`.
+- [x] **Pilot: Lucy**, run 2026-12-18/19: staged in `staging/lucy/`, record `docs/audits/lucy.md`, bounds `docs/fit-reports/audit-bounds.md`. **Waiting on the user's review** (decisions listed at the end of the record).
+- [ ] Lucy data PR (move `staging/lucy/lucy.json` into `data/`, run `check_v2_parity.py` and the v2 build) once accepted.
+- [ ] Small-body fix windows in the engine (bodies like `moonfixes.js`): Lucy's drawn targets are 54,000 km to 5.8 million km from where it meets them.
+- [ ] Optional SRP term in the engine (cannonball, beta per arc): Lucy and STEREO-A both need it in the arc fit.
+- [ ] arc_fit.py: a cadence rule (evenly spaced breaks of similar size are missing physics, as STEREO-A's), and a burn-epoch search inside a broken arc.
+- [ ] §0 left: Nereid window; Cassini cruise from the archived pulls (no re-poll of ended craft).
 - [ ] Then the other active interplanetary craft (this covers the data pull for them), then ended craft with Horizons data, then backwards. Moon and Lagrange-point missions deferred.
 
 ## 1. Data refresh: current missions now, then on a schedule

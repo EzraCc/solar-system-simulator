@@ -1,0 +1,126 @@
+# Audit record: Lucy (`lucy`)
+
+The pilot of the full audit (docs/flight-audit-checklist.md; user, 2026-12-18). This is the first mission done end to end, to learn what the audit takes and to confirm with the maintainer that the result is what they want.
+
+| | |
+|---|---|
+| Audit date | 2026-12-18/19 |
+| Engine checked against | 0.14.0 (`engine/VERSION`) |
+| Tools | `tools/arc_fit.py`, `tools/event_points.py`, `tools/pull_horizons.py` (commit e331118) |
+| Horizons record | -49, "Lucy_merged_DE430", revised 2026-12-01, data fit through 2026-11-22, prediction after; one kernel, `lcy_211016_330313_260731_OD100-R-DSM3-P-TCM37a-P_v3`, 2021-10-16 to 2033-03-13 |
+| Staged output | `staging/lucy/` (git-ignored): `lucy.json` (the flight file as it would ship), `events.json`, `arcs-*.json`, `audit-fields.json`, `story.md`, logs |
+| Status | **staged, waiting for the maintainer's review**; nothing in `data/` changed |
+
+## Sections done, deferred, and why
+
+| Section | State |
+|---|---|
+| §0 bounds | partly: see `docs/fit-reports/audit-bounds.md`. Arc fit run at three bounds on Lucy and STEREO-A; the 1% gravity sphere tested on Lucy's three Earth flybys; the small-body window measured on Lucy's seven targets (Nereid not run). The §7.1 bounds (1e-5 r, 60 s, 1e-3 v) are kept for the staged fixes. |
+| §1 identity | done: aka, COSPAR 2021-093A, Horizons -49, agencies with roles, craft (primary only; Lucy releases nothing), status with a dated source. `related[]` left empty: nothing verified yet. |
+| §2 launch | done to the minute: 2021-10-16 09:34 UT, Atlas V 401, SLC-41 (NSSDCA). **The launch second is not in our sources**: flagged. Parking orbit: not published in what was read. |
+| §3 physics | done for the drawn path; see below. **Solar radiation pressure is a large term for Lucy**, so the arc-fit side is recorded but the engine physics waits for an optional SRP term (user rule, 2026-12-18). |
+| §3 bodies | the seven targets are drawn (`engine/bodies.js`); the four moons (Selam, Queta, Polymele's moon, Menoetius) are not. **The drawn targets are far from where Lucy meets them** (below): needs the small-body window work. |
+| §4 instruments | deferred (first pass). |
+| §5 narrative | done: `summary`, `goals`, `route`, `findings[]`, `surprises[]`, `modelNote`, `milestones[]`, and the story version. |
+| §6 chapters | done (data layer only): 3 gravity assists, 7 observations. |
+| §7 images | existing images kept; nothing new (first pass). |
+| §8 provenance | Horizons source block with revision, fit-through, kernel and sha256; fixes `tracked` / `predicted` from the header; `calculated` stamped with engine and tool commit. `tools/reproduce.py` does not exist yet. |
+
+## Physics
+
+### What the drawn path is now (staged)
+
+120 Horizons fixes, Sun-centred, joined by the engine's two-body Lambert arcs (the same way Cassini's cruise is drawn), with the three Earth passes as flyby markers. Why each fix is there: drift 57, burn 28, flyby 10, encounter 7, SOI 6, gravity sphere 6, fit 4, launch 1, end 1. Every leg meets the §7.1 bounds when the engine is run at all 22,601 Horizons samples, and `check_horizons.py` gives 0.000 AU on every leg. 47 of the 120 fixes are predictions (after 2026-11-22).
+
+The old file had 16 legs: Lambert arcs between body positions and Horizons waypoints, three patched gravity assists, and asteroid-to-asteroid arcs to recorded dates.
+
+### Event points (`tools/event_points.py`, Horizons revised 2026-12-01)
+
+| Encounter | Closest approach (UTC) | Horizons distance | Published | Relative speed |
+|---|---|---|---|---|
+| Earth 1 | 2022-10-16 11:04:31 | 366.8 km alt. (6,737.8 from centre) | ~350 km (NASA) | 12.11 km/s |
+| Dinkinesh | 2023-11-01 16:54:34 | 421.6 km | ~430 km (NSSDCA) | 4.49 |
+| Earth 2 | 2024-12-13 04:15:46 | 363.5 km alt. | ~360 km (NASA SVS) | 15.23 |
+| Donaldjohanson | 2025-04-20 17:51:15 | 966.2 km | 961.4 km (Marchi et al. 2026) | 13.39 |
+| Eurybates | 2027-08-11 19:41:17 | 750.2 km (pred.) | | 5.79 |
+| Polymele | 2027-09-15 03:12:02 | 440.7 km (pred.) | 399 km planned (NSSDCA) | 6.04 |
+| Leucus | 2028-04-18 19:33:06 | 540.4 km (pred.) | | 5.86 |
+| Orus | 2028-11-11 20:49:46 | 750.2 km (pred.) | | 7.13 |
+| Earth 3 | 2030-12-26 07:43:49 | 728.4 km alt. (pred.) | | 16.34 |
+| Patroclus | 2033-02-27 18:39:22 | 1,326.4 km (pred.) | 2 or 3 March 2033 (NSSDCA, NASA) | 8.86 |
+
+Earth passes: SOI (Laplace, ~910,000-922,000 km) crossed about a day either side of closest approach; v-infinity at the SOI edges 5.4 km/s (2022), 10.7 (2024), 12.5 (2030). The 1% gravity sphere (~2.5-2.6 million km) is crossed 3-5 days either side. Each of these times has a craft fix and a precise Earth fix (`events.json`). After the 2022 pass, Lucy came within ~57,000 km of the Moon (2022-10-17 06:05 TDB).
+
+### Burns found in the Horizons track
+
+From the writer's 10-minute burn detector, cross-checked by the arc fit (daily) and matched to published manoeuvres:
+
+| UTC | Δv | Match |
+|---|---|---|
+| 2022-03-02 17:00 | 1.25 m/s | correction (no published list read) |
+| 2022-06-07 17:00 | 4.21 m/s | correction |
+| 2022-06-21 17:00 | 1.53 m/s | correction |
+| 2023-05-09 17:00 | 3.44 m/s | NSSDCA: "In May 2023 Lucy performed a series of small DSMs" (Dinkinesh targeting) |
+| 2024-01-31 17:00 | 100.0 m/s | NSSDCA: one DSM of 898 m/s on 2 February 2024. Horizons shows **two burns**, 100 + 799 = 899 m/s; the arc fit measures 899 m/s across both |
+| 2024-02-03 22:00 | 799.3 m/s | (same) |
+| 2024-02-24 17:00 | 17.2 m/s | clean-up after the DSM |
+| 2025-01-24 17:00 | 2.31 m/s | correction after Earth 2 |
+| 2026-03-02 17:00 | 2.29 m/s | correction |
+| 2027-04-03 23:30 | 313.1 m/s (planned) | DSM-3, 311 m/s, 3 April 2027 (NSSDCA) |
+| 2027-09-28 17:00 | 123.1 m/s (planned) | DSM-4, 122 m/s, 29 September 2027 (NSSDCA) |
+| 2028-07-01 17:00 | 278.6 m/s (planned) | not in NSSDCA |
+| 2028-11-25 21:00 | 65.1 m/s (planned) | not in NSSDCA |
+| 2031-06-26 17:00 | 1.42 m/s (planned) | correction |
+
+**Not found:** NSSDCA lists "a small deep space maneuver with a delta-V of 14 m/s on 15 November 2021". The Horizons track shows no step then: the two-body residual falls smoothly through November 2021 (0.14 m/s per day on the 15th, Earth's fading pull). Unverified; the merged reference trajectory may not carry it.
+
+### Arc fit (W1) and solar radiation pressure
+
+`tools/arc_fit.py`, n-body model (Sun, planets, Moon, Earth J2-J5, 1PN), bound 1e-5 r:
+- without SRP: 26 arcs (25 breaks), arc rms 280-1,700 km;
+- with a fitted cannonball SRP term (trial force, beta per arc): 16 arcs (15 breaks); on the predicted span arcs of 363 and 601 days fit to **28 and 48 km rms**, against 570 and 1,700 km without it. The fitted beta, 5-9e-5, matches a rough estimate from the arrays (about 84 m² on ~1,100-1,500 kg) and rises after the big 2024 burn, as a lighter craft should.
+- How the breaks (SRP on) compare with the burns above:
+  - burns of 17 m/s and up: found 1-3 days after the burn (the daily grid plus the break search), Δv within 0.5%;
+  - small burns (1-5 m/s): Δv close (1.30 vs 1.25, 3.50 vs 3.44, 2.29 vs 2.29 m/s), but the break comes **5-35 days late**, because a small burn takes that long to push the residual past the bound; one (2022-06-21, 1.5 m/s) is absorbed into its neighbour;
+  - three breaks match no burn: 2023-01-23 (0.7 m/s, classed as missing physics), 2025-01-08 (4.2 m/s, two weeks after Earth 2) and 2030-11-20 (1.6 m/s, predicted span).
+  So the arc fit's break *times* are not burn times for small burns. The writer's 10-minute detector gives those; a later version of the arc fit should search for the burn epoch inside the arc that broke.
+
+So SRP dominates Lucy's coasting residuals. Under the user's rule the engine-physics side of Lucy waits for an optional SRP capability. The drawn path doesn't depend on it (it is fixes plus two-body arcs within bounds), so nothing staged is blocked.
+
+### The drawn asteroids are far from where Lucy meets them
+
+`engine/bodies.js` draws each target from one set of SBDB elements (epoch 2026-06-08) by two-body Kepler. At the flyby times that puts them this far from Horizons:
+
+| Dinkinesh | Donaldjohanson | Eurybates | Polymele | Leucus | Orus | Patroclus |
+|---|---|---|---|---|---|---|
+| 596,544 km | 54,335 | 95,588 | 111,952 | 257,498 | 614,667 | 5,795,492 |
+
+On screen Lucy misses every target by that much. That is the case §3's "small bodies: model them only around the interaction" was written for. Measured window: a two-body arc from Horizons' state at closest approach stays within 1e-5 r for about ±70-130 days, within 100 km for ±11-15 days, and within 10 km for ±3-4 days (Sun-only, as the engine draws). So a few fixes per encounter would pin each target. **This needs an engine change** (small-body fixes, like `moonfixes.js`) and is proposed as the next code PR.
+
+## Narrative: what changed
+
+- `significance` and `statusNote` each retold the mission and contradicted each other. One said eight bodies, the other seven; one called Dinkinesh main-belt, the other near-Earth (it is main-belt). Both now hold text from the new fields (summary + goals; modelNote), so v1 and v2 keep showing a card. The old text is kept under `history`. They can be retired when the UIs read the new fields.
+- New fields, each fact in one place: `summary`, `goals`, `route`, `findings[]` (3), `surprises[]` (2), `modelNote`, `milestones[]` (5), `chapters[]` (10), `story` (markdown, one subheading per chapter).
+- `timeline[]` now has all seven asteroid flybys (it had only Patroclus), each with Horizons' closest approach, distance from centre, relative speed, its fix, and the published distance where there is one.
+
+## Sources consulted
+
+Structured in the staged file's `sources[]` (authors, year, title, venue, DOI, URL, accessed date): NSSDCA 2021-093A; NASA mission and science pages; NASA blog posts (launch, solar arrays 2021 and 2022, Selam's name, Trojan region 2026); NASA Goddard (Polymele's moon, Queta); SwRI (Queta's name); NASA SVS (Earth 2); Levison et al. 2024 (Nature); Marchi et al. 2026 (Science); Wikipedia (secondary: organisational roles only).
+
+## Still unverified, with reasons
+
+- Launch second (NSSDCA and NASA give the minute only).
+- The 2021-11-15 14 m/s DSM (in NSSDCA, not in Horizons' track).
+- Patroclus date: Horizons predicts 2033-02-27; NSSDCA says 2 March and NASA says 3 March 2033 (Eastern Time). Likely a newer plan than the Horizons reference trajectory, or the other way round; unresolved.
+- Marchi et al. 2026 DOI and pages: taken from the Oxford repository record, not the journal page.
+- Agencies' roles (Goddard management, Lockheed Martin builder and operator, ULA): from Wikipedia; replace with a NASA source.
+- No published list of Lucy's correction burns was found, so the small burns are matched by date only.
+- `related[]`: empty. Candidates (New Horizons instrument heritage for L'LORRI and L'Ralph) are not sourced.
+
+## Decisions for the maintainer
+
+1. Accept the staged flight file into `data/` (data PR), or ask for changes.
+2. Small-body fix windows for the drawn targets (engine change): the fix for Lucy visibly missing its asteroids.
+3. An optional SRP term in the engine (cannonball, beta fitted per arc), which the arc fit shows Lucy needs.
+4. Keep `significance` / `statusNote` filled from the new fields until the UI switches, or retire them now.
+5. Bounds: keep §7.1 for fixes and use 1e-5 r for the arc fit (`audit-bounds.md`).
