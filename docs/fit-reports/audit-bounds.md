@@ -75,4 +75,16 @@ How long the path calculated from a window's outer fix stays within a bound, aga
 
 - **Mass and shape don't enter.** All bodies fall alike around the Sun; the body's own pull on itself doesn't move its centre. What sets the reach is where the body is: the planets' pull there (mostly Jupiter's) against the bound, which grows with distance from the Sun.
 - **The rule** t = √(2 B / a_p) is within 10% of the measured two-body reach in all 14 cases at 1e-5 r and 1e-4 r (it overestimates at 1e-3 r, where the error stops growing as t²). With a factor 0.85 it never passes the measured value; that is what `fit_small_body_fixes.py` stores (`windows[].reach`), and the app hides the body beyond. Lucy's targets are now shown 60-113 days past each side of their ±60-day windows (264-341 days in all).
-- **The n-body model from one fix holds for years** (≤ 22 km over ±3 years). That would show a body for years from a single fix per flyby, at the cost of a one-time integration in the browser per body. Not built; a later option.
+- **The n-body model from one fix holds for years** (≤ 22 km over ±3 years with Horizons planet states).
+
+### N-body in the browser (engine 0.17.0, 2026-12-19)
+
+Built: from each window's outer fixes the engine integrates the body with the Sun and eight planets on their analytic orbits (deterministic: every device and the tool agree), lazily, sampled every 16 days. Against Horizons daily for ±3 years from the outer fixes:
+
+| Planets used | Sample step | Worst body | Worst, fraction of 1e-5 r | Time per 6 years of span (desktop) |
+|---|---|---|---|---|
+| analytic | 4 d | Dinkinesh 2,863 km | 0.81 (Trojans 0.12-0.17) | 62 ms |
+| analytic | 16 d | Dinkinesh 2,869 km | 0.81 | 27 ms |
+| Horizons planet fixes | 4 d | Donaldjohanson 380 km | 0.13 (others 0.02-0.04) | 430 ms |
+
+The analytic planets set the error (Jupiter's position, through its pull); the 16-day samples add ~5 km. Chosen: analytic, 16 days. **Shown interval** (`show`): the flight's previous event to its next, checked daily against Horizons by `fit_small_body_fixes.py` and cut where it would pass 1e-5 r. On Lucy's actual intervals (0.7-2.7 years per body) the worst is 0.11 of 1e-5 r (Donaldjohanson, 429 km); none needed a cut. All seven bodies' spans integrate in 50 ms.

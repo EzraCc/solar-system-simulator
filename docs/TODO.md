@@ -12,7 +12,8 @@ Plan, scope and order: `docs/flight-audit-checklist.md`. Decisions: memory note 
 - [x] Small-body fixes in the engine (0.16.0, `engine/smallbodyfixes.js`, `tools/fit_small_body_fixes.py`), 2026-12-19: Lucy's targets within 0.2 km of Horizons at every flyby (staged). Now a standard audit step (checklist §3).
 - [x] Optional SRP term in the engine (0.16.0, particle `srp`), 2026-12-19: the arc fit uses it; Lucy records `forces.srp` with a recheck command (`arc_fit.py --list-srp`).
 - [x] Small-body reach (2026-12-19): a fixed body is shown past its window only while the two-body coast stays within 1e-5 r (rule 0.85 √(2B/a_p), two numbers per window) and hidden beyond. Evidence: `tools/measure_small_body_reach.py`, `audit-bounds.md` §3.
-- [ ] Option: n-body extension of small bodies from one fix (≤ 22 km over ±3 years on Lucy's targets) to show them for years; costs a one-time integration in the browser per body.
+- [x] N-body extension of small bodies in the browser (engine 0.17.0, 2026-12-19): shown from the flight's previous event to its next, checked daily against Horizons; fixes ride in the flight's path file.
+- [ ] v1: the same small-body fixes and n-body extension (v1 doesn't use engine/), on a v1 branch.
 - [ ] SRP model upgrades if a mission needs them (shadow for eclipse passes, attitude or box-wing): rerun every `--list-srp` flight after. STEREO-A also needs the term in its audit.
 - [ ] arc_fit.py: a cadence rule (evenly spaced breaks of similar size are missing physics, as STEREO-A's), and a burn-epoch search inside a broken arc.
 - [ ] §0 left: Nereid window; Cassini cruise from the archived pulls (no re-poll of ended craft).

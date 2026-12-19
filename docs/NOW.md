@@ -24,10 +24,10 @@ Everything is on `main` (PRs #56, #57, #60-#65): v1, the v2 app, engine 0.15.0, 
 - Staged: `staging/lucy/lucy.json` (120 Horizons fixes, all legs within §7.1; narrative, chapters, timeline, structured sources). Record: `docs/audits/lucy.md`. Bounds v1: `docs/fit-reports/audit-bounds.md`.
 - Findings: SRP dominates Lucy's coasting residuals; the drawn asteroids missed Lucy by 54,000 km to 5.8M km; craft records on DE430 sit ~70 km off DE441's barycentre (ask Sun-centred).
 - Engine 0.16.0 merged (#67): optional SRP term (`srp: {beta}`), used by `arc_fit.py --srp`; Lucy records `forces.srp` (recheck via `arc_fit.py --list-srp`). Small-body fixes (`engine/smallbodyfixes.js`, `tools/fit_small_body_fixes.py`, standard audit step): Lucy's targets within 0.2 km of Horizons at every flyby.
-- Lucy data accepted 2026-12-19: PR #68. Small-body reach (show a fixed body only within the two-body 1e-5 r reach, hide beyond): PR on `v2/small-body-reach`, on top of #68.
+- Lucy data merged (#68), reach (#69). Engine 0.17.0 on `v2/small-body-nbody`: small bodies moved by n-body physics while a mission heads to them (previous to next flight event), fixes in each flight's path file. Next: the same for v1.
 
 ## Waiting on the user
-- Merge #68 (Lucy data) and the small-body reach PR. Still open from the Lucy record: the significance/statusNote handling, the v1 bounds, v1 asteroid positions, the n-body extension option.
+- Merge the engine 0.17.0 PR. Still open from the Lucy record: the significance/statusNote handling, the v1 bounds, v1 asteroid positions, the n-body extension option.
 - A Share permalink of the shading bug, when they come back to the UI.
 - OK to delete the merged branches and worktrees listed above.
 
