@@ -42,3 +42,6 @@ sources/horizons/*
 !sources/horizons/CITATIONS.md
 sources/naif/*
 !sources/naif/CITATIONS.md
+
+# Audit output waiting for review (docs/flight-audit-checklist.md); moved into data/ when accepted.
+staging/
