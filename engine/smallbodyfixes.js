@@ -1,52 +1,119 @@
 // smallbodyfixes.js -- asteroids and comets in the right place when a craft
-// meets them (engine 0.16.0; docs/flight-audit-checklist.md §3 "Small
-// bodies"; user, 2026-12-19: body waypoints at every interaction are a
-// standard audit step).
+// meets them, and only while they matter (engine 0.17.0;
+// docs/flight-audit-checklist.md §3 "Small bodies"; user, 2026-12-19:
+// body waypoints at every interaction are a standard audit step; bodies
+// appear while a mission is heading to them, physics as much as possible).
 //
 // SMALL_BODIES (bodies.js) carry one set of osculating elements each, drawn
 // by two-body Kepler from that one epoch. Years from the epoch that is far
 // off: Lucy's seven targets were 54,000 km to 5.8 million km from Horizons
 // at the flybys. A small-body fix is a JPL Horizons state (Sun-centred,
 // ecliptic J2000, AU and AU/day, UTC) placed by tools/fit_small_body_fixes.py
-// in a window around each interaction, and between fixes the body moves by
-// physics: the two-body arcs about the Sun from the two neighbouring fixes,
-// blended with w = s^2 (3 - 2 s) (as the planets' and Nereid's 'kepler'
-// fixes): exact at each fix, velocity continuous.
+// in a window around each interaction (about +-60 days).
 //
-// Outside the windows the body is still continuous: before the first fix
-// and after the last it coasts on the end fix's two-body orbit, and between
-// two windows the arcs from the windows' facing fixes are blended. Inside a
-// window it is `pinned`; within a window's `reach` ([days before, days
-// after], from the rule in tools/fit_small_body_fixes.py: two-body within
-// 1e-5 r) it is `approximate`; beyond every reach it is `hidden`, and the
-// app doesn't draw it (smallBodyShown). A window without `reach` (older
-// data) leaves the body `approximate` everywhere outside it.
+// Three spans per window:
+//  - inside the window (`pinned`): two-body arcs about the Sun from the two
+//    neighbouring fixes, blended with w = s^2 (3 - 2 s) (as the planets'
+//    and Nereid's 'kepler' fixes): exact at each fix, velocity continuous;
+//  - the window's `show` interval outside it (`approximate`): from the
+//    outer fixes the body is integrated with the Sun and the eight planets
+//    (engine nbody.js, rkf78; planets on their analytic orbits,
+//    computeStateVectorAnalytic, so every device and the tool's check get
+//    the same numbers), once, the first time a date in that span is drawn;
+//    kept as samples every SMALL_BODY_SAMPLE_DAYS and read by cubic Hermite
+//    interpolation (no per-frame work; ~5 ms per year of span on a
+//    desktop). The tool checks it against Horizons day by day over the
+//    whole interval. On Lucy's targets, 3 years out it is within 0.12-0.81
+//    of 1e-5 r: the analytic planets set that (with Horizons planet fixes
+//    it is 0.02-0.13, but 7 times slower and dependent on which planet
+//    chunks have loaded);
+//  - beyond every `show` interval (`hidden`): the app doesn't draw the body.
+//    `show` runs from the flight's previous event to its next one (launch,
+//    flybys, end): while the mission is heading to the body and leaving it.
+// A window without `show` falls back to `reach` (engine 0.16.0 data:
+// two-body for that many days) or, without either, two-body everywhere.
 // A body with no fixes keeps its elements (computeSmallBodyStateAnalytic).
 //
-// Data (data/bodies/small_body_fixes.json; the v2 build copies it):
-//   { bodies: { <key>: { fixColumns: ['jdUt','x','y','z','vx','vy','vz'],
-//       fixes: [[jdUt, x, y, z, vx, vy, vz], ...],
-//       windows: [{ from, to, flight, event, ca, reach: [before, after] }] (days since J2000, UT),
-//       kind: [...] optional per fix 'tracked' | 'predicted' } } }
+// Data, per flight (the v2 build puts a flight's bodies in its path file,
+// fetched when the flight is shown; the index record names the bodies so
+// the app hides them until they land: declareSmallBodyFixes):
+//   { <key>: { fixes: [[jdUt, x, y, z, vx, vy, vz], ...],
+//       windows: [{ from, to, flight, event, ca, show: [from, to] }] } }
+//   (days since J2000, UT)
 
-import { GM_SUN_AU3_DAY2 } from './constants.js';
-import { SMALL_BODIES } from './bodies.js';
-import { computeSmallBodyStateAnalytic, stateVectorToElements } from './kepler.js';
-import { keplerDrift } from './nbody.js';
+import { GM_SUN_AU3_DAY2, GM_MERCURY_KM3_S2, GM_VENUS_KM3_S2, GM_EARTH_KM3_S2, GM_MARS_KM3_S2,
+  GM_JUPITER_KM3_S2, GM_SATURN_KM3_S2, GM_URANUS_KM3_S2, GM_NEPTUNE_KM3_S2, GM_SUN_KM3_S2 } from './constants.js';
+import { SMALL_BODIES, PLANET_ELEMENTS } from './bodies.js';
+import { computeSmallBodyStateAnalytic, computeStateVectorAnalytic, stateVectorToElements } from './kepler.js';
+import { keplerDrift, makeSystem, integrate } from './nbody.js';
 import { clearCaches } from './registry.js';
 
 const J2000 = 2451545.0;
+export const SMALL_BODY_SAMPLE_DAYS = 16;   // Hermite error ~5 km at 2 AU (tested 4, 8, 16 d on Lucy's targets)
+const GM_MOON_KM3_S2 = 4902.800118;     // DE440; PLANET_ELEMENTS' Earth is the Earth-Moon barycentre
+const KM3S2_TO_AU3D2 = GM_SUN_AU3_DAY2 / GM_SUN_KM3_S2;
+const PERTURBERS = [['Mercury', GM_MERCURY_KM3_S2], ['Venus', GM_VENUS_KM3_S2], ['Earth', GM_EARTH_KM3_S2 + GM_MOON_KM3_S2],
+  ['Mars', GM_MARS_KM3_S2], ['Jupiter', GM_JUPITER_KM3_S2], ['Saturn', GM_SATURN_KM3_S2], ['Uranus', GM_URANUS_KM3_S2],
+  ['Neptune', GM_NEPTUNE_KM3_S2]].map(([n, gm]) => [n, gm * KM3S2_TO_AU3D2]);
+
 const _rows = {};      // key -> Map(jdUt -> row)
-const _windows = {};   // key -> [{from, to, ...}]
+const _windows = {};   // key -> [{from, to, show?, reach?, ...}]
 const _orbits = {};    // key -> [elements of each fix] (orbit lines)
+const _ext = {};       // key -> [{t0, t1, ts, P, V}] integrated spans outside windows
+const _declared = new Set();
 let _generation = 0;
 export function smallBodyFixesGeneration() { return _generation; }
+
+// The planets' pull on the particle at x[q..q+2], heliocentric (a
+// star-centred frame: the direct term minus the planet's pull on the Sun).
+function planetPull(t, x, out, q) {
+  for (const [n, gm] of PERTURBERS) {
+    const p = computeStateVectorAnalytic(PLANET_ELEMENTS[n], t).pos;
+    const dx = p[0] - x[q], dy = p[1] - x[q + 1], dz = p[2] - x[q + 2];
+    const d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, p3 = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) ** 1.5;
+    out[q] += gm * (dx / d3 - p[0] / p3); out[q + 1] += gm * (dy / d3 - p[1] / p3); out[q + 2] += gm * (dz / d3 - p[2] / p3);
+  }
+}
+
+// Integrate a body from (t0, pos, vel) to t1 with the Sun and planets;
+// samples every SMALL_BODY_SAMPLE_DAYS and at t1, in time order. Exported
+// for tools/fit_small_body_fixes.py's check against Horizons.
+export function integrateSmallBody(t0, pos, vel, t1) {
+  const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [{ name: 'b', pos, vel }], epoch: t0 });
+  const forces = [(t, x, v, out) => planetPull(t, x, out, 3)];
+  const dir = Math.sign(t1 - t0), n = Math.max(1, Math.ceil(Math.abs(t1 - t0) / SMALL_BODY_SAMPLE_DAYS));
+  const ts = [t0], P = [pos.slice()], V = [vel.slice()];
+  let s = sys0;
+  for (let k = 1; k <= n; k++) {
+    const t = k === n ? t1 : t0 + dir * k * SMALL_BODY_SAMPLE_DAYS;
+    s = integrate(s, t, { method: 'rkf78', tol: 1e-10, forces });
+    ts.push(t); P.push([s.x[3] - s.x[0], s.x[4] - s.x[1], s.x[5] - s.x[2]]); V.push([s.v[3] - s.v[0], s.v[4] - s.v[1], s.v[5] - s.v[2]]);
+  }
+  if (dir < 0) { ts.reverse(); P.reverse(); V.reverse(); }
+  return { t0: ts[0], t1: ts[ts.length - 1], ts, P, V };
+}
+
+export function hermiteSample(seg, t) {
+  const { ts, P, V } = seg;
+  let lo = 0, hi = ts.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+  const h = ts[hi] - ts[lo], u = (t - ts[lo]) / h, u2 = u * u, u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+  const d00 = (6 * u2 - 6 * u) / h, d10 = 3 * u2 - 4 * u + 1, d01 = (-6 * u2 + 6 * u) / h, d11 = 3 * u2 - 2 * u;
+  const a = P[lo], b = P[hi], va = V[lo], vb = V[hi];
+  return { pos: [0, 1, 2].map((j) => h00 * a[j] + h10 * h * va[j] + h01 * b[j] + h11 * h * vb[j]),
+           vel: [0, 1, 2].map((j) => d00 * a[j] + d10 * va[j] + d01 * b[j] + d11 * vb[j]) };
+}
+
+function inWindow(key, t) {
+  return (_windows[key] || []).some((w) => t >= w.from && t <= w.to);
+}
 
 function build(key) {
   const el = SMALL_BODIES[key] && SMALL_BODIES[key].elements;
   if (!el) return;
   const fx = [...(_rows[key] || new Map()).values()].sort((a, b) => a[0] - b[0]);
-  if (!fx.length) { delete el._fix; delete _orbits[key]; return; }
+  if (!fx.length) { delete el._fix; delete _orbits[key]; delete _ext[key]; return; }
   const ts = fx.map((r) => r[0] - J2000);
   const P = fx.map((r) => [r[1], r[2], r[3]]), V = fx.map((r) => [r[4], r[5], r[6]]);
   const n = ts.length;
@@ -54,10 +121,25 @@ function build(key) {
     const o = stateVectorToElements(P[k], V[k]), R2D = 180 / Math.PI;
     return { ...el, _fix: undefined, a: o.a, e: o.e, iDeg: o.i * R2D, OmDeg: o.Om * R2D, wDeg: o.w * R2D, M0Deg: o.M * R2D, epochDays: ts[k], _t: ts[k] };
   });
+  // n-body spans: from each window's outer fixes out to its show interval,
+  // integrated the first time a date in them is asked for
+  const ext = [];
+  for (const w of _windows[key] || []) {
+    if (!w.show) continue;
+    const inside = ts.map((t, k) => k).filter((k) => ts[k] >= w.from - 1e-6 && ts[k] <= w.to + 1e-6);
+    if (!inside.length) continue;
+    const a = inside[0], b = inside[inside.length - 1];
+    if (w.show[0] < ts[a]) ext.push({ t0: w.show[0], t1: ts[a], from: a, to: w.show[0], seg: null });
+    if (w.show[1] > ts[b]) ext.push({ t0: ts[b], t1: w.show[1], from: b, to: w.show[1], seg: null });
+  }
+  _ext[key] = ext;
+  const span = (g) => g.seg || (g.seg = integrateSmallBody(ts[g.from], P[g.from], V[g.from], g.to));
   const drift = (k, t) => keplerDrift(GM_SUN_AU3_DAY2, P[k], V[k], t - ts[k]);
   el._fix = (t) => {
     let s;
-    if (t <= ts[0]) s = drift(0, t);
+    const seg = inWindow(key, t) ? null : ext.find((g) => t >= g.t0 && t <= g.t1);
+    if (seg) s = hermiteSample(span(seg), t);
+    else if (t <= ts[0]) s = drift(0, t);
     else if (t >= ts[n - 1]) s = drift(n - 1, t);
     else {
       let lo = 0, hi = n - 1;
@@ -72,13 +154,20 @@ function build(key) {
   };
 }
 
-// Merge fixes for some bodies (the parsed file's `bodies`, or a part of it).
+// Bodies whose fixes come with a flight's path: hidden until they land.
+export function declareSmallBodyFixes(keys) {
+  for (const k of keys || []) _declared.add(k);
+}
+
+// Merge fixes for some bodies ({key: {fixes, windows}}: a flight's part, or
+// the whole file's `bodies`). Fixes and windows already held are kept once.
 export function addSmallBodyFixes(bodies) {
   for (const [key, b] of Object.entries(bodies || {})) {
     if (!SMALL_BODIES[key] || !b.fixes || !b.fixes.length) continue;
     if (!_rows[key]) _rows[key] = new Map();
     for (const r of b.fixes) _rows[key].set(r[0], r);
-    _windows[key] = [...(_windows[key] || []), ...(b.windows || [])];
+    const have = new Set((_windows[key] || []).map((w) => w.flight + '@' + w.ca));
+    _windows[key] = [...(_windows[key] || []), ...(b.windows || []).filter((w) => !have.has(w.flight + '@' + w.ca))];
     build(key);
   }
   _generation++;
@@ -87,28 +176,36 @@ export function addSmallBodyFixes(bodies) {
 
 // The whole file, or null to go back to the elements everywhere.
 export function setSmallBodyFixes(data) {
-  for (const key of Object.keys(_rows)) { delete _rows[key]; delete _windows[key]; delete _orbits[key]; if (SMALL_BODIES[key]) delete SMALL_BODIES[key].elements._fix; }
+  for (const key of Object.keys(_rows)) {
+    delete _rows[key]; delete _windows[key]; delete _orbits[key]; delete _ext[key];
+    if (SMALL_BODIES[key]) delete SMALL_BODIES[key].elements._fix;
+  }
+  _declared.clear();
   if (data) addSmallBodyFixes(data.bodies);
   else { _generation++; clearCaches(); }
 }
 
-// 'pinned' inside a fixed window, 'approximate' within a window's reach
-// (or anywhere, if a window has no reach), 'hidden' beyond; null for a body
-// without fixes.
+// 'pinned' inside a fixed window, 'approximate' within a window's show
+// interval (or reach, or anywhere for a window with neither), 'hidden'
+// beyond, and while declared fixes haven't landed; null for a body without
+// fixes.
 export function smallBodyTier(key, t) {
-  if (!_rows[key]) return null;
+  if (!_rows[key]) return _declared.has(key) ? 'hidden' : null;
   const ws = _windows[key] || [];
-  if (ws.some((w) => t >= w.from && t <= w.to)) return 'pinned';
-  if (ws.some((w) => !w.reach || (t >= w.from - w.reach[0] && t <= w.to + w.reach[1]))) return 'approximate';
-  return 'hidden';
+  if (inWindow(key, t)) return 'pinned';   // the window always counts as shown
+  const shown = ws.some((w) => (w.show ? t >= w.show[0] && t <= w.show[1]
+    : w.reach ? t >= w.from - w.reach[0] && t <= w.to + w.reach[1] : true));
+  return shown ? 'approximate' : 'hidden';
 }
-// Draw the body at t? False only beyond the reach of every fixed window.
+// Draw the body at t? False beyond every show interval and while declared
+// fixes are on their way.
 export function smallBodyShown(key, t) {
   return smallBodyTier(key, t) !== 'hidden';
 }
 
 export function smallBodyFixesInfo() {
-  return Object.fromEntries(Object.keys(_rows).map((k) => [k, { fixes: _rows[k].size, windows: _windows[k] || [] }]));
+  return Object.fromEntries(Object.keys(_rows).map((k) => [k, { fixes: _rows[k].size, windows: _windows[k] || [],
+    spans: (_ext[k] || []).length, integrated: (_ext[k] || []).filter((g) => g.seg).length }]));
 }
 
 // Elements for drawing a body's orbit line at date t: with fixes, the

@@ -184,16 +184,28 @@ def split_planet_fixes(w, src):
     return out
 
 
-def split_small_body_fixes(w, src):
-    """data/bodies/small_body_fixes.json -> small_bodies/meta (sources,
-    bound, calculated: never fetched by the app) and small_bodies/fixes,
-    every body's fixes and windows in one small file loaded at start
-    (engine smallbodyfixes.js; tens of rows per flyby)."""
-    keep = ("fixColumns", "fixes", "windows")
+def small_body_parts(src):
+    """data/bodies/small_body_fixes.json split by flight: {flight: {body:
+    {fixes, windows}}}, each flight's windows and the fixes inside them
+    (engine smallbodyfixes.js). A flight's bodies matter only while it is
+    shown, so they ride in its path file (fetched then; no request of
+    their own, no bytes for flights never opened); a body two flights met
+    comes with each."""
+    parts = {}
+    for name, b in src["bodies"].items():
+        for wnd in b["windows"]:
+            fx = [r for r in b["fixes"] if wnd["from"] - 1e-6 <= r[0] - 2451545.0 <= wnd["to"] + 1e-6]
+            part = parts.setdefault(wnd["flight"], {}).setdefault(name, {"fixes": [], "windows": []})
+            part["fixes"] = sorted({r[0]: r for r in part["fixes"] + fx}.values())
+            part["windows"].append(wnd)
+    return parts
+
+
+def small_body_meta(w, src):
+    """Sources, bounds and provenance: small_bodies/meta, never fetched by the app."""
     meta = {k: v for k, v in src.items() if k != "bodies"}
-    meta["bodies"] = {n: {k: v for k, v in b.items() if k not in keep} for n, b in src["bodies"].items()}
-    fixes = {"bodies": {n: {k: b[k] for k in keep if k in b} for n, b in src["bodies"].items()}}
-    return {"meta": w.add("small_bodies/meta", meta), "file": w.add("small_bodies/fixes", fixes)}
+    meta["bodies"] = {n: {k: v for k, v in b.items() if k not in ("fixColumns", "fixes", "windows")} for n, b in src["bodies"].items()}
+    return {"meta": w.add("small_bodies/meta", meta)}
 
 
 def split_moon_fixes(w, src):
@@ -393,6 +405,8 @@ def build(derived_override=None, run_derive=True):
     agencies = flight_agencies()
     akas = flight_aka()
     pending_paths, state_variants = {}, {}
+    sb_src = load_json(SRC_SMALL_BODY_FIXES) if os.path.exists(SRC_SMALL_BODY_FIXES) else None
+    sb_parts = small_body_parts(sb_src) if sb_src else {}
     for key in order:
         raw = load_json(os.path.join(SRC_FLIGHTS, key + ".json"))
         if raw.get("key", key) != key:
@@ -493,9 +507,14 @@ def build(derived_override=None, run_derive=True):
             if st:
                 obj["planetStates"] = st
                 obj["planetStatesFrom"] = pstamp
+            if key in sb_parts:   # small-body fixes come with the path; the index names the bodies
+                obj["smallBodyFixes"] = sb_parts[key]
+                records[key]["smallBodyFixes"] = sorted(sb_parts[key])
             records[key]["files"]["path"] = w.add(f"paths/{key}", obj)
         elif st:
             records[key]["planetStates"] = st
+        if key in sb_parts and key not in pending_paths:
+            raise SystemExit(f"build_v2_data: {key} has small-body fixes but no path file to carry them")
     stats["planet_states"] = sum(len(v) for v in pstates.values())
 
     derived = derive_hook(records) if run_derive and derived_override is None else {}
@@ -521,9 +540,10 @@ def build(derived_override=None, run_derive=True):
     # PL1c: moon fixes, lazily by system and decade (loaded by system views).
     if os.path.exists(SRC_MOON_FIXES):
         index["moons"] = split_moon_fixes(w, load_json(SRC_MOON_FIXES))
-    # Small-body fixes: asteroids and comets placed at craft interactions.
+    # Small-body fixes: asteroids and comets placed at craft interactions
+    # (the fixes themselves ride in each flight's path file; this is meta).
     if os.path.exists(SRC_SMALL_BODY_FIXES):
-        index["smallBodies"] = split_small_body_fixes(w, load_json(SRC_SMALL_BODY_FIXES))
+        index["smallBodies"] = small_body_meta(w, load_json(SRC_SMALL_BODY_FIXES))
     index_rel = w.add("index", index)
     generated = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     w.add("manifest", {"schema": SCHEMA, "generated": generated, "index": index_rel}, hashed=False)

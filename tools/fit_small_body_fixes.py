@@ -26,14 +26,16 @@ between the fixes (engine/smallbodyfixes.js).
    body's distance from the Sun (the drawn bodies' bound). So the body is
    within 10 km of Horizons at closest approach, as seen from the craft,
    and within the general bound far out.
-5. **Reach:** how long past the window's outer fixes the engine's two-body
-   coast stays within 1e-5 r, from the rule t = sqrt(2 B / a_p): B the bound
-   (AU), a_p the planets' perturbing pull on the body (heliocentric, AU/d^2)
-   at the fix, times a safety factor 0.85. Measured on Lucy's seven targets
-   (docs/fit-reports/audit-bounds.md §3): the rule is within 10% of the
-   real two-body reach (71-137 days) in all 14 cases and, with the factor,
-   never past it. Two numbers per window, no extra fixes; beyond them the
-   app hides the body.
+5. **Show interval:** when the body matters to this flight: from the
+   flight's previous event (launch, a gravity assist, another flyby) to
+   its next (or the end of its data); the window always counts. Outside
+   the window the engine integrates the body with the Sun and planets from
+   the outer fixes (engine/smallbodyfixes.js `integrateSmallBody`, run
+   here headless). The tool checks that against Horizons day by day over
+   the whole interval (local archive first, fetching only missing days);
+   where the error would pass 1e-5 r the interval is cut there. Two
+   numbers per window; beyond them the app hides the body. (Engine 0.16.0
+   used a two-body `reach` instead, 71-137 days: audit-bounds.md §3.)
 6. **Fixes:** the window's ends and closest approach first; then, while
    any sample is over its bound, a fix at the worst sample. Between fixes
    the model is the engine's: two-body arcs about the Sun from both
@@ -78,8 +80,7 @@ GM_SUN = 1.32712440018e11 * 86400.0 ** 2 / AU_KM ** 3     # engine/constants.js 
 OUT_DEFAULT = os.path.join(ROOT, "data", "bodies", "small_body_fixes.json")
 IDS = json.load(open(os.path.join(HERE, "horizons_ids.json")))
 FRACTION, FLOOR_KM, REL = 0.02, 10.0, 1e-5
-REACH_REL, REACH_SAFETY = 1e-5, 0.85
-PLANETS = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
+SHOW_REL = 1e-5      # the n-body span must stay within this x r of Horizons, every day
 
 
 def log(*a):
@@ -247,27 +248,85 @@ def place(ts, P, V, bound_km, anchors):
     raise SystemExit("fix placement did not converge")
 
 
-# ------------------------------------------------------------------ reach
-def planets_at(times_days):
-    """Heliocentric planet positions (AU) from the engine at days since J2000
-    (analytic or fixes: a_p need only be good to a few per cent)."""
-    return run_engine_js("""async (a) => {
-      const E = await import('/engine/index.js');
-      return a.t.map((t) => Object.fromEntries(a.names.map((n) => [n, E.computeStateVector(E.PLANET_ELEMENTS[n], t).pos])));
-    }""", {"t": list(times_days), "names": PLANETS})
+# ------------------------------------------------------------------ show interval
+def flight_events(flight):
+    """Days since J2000 (UT) of the flight's events: launch, gravity
+    assists, timeline encounters, and the end of its legs."""
+    days = lambda iso: (hf.utc(iso) - dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)).total_seconds() / 86400
+    ev = []
+    la = flight.get("launch")
+    la = la.get("t") if isinstance(la, dict) else la
+    if la:
+        ev.append(days(la))
+    legs = flight.get("legs") or []
+    for l in legs:
+        if l.get("type") == "gravity_assist" and l.get("date"):
+            ev.append(days(l["date"]))
+    for e in flight.get("timeline", []):
+        if e.get("start"):
+            ev.append(days(e["start"]))
+    end = None
+    for l in legs:
+        end = l.get("arrivalDate") or l.get("date") or end
+    if end:
+        ev.append(days(end))
+    return sorted(set(round(x, 6) for x in ev))
 
 
-def reach_days(pos, planets):
-    """sqrt(2 B / a_p) x safety, days: B = REACH_REL x r (AU)."""
-    import arc_fit as af
-    gm = dict(af.GM_AU)
-    gm["Earth"] = gm["Earth"] + gm["Moon"]      # PLANET_ELEMENTS' Earth is the Earth-Moon barycentre
-    pos = np.asarray(pos)
-    ap = np.zeros(3)
-    for n in PLANETS:
-        rp = np.asarray(planets[n]); d = rp - pos
-        ap += gm[n] * (d / np.linalg.norm(d) ** 3 - rp / np.linalg.norm(rp) ** 3)
-    return REACH_SAFETY * math.sqrt(2 * REACH_REL * np.linalg.norm(pos) / np.linalg.norm(ap))
+def show_interval(events, ca):
+    """[previous event, next event] around closest approach (days)."""
+    prev = [e for e in events if e < ca - 1]
+    nxt = [e for e in events if e > ca + 1]
+    return [prev[-1] if prev else ca, nxt[0] if nxt else ca]
+
+
+def truth_daily(hid, d0, d1, texts):
+    """Horizons daily (00:00 TDB) from d0 to d1 (days since J2000): local first."""
+    have, used = local_states(hid)
+    want = [round(j, 6) for j in np.arange(math.floor(d0 + J2000 - 0.5) + 0.5, d1 + J2000 + 1, 1.0)]
+    missing = [t for t in want if t not in have]
+    if missing:
+        rows, text, params = fetch(hid, min(missing), max(max(missing), min(missing) + 1), "1 d")
+        texts.append((text, params)); have.update(rows)
+    ok = [t for t in want if t in have]
+    return np.array(ok), np.array([have[t][0] for t in ok]), used
+
+
+def check_show(key, hid, fixes, w, texts):
+    """Integrate from the window's outer fixes to the show edges (the
+    engine's own code, headless) and cut the interval where it passes
+    SHOW_REL x r of Horizons. Returns (show, maxRatio, maxKm, used)."""
+    inside = [f for f in fixes if w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6]
+    lo, hi = inside[0], inside[-1]
+    show = list(w["show"])
+    jd, P, used = truth_daily(hid, show[0], show[1], texts)
+    tu = jd - J2000 - np.array([hf.tdb_minus_utc_s(hf.EPOCH + dt.timedelta(days=float(j - J2000))) for j in jd]) / 86400
+    res = run_engine_js("""async (a) => {
+      const E = await import('/engine/smallbodyfixes.js');
+      const side = (f, t1, ts) => { if (!ts.length) return [];
+        const g = E.integrateSmallBody(f[0] - 2451545, f.slice(1, 4), f.slice(4), t1);
+        return ts.map((t) => E.hermiteSample(g, t).pos); };
+      return {before: side(a.lo, a.s0, a.tb), after: side(a.hi, a.s1, a.ta)}; }""",
+        {"lo": lo, "hi": hi, "s0": show[0], "s1": show[1],
+         "tb": [float(t) for t in tu if t < lo[0] - J2000], "ta": [float(t) for t in tu if t > hi[0] - J2000]})
+    worst, worst_km = 0.0, 0.0
+    for name, sel, sign in (("before", tu < lo[0] - J2000, -1), ("after", tu > hi[0] - J2000, 1)):
+        if not sel.any():
+            continue
+        err = np.linalg.norm(np.array(res[name]) - P[sel], axis=1) * AU_KM
+        ratio = err / (SHOW_REL * np.linalg.norm(P[sel], axis=1) * AU_KM)
+        t = tu[sel]
+        order = np.argsort(sign * t)                    # outward from the fix
+        over = np.where(ratio[order] > 1)[0]
+        if len(over):
+            cut = t[order][over[0] - 1] if over[0] else (lo if sign < 0 else hi)[0] - J2000
+            log(f"{key}: n-body passes {SHOW_REL:g} r {name} the window on {hf.iso(hf.dt_of_jd_utc(t[order][over[0]] + J2000))[:10]}: show cut there")
+            show[0 if sign < 0 else 1] = float(cut)
+            keep = (sign * t) <= sign * cut
+            ratio, err = ratio[keep], err[keep]
+        if len(ratio):
+            worst, worst_km = max(worst, float(ratio.max())), max(worst_km, float(err.max()))
+    return [round(show[0], 6), round(show[1], 6)], worst, worst_km, used
 
 
 # ------------------------------------------------------------------ self-check
@@ -280,7 +339,7 @@ SELF_CHECK_JS = """async () => {
   const nudge = (s, k) => s.pos.map((q, j) => q + 2e-5 * Math.sin(k + j)).concat(s.vel.map((q, j) => q + 1e-7 * Math.cos(k + j)));
   const ts = [t0, t0 + 20, t0 + 45, t0 + 90];
   const fixes = ts.map((t, k) => [t + 2451545, ...nudge(base(t), k)]);
-  E.setSmallBodyFixes({bodies: {[key]: {fixes, windows: [{from: t0, to: t0 + 90, flight: 'test', reach: [30, 150]}]}}});
+  E.setSmallBodyFixes({bodies: {[key]: {fixes, windows: [{from: t0, to: t0 + 90, flight: 'test', show: [t0 - 30, t0 + 240]}]}}});
   const at = (t) => E.computeSmallBodyState(el, t);
   const exact = Math.max(...fixes.map((f) => Math.hypot(...at(f[0] - 2451545).pos.map((q, j) => q - f[1 + j]))));
   // velocity: reported vs a central difference, inside a span and across a fix
@@ -289,9 +348,17 @@ SELF_CHECK_JS = """async () => {
     const h = 1e-3, a = at(t - h).pos, b = at(t + h).pos, v = at(t).vel;
     dv = Math.max(dv, Math.hypot(...v.map((q, j) => q - (b[j] - a[j]) / (2 * h))) / Math.hypot(...v));
   }
-  // continuity outside: coasting on the end fixes' orbits (two-body)
-  const end = E.keplerDrift(E.GM_SUN_AU3_DAY2, fixes[3].slice(1, 4), fixes[3].slice(4), 30);
-  const coast = Math.hypot(...at(t0 + 120).pos.map((q, j) => q - end.pos[j]));
+  // outside the window, within show: the n-body span from the outer fix (lazy), continuous at the fix
+  const before = E.smallBodyFixesInfo()[key].integrated;
+  const g = E.integrateSmallBody(t0 + 90, fixes[3].slice(1, 4), fixes[3].slice(4), t0 + 240);
+  const coast = Math.hypot(...at(t0 + 150.3).pos.map((q, j) => q - E.hermiteSample(g, t0 + 150.3).pos[j]));
+  const lazy = before === 0 && E.smallBodyFixesInfo()[key].integrated === 1;
+  const v90 = at(t0 + 90).vel;
+  const jump = Math.hypot(...at(t0 + 90 + 1e-7).pos.map((q, j) => q - at(t0 + 90 - 1e-7).pos[j] - 2e-7 * v90[j]));
+  const kick = Math.hypot(...at(t0 + 90 + 1e-7).vel.map((q, j) => q - at(t0 + 90 - 1e-7).vel[j])) / Math.hypot(...at(t0 + 90).vel);
+  // the planets' pull matters: the span is not the two-body coast
+  const kep = E.keplerDrift(E.GM_SUN_AU3_DAY2, fixes[3].slice(1, 4), fixes[3].slice(4), 150);
+  const pull = Math.hypot(...at(t0 + 240).pos.map((q, j) => q - kep.pos[j]));
   const tiers = [E.smallBodyTier(key, t0 + 10), E.smallBodyTier(key, t0 + 200), E.smallBodyTier('eurybates', t0),
                  E.smallBodyTier(key, t0 - 29), E.smallBodyTier(key, t0 - 31), E.smallBodyTier(key, t0 + 241)];
   const shown = [E.smallBodyShown(key, t0 + 239), E.smallBodyShown(key, t0 + 241)];
@@ -301,8 +368,10 @@ SELF_CHECK_JS = """async () => {
   const back = Math.hypot(...E.computeSmallBodyState(el, t0 + 10).pos.map((q, j) => q - base(t0 + 10).pos[j]));
   check('exact at every fix', exact < 1e-13, exact.toExponential(1) + ' AU');
   check('velocity is the derivative of position (inside a span and at a fix)', dv < 1e-6, dv.toExponential(1));
-  check('outside the fixes: two-body coast on the end fix', coast < 1e-14, coast.toExponential(1) + ' AU');
-  check('tier: pinned in a window, approximate within its reach, hidden beyond, null without fixes',
+  check('past the window: the n-body span from the outer fix, integrated on first use, continuous at the fix, not two-body',
+        coast < 1e-15 && lazy && jump < 1e-12 && kick < 1e-6 && pull > 1e-6,
+        `vs integrateSmallBody ${coast.toExponential(1)} AU, lazy ${lazy}, jump ${jump.toExponential(1)} AU, velocity ${kick.toExponential(1)}, planets moved it ${(pull * 149597870.7).toFixed(0)} km in 150 d`);
+  check('tier: pinned in a window, approximate within its show interval, hidden beyond, null without fixes',
         tiers.join() === 'pinned,approximate,,approximate,hidden,hidden' && shown.join() === 'true,false', tiers.join() + ' / ' + shown.join());
   check("orbit line: the nearest fix's elements pass through it", orbOk, String(orbOk));
   check('setSmallBodyFixes(null) gives the elements back', back === 0, String(back));
@@ -357,7 +426,7 @@ def main():
     craft = (IDS.get(args.flight) or {}).get("id")
     import event_points as ep
     ep.h1.CACHE = horizons_dir("event_points")
-    report, bodies_out, sources_out = [], {}, []
+    report, bodies_out, sources_out, show_texts = [], {}, [], {}
     for key, dates in inter.items():
         hid = horizons_id(key, sb[key]["name"])
         windows, all_ts, all_P, all_V, all_err, all_ratio, fix_idx = [], [], [], [], [], [], []
@@ -421,15 +490,22 @@ def main():
                             "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"})
         bodies_out[key] = {"source": sid, "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
                            "fixes": sorted(fix_idx), "windows": windows}
-    # reach past each window's outer fixes
+    # show interval: previous to next flight event, checked against Horizons
+    events = flight_events(flight)
     for k, b in bodies_out.items():
-        fx = sorted(b["fixes"])
-        for w in b["windows"]:
-            inside = [f for f in fx if w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6]
-            lo, hi = inside[0], inside[-1]
-            pl = planets_at([lo[0] - J2000, hi[0] - J2000])
-            w["reach"] = [round(reach_days(lo[1:4], pl[0]), 1), round(reach_days(hi[1:4], pl[1]), 1)]
-            log(f"{k}: shown {w['reach'][0]:.0f} d before and {w['reach'][1]:.0f} d after the window (two-body within {REACH_REL:g} r)")
+        hid = horizons_id(k, sb[k]["name"])
+        for w, r in zip(b["windows"], [x for x in report if x["body"] == k]):
+            w["show"] = show_interval(events, w["ca"])
+            w["show"], ratio, km, used = check_show(k, hid, sorted(b["fixes"]), w, show_texts.setdefault(k, []))
+            r.update({"show": w["show"], "showMaxRatio": ratio, "showMaxKm": km})
+            src = next(x for x in sources_out if x["id"] == b["source"])
+            src["archived"] = sorted(set(src["archived"]) | set(used))
+            src["fetchedNow"] = src["fetchedNow"] + len(show_texts[k])
+            src["note"] = ("states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; "
+                           "daily states over each show interval check the n-body span")
+            yrs = (w["show"][1] - w["show"][0]) / 365.25
+            log(f"{k}: shown {w['from'] - w['show'][0]:.0f} d before and {w['show'][1] - w['to']:.0f} d after the window "
+                f"({yrs:.1f} yr in all); n-body vs Horizons daily: max {km:,.0f} km, {ratio:.2f} of {SHOW_REL:g} r")
     # verify in the engine itself
     eng = run_engine_js("""async (a) => {
         const E = await import('/engine/index.js');
@@ -451,11 +527,19 @@ def main():
                                  "around each craft interaction, so a body is where the craft met it. Between fixes the engine moves the "
                                  "body on two-body arcs about the Sun from both neighbouring fixes, blended. Close, not definitive: within "
                                  "the bound below of JPL Horizons, which is the definitive source: https://ssd.jpl.nasa.gov/horizons/"),
-                       "reach": {"rel": REACH_REL, "safety": REACH_SAFETY,
-                                 "rule": "windows[].reach = [days before, days after] the window: 0.85 x sqrt(2 x 1e-5 r / a_p), a_p the planets' pull on the body at the outer fix; the app hides the body beyond"},
                        "bound": {"fractionOfCraftDistance": FRACTION, "floorKm": FLOOR_KM, "maxRel": REL,
                                  "rule": "min(max(0.02 x craft distance, 10 km), 1e-5 x distance from the Sun) at every sample in a window"},
                        "sources": [], "bodies": {}, "calculated": {}}
+        data.pop("reach", None)
+        data["about"] = ("Small-body fixes (engine/smallbodyfixes.js): JPL Horizons states of asteroids and comets in a window "
+                         "around each craft interaction, so a body is where the craft met it. Inside a window the engine moves the "
+                         "body on two-body arcs about the Sun from both neighbouring fixes, blended; outside it, within the window's "
+                         "show interval, it integrates the body with the Sun and planets from the outer fixes; beyond, the app hides "
+                         "it. Close, not definitive: within the bounds below of JPL Horizons, which is the definitive source: "
+                         "https://ssd.jpl.nasa.gov/horizons/")
+        data["show"] = {"maxRel": SHOW_REL, "rule": ("windows[].show = [from, to] (days since J2000, UT): the flight's previous event "
+                        "(launch, gravity assist, flyby) to its next (or the end of its data); cut where the engine's n-body span "
+                        "would pass 1e-5 r of Horizons (checked daily). The window always counts as shown.")}
         for k, b in bodies_out.items():
             prev = data["bodies"].get(k)
             if prev:   # replace this flight's windows only
