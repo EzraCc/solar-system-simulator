@@ -18,8 +18,8 @@ The pilot of the full audit (docs/flight-audit-checklist.md; user, 2026-12-18). 
 | §0 bounds | partly: see `docs/fit-reports/audit-bounds.md`. Arc fit run at three bounds on Lucy and STEREO-A; the 1% gravity sphere tested on Lucy's three Earth flybys; the small-body window measured on Lucy's seven targets (Nereid not run). The §7.1 bounds (1e-5 r, 60 s, 1e-3 v) are kept for the staged fixes. |
 | §1 identity | done: aka, COSPAR 2021-093A, Horizons -49, agencies with roles, craft (primary only; Lucy releases nothing), status with a dated source. `related[]` left empty: nothing verified yet. |
 | §2 launch | done to the minute: 2021-10-16 09:34 UT, Atlas V 401, SLC-41 (NSSDCA). **The launch second is not in our sources**: flagged. Parking orbit: not published in what was read. |
-| §3 physics | done for the drawn path; see below. **Solar radiation pressure is a large term for Lucy**, so the arc-fit side is recorded but the engine physics waits for an optional SRP term (user rule, 2026-12-18). |
-| §3 bodies | the seven targets are drawn (`engine/bodies.js`); the four moons (Selam, Queta, Polymele's moon, Menoetius) are not. **The drawn targets are far from where Lucy meets them** (below): needs the small-body window work. |
+| §3 physics | done; see below. **Solar radiation pressure is a large term for Lucy.** It is now an engine term (0.16.0), and Lucy's file records it in `forces.srp` with the evidence and a recheck command (user, 2026-12-19). |
+| §3 bodies | the seven targets are drawn (`engine/bodies.js`) and now pinned at each flyby by small-body fixes (staged `staging/lucy/small_body_fixes.json`, below). The four moons (Selam, Queta, Polymele's moon, Menoetius) are not drawn. |
 | §4 instruments | deferred (first pass). |
 | §5 narrative | done: `summary`, `goals`, `route`, `findings[]`, `surprises[]`, `modelNote`, `milestones[]`, and the story version. |
 | §6 chapters | done (data layer only): 3 gravity assists, 7 observations. |
@@ -78,14 +78,18 @@ From the writer's 10-minute burn detector, cross-checked by the arc fit (daily) 
 
 `tools/arc_fit.py`, n-body model (Sun, planets, Moon, Earth J2-J5, 1PN), bound 1e-5 r:
 - without SRP: 26 arcs (25 breaks), arc rms 280-1,700 km;
-- with a fitted cannonball SRP term (trial force, beta per arc): 16 arcs (15 breaks); on the predicted span arcs of 363 and 601 days fit to **28 and 48 km rms**, against 570 and 1,700 km without it. The fitted beta, 5-9e-5, matches a rough estimate from the arrays (about 84 m² on ~1,100-1,500 kg) and rises after the big 2024 burn, as a lighter craft should.
+- with a fitted cannonball SRP term (beta per arc; first a trial force, now the engine's `srp` term, which gives the same 16 arcs with betas equal to 7e-7): 16 arcs (15 breaks); on the predicted span arcs of 363 and 601 days fit to **28 and 48 km rms**; without it, the nearest arcs (359 and 492 days) fit at 570 and 1,739 km. The fitted beta, 5-9e-5, matches a rough estimate from the arrays (about 84 m² on ~1,100-1,500 kg) and rises after the big 2024 burn, as a lighter craft should.
 - How the breaks (SRP on) compare with the burns above:
   - burns of 17 m/s and up: found 1-3 days after the burn (the daily grid plus the break search), Δv within 0.5%;
   - small burns (1-5 m/s): Δv close (1.30 vs 1.25, 3.50 vs 3.44, 2.29 vs 2.29 m/s), but the break comes **5-35 days late**, because a small burn takes that long to push the residual past the bound; one (2022-06-21, 1.5 m/s) is absorbed into its neighbour;
   - three breaks match no burn: 2023-01-23 (0.7 m/s, classed as missing physics), 2025-01-08 (4.2 m/s, two weeks after Earth 2) and 2030-11-20 (1.6 m/s, predicted span).
   So the arc fit's break *times* are not burn times for small burns. The writer's 10-minute detector gives those; a later version of the arc fit should search for the burn epoch inside the arc that broke.
 
-So SRP dominates Lucy's coasting residuals. Under the user's rule the engine-physics side of Lucy waits for an optional SRP capability. The drawn path doesn't depend on it (it is fixes plus two-body arcs within bounds), so nothing staged is blocked.
+So SRP dominates Lucy's coasting residuals. **Done 2026-12-19 (engine 0.16.0):** the engine has an optional radiation-pressure term (particle `srp: {beta}` or `{cr, areaM2, massKg}`; cannonball, no shadow or attitude), self-checked against Kepler with (1 - beta) GM, and the arc fit uses it. Lucy's staged file records it:
+
+- `forces.srp`: `matters: true`, the model, engine 0.16.0, beta 3.5-8.6e-5 overall, beta and rms per arc, the evidence above, and `recheck` (when: any change to the SRP model or a new Lucy Horizons revision; command; expected 16 arcs).
+- `tools/arc_fit.py --list-srp` lists every flight with `forces.srp.matters` and its recheck command, so a later SRP model (shadow, attitude, box-wing) can be rechecked on Lucy and the rest.
+- The drawn path is still fixes plus two-body arcs within the bounds; SRP is in the dynamics test, not the drawing.
 
 ### The drawn asteroids are far from where Lucy meets them
 
@@ -95,7 +99,17 @@ So SRP dominates Lucy's coasting residuals. Under the user's rule the engine-phy
 |---|---|---|---|---|---|---|
 | 596,544 km | 54,335 | 95,588 | 111,952 | 257,498 | 614,667 | 5,795,492 |
 
-On screen Lucy misses every target by that much. That is the case §3's "small bodies: model them only around the interaction" was written for. Measured window: a two-body arc from Horizons' state at closest approach stays within 1e-5 r for about ±70-130 days, within 100 km for ±11-15 days, and within 10 km for ±3-4 days (Sun-only, as the engine draws). So a few fixes per encounter would pin each target. **This needs an engine change** (small-body fixes, like `moonfixes.js`) and is proposed as the next code PR.
+On screen Lucy missed every target by that much. Measured window: a two-body arc from Horizons' state at closest approach stays within 1e-5 r for about ±70-130 days, within 100 km for ±11-15 days, and within 10 km for ±3-4 days (Sun-only, as the engine draws).
+
+**Fixed 2026-12-19 (engine 0.16.0, `engine/smallbodyfixes.js`; `tools/fit_small_body_fixes.py`, now a standard audit step).** Around each flyby, ±60 days, the body gets Horizons fixes. Between them it moves on two-body arcs about the Sun from both neighbouring fixes, blended (exact at each fix, velocity continuous). The tool read 13-15 archived Horizons files per body first and fetched only the missing times (none on the final run). Bound: 2% of the craft's distance, at least 10 km, at most 1e-5 r. Each flyby needed **4 fixes** (the window's ends, the nearest grid time, and the exact closest approach); the worst sample used 0.06-0.16 of the bound. Drawn craft-to-body distance at closest approach, staged flight file plus staged fixes, in the engine:
+
+| | Dinkinesh | Donaldjohanson | Eurybates | Polymele | Leucus | Orus | Patroclus |
+|---|---|---|---|---|---|---|---|
+| before | 596,368 km | 53,942 | 95,771 | 112,055 | 257,874 | 615,412 | 5,795,232 |
+| now | 421.6 km | 966.4 | 750.3 | 440.7 | 540.5 | 750.3 | 1,326.5 |
+| Horizons | 421.6 km | 966.2 | 750.2 | 440.7 | 540.4 | 750.2 | 1,326.4 |
+
+The orbit line was off too (10,000 km for Dinkinesh to 1.4 million km for Patroclus from the body's own fixed position), so v2 now draws it from the nearest fix's orbit. Outside the windows a body is `approximate` and coasts on the end fixes' orbits; between Lucy's flybys it is never pinned.
 
 ## Narrative: what changed
 
@@ -120,7 +134,7 @@ Structured in the staged file's `sources[]` (authors, year, title, venue, DOI, U
 ## Decisions for the maintainer
 
 1. Accept the staged flight file into `data/` (data PR), or ask for changes.
-2. Small-body fix windows for the drawn targets (engine change): the fix for Lucy visibly missing its asteroids.
-3. An optional SRP term in the engine (cannonball, beta fitted per arc), which the arc fit shows Lucy needs.
+2. Accept the staged small-body fixes (`staging/lucy/small_body_fixes.json` into `data/bodies/`, then the v2 build) in the same data PR.
+3. Engine 0.16.0 (SRP term and small-body fixes) is in the code commits on this branch; review with PR #67.
 4. Keep `significance` / `statusNote` filled from the new fields until the UI switches, or retire them now.
 5. Bounds: keep §7.1 for fixes and use 1e-5 r for the arc fit (`audit-bounds.md`).

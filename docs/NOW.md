@@ -22,10 +22,11 @@ Everything is on `main` (PRs #56, #57, #60-#65): v1, the v2 app, engine 0.15.0, 
 ## Lucy pilot, 2026-12-19 (branch `v2/audit-tools`)
 - Tools: `tools/arc_fit.py` (W1), `tools/event_points.py`; `pull_horizons.py` handles flights without a tour and writes to staging (`--out`).
 - Staged: `staging/lucy/lucy.json` (120 Horizons fixes, all legs within §7.1; narrative, chapters, timeline, structured sources). Record: `docs/audits/lucy.md`. Bounds v1: `docs/fit-reports/audit-bounds.md`.
-- Findings: SRP dominates Lucy's coasting residuals; the drawn asteroids miss Lucy by 54,000 km to 5.8M km (needs small-body windows); craft records on DE430 sit ~70 km off DE441's barycentre (ask Sun-centred).
+- Findings: SRP dominates Lucy's coasting residuals; the drawn asteroids missed Lucy by 54,000 km to 5.8M km; craft records on DE430 sit ~70 km off DE441's barycentre (ask Sun-centred).
+- Engine 0.16.0 (same branch, code committed): optional SRP term (`srp: {beta}`), used by `arc_fit.py --srp`; Lucy's staged file records `forces.srp` (recheck via `arc_fit.py --list-srp`). Small-body fixes (`engine/smallbodyfixes.js`, `tools/fit_small_body_fixes.py`, standard audit step): Lucy's targets staged in `staging/lucy/small_body_fixes.json`, within 0.2 km of Horizons at every flyby.
 
 ## Waiting on the user
-- **Review the Lucy pilot** (docs/audits/lucy.md, "Decisions for the maintainer"): accept the staged file, small-body windows, an SRP option, the significance/statusNote handling, the v1 bounds.
+- **Review the Lucy pilot** (docs/audits/lucy.md, "Decisions for the maintainer"): accept the staged flight file and small-body fixes, engine 0.16.0 (SRP and small-body fixes), the significance/statusNote handling, the v1 bounds.
 - A Share permalink of the shading bug, when they come back to the UI.
 - OK to delete the merged branches and worktrees listed above.
 
