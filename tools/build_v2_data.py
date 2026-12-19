@@ -19,7 +19,9 @@ Tiers (what the v2 app fetches, and when):
            Fetched when the flight is visible or selected. Flat-schema
            flights (no `legs`) have no path file.
   tier 1   info/<key>.<h>.json: v1 text verbatim -- significance, statusNote,
-           payload, assets, dataSources, timeline, milestones, *Source.
+           payload, assets, dataSources, timeline, milestones, *Source --
+           and the audit's mission text (summary, goals, route, findings,
+           surprises, modelNote, story, history, chapters, ...).
   tier 2   sys/<Primary>/<key>.<h>.json: {key, primaryBody, runs:[{legRange,
            legs}]} -- the original planetocentric legs; splicing each run
            back at its legRange restores v1's legs array exactly.
@@ -76,11 +78,15 @@ FIXEDPOS_DECIMALS = None
 TIERED_FIELDS = {"legs", "planetOrbit", "heliospherePath"}
 # Schema 2 provenance (data/README.md): source states, published values and
 # our derived fit values. Never in the boot index; one lazy file per flight.
-PROV_FIELDS = ("sources", "fixColumns", "fixes", "fixExtras", "calculated", "frame")
+PROV_FIELDS = ("sources", "fixColumns", "fixes", "fixExtras", "calculated", "frame",
+               "forces")   # forces: e.g. forces.srp, where solar pressure matters (audit, engine 0.16.0)
 # `craft` (docs/ux-plan.md §3.9: primary + sub-craft, agencies with roles)
 # is mission text, so it rides in the info tier, not the boot index.
 INFO_FIELDS = ["significance", "statusNote", "payload", "assets",
-               "dataSources", "timeline", "milestones", "craft"]
+               "dataSources", "timeline", "milestones", "craft",
+               # mission-audit text (docs/flight-audit-checklist.md §5-6; Lucy first): lazy, never at boot
+               "summary", "goals", "route", "findings", "surprises", "modelNote", "story",
+               "history", "chapters", "statusDetail", "related", "auditRecord"]
 
 
 def is_info_field(name):

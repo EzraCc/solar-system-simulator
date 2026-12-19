@@ -81,8 +81,8 @@ Still open:
   2029-12) with `tools/extend_path.py`.
 
 <!-- pulls:start -->
-**Last data pull: 2026-12-10** (8 days ago; log: `docs/data-pulls.md`).
-Next pull due after 2026-12-20.
+**Last data pull: 2026-12-19** (0 days ago; log: `docs/data-pulls.md`).
+Next pull due after 2026-12-29.
 <!-- pulls:end -->
 
 ## 2. Image attribution audit
