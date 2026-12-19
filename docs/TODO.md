@@ -4,6 +4,12 @@ Open work by area. The order to work in is in `docs/NOW.md` ("Next actions"). Mo
 when it ships. Plans for big items live in their own docs and are linked
 from here.
 
+## 0. Next: mission-by-mission audit (user, 2026-12-18)
+
+Plan, scope and order: `docs/flight-audit-checklist.md`. Decisions: memory note `project_mission-audit-plan`.
+- [ ] **Pilot: Lucy**, end to end, for the user's OK before going parallel. Start with §0 (calibrate and record the bounds: STEREO-A, Cassini cruise, a clean coast; 1% gravity fraction; Nereid window), then Lucy's narrative fields, chapters, physics (arc fit, event points, waypoints between milestones only where needed), staged in `staging/lucy/`.
+- [ ] Then the other active interplanetary craft (this covers the data pull for them), then ended craft with Horizons data, then backwards. Moon and Lagrange-point missions deferred.
+
 ## 1. Data refresh: current missions now, then on a schedule
 
 **Last full pass: 2026-11-25** (process: `docs/project-transfer.md` §3.4;

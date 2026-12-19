@@ -20,15 +20,15 @@ Everything is on `main` (PRs #56, #57, #60-#65): v1, the v2 app, engine 0.15.0, 
 - Tabled by the user 12-18 (UI later, phone speed fine, display waits): Solar System view shading bug (Jupiter/Saturn lit on the far side, likely `drawBody` ignoring a Sun behind the planet), speed-ups part 2 (path strokes), sprite-cache GPU measure. All in docs/TODO.md §5a "Tabled 2026-12-18".
 
 ## Waiting on the user
-- Review of the rewritten docs/flight-audit-checklist.md, and which mission is the pilot.
+- Nothing blocking: checklist reviewed, pilot is Lucy (user, 12-18).
 - A Share permalink of the shading bug, when they come back to the UI.
 - OK to delete the merged branches and worktrees listed above.
 
 ## Next actions, in order
 Record of the engine work: docs/v2-port-plan.md session log, engine/README.md, docs/fit-reports/nbody-*.md.
-1. **Mission work = the full audit, one mission at a time (user, 12-18).** Plan, scope and order: docs/flight-audit-checklist.md (rewritten 12-18; awaiting the user's review).
+1. **Mission work = the full audit, one mission at a time (user, 12-18).** Plan, scope and order: docs/flight-audit-checklist.md (rewritten 12-18; TODO §0).
    - First pass: narrative (database + story versions) and physics (per-mission arc fit, which is W1 run mission by mission, plus event points at each encounter). Instruments and new images deferred.
-   - Steps: §0 calibrate bounds (STEREO-A, Cassini cruise, a clean coast; 1% gravity fraction; Nereid window), then **one pilot mission** end to end for the user's OK, then parallel.
+   - Steps: §0 calibrate bounds (STEREO-A, Cassini cruise, a clean coast; 1% gravity fraction; Nereid window), then **the pilot, Lucy** (user, 12-18), end to end for the user's OK, then parallel.
    - Order: active interplanetary craft (covers the data pull for them: Solar Orbiter Venus flyby 12-24, Hera arrival, Mars orbiter fits end 2027-01-15, Mio, MMX, Tianwen-2), then ended craft with Horizons data, then backwards.
    - STEREO-A is just another mission (TODO §1 items fold in). Moon and Lagrange-point missions deferred (TODO §5).
    - Output to `staging/<flight>/` (git-ignored), moved into data/ when accepted.
