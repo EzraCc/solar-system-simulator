@@ -26,7 +26,15 @@ between the fixes (engine/smallbodyfixes.js).
    body's distance from the Sun (the drawn bodies' bound). So the body is
    within 10 km of Horizons at closest approach, as seen from the craft,
    and within the general bound far out.
-5. **Fixes:** the window's ends and closest approach first; then, while
+5. **Reach:** how long past the window's outer fixes the engine's two-body
+   coast stays within 1e-5 r, from the rule t = sqrt(2 B / a_p): B the bound
+   (AU), a_p the planets' perturbing pull on the body (heliocentric, AU/d^2)
+   at the fix, times a safety factor 0.85. Measured on Lucy's seven targets
+   (docs/fit-reports/audit-bounds.md §3): the rule is within 10% of the
+   real two-body reach (71-137 days) in all 14 cases and, with the factor,
+   never past it. Two numbers per window, no extra fixes; beyond them the
+   app hides the body.
+6. **Fixes:** the window's ends and closest approach first; then, while
    any sample is over its bound, a fix at the worst sample. Between fixes
    the model is the engine's: two-body arcs about the Sun from both
    neighbouring fixes, smoothstep-blended (mirrored here; then checked in
@@ -70,6 +78,8 @@ GM_SUN = 1.32712440018e11 * 86400.0 ** 2 / AU_KM ** 3     # engine/constants.js 
 OUT_DEFAULT = os.path.join(ROOT, "data", "bodies", "small_body_fixes.json")
 IDS = json.load(open(os.path.join(HERE, "horizons_ids.json")))
 FRACTION, FLOOR_KM, REL = 0.02, 10.0, 1e-5
+REACH_REL, REACH_SAFETY = 1e-5, 0.85
+PLANETS = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
 
 
 def log(*a):
@@ -237,6 +247,29 @@ def place(ts, P, V, bound_km, anchors):
     raise SystemExit("fix placement did not converge")
 
 
+# ------------------------------------------------------------------ reach
+def planets_at(times_days):
+    """Heliocentric planet positions (AU) from the engine at days since J2000
+    (analytic or fixes: a_p need only be good to a few per cent)."""
+    return run_engine_js("""async (a) => {
+      const E = await import('/engine/index.js');
+      return a.t.map((t) => Object.fromEntries(a.names.map((n) => [n, E.computeStateVector(E.PLANET_ELEMENTS[n], t).pos])));
+    }""", {"t": list(times_days), "names": PLANETS})
+
+
+def reach_days(pos, planets):
+    """sqrt(2 B / a_p) x safety, days: B = REACH_REL x r (AU)."""
+    import arc_fit as af
+    gm = dict(af.GM_AU)
+    gm["Earth"] = gm["Earth"] + gm["Moon"]      # PLANET_ELEMENTS' Earth is the Earth-Moon barycentre
+    pos = np.asarray(pos)
+    ap = np.zeros(3)
+    for n in PLANETS:
+        rp = np.asarray(planets[n]); d = rp - pos
+        ap += gm[n] * (d / np.linalg.norm(d) ** 3 - rp / np.linalg.norm(rp) ** 3)
+    return REACH_SAFETY * math.sqrt(2 * REACH_REL * np.linalg.norm(pos) / np.linalg.norm(ap))
+
+
 # ------------------------------------------------------------------ self-check
 SELF_CHECK_JS = """async () => {
   const E = await import('/engine/index.js');
@@ -247,7 +280,7 @@ SELF_CHECK_JS = """async () => {
   const nudge = (s, k) => s.pos.map((q, j) => q + 2e-5 * Math.sin(k + j)).concat(s.vel.map((q, j) => q + 1e-7 * Math.cos(k + j)));
   const ts = [t0, t0 + 20, t0 + 45, t0 + 90];
   const fixes = ts.map((t, k) => [t + 2451545, ...nudge(base(t), k)]);
-  E.setSmallBodyFixes({bodies: {[key]: {fixes, windows: [{from: t0, to: t0 + 90, flight: 'test'}]}}});
+  E.setSmallBodyFixes({bodies: {[key]: {fixes, windows: [{from: t0, to: t0 + 90, flight: 'test', reach: [30, 150]}]}}});
   const at = (t) => E.computeSmallBodyState(el, t);
   const exact = Math.max(...fixes.map((f) => Math.hypot(...at(f[0] - 2451545).pos.map((q, j) => q - f[1 + j]))));
   // velocity: reported vs a central difference, inside a span and across a fix
@@ -259,7 +292,9 @@ SELF_CHECK_JS = """async () => {
   // continuity outside: coasting on the end fixes' orbits (two-body)
   const end = E.keplerDrift(E.GM_SUN_AU3_DAY2, fixes[3].slice(1, 4), fixes[3].slice(4), 30);
   const coast = Math.hypot(...at(t0 + 120).pos.map((q, j) => q - end.pos[j]));
-  const tiers = [E.smallBodyTier(key, t0 + 10), E.smallBodyTier(key, t0 + 200), E.smallBodyTier('eurybates', t0)];
+  const tiers = [E.smallBodyTier(key, t0 + 10), E.smallBodyTier(key, t0 + 200), E.smallBodyTier('eurybates', t0),
+                 E.smallBodyTier(key, t0 - 29), E.smallBodyTier(key, t0 - 31), E.smallBodyTier(key, t0 + 241)];
+  const shown = [E.smallBodyShown(key, t0 + 239), E.smallBodyShown(key, t0 + 241)];
   const orb = E.smallBodyOrbitElements(key, t0 + 44), orbOk = orb !== el && Math.abs(orb.epochDays - (t0 + 45)) < 1e-9
     && Math.hypot(...E.computeSmallBodyStateAnalytic(orb, orb.epochDays).pos.map((q, j) => q - fixes[2][1 + j])) < 1e-12;
   E.setSmallBodyFixes(null);
@@ -267,7 +302,8 @@ SELF_CHECK_JS = """async () => {
   check('exact at every fix', exact < 1e-13, exact.toExponential(1) + ' AU');
   check('velocity is the derivative of position (inside a span and at a fix)', dv < 1e-6, dv.toExponential(1));
   check('outside the fixes: two-body coast on the end fix', coast < 1e-14, coast.toExponential(1) + ' AU');
-  check('tier pinned in a window, approximate outside, null without fixes', tiers.join() === 'pinned,approximate,', tiers.join());
+  check('tier: pinned in a window, approximate within its reach, hidden beyond, null without fixes',
+        tiers.join() === 'pinned,approximate,,approximate,hidden,hidden' && shown.join() === 'true,false', tiers.join() + ' / ' + shown.join());
   check("orbit line: the nearest fix's elements pass through it", orbOk, String(orbOk));
   check('setSmallBodyFixes(null) gives the elements back', back === 0, String(back));
   return out;
@@ -385,6 +421,15 @@ def main():
                             "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"})
         bodies_out[key] = {"source": sid, "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
                            "fixes": sorted(fix_idx), "windows": windows}
+    # reach past each window's outer fixes
+    for k, b in bodies_out.items():
+        fx = sorted(b["fixes"])
+        for w in b["windows"]:
+            inside = [f for f in fx if w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6]
+            lo, hi = inside[0], inside[-1]
+            pl = planets_at([lo[0] - J2000, hi[0] - J2000])
+            w["reach"] = [round(reach_days(lo[1:4], pl[0]), 1), round(reach_days(hi[1:4], pl[1]), 1)]
+            log(f"{k}: shown {w['reach'][0]:.0f} d before and {w['reach'][1]:.0f} d after the window (two-body within {REACH_REL:g} r)")
     # verify in the engine itself
     eng = run_engine_js("""async (a) => {
         const E = await import('/engine/index.js');
@@ -406,6 +451,8 @@ def main():
                                  "around each craft interaction, so a body is where the craft met it. Between fixes the engine moves the "
                                  "body on two-body arcs about the Sun from both neighbouring fixes, blended. Close, not definitive: within "
                                  "the bound below of JPL Horizons, which is the definitive source: https://ssd.jpl.nasa.gov/horizons/"),
+                       "reach": {"rel": REACH_REL, "safety": REACH_SAFETY,
+                                 "rule": "windows[].reach = [days before, days after] the window: 0.85 x sqrt(2 x 1e-5 r / a_p), a_p the planets' pull on the body at the outer fix; the app hides the body beyond"},
                        "bound": {"fractionOfCraftDistance": FRACTION, "floorKm": FLOOR_KM, "maxRel": REL,
                                  "rule": "min(max(0.02 x craft distance, 10 km), 1e-5 x distance from the Sun) at every sample in a window"},
                        "sources": [], "bodies": {}, "calculated": {}}
