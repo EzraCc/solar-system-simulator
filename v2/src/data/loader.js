@@ -4,6 +4,7 @@
 import { registerFlight, mergeFlightPart, hasPart } from '../../../engine/registry.js';
 import { declarePlanetFixChunks, addPlanetFixChunk, addPlanetStates } from '../../../engine/planetfixes.js';
 import { declareMoonFixChunks, addMoonFixChunk } from '../../../engine/moonfixes.js';
+import { setSmallBodyFixes } from '../../../engine/smallbodyfixes.js';
 
 let base = null;          // URL of v2/data/
 let index = null;
@@ -53,11 +54,15 @@ export function init(baseUrl = new URL('../../data/', import.meta.url), { planet
     if (usePlanetFixes) declarePlanetFixChunks(index.planets.chunks, { meta: index.planets.meta });
     // PL1c: moon-fix chunks per system (index.moons.chunks), loaded by the system views.
     if (usePlanetFixes && index.moons) declareMoonFixChunks(index.moons.chunks);
+    // Small-body fixes (engine 0.16.0): one small file, fetched alongside the
+    // flights and installed before init resolves. false (parity) skips it.
+    const sbf = usePlanetFixes && index.smallBodies ? fetchJson(index.smallBodies.file) : null;
     for (const key of index.order) {
       const { planetStates, ...rec } = index.flights[key];
       if (planetStates && usePlanetFixes) addPlanetStates(planetStates);
       registerFlight(key, rec);
     }
+    if (sbf) setSmallBodyFixes(await sbf);
     return index;
   })();
   initPromise.catch(() => { initPromise = null; });

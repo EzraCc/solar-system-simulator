@@ -60,6 +60,7 @@ SRC_FLIGHTS = os.path.join(REPO_ROOT, "data", "flights")
 SRC_BODIES = os.path.join(REPO_ROOT, "data", "bodies", "info.json")
 SRC_PLANET_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "planet_fixes.json")  # PL1; optional
 SRC_MOON_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "moon_fixes.json")  # PL1c system layer; optional
+SRC_SMALL_BODY_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "small_body_fixes.json")  # engine 0.16.0; optional
 SRC_CREDITS = os.path.join(REPO_ROOT, "data", "images", "credits.json")
 OUT_DIR = os.path.join(REPO_ROOT, "v2", "data")
 
@@ -175,6 +176,18 @@ def split_planet_fixes(w, src):
         chunk = {"id": cid, "from": lo, "to": hi, "fixColumns": src["fixColumns"], "bodies": bodies}
         out["chunks"].append({"id": cid, "from": lo, "to": hi, "file": w.add(f"planets/{cid}", chunk)})
     return out
+
+
+def split_small_body_fixes(w, src):
+    """data/bodies/small_body_fixes.json -> small_bodies/meta (sources,
+    bound, calculated: never fetched by the app) and small_bodies/fixes,
+    every body's fixes and windows in one small file loaded at start
+    (engine smallbodyfixes.js; tens of rows per flyby)."""
+    keep = ("fixColumns", "fixes", "windows")
+    meta = {k: v for k, v in src.items() if k != "bodies"}
+    meta["bodies"] = {n: {k: v for k, v in b.items() if k not in keep} for n, b in src["bodies"].items()}
+    fixes = {"bodies": {n: {k: b[k] for k in keep if k in b} for n, b in src["bodies"].items()}}
+    return {"meta": w.add("small_bodies/meta", meta), "file": w.add("small_bodies/fixes", fixes)}
 
 
 def split_moon_fixes(w, src):
@@ -502,6 +515,9 @@ def build(derived_override=None, run_derive=True):
     # PL1c: moon fixes, lazily by system and decade (loaded by system views).
     if os.path.exists(SRC_MOON_FIXES):
         index["moons"] = split_moon_fixes(w, load_json(SRC_MOON_FIXES))
+    # Small-body fixes: asteroids and comets placed at craft interactions.
+    if os.path.exists(SRC_SMALL_BODY_FIXES):
+        index["smallBodies"] = split_small_body_fixes(w, load_json(SRC_SMALL_BODY_FIXES))
     index_rel = w.add("index", index)
     generated = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     w.add("manifest", {"schema": SCHEMA, "generated": generated, "index": index_rel}, hashed=False)

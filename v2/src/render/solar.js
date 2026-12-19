@@ -21,7 +21,7 @@ import * as E from '../../../engine/index.js';
 import {
   getRaw, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
-  computeStateVector, computeSatelliteOffset, computeSmallBodyState, getCurrentOrbitElements,
+  computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, getCurrentOrbitElements,
   boundBodyAt, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
   PLANET_ORDER, PLANET_ELEMENTS, PLANET_META, MOON_ELEMENTS, MOON_META, PHOBOS_ELEMENTS, PHOBOS_META,
   DEIMOS_ELEMENTS, DEIMOS_META, OUTER_MOONS, OUTER_PLANET_GM_DAY2, SMALL_BODIES, CHARON_ELEMENTS,
@@ -383,7 +383,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       // real crossing, sampled by time rather than swept by true anomaly.
       const pts = body.crossingWindowDays != null
         ? drawSmallBodyArcByTime(body.elements, body.elements.epochDays - body.crossingWindowDays, body.elements.epochDays + body.crossingWindowDays)
-        : drawSmallBodyOrbitEllipse(body.elements);
+        : drawSmallBodyOrbitEllipse(smallBodyOrbitElements(key, daysSinceEpoch)); // v2: through its fixes (engine 0.16.0)
       renderedPaths.push({ name: body.name, color: body.meta.color, segments: [pts] });
     });
   }

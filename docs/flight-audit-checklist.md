@@ -69,7 +69,7 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
   - **anomalous point**: flagged for review, never corrected. Check Horizons' trajectory-file boundaries too.
 - [ ] Waypoints come out of the fit: one per arc boundary, with the fitted state.
 - [ ] `tools/check_horizons.py` stays as a quick screen; the arc fit is the real test.
-- [ ] **Solar radiation pressure:** if a mission's residuals look dominated by it, defer that mission's physics until it is an optional engine capability. Finish the rest of its audit and say so in the audit record.
+- [ ] **Solar radiation pressure** (engine 0.16.0: particle `srp: {beta}` or `{cr, areaM2, massKg}`; Lucy pilot, user 2026-12-19): run the arc fit with and without `--srp`. If SRP changes the result (fewer arcs, smaller residuals, betas that hold steady between burns), record the flight as SRP-sensitive in its file: `forces.srp` with `matters: true`, the model, the fitted beta per arc, the evidence (arcs with and without), and the engine and tool stamp. Any later change to the engine's SRP model (shadow, attitude, a box-wing shape) means rechecking every flight that has `forces.srp.matters` (`tools/arc_fit.py --list-srp`).
 - [ ] **Ion and other low-thrust craft:** record that the craft uses them and mark the thrusting spans from the residuals. Keep the current physics and waypoints for now. Deriving the thrust from Horizons data (no specs needed) comes later, as its own step.
 - [ ] The predicted part is fitted coarsely and marked; the refit date is recorded.
 
@@ -97,6 +97,12 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 - [ ] List every body the craft (and each sub-craft) flew by, orbited, landed on, hit, used for a gravity assist or observed as a target (imaged or measured on purpose, at any distance), including the moons passed during a planet flyby and the moons of target asteroids (Dactyl, Dimorphos). Each one as a `timeline[].body` (or leg/craft-event body) entry with a source, so the "Mission bodies only" view option can read it from the data.
 - [ ] Check each against the drawn bodies (`engine/bodies.js`: planets, moons, `SMALL_BODIES`). For each missing one, record its size, Horizons ID and the missions that interacted with it, then add it whatever its size. Engine/body changes go in the code PR, the fitted data in the data PR.
 - [ ] Seed list to confirm (from memory, not yet checked against the data): Proteus, Larissa, Puck (Voyager 2); Mimas, Hyperion, Phoebe, Janus, Epimetheus and other small Saturn moons (Voyager, Cassini); Amalthea (Galileo); Nix, Hydra, Arrokoth (New Horizons); Dactyl (Galileo); Dimorphos as a drawn moon (DART, Hera); Juno's and JUICE's moon flybys.
+
+**Small bodies: in the right place at the right time** (standard step; user 2026-12-19: "find dates where craft interact with bodies, then fill in the waypoints for the bodies so they are in the right place at the right time ... physics as much as possible")
+- [ ] Every asteroid or comet in the flight's `timeline[]` gets small-body fixes around each interaction: `tools/fit_small_body_fixes.py <flight>` (staged with `--out staging/<flight>/small_body_fixes.json`, then `--write` into `data/bodies/small_body_fixes.json` in the data PR). It finds closest approach from Horizons, reads every archived Horizons response for that body first (`sources/horizons/**`), fetches only the missing times, places the fewest fixes that hold the bound, and checks the engine reproduces them.
+- [ ] Between fixes the engine moves the body by physics (`engine/smallbodyfixes.js`: two-body arcs about the Sun from both neighbouring fixes, blended), never by straight-line interpolation. Its orbit line is drawn through the nearest fix.
+- [ ] Bound: 2% of the craft's distance from the body, at least 10 km, at most 1e-5 of the body's distance from the Sun; window ±60 days of closest approach. Record the drawn craft-to-body distance at each closest approach against Horizons in the audit record.
+- [ ] A planet's or moon's positions at interactions are the planet and moon fixes' job (`planet_fixes.json`, `moon_fixes.json`); check them at each encounter the same way.
 
 **Small bodies: model them only around the interaction** (maintainer, 2026-12-18)
 - [ ] Don't raise a small body's sample rate everywhere to hold it in place (Nereid needed dense fixes after physics fixes failed). Instead, fix it densely inside a **window** around each craft interaction, at the rate that models the pass cleanly.
@@ -153,7 +159,8 @@ Today the v2 UI generates chapters itself (`v2/src/ui/chapters.js`), including a
 - [ ] `docs/data-pulls.md` records the Horizons revision used.
 
 ## 9. Checks to run per flight
-- The arc fit (§3) with the §0 bounds; `tools/check_horizons.py` as a quick screen
+- The arc fit (§3) with the §0 bounds, with and without `--srp`; `tools/check_horizons.py` as a quick screen
+- `tools/fit_small_body_fixes.py` for every asteroid or comet the craft met (§3)
 - `tools/fit_horizons_path.py --report`
 - `tools/check_orbit_phases.py` (orbiters)
 - `tools/check_nssdca.py`, `tools/check_siddiqi.py`

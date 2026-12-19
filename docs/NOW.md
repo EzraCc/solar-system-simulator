@@ -1,6 +1,6 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-18 (speed-ups #64 and Share/permalink #65 merged and live; UI, display and shading tabled by the user; **next: mission work**; ready for /clear). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-19 (Lucy pilot staged, waiting on review; before that: speed-ups #64 and Share/permalink #65 merged and live; UI, display and shading tabled by the user; **next: mission work**; ready for /clear). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 Everything is on `main` (PRs #56, #57, #60-#65): v1, the v2 app, engine 0.15.0, Cassini-Huygens schema 2, render speed-ups, Share. Nothing in flight except this doc PR (`v2/now-after-65`).
@@ -19,8 +19,14 @@ Everything is on `main` (PRs #56, #57, #60-#65): v1, the v2 app, engine 0.15.0, 
 - PR #65, URL rules + Share (user): the URL changes only on pane choices (tab, flight, body, viewer, scope, chapter jump, date picker); never on play, playhead or camera. "Share this view" (Display menu, More tab) gives a permalink: selection, `date=YYYY-MM-DDTHH:MM` (UTC), camera (`yaw`, `pitch`, `zoom`, `hold`/`camx`/`camy`, system `skm`/`spx`/`spy`). UI checks 510/510.
 - Tabled by the user 12-18 (UI later, phone speed fine, display waits): Solar System view shading bug (Jupiter/Saturn lit on the far side, likely `drawBody` ignoring a Sun behind the planet), speed-ups part 2 (path strokes), sprite-cache GPU measure. All in docs/TODO.md §5a "Tabled 2026-12-18".
 
+## Lucy pilot, 2026-12-19 (branch `v2/audit-tools`)
+- Tools: `tools/arc_fit.py` (W1), `tools/event_points.py`; `pull_horizons.py` handles flights without a tour and writes to staging (`--out`).
+- Staged: `staging/lucy/lucy.json` (120 Horizons fixes, all legs within §7.1; narrative, chapters, timeline, structured sources). Record: `docs/audits/lucy.md`. Bounds v1: `docs/fit-reports/audit-bounds.md`.
+- Findings: SRP dominates Lucy's coasting residuals; the drawn asteroids missed Lucy by 54,000 km to 5.8M km; craft records on DE430 sit ~70 km off DE441's barycentre (ask Sun-centred).
+- Engine 0.16.0 (same branch, code committed): optional SRP term (`srp: {beta}`), used by `arc_fit.py --srp`; Lucy's staged file records `forces.srp` (recheck via `arc_fit.py --list-srp`). Small-body fixes (`engine/smallbodyfixes.js`, `tools/fit_small_body_fixes.py`, standard audit step): Lucy's targets staged in `staging/lucy/small_body_fixes.json`, within 0.2 km of Horizons at every flyby.
+
 ## Waiting on the user
-- Nothing blocking: checklist reviewed, pilot is Lucy (user, 12-18).
+- **Review the Lucy pilot** (docs/audits/lucy.md, "Decisions for the maintainer"): accept the staged flight file and small-body fixes, engine 0.16.0 (SRP and small-body fixes), the significance/statusNote handling, the v1 bounds.
 - A Share permalink of the shading bug, when they come back to the UI.
 - OK to delete the merged branches and worktrees listed above.
 

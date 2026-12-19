@@ -80,6 +80,13 @@ CAND_DIR = os.path.join(hf.HERE, ".cache", "candidate")
 PLANS = {
     "cassini": {
         "target": "-82",
+        # The -82 header has no fit-to-tracking line: the mission ended in
+        # 2017 and the record is the navigation team's post-mission
+        # reconstruction, so every fix is "tracked" (see the source note).
+        "sourceNote": ("No fit-to-tracking line in the header; the cruise segments are Cassini Navigation Team "
+                       "deliveries concatenated by Horizons (see kernels). Fix kind 'tracked' is inferred from the "
+                       "header ('Trajectories provided by the Navigation Team'), not stated per segment."),
+        "speedRelaxedIn": "planet zones (Venus/Earth 0.05 AU, Jupiter 0.5 AU, Saturn 0.4 AU), burn windows, first 3 days after launch",
         "cruise": {
             # Launch 1997-10-15 08:43:00 UTC, Titan IVB/Centaur, Cape
             # Canaveral LC-40 (NASA Science, Cassini-Huygens mission page).
@@ -110,6 +117,49 @@ PLANS = {
              "switchBody": "Titan", "switchKm": 60000.0, "frames": ["Saturn", "Titan"]},
         ],
         "tour": {"primary": "Saturn", "start": "2004-07-01T00:00:00Z", "stop": "2017-09-15T10:00:00Z"},
+    },
+    "lucy": {
+        "target": "-49",
+        "sourceNote": ("Horizons record 'Lucy_merged_DE430': one merged reference trajectory (kernel "
+                       "lcy_211016_330313_260731_OD100-R-DSM3-P-TCM37a-P_v3), reconstructed through the header's "
+                       "fit-through date and predicted after it; fixes after fitThrough are kind 'predicted'. "
+                       "Asked Sun-centred: the record sits on DE430's barycentre, ~70 km from DE441's "
+                       "(tools/arc_fit.py)."),
+        "speedRelaxedIn": "Earth zone (0.02 AU, outside the 1% gravity sphere), burn windows, first 3 days after launch",
+        "cruise": {
+            # Launch 2021-10-16 09:34 UT, Atlas V 401, Cape Canaveral SLC-41
+            # (NSSDCA 2021-093A; NASA, 2021-10-16). Seconds not published there.
+            "launchBody": "Earth", "launch": "2021-10-16T09:34:00Z", "launchSrc": "nssdca-lucy",
+            # Horizons' -49 record starts 2021-Oct-16 10:31:59 UT (after separation).
+            "start": "2021-10-16T10:34:00Z",
+            "stop": "2033-03-12T00:00:00Z",
+            "zones": {"Earth": 0.02},
+            # Event points (docs/flight-audit-checklist.md §3) from
+            # tools/event_points.py lucy (Horizons revised 2026-12-01), TDB - 69.184 s:
+            # asteroid closest approaches, Earth SOI and 1% gravity-sphere edges.
+            # Earth closest approaches are the zones' own flyby fixes.
+            "anchorsAt": [
+                {"t": "2022-10-14T13:36:50Z", "why": "soi"},  # Earth gravity assist 1: SOI in
+                {"t": "2022-10-18T08:29:16Z", "why": "soi"},  # Earth gravity assist 1: SOI out
+                {"t": "2022-10-11T02:15:35Z", "why": "gravity"},  # Earth gravity assist 1: 1% sphere in
+                {"t": "2022-10-21T23:04:17Z", "why": "gravity"},  # Earth gravity assist 1: 1% sphere out
+                {"t": "2023-11-01T16:54:34Z", "why": "encounter"},  # Dinkinesh flyby, 421.6 km
+                {"t": "2024-12-12T04:55:46Z", "why": "soi"},  # Earth gravity assist 2: SOI in
+                {"t": "2024-12-14T03:35:39Z", "why": "soi"},  # Earth gravity assist 2: SOI out
+                {"t": "2024-12-10T11:19:11Z", "why": "gravity"},  # Earth gravity assist 2: 1% sphere in
+                {"t": "2024-12-15T22:57:48Z", "why": "gravity"},  # Earth gravity assist 2: 1% sphere out
+                {"t": "2025-04-20T17:51:15Z", "why": "encounter"},  # Donaldjohanson flyby, 966.2 km
+                {"t": "2027-08-11T19:41:17Z", "why": "encounter"},  # Eurybates flyby, 750.2 km
+                {"t": "2027-09-15T03:12:02Z", "why": "encounter"},  # Polymele flyby, 440.7 km
+                {"t": "2028-04-18T19:33:06Z", "why": "encounter"},  # Leucus flyby, 540.4 km
+                {"t": "2028-11-11T20:49:46Z", "why": "encounter"},  # Orus flyby, 750.2 km
+                {"t": "2030-12-25T11:39:42Z", "why": "soi"},  # Earth gravity assist 3: SOI in
+                {"t": "2030-12-27T03:47:43Z", "why": "soi"},  # Earth gravity assist 3: SOI out
+                {"t": "2030-12-23T23:47:55Z", "why": "gravity"},  # Earth gravity assist 3: 1% sphere in
+                {"t": "2030-12-28T16:56:06Z", "why": "gravity"},  # Earth gravity assist 3: 1% sphere out
+                {"t": "2033-02-27T18:39:22Z", "why": "encounter"},  # Patroclus flyby, 1,326.4 km
+            ],
+        },
     },
 }
 
@@ -175,6 +225,12 @@ def cruise_truth(plan, target):
                 zones.append({"body": body, "d0": ds[max(s - 1, 0)], "d1": ds[min(k + 1, len(ds) - 1)],
                               "caGuess": ds[kmin], "zoneAU": zau})
             k += 1
+    # Plan anchors (asteroid encounters, sphere edges from
+    # tools/event_points.py): 10-minute for +-6 h, 2-minute for +-20 min.
+    for a in c.get("anchorsAt", []):
+        t = hf.utc(a["t"])
+        pull.fetch((t - dt.timedelta(hours=6)).replace(second=0, minute=(t.minute // 10) * 10), t + dt.timedelta(hours=6), "10 m")
+        pull.fetch((t - dt.timedelta(minutes=20)).replace(second=0), t + dt.timedelta(minutes=20), "2 m")
     for z in zones:
         log(f"  zone {z['body']}: {z['d0']:%Y-%m-%d %H:%M} .. {z['d1']:%Y-%m-%d %H:%M}")
         pull.fetch(z["d0"], z["d1"], "1 h")
@@ -230,7 +286,10 @@ def closest_approaches(ds, pos, zones):
 
 def tour_start(flight, plan):
     """Index of the first tour leg: the first planet-centred leg departing
-    at or after the cruise `stop` (the legs before it are rewritten)."""
+    at or after the cruise `stop` (the legs before it are rewritten). A
+    plan without a tour (Lucy) rewrites every leg."""
+    if "tour" not in plan:
+        return len(flight["legs"])
     stop = hf.utc(plan["cruise"]["stop"])
     for i, lg in enumerate(flight["legs"]):
         if lg.get("type") == "planetocentric" and hf.utc(lg["departDate"]) >= stop:
@@ -293,6 +352,9 @@ def cruise(args, plan, flight):
     for ca in cas:
         if ca["idx"] > 0:          # the Earth zone at launch is not a flyby
             anchors[ca["idx"]] = "flyby"
+    for a in c.get("anchorsAt", []):
+        k = int(np.argmin(np.abs(tr.t - hf.engine_days(hf.utc(a["t"])))))
+        anchors[k] = a["why"]
     burn_fix = []
     for b in big:
         i0 = int(np.searchsorted(jd, b["jd0"] - 1e-9))
@@ -307,6 +369,7 @@ def cruise(args, plan, flight):
     # Engine verification loop: write the candidate, run the engine at every
     # truth time, add a fix at the worst sample of any leg over a bound.
     legs_after = flight["legs"][tour_start(flight, plan):]
+    res = None
     for it in range(args.max_engine_iter):
         cand = build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, cas=cas)
         res = engine_errors(args.flight, cand, tr, bounds, speed_on, pts)
@@ -722,6 +785,8 @@ def main():
     ap.add_argument("--tour-sample-year", default="2005")
     ap.add_argument("--spot-check", type=int, default=5)
     ap.add_argument("--json", default=None, help="write the run's numbers here")
+    ap.add_argument("--out", default=None, help="with --write: write the flight file here instead of data/flights "
+                    "(audit staging, e.g. staging/lucy/lucy.json)")
     ap.add_argument("--refresh", action="store_true")
     args = ap.parse_args()
     h1.REFRESH[0] = args.refresh
@@ -746,6 +811,7 @@ def main():
     calc_burns = []
     new_fixes = []
     sub_paths = {}
+    A = None
 
     if "cruise" in parts:
         R = cruise(args, plan, flight)
@@ -759,12 +825,8 @@ def main():
         res = engine_errors(args.flight, cand, tr, R["bounds"], R["speedOn"], pts)
         R["engine"] = res
         src = source_block(sid, pull, "Sun")
-        # The -82 header has no fit-to-tracking line: the mission ended in
-        # 2017 and the record is the navigation team's post-mission
-        # reconstruction, so every fix is "tracked" (see the source note).
-        src["note"] = ("No fit-to-tracking line in the header; the cruise segments are Cassini Navigation Team "
-                       "deliveries concatenated by Horizons (see kernels). Fix kind 'tracked' is inferred from the "
-                       "header ('Trajectories provided by the Navigation Team'), not stated per segment.")
+        if plan.get("sourceNote"):
+            src["note"] = plan["sourceNote"]
         sources = [s for s in sources if s.get("id") != sid] + [src]
         cumk = cum_km(tr, pts)
         idv = implied_dv(tr, pts)
@@ -773,8 +835,13 @@ def main():
         for i0, i1, b in R["bigBurns"]:
             burn_of[i0] = b
             burn_of[i1] = b
+        # Kind from the header's fit-to-tracking date where there is one
+        # (Lucy: "Data fit through 2026-Nov-22, prediction thereafter").
+        fit_thru = (pull.header or {}).get("fitThrough")
+        fit_end = hf.utc(fit_thru) + dt.timedelta(days=1) if fit_thru else None
         for i in pts:
-            f = make_fix(ids[i], pull, R["ds"][i], sid, "tracked")
+            kind = "predicted" if fit_end and R["ds"][i] >= fit_end else "tracked"
+            f = make_fix(ids[i], pull, R["ds"][i], sid, kind)
             f["_target"] = plan["target"]
             new_fixes.append(f)
             cum_dv += idv.get(i, 0.0)
@@ -785,7 +852,13 @@ def main():
             calc_burns.append({"fixes": [ids.get(i0), ids.get(i1)], "dvMs": round(b["dv_ms"], 3),
                                "from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))})
         # Saturn-centred approach: SOI handover -> tour start.
-        A = approach(args, plan, R["tH"])
+        A = approach(args, plan, R["tH"]) if plan["cruise"].get("handover") else None
+        if A is None:
+            out["legs"] = cand["legs"]
+            calc["legColumns"] = ["leg", "maxKm", "timingS", "ratio"]
+            calc["legs"] = [[lg["leg"], round(lg["maxKm"], 1), round(lg["timingS"], 1), round(lg["ratio"], 3)]
+                            for lg in sorted(res["legs"], key=lambda lg: lg["leg"])]
+    if "cruise" in parts and A is not None:
         # launch leg + (n-1) fix legs + flyby markers
         nhelio = len(cand["legs"]) - (len(flight["legs"]) - tour_start(flight, plan))
         legs_after = [json.loads(json.dumps(lg)) for lg in flight["legs"][tour_start(flight, plan):]]
@@ -833,6 +906,7 @@ def main():
             i1 = int(np.searchsorted(A["track"].t, hf.engine_days(hf.dt_of_jd_utc(b["jd1"])) - 1e-9))
             calc_burns.append({"fixes": [aids.get(i0), aids.get(i1)], "dvMs": round(b["dv_ms"], 3),
                                "from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))})
+    if "cruise" in parts:
         report["cruise"] = {"samples": tr.n, "fixes": len(pts), "legs": res["legs"], "covered": res["covered"],
                             "cas": [{"body": c["body"], "t": hf.iso(c["t"]), "tGrid": hf.iso(c["tGrid"]),
                                      "distKm": c["distKm"], "altKm": c["altKm"]} for c in R["cas"]],
@@ -927,8 +1001,7 @@ def main():
             "engine": hf.engine_version(), "tool": f"pull_horizons.py@{head}",
             "generated": hf.iso(now), "forceModel": "two-body",
             "tolerances": hf.Bounds(rel_vel=args.rel_vel).as_json() |
-            {"speedRelaxedIn": "planet zones (Venus/Earth 0.05 AU, Jupiter 0.5 AU, Saturn 0.4 AU), "
-                               "burn windows, first 3 days after launch"},
+            {"speedRelaxedIn": plan.get("speedRelaxedIn", "planet zones, burn windows, first 3 days after launch")},
             "note": "Summary only. Per-leg radial/along/cross/speed errors, cumulative distance and implied "
                     "speed changes are regenerated by re-running the tool (--part ... --json, no --write).",
             "fixColumns": ["id", "why", "horizonDays"],
@@ -946,8 +1019,10 @@ def main():
             entry["path"] = path_legs
             entry["track"] = "path"
         # Key order: keep the existing fields first, schema-2 blocks after.
-        hf.write_json(path, out)
-        log(f"wrote {os.path.relpath(path, ROOT)}")
+        dest = os.path.abspath(args.out) if args.out else path
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        hf.write_json(dest, out)
+        log(f"wrote {os.path.relpath(dest, ROOT)}")
     return 0
 
 

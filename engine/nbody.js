@@ -120,7 +120,7 @@ export function elementsToState(gm, el) {
 
 // ---- system set-up
 // def: {star: {name, gm}, bodies: [{name, gm, pos, vel} | {name, gm, elements}],
-//       particles: [{name, pos, vel} | {name, elements}], epoch, frame: 'star' | 'barycentric'}
+//       particles: [{name, pos, vel, srp?} | {name, elements, srp?}], epoch, frame: 'star' | 'barycentric', units?}
 export function makeSystem(def) {
   const star = def.star;
   const bodies = def.bodies || [], parts = def.particles || [];
@@ -200,12 +200,20 @@ export function makeSystem(def) {
     }
   });
   if (parts.some((p) => p.figure || p.tides)) throw new Error('nbody: a massless particle has no figure or tides');
+  // Radiation pressure from the star on particles (engine 0.16.0): see srpBeta.
+  const srp = [];
+  parts.forEach((p, j) => {
+    if (!p.srp) return;
+    const beta = srpBeta(p.srp, star, def.units);
+    if (beta) srp.push({ k: nMassive + j, beta });
+  });
+  if (bodies.some((b) => b.srp)) throw new Error('nbody: srp is for massless particles (craft), not massive bodies');
   for (const f of figures) if (f.locked) {
     const q = names.indexOf(f.locked);
     if (q < 0 || q >= nMassive || q === f.k) throw new Error('nbody figure: locked needs another massive body, not ' + f.locked);
     f.host = q;
   }
-  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides };
+  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp };
   if (frame === 'star') toBarycentric(sys);
   return sys;
 }
@@ -240,6 +248,46 @@ export function bodyState(sys, name, about = null) {
   return { pos: pos.map((q, j) => q - o.pos[j]), vel: vel.map((q, j) => q - o.vel[j]) };
 }
 
+// ---- radiation pressure (engine 0.16.0)
+// The star's light pushing a particle (a spacecraft) straight outward:
+//   a = beta * GM_star * r / |r|^3,   r = particle - star,
+// a "cannonball" model (the craft as a sphere, no attitude, no shadow).
+// It falls off as 1/r^2 like gravity, so a particle feels the star as if
+// its GM were (1 - beta) GM: the simple form is that one number. The
+// photons' momentum comes from the star's light, not its mass, so the star
+// takes no reaction. Forms of the particle's `srp`:
+//  - {beta}: the ratio to the star's pull (Lucy fits ~6e-5). A negative
+//    beta (an inward push) is not physical but is taken, so that a fit
+//    solving for beta can pass through zero;
+//  - {cr, areaM2, massKg}: reflectivity coefficient (1 absorbs, 2 mirrors),
+//    area facing the star and mass; beta = cr * A/m * L / (4 pi c GM),
+//    with the star's luminosity `star.luminosityW` (default the IAU
+//    nominal solar 3.828e26 W) and its GM in SI from def.units.gmToSI
+//    (default: AU^3/day^2 -> m^3/s^2). For the Sun this is
+//    beta = 7.65e-4 kg/m^2 * cr * A/m.
+// Switched off per run with off: ['srp']; rkf78 only.
+export const SOLAR_LUMINOSITY_W = 3.828e26;   // IAU 2015 Resolution B3 nominal
+const C_SI = 299792458;
+const AU3D2_TO_SI = (149597870700 ** 3) / (86400 * 86400);
+export function srpBeta(srp, star, units = {}) {
+  if (srp.beta != null) {
+    if (!(srp.beta > -1 && srp.beta < 1)) throw new Error('nbody srp: beta must be in (-1, 1)');
+    return srp.beta;
+  }
+  const { cr, areaM2, massKg } = srp;
+  if (!(cr > 0 && areaM2 > 0 && massKg > 0)) throw new Error('nbody srp: give {beta} or {cr, areaM2, massKg}');
+  const gmSI = star.gm * (units.gmToSI ?? AU3D2_TO_SI), L = star.luminosityW ?? SOLAR_LUMINOSITY_W;
+  return cr * areaM2 / massKg * L / (4 * Math.PI * C_SI * gmSI);
+}
+function srpAccelerations(sys, x, out) {
+  const g0 = sys.gm[0];
+  for (const { k, beta } of sys.srp) {
+    const q = 3 * k, dx = x[q] - x[0], dy = x[q + 1] - x[1], dz = x[q + 2] - x[2];
+    const r2 = dx * dx + dy * dy + dz * dz, f = beta * g0 / (r2 * Math.sqrt(r2));
+    out[q] += f * dx; out[q + 1] += f * dy; out[q + 2] += f * dz;
+  }
+}
+
 // ---- forces
 // Accelerations of every body and particle (barycentric x, v -> a).
 // Massive bodies pull everything; particles pull nothing. With
@@ -266,6 +314,7 @@ export function accelerations(sys, x, v, out, relativity = false, t = sys.t) {
   if (sys.rings?.length && !off?.rings) ringAccelerations(sys, x, out);
   if (sys.figures?.length && !off?.figure) figureAccelerations(sys, x, v, out, t);
   if (sys.tides?.length && !off?.tides) tideAccelerations(sys, x, v, out);
+  if (sys.srp?.length && !off?.srp) srpAccelerations(sys, x, out);
   if (relativity === 'eih') eihAccelerations(sys, x, v, out);
   else if (relativity) {
     const g0 = gm[0], c2 = sys.c * sys.c;
@@ -847,8 +896,8 @@ export function keplerDrift(gm, r0v, v0v, dt) {
 function wh(sys, t1, opts) {
   const off = offSet(opts.off);
   if (opts.relativity === 'eih' || opts.forces?.length || (sys.figures?.length && !off?.figure) || (sys.tides?.length && !off?.tides)
-      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)))
-    throw new Error("nbody wh: relativity 'eih', forces, figure, tides and a moving zonal pole need rkf78");
+      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)) || (sys.srp?.length && !off?.srp))
+    throw new Error("nbody wh: relativity 'eih', forces, figure, tides, srp and a moving zonal pole need rkf78");
   const s = cloneSystem(sys);
   s.off = off;
   const n = s.gm.length, nM = s.nMassive, g0 = s.gm[0];
@@ -919,7 +968,7 @@ function wh(sys, t1, opts) {
 }
 
 // Terms a run leaves out: opts.off, e.g. ['figure', 'tides'] or {tides: true}.
-const TERMS = ['zonal', 'rings', 'figure', 'tides'];
+const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp'];
 function offSet(off) {
   if (!off) return null;
   const o = Array.isArray(off) ? Object.fromEntries(off.map((q) => [q, true])) : { ...off };

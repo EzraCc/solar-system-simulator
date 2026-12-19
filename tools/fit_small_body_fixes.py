@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Small-body fixes at a flight's interactions (docs/flight-audit-checklist.md
+§3 "Small bodies"; standard audit step, user 2026-12-19): put each asteroid
+or comet the craft meets in the right place at the right time, with physics
+between the fixes (engine/smallbodyfixes.js).
+
+## Steps
+
+1. **Interactions:** the flight's `timeline[]` entries whose body is in
+   SMALL_BODIES (engine/bodies.js), plus bodies whose `targetOfFlights`
+   names the flight. Closest approach from Horizons (craft and body,
+   Sun-centred) near the timeline date, refined to the second
+   (tools/event_points.py). A flight without a Horizons craft id uses the
+   timeline date as the interaction time.
+2. **Window:** --window-days either side of closest approach (default 60:
+   the approach phase starts 60 days out, NSSDCA's Lucy encounter
+   timeline). Inside it the body is `pinned`; outside, `approximate`.
+3. **Truth:** the body's Horizons states (Sun-centred, ecliptic J2000,
+   AU and AU/day). **Local data first:** every archived response under
+   sources/horizons/ for that target and frame is read; only what is
+   missing is fetched (sources/horizons/fit_small_body_fixes/). Grid:
+   hourly within 3 days of closest approach, 6-hourly within 20 days,
+   daily to the window edges.
+4. **Bound** at each sample: 2% of the craft's distance from the body,
+   but at least 10 km (the drawn moons' floor) and at most 1e-5 of the
+   body's distance from the Sun (the drawn bodies' bound). So the body is
+   within 10 km of Horizons at closest approach, as seen from the craft,
+   and within the general bound far out.
+5. **Fixes:** the window's ends and closest approach first; then, while
+   any sample is over its bound, a fix at the worst sample. Between fixes
+   the model is the engine's: two-body arcs about the Sun from both
+   neighbouring fixes, smoothstep-blended (mirrored here; then checked in
+   the engine itself, headless).
+
+## Output
+
+    tools/.venv/bin/python tools/fit_small_body_fixes.py lucy                  # report
+    tools/.venv/bin/python tools/fit_small_body_fixes.py lucy --out staging/lucy/small_body_fixes.json
+    tools/.venv/bin/python tools/fit_small_body_fixes.py lucy --write          # data/bodies/small_body_fixes.json
+    tools/.venv/bin/python tools/fit_small_body_fixes.py --self-check          # engine module, no network
+
+The file keeps every flight's bodies (a run replaces only this flight's
+windows) with a source block per body (target, orbit solution, query,
+fetched, sha256) and a `calculated` block stamped with the engine version
+and tool commit. --write refuses uncommitted changes under engine/ or tools/.
+"""
+import argparse
+import datetime as dt
+import glob
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import fit_horizons_path as h1  # noqa: E402
+import horizons_fit as hf  # noqa: E402
+from source_store import HORIZONS, horizons_dir  # noqa: E402
+from check_planets_horizons import run_engine_js  # noqa: E402
+
+AU_KM = 149597870.7
+J2000 = 2451545.0
+GM_SUN = 1.32712440018e11 * 86400.0 ** 2 / AU_KM ** 3     # engine/constants.js GM_SUN_AU3_DAY2
+OUT_DEFAULT = os.path.join(ROOT, "data", "bodies", "small_body_fixes.json")
+IDS = json.load(open(os.path.join(HERE, "horizons_ids.json")))
+FRACTION, FLOOR_KM, REL = 0.02, 10.0, 1e-5
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ------------------------------------------------------------------ bodies
+def small_bodies():
+    """SMALL_BODIES keys -> {name, targetOfFlights} from engine/bodies.js."""
+    src = open(os.path.join(ROOT, "engine", "bodies.js")).read()
+    blk = src[src.index("export const SMALL_BODIES"):]
+    out = {}
+    for m in re.finditer(r"^  '?([\w-]+)'?: \{\s*\n\s*name: '([^']+)'", blk, re.M):
+        key, name = m.group(1), m.group(2)
+        tail = blk[m.end():m.end() + 3000]
+        nxt = re.search(r"^  '?[\w-]+'?: \{", tail, re.M)
+        body = tail[:nxt.start()] if nxt else tail
+        tf = re.search(r"targetOfFlights: \[([^\]]*)\]", body)
+        out[key] = {"name": name, "targetOfFlights": re.findall(r"'([^']+)'", tf.group(1)) if tf else []}
+    return out
+
+
+def horizons_id(key, name):
+    """horizons_ids.json "smallBodies" first, else the number in the name:
+    'Dinkinesh (152830)' -> '152830;' (Horizons' small-body form)."""
+    hid = IDS.get("smallBodies", {}).get(key)
+    if hid:
+        return hid
+    m = re.search(r"\((\d+)\)", name)
+    if m:
+        return m.group(1) + ";"
+    raise SystemExit(f"no Horizons id for small body {key!r}: add it to tools/horizons_ids.json smallBodies")
+
+
+# ------------------------------------------------------------------ Horizons: local first
+def number_of(hid):
+    return hid.rstrip(";").strip("'")
+
+
+def local_states(hid):
+    """Every archived Sun-centred, ecliptic, AU-D vector table for this target
+    under sources/horizons/: {jdTdb: (pos, vel)} and the files used."""
+    num = number_of(hid)
+    rows, used = {}, []
+    for path in glob.glob(os.path.join(HORIZONS, "**", "*.txt"), recursive=True):
+        with open(path, errors="replace") as f:
+            text = f.read()
+        if "$$SOE" not in text:
+            continue
+        head = text.split("$$SOE")[0]
+        m = re.search(r"Target body name:\s*([^\n{]*)", head)
+        if not m or not re.search(r"(^|\D)" + re.escape(num) + r"(\D|$)", m.group(1)):
+            continue
+        if not re.search(r"Center body name: Sun \(10\)", head) or "Ecliptic of J2000" not in head \
+                or not re.search(r"Output units\s*:\s*AU-D", head):
+            continue
+        cols = [c.strip() for c in head.strip().splitlines()[-2].split(",")]
+        if not cols or cols[0] != "JDTDB" or "VX" not in cols:
+            continue
+        for line in text.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines():
+            p = [x.strip() for x in line.split(",")]
+            st = [float(v) for v in p[2:8]]
+            if any(st):
+                rows[round(float(p[0]), 6)] = (st[:3], st[3:])
+        used.append(os.path.relpath(path, HORIZONS))
+    return rows, used
+
+
+def fetch(hid, jd0, jd1, step, centre="500@10"):
+    """Fetch [jd0, jd1] (TDB) at step; archived in sources/horizons/fit_small_body_fixes/."""
+    h1.CACHE = horizons_dir("fit_small_body_fixes")
+    def iso(j):   # to the nearest minute (a float just under the hour must not print as :59)
+        d = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=j - J2000) + dt.timedelta(seconds=30)
+        return d.strftime("%Y-%m-%d %H:%M")
+    params = {"COMMAND": f"'{hid}'", "EPHEM_TYPE": "VECTORS", "CENTER": f"'{centre}'", "REF_PLANE": "ECLIPTIC",
+              "REF_SYSTEM": "J2000", "VEC_TABLE": "2", "OUT_UNITS": "AU-D", "CSV_FORMAT": "YES", "OBJ_DATA": "YES",
+              "START_TIME": f"'{iso(jd0)}'", "STOP_TIME": f"'{iso(jd1)}'", "STEP_SIZE": f"'{step}'"}
+    text = h1.hz_get(params)
+    if "$$SOE" not in text:
+        raise h1.HorizonsUnavailable(f"no vectors for {hid}: {text[-400:]}")
+    rows = {}
+    for line in text.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines():
+        p = [x.strip() for x in line.split(",")]
+        st = [float(v) for v in p[2:8]]
+        if any(st):
+            rows[round(float(p[0]), 6)] = (st[:3], st[3:])
+    return rows, text, params
+
+
+def grid(jdc, half):
+    """Truth times (TDB JD): hourly to 3 d, 6-hourly to 20 d, daily to the edge."""
+    out = set()
+    for step, span in ((1 / 24, 3), (0.25, 20), (1.0, half)):
+        span = min(span, half)
+        k = math.floor(span / step)
+        base = round(jdc / step) * step
+        for i in range(-k, k + 1):
+            t = base + i * step
+            if abs(t - jdc) <= half:
+                out.add(round(t, 6))
+    return sorted(out)
+
+
+def truth(hid, jdc, half, log_texts):
+    """The body's states on the grid: local first, then fetch the missing
+    pieces (one request per grid band)."""
+    have, used = local_states(hid)
+    want = grid(jdc, half)
+    missing = [t for t in want if t not in have]
+    fetched = []
+    if missing:
+        for step, span, label in ((1 / 24, 3, "1 h"), (0.25, 20, "6 h"), (1.0, half, "1 d")):
+            span = min(span, half)
+            band = [t for t in missing if abs(t - jdc) <= span + step + 1e-9 and abs(t / step - round(t / step)) < 1e-4]
+            if not band:
+                continue
+            a, b = min(band), max(band)
+            b = max(b, a + step)          # Horizons needs start < stop
+            rows, text, params = fetch(hid, a, b, label)
+            log_texts.append((text, params))
+            have.update(rows)
+            fetched.append(label)
+            missing = [t for t in missing if t not in have]
+    still = [t for t in want if t not in have]
+    if still:
+        raise SystemExit(f"{hid}: {len(still)} grid times still missing after fetching: {still[:5]}")
+    ts = np.array(want)
+    P = np.array([have[t][0] for t in want]); V = np.array([have[t][1] for t in want])
+    return ts, P, V, used, fetched
+
+
+# ------------------------------------------------------------------ model (mirror of engine/smallbodyfixes.js)
+def model(fix_t, fix_p, fix_v, ts):
+    """Blended two-body arcs between neighbouring fixes; coast outside."""
+    order = np.argsort(fix_t)
+    ft, fp, fv = fix_t[order], fix_p[order], fix_v[order]
+    out = np.empty((len(ts), 3))
+    for i, t in enumerate(ts):
+        if t <= ft[0]:
+            out[i] = hf.propagate(fp[0], fv[0], np.array([t - ft[0]]), GM_SUN)[0][0]
+        elif t >= ft[-1]:
+            out[i] = hf.propagate(fp[-1], fv[-1], np.array([t - ft[-1]]), GM_SUN)[0][0]
+        else:
+            hi = int(np.searchsorted(ft, t, side="right")); lo = hi - 1
+            if ft[lo] == t:
+                out[i] = fp[lo]; continue
+            u = (t - ft[lo]) / (ft[hi] - ft[lo]); w = u * u * (3 - 2 * u)
+            a = hf.propagate(fp[lo], fv[lo], np.array([t - ft[lo]]), GM_SUN)[0][0]
+            b = hf.propagate(fp[hi], fv[hi], np.array([t - ft[hi]]), GM_SUN)[0][0]
+            out[i] = (1 - w) * a + w * b
+    return out
+
+
+def place(ts, P, V, bound_km, anchors):
+    """Indices of fixes: anchors, then the worst sample over its bound until none is."""
+    idx = sorted(set(anchors))
+    for _ in range(500):
+        m = model(ts[idx], P[idx], V[idx], ts)
+        err = np.linalg.norm(m - P, axis=1) * AU_KM
+        ratio = err / bound_km
+        k = int(np.argmax(ratio))
+        if ratio[k] <= 1.0:
+            return idx, err, ratio
+        idx = sorted(set(idx) | {k})
+    raise SystemExit("fix placement did not converge")
+
+
+# ------------------------------------------------------------------ self-check
+SELF_CHECK_JS = """async () => {
+  const E = await import('/engine/index.js');
+  const key = 'dinkinesh', el = E.SMALL_BODIES[key].elements, out = [];
+  const check = (name, ok, detail) => out.push({name, ok, detail});
+  const t0 = 8700, base = (t) => E.computeSmallBodyStateAnalytic(el, t);
+  // fixes: the analytic orbit nudged off by a few thousand km, so blending has work to do
+  const nudge = (s, k) => s.pos.map((q, j) => q + 2e-5 * Math.sin(k + j)).concat(s.vel.map((q, j) => q + 1e-7 * Math.cos(k + j)));
+  const ts = [t0, t0 + 20, t0 + 45, t0 + 90];
+  const fixes = ts.map((t, k) => [t + 2451545, ...nudge(base(t), k)]);
+  E.setSmallBodyFixes({bodies: {[key]: {fixes, windows: [{from: t0, to: t0 + 90, flight: 'test'}]}}});
+  const at = (t) => E.computeSmallBodyState(el, t);
+  const exact = Math.max(...fixes.map((f) => Math.hypot(...at(f[0] - 2451545).pos.map((q, j) => q - f[1 + j]))));
+  // velocity: reported vs a central difference, inside a span and across a fix
+  let dv = 0;
+  for (const t of [t0 + 7.3, t0 + 20, t0 + 33, t0 + 70]) {
+    const h = 1e-3, a = at(t - h).pos, b = at(t + h).pos, v = at(t).vel;
+    dv = Math.max(dv, Math.hypot(...v.map((q, j) => q - (b[j] - a[j]) / (2 * h))) / Math.hypot(...v));
+  }
+  // continuity outside: coasting on the end fixes' orbits (two-body)
+  const end = E.keplerDrift(E.GM_SUN_AU3_DAY2, fixes[3].slice(1, 4), fixes[3].slice(4), 30);
+  const coast = Math.hypot(...at(t0 + 120).pos.map((q, j) => q - end.pos[j]));
+  const tiers = [E.smallBodyTier(key, t0 + 10), E.smallBodyTier(key, t0 + 200), E.smallBodyTier('eurybates', t0)];
+  const orb = E.smallBodyOrbitElements(key, t0 + 44), orbOk = orb !== el && Math.abs(orb.epochDays - (t0 + 45)) < 1e-9
+    && Math.hypot(...E.computeSmallBodyStateAnalytic(orb, orb.epochDays).pos.map((q, j) => q - fixes[2][1 + j])) < 1e-12;
+  E.setSmallBodyFixes(null);
+  const back = Math.hypot(...E.computeSmallBodyState(el, t0 + 10).pos.map((q, j) => q - base(t0 + 10).pos[j]));
+  check('exact at every fix', exact < 1e-13, exact.toExponential(1) + ' AU');
+  check('velocity is the derivative of position (inside a span and at a fix)', dv < 1e-6, dv.toExponential(1));
+  check('outside the fixes: two-body coast on the end fix', coast < 1e-14, coast.toExponential(1) + ' AU');
+  check('tier pinned in a window, approximate outside, null without fixes', tiers.join() === 'pinned,approximate,', tiers.join());
+  check("orbit line: the nearest fix's elements pass through it", orbOk, String(orbOk));
+  check('setSmallBodyFixes(null) gives the elements back', back === 0, String(back));
+  return out;
+}"""
+
+
+def self_check():
+    res = run_engine_js(SELF_CHECK_JS, None)
+    fails = 0
+    for r in res:
+        print(f"{'PASS' if r['ok'] else 'FAIL'}  {r['name']}: {r['detail']}")
+        fails += not r["ok"]
+    print(f"checks: {len(res)}, failed: {fails}")
+    return 1 if fails else 0
+
+
+# ------------------------------------------------------------------ main
+def tdb_to_ut(jd_tdb):
+    d = hf.EPOCH + dt.timedelta(days=jd_tdb - J2000)
+    return jd_tdb - hf.tdb_minus_utc_s(d) / 86400.0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("flight", nargs="?")
+    ap.add_argument("--self-check", action="store_true", help="check engine/smallbodyfixes.js on made-up fixes and exit")
+    ap.add_argument("--window-days", type=float, default=60.0)
+    ap.add_argument("--flight-file", help="read the flight from here (e.g. staging/<flight>/<flight>.json)")
+    ap.add_argument("--out", help="write the merged fix file here instead of data/bodies/small_body_fixes.json")
+    ap.add_argument("--write", action="store_true", help="write data/bodies/small_body_fixes.json (or --out)")
+    ap.add_argument("--json", help="write the run's report here")
+    args = ap.parse_args()
+    if args.self_check:
+        sys.exit(self_check())
+    if not args.flight:
+        ap.error("flight is required")
+    head, dirty = hf.git_head_and_clean()
+    if args.write and dirty and not args.out:
+        sys.exit("refusing --write: uncommitted changes under engine/ or tools/:\n  " + "\n  ".join(dirty))
+    ffile = args.flight_file or os.path.join(ROOT, "data", "flights", args.flight + ".json")
+    flight = json.load(open(ffile))
+    sb = small_bodies()
+    # 1. interactions
+    inter = {}
+    for e in flight.get("timeline", []):
+        if e.get("body") in sb:
+            inter.setdefault(e["body"], []).append(e["start"])
+    for k, v in sb.items():
+        if args.flight in v["targetOfFlights"] and k not in inter:
+            log(f"{k}: target of {args.flight} but no timeline entry: skipped (add the interaction to the timeline)")
+    craft = (IDS.get(args.flight) or {}).get("id")
+    import event_points as ep
+    ep.h1.CACHE = horizons_dir("event_points")
+    report, bodies_out, sources_out = [], {}, []
+    for key, dates in inter.items():
+        hid = horizons_id(key, sb[key]["name"])
+        windows, all_ts, all_P, all_V, all_err, all_ratio, fix_idx = [], [], [], [], [], [], []
+        texts, local_used = [], set()
+        for d in dates:
+            t0 = hf.utc(d)
+            jd_guess = hf.tdb_jd(t0)
+            if craft:
+                jdc, dmin, vrel = ep.refine_min(craft, hid, jd_guess)
+            else:
+                jdc, dmin, vrel = jd_guess, None, None
+            half = args.window_days
+            ts, P, V, used, fetched = truth(hid, jdc, half, texts)
+            local_used.update(used)
+            # craft distance for the bound
+            if craft:
+                cj, cp, _ = ep.window(craft, ts[0], ts[-1], "1 h")
+                cpi = np.stack([np.interp(ts, cj, cp[:, j]) for j in range(3)], axis=1)
+                dcraft = np.linalg.norm(cpi - P, axis=1) * AU_KM
+            else:
+                dcraft = np.full(len(ts), np.inf)
+            rsun = np.linalg.norm(P, axis=1) * AU_KM
+            bound = np.clip(FRACTION * dcraft, FLOOR_KM, REL * rsun)
+            ca_i = int(np.argmin(np.abs(ts - jdc)))
+            idx, err, ratio = place(ts, P, V, bound, [0, len(ts) - 1, ca_i])
+            # exact closest-approach state as a fix too (TLIST)
+            ca_state = ep.states_at(hid, [jdc])[0] if craft else None
+            ts_f = list(ts[idx]); P_f = list(P[idx]); V_f = list(V[idx])
+            if ca_state is not None:
+                ts_f.append(jdc); P_f.append(np.array(ca_state[:3])); V_f.append(np.array(ca_state[3:]))
+            o = np.argsort(ts_f)
+            ts_f = np.array(ts_f)[o]; P_f = np.array(P_f)[o]; V_f = np.array(V_f)[o]
+            m = model(ts_f, P_f, V_f, ts)
+            err = np.linalg.norm(m - P, axis=1) * AU_KM; ratio = err / bound
+            from_d, to_d = tdb_to_ut(ts[0]) - J2000, tdb_to_ut(ts[-1]) - J2000
+            windows.append({"from": round(from_d, 6), "to": round(to_d, 6), "flight": args.flight, "event": "flyby",
+                            "ca": round(tdb_to_ut(jdc) - J2000, 8), "caDistanceKm": round(dmin, 1) if dmin else None})
+            for t, p, v in zip(ts_f, P_f, V_f):
+                fix_idx.append([round(tdb_to_ut(float(t)), 9), *map(float, p), *map(float, v)])
+            caerr = float(err[np.argmin(np.abs(ts - jdc))])
+            report.append({"body": key, "horizons": hid, "ca": hf.iso(hf.dt_of_jd_utc(tdb_to_ut(jdc))),
+                           "caDistanceKm": dmin, "fixes": len(ts_f), "samples": len(ts), "maxKm": float(err.max()),
+                           "maxRatio": float(ratio.max()), "caErrKm": caerr, "local": len(used), "fetched": fetched})
+            log(f"{key} {report[-1]['ca']}: {len(ts_f)} fixes over +-{half:.0f} d ({len(ts)} samples; local files {len(used)}, "
+                f"fetched {fetched or 'none'}), max {err.max():,.1f} km, worst ratio {ratio.max():.2f}, at CA {caerr:.2f} km")
+        sol = None
+        for text in [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), errors="replace").read() for f in sorted(local_used)]:
+            mm = re.search(r"Target body name:[^\n]*\{source:\s*([^}]+)\}", text)
+            if mm:
+                sol = mm.group(1).strip()
+                break
+        # sha256 over every response the states came from: fetched now and archived (sorted by path)
+        blobs = [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), "rb").read().decode("utf-8", "replace") for f in sorted(local_used)]
+        sha = hashlib.sha256("".join(blobs).encode()).hexdigest()
+        sid = f"hz-{number_of(hid)}-{dt.date.today():%Y-%m-%d}"
+        sources_out.append({"id": sid, "type": "horizons", "target": hid, "centre": "500@10", "solution": sol,
+                            "fetched": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
+                                      "OUT_UNITS": "AU-D", "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"},
+                            "sha256": sha, "archived": sorted(local_used), "fetchedNow": len(texts),
+                            "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"})
+        bodies_out[key] = {"source": sid, "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+                           "fixes": sorted(fix_idx), "windows": windows}
+    # verify in the engine itself
+    eng = run_engine_js("""async (a) => {
+        const E = await import('/engine/index.js');
+        E.setSmallBodyFixes({bodies: a.bodies});
+        const out = {};
+        for (const [k, ts] of Object.entries(a.times)) out[k] = ts.map((t) => E.computeSmallBodyState(E.SMALL_BODIES[k].elements, t).pos);
+        return out; }""", {"bodies": bodies_out, "times": {k: [f[0] - J2000 for f in b["fixes"]] for k, b in bodies_out.items()}})
+    worst = 0.0
+    for k, b in bodies_out.items():
+        d = np.linalg.norm(np.array(eng[k]) - np.array([f[1:4] for f in b["fixes"]]), axis=1) * AU_KM
+        worst = max(worst, float(d.max()))
+    log(f"engine check: the engine reproduces every fix within {worst * 1000:.3f} m")
+    # merge into the file
+    dest = os.path.abspath(args.out) if args.out else OUT_DEFAULT
+    if args.write or args.out:
+        old = json.load(open(dest)) if os.path.exists(dest) else (json.load(open(OUT_DEFAULT)) if os.path.exists(OUT_DEFAULT) else None)
+        data = old or {"schemaVersion": 2,
+                       "about": ("Small-body fixes (engine/smallbodyfixes.js): JPL Horizons states of asteroids and comets in a window "
+                                 "around each craft interaction, so a body is where the craft met it. Between fixes the engine moves the "
+                                 "body on two-body arcs about the Sun from both neighbouring fixes, blended. Close, not definitive: within "
+                                 "the bound below of JPL Horizons, which is the definitive source: https://ssd.jpl.nasa.gov/horizons/"),
+                       "bound": {"fractionOfCraftDistance": FRACTION, "floorKm": FLOOR_KM, "maxRel": REL,
+                                 "rule": "min(max(0.02 x craft distance, 10 km), 1e-5 x distance from the Sun) at every sample in a window"},
+                       "sources": [], "bodies": {}, "calculated": {}}
+        for k, b in bodies_out.items():
+            prev = data["bodies"].get(k)
+            if prev:   # replace this flight's windows only
+                keep_w = [w for w in prev["windows"] if w["flight"] != args.flight]
+                keep_f = [f for f in prev["fixes"] if not any(w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6
+                                                                for w in prev["windows"] if w["flight"] == args.flight)]
+                b = {**b, "fixes": sorted(keep_f + b["fixes"]), "windows": keep_w + b["windows"]}
+            data["bodies"][k] = b
+        data["sources"] = [s for s in data["sources"] if s["id"] not in {x["id"] for x in sources_out}] + sources_out
+        data["calculated"][args.flight] = {"engine": hf.engine_version(), "tool": f"fit_small_body_fixes.py@{head}" + ("+dirty" if dirty else ""),
+                                           "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                           "windowDays": args.window_days,
+                                           "bodies": {r["body"] + "@" + r["ca"][:10]: {"fixes": r["fixes"], "maxKm": round(r["maxKm"], 2),
+                                                      "maxRatio": round(r["maxRatio"], 3), "caErrKm": round(r["caErrKm"], 3)} for r in report}}
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        hf.write_json(dest, data)
+        log(f"wrote {os.path.relpath(dest, ROOT)}")
+    if args.json:
+        json.dump(report, open(args.json, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()
