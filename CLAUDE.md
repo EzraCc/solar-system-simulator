@@ -2,6 +2,10 @@
 
 **Start here:** read `docs/NOW.md` (one screen: branch map, next actions, open decisions) before opening the plan.
 
+## v1 is a deprecated prototype (user, 2026-12-20)
+
+v1 (`index.html`, `src/`) is labelled a deprecated prototype: not usable on mobile, no user base to keep, and keeping it in step was costing v2 progress. Its last change is the planet-fix port (branch `v1/planet-fixes`) and a deprecation banner (`v1/deprecate`). After those merge, don't port fixes or features to v1, and don't hold v2 work back for v1/v2 parity. v2 merges still leave v1 files untouched.
+
 ## Push policy — check this before every `git push`
 
 **Current mode: PUSH FREELY (v2 included).** Switched 2026-12-16 at the
