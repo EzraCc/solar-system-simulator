@@ -69,6 +69,7 @@ import numpy as np
 
 import fit_horizons_path as h1
 import horizons_fit as hf
+from source_store import horizons_dir
 
 ROOT = hf.ROOT
 UTC = dt.timezone.utc
@@ -158,6 +159,147 @@ PLANS = {
                 {"t": "2030-12-23T23:47:55Z", "why": "gravity"},  # Earth gravity assist 3: 1% sphere in
                 {"t": "2030-12-28T16:56:06Z", "why": "gravity"},  # Earth gravity assist 3: 1% sphere out
                 {"t": "2033-02-27T18:39:22Z", "why": "encounter"},  # Patroclus flyby, 1,326.4 km
+            ],
+        },
+    },
+    # ---- first audit batch (2026-12-20): STEREO-A, Parker Solar Probe, BepiColombo ----
+    "stereo_a": {
+        "target": "-234",
+        "sourceNote": ("Horizons record 'STEREO-A_merged' (Sun-centred, source DE441): navigation-team reference trajectory "
+                       "segments ahead_*.depm, fit to tracking through the header's date, planning prediction after it "
+                       "(the last segment is an .epm). Asked Sun-centred (tools/arc_fit.py DE430/DE441 note). "
+                       "Fixes after fitThrough are kind 'predicted' (drawn as projected)."),
+        "speedRelaxedIn": "Moon zone (0.0008 AU), burn windows, first 3 days after launch",
+        "cruise": {
+            # Launch 2006-10-26 00:52 UT (Wikipedia, as cited in the flight file; the audit
+            # record explains the NASA-window conflict with the Horizons header time).
+            "launchBody": "Earth", "launch": "2006-10-26T00:52:00Z", "launchSrc": "wikipedia-stereo",
+            "start": "2006-10-26T01:00:00Z",
+            "stop": "2027-03-31T00:00:00Z",
+            "zones": {"Moon": 0.0008},
+            "anchorsAt": [
+                {"t": "2006-12-15T03:39:38Z", "why": "soi"},        # Moon SOI in (Laplace about Earth)
+                {"t": "2006-12-16T15:05:04Z", "why": "soi"},        # Moon SOI out
+                {"t": "2006-12-13T09:44:47Z", "why": "gravity"},    # Moon 1% sphere in (last crossing, relative to Earth's pull)
+                {"t": "2006-12-26T06:22:36Z", "why": "gravity"},    # 1% sphere out
+                {"t": "2015-05-19T06:13:00Z", "why": "encounter"},  # far side of the Sun from Earth (equal longitude +180 deg)
+                {"t": "2015-07-05T00:00:00Z", "why": "encounter"},  # greatest distance from Earth 1.98 AU
+                {"t": "2023-08-12T10:27:00Z", "why": "encounter"},  # crosses the Sun-Earth line (lap of Earth)
+                {"t": "2023-08-16T23:59:00Z", "why": "encounter"},  # closest to Earth, 0.0554 AU
+            ],
+        },
+    },
+    "psp": {
+        "target": "-96",
+        # The fitted responses live in their own archive folder: the default one holds the
+        # 2026-12-08 revision under identical query keys and must not be read back.
+        "cache": "pull_horizons_psp",
+        "sourceNote": ("Horizons record -96 (Parker Solar Probe), revised 2026-12-11: fit to post-launch tracking data through "
+                       "2026-11-15, reference planning trajectory after; nine kernel segments (spp_nom_20180812_20251001_v041_RO8 "
+                       "to 2025-06-25, then od242 ... od267 prediction segments and spp_nom_20260924_20330101_v45_PostV7 from "
+                       "2026-09-24). Asked Sun-centred. Mapped to the record's end (2033-01-01); fixes after fitThrough are kind "
+                       "'predicted' (drawn as projected). Earlier revision 2026-12-08 had a frozen state 2026-11-16..22 and "
+                       "all-zero rows to 2027-04-05; the 2026-12-11 revision has neither."),
+        "speedRelaxedIn": "Venus zone (0.02 AU, outside the 1% gravity sphere), burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2018-08-12T07:31:00Z", "launchSrc": "nssdca-psp",
+            "start": "2018-08-12T08:20:00Z",
+            "stop": "2033-01-01T00:00:00Z",       # Horizons' record ends 2033-01-01 (the pull clips to coverage)
+            "zones": {"Venus": 0.02},
+            # tools/event_points.py psp: seven Venus assists (SOI and 1% sphere edges) and the
+            # distant pass of 2026-02-02 (1.51 million km: inside the 1% sphere, outside the SOI;
+            # not an assist, so no gravity_assist marker, but event points) and the 2032 pass of the
+            # planning trajectory (340,000 km), TDB - 69.184 s.
+            "anchorsAt": [
+                {"t": "2018-10-02T11:53:22Z", "why": "gravity"},  # Venus gravity assist 1: 1% sphere in
+                {"t": "2018-10-03T01:16:10Z", "why": "soi"},  # Venus gravity assist 1: SOI in
+                {"t": "2018-10-03T16:12:40Z", "why": "soi"},  # Venus gravity assist 1: SOI out
+                {"t": "2018-10-04T05:02:25Z", "why": "gravity"},  # Venus gravity assist 1: 1% sphere out
+                {"t": "2019-12-25T21:25:02Z", "why": "gravity"},  # Venus gravity assist 2: 1% sphere in
+                {"t": "2019-12-26T10:46:33Z", "why": "soi"},  # Venus gravity assist 2: SOI in
+                {"t": "2019-12-27T01:42:53Z", "why": "soi"},  # Venus gravity assist 2: SOI out
+                {"t": "2019-12-27T14:33:56Z", "why": "gravity"},  # Venus gravity assist 2: 1% sphere out
+                {"t": "2020-07-10T07:03:28Z", "why": "gravity"},  # Venus gravity assist 3: 1% sphere in
+                {"t": "2020-07-10T19:55:15Z", "why": "soi"},  # Venus gravity assist 3: SOI in
+                {"t": "2020-07-11T10:52:03Z", "why": "soi"},  # Venus gravity assist 3: SOI out
+                {"t": "2020-07-12T00:10:17Z", "why": "gravity"},  # Venus gravity assist 3: 1% sphere out
+                {"t": "2021-02-19T23:43:10Z", "why": "gravity"},  # Venus gravity assist 4: 1% sphere in
+                {"t": "2021-02-20T12:37:16Z", "why": "soi"},  # Venus gravity assist 4: SOI in
+                {"t": "2021-02-21T03:34:12Z", "why": "soi"},  # Venus gravity assist 4: SOI out
+                {"t": "2021-02-21T16:50:17Z", "why": "gravity"},  # Venus gravity assist 4: 1% sphere out
+                {"t": "2021-10-15T12:46:21Z", "why": "gravity"},  # Venus gravity assist 5: 1% sphere in
+                {"t": "2021-10-16T02:02:17Z", "why": "soi"},  # Venus gravity assist 5: SOI in
+                {"t": "2021-10-16T16:59:19Z", "why": "soi"},  # Venus gravity assist 5: SOI out
+                {"t": "2021-10-17T05:57:21Z", "why": "gravity"},  # Venus gravity assist 5: 1% sphere out
+                {"t": "2023-08-20T15:20:28Z", "why": "gravity"},  # Venus gravity assist 6: 1% sphere in
+                {"t": "2023-08-21T04:34:21Z", "why": "soi"},  # Venus gravity assist 6: SOI in
+                {"t": "2023-08-21T19:31:23Z", "why": "soi"},  # Venus gravity assist 6: SOI out
+                {"t": "2023-08-22T08:31:29Z", "why": "gravity"},  # Venus gravity assist 6: 1% sphere out
+                {"t": "2024-11-05T22:15:15Z", "why": "gravity"},  # Venus gravity assist 7: 1% sphere in
+                {"t": "2024-11-06T11:15:23Z", "why": "soi"},  # Venus gravity assist 7: SOI in
+                {"t": "2024-11-07T02:11:54Z", "why": "soi"},  # Venus gravity assist 7: SOI out
+                {"t": "2024-11-07T15:20:19Z", "why": "gravity"},  # Venus gravity assist 7: 1% sphere out
+                {"t": "2026-02-02T09:35:12Z", "why": "gravity"},  # Venus distant pass (not an assist): 1% sphere in
+                {"t": "2026-02-03T02:49:06Z", "why": "gravity"},  # Venus distant pass (not an assist): 1% sphere out
+                {"t": "2032-11-06T19:29:28Z", "why": "gravity"},  # Venus pass 2032 (planning trajectory): 1% sphere in
+                {"t": "2032-11-07T09:34:02Z", "why": "soi"},  # Venus pass 2032 (planning trajectory): SOI in
+                {"t": "2032-11-07T22:09:00Z", "why": "soi"},  # Venus pass 2032 (planning trajectory): SOI out
+                {"t": "2032-11-08T12:11:15Z", "why": "gravity"},  # Venus pass 2032 (planning trajectory): 1% sphere out
+            ],
+        },
+    },
+    "bepicolombo": {
+        "target": "-121",
+        "sourceNote": ("Horizons record 'MPO-BepiColombo' (-121): ESA's trajectory for the MPO / transfer-module stack, kernel "
+                       "bc_mpo_fcp_00253_20181020_20270411_v02, reconstructed through the header's fit-through date and "
+                       "predicted after it; fixes after fitThrough are kind 'predicted' (drawn as projected). Asked "
+                       "Sun-centred (500@10). Covers the cruise through 2026-11-14; the Mercury orbit is drawn from "
+                       "planetOrbit phases. Ion (solar-electric) thrust is not modelled: fixes follow it."),
+        "speedRelaxedIn": "Earth zone (0.02 AU), Venus zone (0.012 AU), Mercury zone (0.0016 AU, the 1% gravity sphere), burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2018-10-20T01:45:28Z", "launchSrc": "wikipedia-va245",
+            "start": "2018-10-20T02:14:00Z",
+            "stop": "2026-11-15T00:00:00Z",
+            "zones": {"Earth": 0.02, "Venus": 0.012, "Mercury": 0.0016},
+            # tools/event_points.py bepicolombo: SOI and 1% sphere edges of the Earth, two Venus
+            # and six Mercury encounters, TDB - 69.184 s.
+            "anchorsAt": [
+                {"t": "2020-04-03T02:29:01Z", "why": "gravity"},  # Earth gravity assist: 1% sphere in
+                {"t": "2020-04-07T16:50:30Z", "why": "soi"},  # Earth gravity assist: SOI in
+                {"t": "2020-04-12T16:09:51Z", "why": "soi"},  # Earth gravity assist: SOI out
+                {"t": "2020-04-17T12:19:49Z", "why": "gravity"},  # Earth gravity assist: 1% sphere out
+                {"t": "2020-10-12T18:53:00Z", "why": "gravity"},  # Venus gravity assist 1: 1% sphere in
+                {"t": "2020-10-14T07:08:56Z", "why": "soi"},  # Venus gravity assist 1: SOI in
+                {"t": "2020-10-16T00:47:53Z", "why": "soi"},  # Venus gravity assist 1: SOI out
+                {"t": "2020-10-17T14:46:56Z", "why": "gravity"},  # Venus gravity assist 1: 1% sphere out
+                {"t": "2021-08-08T03:06:11Z", "why": "gravity"},  # Venus gravity assist 2: 1% sphere in
+                {"t": "2021-08-09T17:06:43Z", "why": "soi"},  # Venus gravity assist 2: SOI in
+                {"t": "2021-08-11T10:37:44Z", "why": "soi"},  # Venus gravity assist 2: SOI out
+                {"t": "2021-08-12T23:28:57Z", "why": "gravity"},  # Venus gravity assist 2: 1% sphere out
+                {"t": "2021-10-01T13:50:40Z", "why": "gravity"},  # Mercury flyby 1: 1% sphere in
+                {"t": "2021-10-01T18:59:47Z", "why": "soi"},  # Mercury flyby 1: SOI in
+                {"t": "2021-10-02T04:07:57Z", "why": "soi"},  # Mercury flyby 1: SOI out
+                {"t": "2021-10-02T09:08:25Z", "why": "gravity"},  # Mercury flyby 1: 1% sphere out
+                {"t": "2022-06-22T23:37:38Z", "why": "gravity"},  # Mercury flyby 2: 1% sphere in
+                {"t": "2022-06-23T04:59:12Z", "why": "soi"},  # Mercury flyby 2: SOI in
+                {"t": "2022-06-23T14:27:45Z", "why": "soi"},  # Mercury flyby 2: SOI out
+                {"t": "2022-06-23T19:39:10Z", "why": "gravity"},  # Mercury flyby 2: 1% sphere out
+                {"t": "2023-06-19T04:41:27Z", "why": "gravity"},  # Mercury flyby 3: 1% sphere in
+                {"t": "2023-06-19T12:40:13Z", "why": "soi"},  # Mercury flyby 3: SOI in
+                {"t": "2023-06-20T02:25:15Z", "why": "soi"},  # Mercury flyby 3: SOI out
+                {"t": "2023-06-20T10:09:11Z", "why": "gravity"},  # Mercury flyby 3: 1% sphere out
+                {"t": "2024-09-04T03:27:43Z", "why": "gravity"},  # Mercury flyby 4: 1% sphere in
+                {"t": "2024-09-04T13:24:50Z", "why": "soi"},  # Mercury flyby 4: SOI in
+                {"t": "2024-09-05T06:09:23Z", "why": "soi"},  # Mercury flyby 4: SOI out
+                {"t": "2024-09-05T15:52:17Z", "why": "gravity"},  # Mercury flyby 4: 1% sphere out
+                {"t": "2024-11-30T19:03:22Z", "why": "gravity"},  # Mercury flyby 5: 1% sphere in
+                {"t": "2024-12-01T06:01:58Z", "why": "soi"},  # Mercury flyby 5: SOI in
+                {"t": "2024-12-01T22:41:11Z", "why": "soi"},  # Mercury flyby 5: SOI out
+                {"t": "2024-12-02T09:24:26Z", "why": "gravity"},  # Mercury flyby 5: 1% sphere out
+                {"t": "2025-01-06T16:34:45Z", "why": "gravity"},  # Mercury flyby 6: 1% sphere in
+                {"t": "2025-01-07T12:57:46Z", "why": "soi"},  # Mercury flyby 6: SOI in
+                {"t": "2025-01-08T23:09:49Z", "why": "soi"},  # Mercury flyby 6: SOI out
+                {"t": "2025-01-09T19:54:00Z", "why": "gravity"},  # Mercury flyby 6: 1% sphere out
             ],
         },
     },
@@ -280,7 +422,8 @@ def closest_approaches(ds, pos, zones):
                 tmin = ds[i] + dt.timedelta(seconds=off * step)
                 dmin = y1 - 0.25 * (y0 - y2) * off
         out.append({"body": z["body"], "idx": i, "t": tmin, "tGrid": ds[i], "distKm": dmin,
-                    "altKm": dmin - hf.RADIUS_KM[z["body"]], "zone": z})
+                    "altKm": dmin - hf.RADIUS_KM[z["body"]], "zone": z,
+                    "soiKm": hf.soi_km(z["body"], float(np.linalg.norm(ppos[pidx[ds[i]]])) * hf.AU_KM)})
     return out
 
 
@@ -416,7 +559,13 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
                  "departDate": c["launch"], "arrivalDate": hf.iso(ds[first])})
     ca_at = {ca["idx"]: ca for ca in (cas or []) if ca["idx"] > 0}
     for a, b in zip(pts, pts[1:]):
-        if a in ca_at:
+        # A pass that stays outside the body's sphere of influence is not a gravity
+        # assist (Parker's 2026-02-02 Venus pass, 1.51 million km, SOI 0.6 million):
+        # no marker, though its 1% sphere still gets event points (anchorsAt).
+        if a in ca_at and ca_at[a]["distKm"] > ca_at[a].get("soiKm", math.inf):
+            log(f"  no gravity_assist marker: {ca_at[a]['body']} pass at {hf.iso(ca_at[a]['t'])} "
+                f"is {ca_at[a]['distKm']:,.0f} km out, beyond its {ca_at[a]['soiKm']:,.0f} km SOI")
+        elif a in ca_at:
             ca = ca_at[a]
             ga = {"type": "gravity_assist", "body": ca["body"], "date": hf.iso((ca["t"] + dt.timedelta(microseconds=500000)).replace(microsecond=0)),
                   "periapsisKm": round(ca["altKm"], 1), "fix": ids[a]}
@@ -793,6 +942,8 @@ def main():
     plan = PLANS.get(args.flight)
     if not plan:
         sys.exit(f"no plan for {args.flight!r} in PLANS")
+    if plan.get("cache"):
+        h1.CACHE = horizons_dir(plan["cache"])      # archive folder for this plan's responses
     head, dirty = hf.git_head_and_clean()
     if args.write and dirty:
         sys.exit("refusing --write: uncommitted changes under engine/ or tools/:\n  " + "\n  ".join(dirty))
@@ -844,6 +995,10 @@ def main():
             f = make_fix(ids[i], pull, R["ds"][i], sid, kind)
             f["_target"] = plan["target"]
             new_fixes.append(f)
+        n_proj = sum(1 for f in new_fixes if f.get("kind") == "predicted")
+        if n_proj:
+            log(f"{n_proj} of {len(new_fixes)} fixes are after the fit-through date {fit_thru}: "
+                f"kind 'predicted', projected (planning prediction, not tracking)")
             cum_dv += idv.get(i, 0.0)
             cf = {"why": R["why"].get(i, "fit"), "horizonDays": round(R["horizons"].get(i, 0.0), 4),
                   "cumKm": round(cumk[i], 1), "cumDvKms": round(cum_dv, 6), "impliedDvMs": round(idv.get(i, 0.0) * 1000, 3)}
