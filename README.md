@@ -1,5 +1,11 @@
 # Solar System Simulator
 
+> **v1 (this page, `index.html`) is a deprecated early prototype.** It is no longer
+> updated and is not usable on phones. The current app is **v2**, in [`v2/`](v2/)
+> (live at `/v2/` on the site): mobile-first, lazy-loaded data, and planets, moons
+> and craft on JPL Horizons fixes. v1 got a last accuracy patch (planets from the
+> same Horizons fixes) and is otherwise frozen.
+
 A browser-based, real-physics 3D orbital mechanics visualizer covering 113
 real missions beyond Earth orbit — from Pioneer 5 (1960) to MMX and Tianwen-2 —
 plus the full solar system (planets, major moons, dwarf planets, asteroids,
