@@ -178,12 +178,14 @@ V2_SHIM_JS = """async ([keys, fixes]) => {
 }"""
 
 
-def sample_app(page_url, flight_keys, n_samples, v2=False, planet_fixes=False):
+def sample_app(page_url, flight_keys, n_samples, v2=False, planet_fixes=False, v1_analytic=False):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page()
+        if v1_analytic:  # v1 without data/bodies/planet_fixes.json (its state before v1/planet-fixes)
+            page.route("**/data/bodies/planet_fixes.json*", lambda r: r.abort())
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(page_url)
@@ -251,6 +253,7 @@ def main():
     parser.add_argument("--legs", default=None,
                         help="comma list of flight:leg to restrict to, e.g. psp:10,lucy:0")
     parser.add_argument("--v2", action="store_true", help="sample the v2 engine instead of v1's index.html")
+    parser.add_argument("--v1-analytic", action="store_true", help="v1 with planet_fixes.json blocked (the analytic planets), to compare before/after")
     parser.add_argument("--planet-fixes", action="store_true", help="with --v2: load data/bodies/planet_fixes.json (PL1)")
     args = parser.parse_args()
 
@@ -274,7 +277,7 @@ def main():
         time.sleep(0.5)
         page_url = f"http://127.0.0.1:{port}/" + ("engine/README.md" if args.v2 else "index.html")
     try:
-        rows, page_errors = sample_app(page_url, keys, args.samples, args.v2, args.planet_fixes)
+        rows, page_errors = sample_app(page_url, keys, args.samples, args.v2, args.planet_fixes, args.v1_analytic)
     finally:
         if server_proc:
             server_proc.terminate()
