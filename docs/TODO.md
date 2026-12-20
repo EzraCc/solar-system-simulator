@@ -19,6 +19,21 @@ Plan, scope and order: `docs/flight-audit-checklist.md`. Decisions: memory note 
 - [ ] §0 left: Nereid window; Cassini cruise from the archived pulls (no re-poll of ended craft).
 - [ ] Then the other active interplanetary craft (this covers the data pull for them), then ended craft with Horizons data, then backwards. Moon and Lagrange-point missions deferred.
 
+### First batch: STEREO-A, Parker, BepiColombo (run 2026-12-19/20; staged, user decisions 2026-12-20)
+Staged in `staging/{stereo_a,psp,bepicolombo}/`, each with `audit-record.md` (draft of `docs/audits/<key>.md`). Nothing in `data/` yet.
+- [ ] **Code PR (tools), before any data** (Sonnet):
+  - `pull_horizons.py`: PLANS entries for `stereo_a`, `psp`, `bepicolombo` (prototypes in each `staging/<key>/scratch/`); Moon and Mercury in `horizons_fit.py` (`HZ_BODY`, `RADIUS_KM`, Mercury GM); `parse_header` kernels for -234; skip the gravity-assist marker for a pass that isn't one, but keep event points for any pass inside the 1% sphere (Parker's 2026-02-02 Venus pass, 1.51 million km, inside the ~1.69 million km sphere); map to the Horizons end with `predicted` fixes labelled projected.
+  - `event_points.py`: entries for the three; the Moon's spheres taken against Earth; Mercury; first-minimum detection; fix `window()` misaligning arrays when a window starts before the record (Parker assist 1).
+  - `arc_fit.py`: fixed beta from `--srp-spec CR,A,M`; a mass history (`calculated` mass points from burns, each with epoch, dv, Isp source and dm; `known` when published); thrust-span reports; the cadence rule (STEREO-A unloads) with a list of known impulses; a screen for bad single-sample velocities; sub-daily samples near close flybys (Parker Venus 3 break).
+  - `check_v2_parity.py` and `build_v2_data.py`: `--flights-dir` so a staged file can be checked; drop the `stereo_a` and `bepicolombo` allowances when their data lands.
+  - `build_orbit_phases.py --out`; `refresh_check.py` regex for Parker's "Fit to post-launch tracking data through".
+- [ ] **Engine: draw coasts with physics, not dense fixes** (user: "we want good physics rather than constant data polling"; Opus, own PR): a leg type that integrates an n-body arc with SRP between event fixes (BepiColombo ~30 arcs in place of most of 358 drift fixes; Parker's SRP drift is 3,660 km in 42 days near perihelion, now hidden by fixes). With it: SRP from a mass history and a time-varying area, and thermal re-radiation as an optional term (Parker's navigation team names it a dominant force).
+- [ ] **Ion engines: thrust and mass loss** (user, 2026-12-20; BepiColombo first, then other low-thrust craft): thrust per span from the residuals, mass loss from thrust and a sourced Isp, mass feeding the SRP beta. Plan: `staging/bepicolombo/ion-thrust-plan.md`.
+- [ ] **Rerun the three audits from the committed tools**, then one data PR per mission once accepted (CREDITS.md and `sources/pdfs/CITATIONS.md` entries in each). Parker: end 2033-01-01, predicted fixes labelled projected; the 2026-02-02 Venus pass with event points.
+- [ ] **Plan the process for the remaining missions** so each audit runs the same way: one template run per mission (pull, arc fit with and without SRP, area form from sourced specs, event points, citations checked to tier, staged parity), the decisions it leaves for the user listed in one place, and batch size.
+- [ ] **Checklist wording** (`docs/flight-audit-checklist.md`): drop "time UTC to the second" (minute is enough, user 2026-12-20); add source tiers (navigation > primary > secondary) and "fix every citation in the audit itself; document what can't be verified".
+- [ ] **Outside contacts** (git-ignored `contacts/`, index in `contacts/README.md`): STEREO-A Horizons velocity glitches (email and CSV drafted there after a fresh pull confirms them). Wikipedia errors stay in `docs/wikipedia-errors.md`.
+
 ## 1. Data refresh: current missions now, then on a schedule
 
 **Last full pass: 2026-11-25** (process: `docs/project-transfer.md` §3.4;

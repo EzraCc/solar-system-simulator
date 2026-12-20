@@ -45,3 +45,8 @@ sources/naif/*
 
 # Audit output waiting for review (docs/flight-audit-checklist.md); moved into data/ when accepted.
 staging/
+
+# Outside contacts: who to tell about errors we find in their data, with drafts
+# and evidence (user, 2026-12-20). Kept local; Wikipedia errors stay in
+# docs/wikipedia-errors.md.
+contacts/
