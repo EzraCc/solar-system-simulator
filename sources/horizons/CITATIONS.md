@@ -35,21 +35,23 @@ Each response is written once, when fetched, so a file's write time is
 its access date. Per-folder first and last access:
 
 <!-- access-table:start -->
-Table rebuilt 2026-12-19 by `tools/source_store.py --citations` (dates are file write times, UTC).
+Table rebuilt 2026-12-20 by `tools/source_store.py --citations` (dates are file write times, UTC).
 
 | Folder | Written by | Files | Size | First accessed | Last accessed |
 |---|---|---:|---:|---|---|
-| `arc_fit/` | ? | 65 | 46.5 MB | 2026-12-19 | 2026-12-19 |
+| `arc_fit/` | ? | 289 | 132.1 MB | 2026-12-19 | 2026-12-20 |
+| `bepicolombo_audit/` | ? | 10 | 0.1 MB | 2026-12-20 | 2026-12-20 |
 | `build_heliosphere_path/` | build_heliosphere_path.py (outer-craft vectors) | 5 | 0.2 MB | 2026-11-28 | 2026-11-29 |
 | `build_solar_orbit/` | build_solar_orbit.py, build_solar_orbit_h.py (heliocentric craft) | 9 | 0.0 MB | 2026-11-27 | 2026-11-29 |
 | `build_voyager/` | build_voyager.py (Voyager 1/2 vectors) | 163 | 5.7 MB | 2026-11-28 | 2026-11-28 |
-| `check_horizons/` | check_horizons.py, build_planet_tour.py, build_orbit_phases.py (JSON, keyed by query hash) | 75836 | 6669.6 MB | 2026-11-17 | 2026-12-19 |
-| `event_points/` | ? | 227 | 34.3 MB | 2026-12-19 | 2026-12-19 |
+| `check_horizons/` | check_horizons.py, build_planet_tour.py, build_orbit_phases.py (JSON, keyed by query hash) | 76587 | 6721.3 MB | 2026-11-17 | 2026-12-20 |
+| `event_points/` | ? | 423 | 68.9 MB | 2026-12-19 | 2026-12-20 |
 | `extend_path/` | extend_path.py (vector tables past a path's end) | 94 | 80.3 MB | 2026-11-29 | 2026-11-29 |
 | `fit_belt_rings/` | fit_belt_rings.py (asteroid elements for the belt rings) | 2 | 0.6 MB | 2026-12-14 | 2026-12-14 |
-| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3498 | 3296.2 MB | 2026-12-11 | 2026-12-19 |
+| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3775 | 3324.1 MB | 2026-12-11 | 2026-12-20 |
 | `fit_small_body_fixes/` | ? | 66 | 5.4 MB | 2026-12-19 | 2026-12-19 |
 | `moon_passes/` | moon_passes.py (lunar flyby passes) | 0 | 0.0 MB | - | - |
+| `pull_horizons_psp/` | ? | 143 | 14.5 MB | 2026-12-20 | 2026-12-20 |
 <!-- access-table:end -->
 
 Before 2026-12-16 these folders were `tools/.horizons_cache/` and
