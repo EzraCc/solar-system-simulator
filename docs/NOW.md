@@ -1,51 +1,44 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-19 (Lucy pilot done and live: #67-#71; engine 0.17.0; **next: the next mission audit**; ready for /clear). Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-19, late (fields retired, cleanup done: #73, #74). **Next: the STEREO-A audit**, set up below; ready for /clear. Read this first. Open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
-Everything is on `main` (through PR #71): v1, the v2 app, engine 0.17.0, Lucy audited. Nothing in flight except this doc PR (`v2/now-after-71`).
-| Branch (worktree) | State |
+Everything is on `main` (through PR #74). Merged branches and worktrees were deleted 2026-12-19.
+| Branch | State |
 |---|---|
-| `main` | live: v1 (`app.js?v=131`) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
-| `v2/core-data` | behind main; keep as the v2 working branch, update from main before use, or branch topics off main |
-| `v2/nereid-fix`, `v2/nbody-systems`, `v2/draw-speed`, `v2/camera-url`, `v2/now-after-62`, `v2/now-after-65`, `v2/nbody-kbo`, `v2/audit-tools`, `v2/lucy-data`, `v2/small-body-reach`, `v2/small-body-nbody`, `v1/small-body-fixes`, `v2/now-after-71` (once merged) | merged; delete with the cleanup |
-| `v2/planets` (../ss-planets), `v2/nbody` (../ss-nbody), `v2/moon-fix` (../ss-moon-v2), `v2/data-cassini` (../ss-cassini) | fully merged; delete branches + worktrees when the user OKs cleanup |
-| `v2/plan` | old plan drafts, superseded by docs/ux-plan.md on main; delete with the cleanup |
-| `textured-spheres` | 5 commits not on main, still waiting on the user's real-GPU check; keep |
-| `data-pull-2026-12-10`, remote `map-m1`, `fix-hyperbolic-velocity` | merged; delete with the cleanup |
+| `main` | live: v1 (`app.js?v=132`) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
+| `v2/core-data` | behind main; branch topics off main instead |
+| `textured-spheres` | 5 commits not on main, waiting on the user's real-GPU check (postponed by the user); keep |
+| `v2/now-stereo-a` | this doc; merge it, then delete |
 
-## Done 2026-12-17/18
-- PR #64, drawing speed-ups part 1: sphere sprite cache (impostors: reuse a body's last WebGL rendering until it would change by 0.5 device px), shared Saturn ring pieces (`saturnRingQuads`, LOD by size), cached starfield. At 4x CPU: Saturn 8.0 -> 4.2 ms, Solar System 17.1 -> 13.0. New `tools/profile_v2_frames.py`. The old "40-56% in drawImage" did not reproduce (main-thread drawImage is only queued; GPU cost unmeasurable on headless WSL).
-- PR #65, URL rules + Share (user): the URL changes only on pane choices (tab, flight, body, viewer, scope, chapter jump, date picker); never on play, playhead or camera. "Share this view" (Display menu, More tab) gives a permalink: selection, `date=YYYY-MM-DDTHH:MM` (UTC), camera (`yaw`, `pitch`, `zoom`, `hold`/`camx`/`camy`, system `skm`/`spx`/`spy`). UI checks 510/510.
-- Tabled by the user 12-18 (UI later, phone speed fine, display waits): Solar System view shading bug (Jupiter/Saturn lit on the far side, likely `drawBody` ignoring a Sun behind the planet), speed-ups part 2 (path strokes), sprite-cache GPU measure. All in docs/TODO.md §5a "Tabled 2026-12-18".
+## Done 2026-12-19
+- Lucy pilot live (#67-#71, engine 0.17.0): record `docs/audits/lucy.md`, bounds `docs/fit-reports/audit-bounds.md`. Tools: `arc_fit.py` (`--srp`, `--list-srp`), `event_points.py`, `pull_horizons.py --out`, `fit_small_body_fixes.py`, `measure_small_body_reach.py`.
+- **`significance`/`statusNote` retired on audited flights (user):** v1 (#73) and v2 (#74) read `summary` + `goals` ("Why it matters") and `modelNote` ("Notes"), with the old fields as fallback for flights not yet audited. An audit removes both (old text into `history`) and keeps `modelNote` current. `extend_path.py` and `refresh_check.py` use `modelNote`.
+- User decisions: STEREO-A's 137,288 km parity allowance is **too high, not signed off**: fix it by auditing STEREO-A. Saturn tour refit: yes, done inside the Cassini audit, along with the Cassini cruise calibration and Mimas (under 450 km, imaged by Cassini). Postponed: `textured-spheres` GPU check, shading-bug permalink.
 
-## Lucy pilot, done 2026-12-19 (PRs #67-#71, live)
-- Record: `docs/audits/lucy.md`; bounds: `docs/fit-reports/audit-bounds.md`. Lucy's file: 120 Horizons fixes, mission text, `forces.srp`.
-- Tools: `arc_fit.py` (W1; `--srp`, `--list-srp`), `event_points.py`, `pull_horizons.py --out`, `fit_small_body_fixes.py` (standard audit step), `measure_small_body_reach.py`, `check_v1_small_bodies.py`.
-- Engine 0.16.0: optional solar radiation pressure (`srp: {beta}`); flights where it matters carry `forces.srp` with a recheck command. Engine 0.17.0: asteroids pinned by Horizons fixes at each flyby and moved by n-body physics (Sun + planets) while the mission heads to them (previous to next flight event); hidden otherwise; checked daily against Horizons (Lucy worst 429 km, 0.11 of 1e-5 r). v2 carries each flight's fixes in its path file; v1 has a port (within 14 m of v2).
-- Lessons: ask Horizons for craft Sun-centred (500@10; DE430 craft records sit ~70 km off DE441's barycentre); arc-fit break times lag small burns by 5-35 days; mission text goes in the lazy info tier (the boot index has a 30 KB budget).
+## Next: STEREO-A audit (`stereo_a`)
+Same steps as Lucy (docs/flight-audit-checklist.md; follow `docs/audits/lucy.md` as the worked example). Output to `staging/stereo_a/`; record `docs/audits/stereo_a.md`; code PR (if any tool or engine change) before the data PR.
+- **Why now:** v1-vs-v2 parity needs a 137,288 km allowance for it (`check_v2_parity.py`), because its Sun-only legs are far off Horizons: leg 2 (Moon flyby 2006-12-15 to 2007-11-15) ~6.9M km, leg 20 (2023-06 to 2024-05) 0.073 AU, leg 4 0.060 AU, leg 3 0.036 AU (`check_horizons stereo_a`, 2026-12-13; TODO §1 items fold in here). **Goal: the allowance goes away** (parity within the normal limits) and the path stays within 1e-5 r of Horizons.
+- **State of the file:** schema 1 (no `schemaVersion`, no fixes, no `ids`), 26 legs, ends at a fixed point 2027-02-25 (Horizons' published trajectory ends 2027-02-26). Still has `significance`/`statusNote`.
+- **Evidence already held:** the bounds run (engine 0.16, `staging/bounds/stereoa-{nosrp,srp}-1e-5.json` and `.log`): 2007-01-01 to 2026-11-30 fits in 18 arcs without SRP, 17 with (worst arc rms 673 / 480 km); at 3e-6, 34 arcs. Breaks come every 427-496 days at 0.17-0.25 m/s: steady missing physics (momentum dumps or the cannonball SRP model), not burns. Fitted beta about 1.1e-5. The 2023 pass near Earth fits inside one arc (342 km rms). The 2015 solar conjunction is a short odd arc (47 d, beta 3.6e-5). Archived Horizons responses: `sources/horizons/check_horizons/` (736 files), `fit_horizons_path/`, `event_points/`, `arc_fit/`; fetch only what is missing (it is an active craft).
+- **Steps:**
+  1. Horizons record -234, Sun-centred (`500@10`; lesson from Lucy). Note revision, fit-through, kernels.
+  2. `arc_fit.py stereo_a --start 2006-10-26 --stop 2027-02-26 --srp --json staging/stereo_a/arcs-srp.json` (and without `--srp`). Include the launch and the two Moon flybys (2006-12-15, 2007-01-21) in the span; the bounds run started 2007-01-01.
+  3. Decide the cadence breaks: a regular dump schedule makes them real events (record as such) rather than burns; this is the TODO §0 "cadence rule" for `arc_fit.py` (code PR if built). If SRP needs more than the cannonball model, record it and use fixes meanwhile (audit plan: physics first, waypoints as evidence).
+  4. `event_points.py` at each encounter (Moon flybys; 2023 Earth pass; conjunction), `pull_horizons.py --out staging/stereo_a/` to write schema 2 with fixes and `forces.srp`. No small bodies to fix.
+  5. Narrative (§5): summary, goals, route, findings (3D Sun, CME tracking, Earth-side return 2023), surprises (STEREO-B lost 2014), modelNote; chapters (Moon gravity assists, observations); milestones; story. Structured sources.
+  6. `check_v2_parity.py` with the staged file: remove the `stereo_a` allowance once it passes. v2 build, UI checks. v1 reads the same file (fix v1 if parity shows a v1-only bug).
+- **After STEREO-A:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters (fits end 2027-01-15), Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B is ended: after the active ones.
 
 ## Waiting on the user
-- From the Lucy record: keep `significance`/`statusNote` filled from the new fields or retire them; sign off the v1 bounds (audit-bounds §0).
-- A Share permalink of the shading bug, when they come back to the UI.
-- OK to delete the merged branches and worktrees listed above.
+- Lucy record review items (`docs/audits/lucy.md` end): v1 bounds sign-off (audit-bounds §0).
+- Parity allowances for the planet position fixes (PL1) still unsigned.
+- Postponed by the user: `textured-spheres` GPU check; shading-bug permalink.
 
-## Next actions, in order
-Record of the engine work: docs/v2-port-plan.md session log, engine/README.md, docs/fit-reports/nbody-*.md.
-1. **Mission work = the full audit, one mission at a time (user, 12-18).** Plan, scope and order: docs/flight-audit-checklist.md (rewritten 12-18; TODO §0).
-   - First pass: narrative (database + story versions) and physics (per-mission arc fit, which is W1 run mission by mission, plus event points at each encounter). Instruments and new images deferred.
-   - Lucy pilot done. Per mission now: arc fit with and without `--srp`, event points, `pull_horizons.py --out staging/...`, `fit_small_body_fixes.py` for every asteroid or comet met, narrative; code PR then data PR. Still open in §0: Nereid window, Cassini cruise calibration.
-   - Order: active interplanetary craft (covers the data pull for them: Solar Orbiter Venus flyby 12-24, Hera arrival, Mars orbiter fits end 2027-01-15, Mio, MMX, Tianwen-2), then ended craft with Horizons data, then backwards.
-   - STEREO-A is just another mission (TODO §1 items fold in). Moon and Lagrange-point missions deferred (TODO §5).
-   - Output to `staging/<flight>/` (git-ignored), moved into data/ when accepted.
-2. Engine accuracy only, if the user asks: Triton 75 km out of plane, Uranus Ariel-Oberon 200-570 km, Dione 628 km, Phobos 19 km/yr.
-3. Tabled (TODO §5a): shading bug, path-stroke speed-ups, real-hardware checks (`textured-spheres` GPU, phone).
-
-Not scheduled (TODO §5): "Bodies shown" view options (ux-plan §3.1) and the phone cost of hidden bodies.
-
-## Open decisions (user)
-- Sign off on parity allowances: STEREO-A 137,288 km, plus PL1 planet-fix allowances.
-- Saturn tour refit option.
+## Other next actions
+1. Engine accuracy only if the user asks: Triton 75 km out of plane, Uranus Ariel-Oberon 200-570 km, Saturn Dione 628 km (with Cassini), Phobos 19 km/yr.
+2. Tabled (TODO §5a): shading bug, path-stroke speed-ups, real-hardware checks.
+3. Next data pull due after 2026-12-29 (the active-craft audits cover most of it).
 
 ## Standing rules (details in CLAUDE.md and memory)
 - v2/* pushes and merges to main by PR since 2026-12-16 (live at /v2/). A v2 merge shouldn't touch v1 files unless the change is meant for both (say so in the PR). Code commits before data commits.
