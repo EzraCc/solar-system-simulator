@@ -23,12 +23,17 @@
      source itself checks out fine (verified content missing on some
      panels but not others, exactly the kind of partial staleness a
      cached JS file mid-series-of-edits would produce). -->
-<link rel="stylesheet" href="src/css/style.css?v=69">
+<link rel="stylesheet" href="src/css/style.css?v=70">
 </head>
 <body>
 
 <div id="canvas-wrap">
   <canvas id="scene"></canvas>
+</div>
+
+<div id="v1-notice" role="note">
+  <span>Early prototype, no longer updated. <a href="v2/">Open the current app (v2)</a></span>
+  <button type="button" aria-label="Dismiss" onclick="this.parentNode.remove()">&times;</button>
 </div>
 
 <div id="hover-tip"></div>

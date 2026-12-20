@@ -2,7 +2,7 @@
 
 An interactive solar-system simulator for phones and desktops. It follows real spacecraft (probes, orbiters, landers) along their interplanetary trajectories, with their gravity assists (flybys, slingshots) and planet tours. The orbital mechanics (astrodynamics) are computed in the browser and checked against NASA/JPL Horizons ephemerides.
 
-v2 is a separate app beside v1 (`/index.html`); v1 stays unchanged. It is in development on local `v2/*` branches and has not been released yet.
+v2 is the current app. v1 (`/index.html`) is a deprecated early prototype that is no longer updated; it stays online beside v2.
 
 ## Run it
 
