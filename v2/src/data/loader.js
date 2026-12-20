@@ -97,7 +97,8 @@ export async function loadPath(key) {
     if (data.planetStates && usePlanetFixes) addPlanetStates(data.planetStates);
     if (data.smallBodyFixes && usePlanetFixes) addSmallBodyFixes(data.smallBodyFixes);
     pathLegs.set(key, data.legs);
-    mergeFlightPart(key, 'path', { legs: data.legs });
+    // engine 0.18.0: coast legs read the craft's mass and area (physical) with the legs
+    mergeFlightPart(key, 'path', data.physical ? { legs: data.legs, physical: data.physical } : { legs: data.legs });
   }
 }
 

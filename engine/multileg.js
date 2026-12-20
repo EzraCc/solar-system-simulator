@@ -14,6 +14,7 @@ import { _solvedLegCache, coastAfterPath, computeFlightPosition, computeGeocentr
 import { getCachedLagrange } from './lagrange.js';
 import { getSolvedPlanetocentricLeg, planetocentricOffsetKm, systemPrimary } from './planetocentric.js';
 import { getGAChain } from './gravityAssist.js';
+import { getNbodyLeg, nbodyLegState } from './coastlegs.js';
 
 /* =========================================================================
    MULTI-LEG FLIGHT SOLVER AND POSITION HELPERS
@@ -111,6 +112,8 @@ export function computeMultiLegPosition(flightKey, t) {
   for (const b of boundaries) {
     if (b.type === 'lambert') {
       if (t >= b.dDays && t <= b.aDays) {
+        // engine 0.18.0: a coast leg (model 'nbody') is drawn by integration (coastlegs.js)
+        if (rawLegs[b.index].model === 'nbody') return nbodyLegState(getNbodyLeg(flightKey, b.index), t).pos;
         if (hasGA) {
           // Use patched-conic elements: correct high-eccentricity post-GA orbit
           const segs = getGAChain(flightKey);

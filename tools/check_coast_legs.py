@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Self-checks of engine/coastlegs.js (engine 0.18.0): coasts drawn by
+n-body physics between event fixes (leg `model: "nbody"`), headless via
+Playwright. Synthetic flights only: no data/ file has a coast leg yet.
+
+  1. Two-body: with planets, 1PN and srp off, a coast leg between two
+     states on one Kepler orbit is that orbit (forward and blend), at the
+     samples and between them (coastSample), and misses its end fix by
+     nothing.
+  2. Blend: exact at both fixes (position and velocity), continuous in
+     between; the forward arc's miss at the end fix is what blending
+     spreads; blend lies between the forward and backward arcs.
+  3. Craft properties: physical.mass (known/calculated points, a step)
+     and a time-varying physical.srp.areaM2 give the same path as
+     nbody.js with the equivalent schedules; a leg's forces.srp object
+     overrides the flight's; srp defaults on with physical.srp; thermal
+     stays off unless a leg turns it on; a mass kind other than known or
+     calculated, a thrust span and an unknown force are refused.
+  4. Dispatch: flightPositionAt and getCraftVelocity read the leg inside
+     it (velocity = the derivative of the position); flights without a
+     coast leg are untouched (the Lambert path); the coast after the path
+     starts from the last fix's own velocity.
+  5. Planets: the per-leg planet table (4-point Lagrange, 1 day) pulls
+     within 1e-6 of the analytic planets solved at every stage (Earth
+     flyby-free coast near 1 AU).
+  6. Cache: a leg is integrated once (same object back); re-registering
+     the flight clears it.
+
+    tools/.venv/bin/python tools/check_coast_legs.py
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from check_planets_horizons import run_engine_js  # noqa: E402
+
+JS = r"""async () => {
+  const E = await import('/engine/index.js');
+  const out = [];
+  const check = (name, ok, detail) => out.push({ name, ok: !!ok, detail });
+  const K = E.GM_SUN_AU3_DAY2, AU = E.AU_KM;
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const iso = (d) => E.dateFromDaysSinceJ2000(d).toISOString().replace('.000Z', 'Z');
+  // one Kepler orbit (e = 0.6 about the Sun), states at two dates
+  const d0 = 9000, d1 = 9180, el = { a: 0.7, e: 0.6, i: 0.1, Om: 0.4, w: 1.2, M: 0.3 };
+  const s0 = E.elementsToState(K, el), s1 = E.keplerDrift(K, s0.pos, s0.vel, d1 - d0);
+  const fix = (s) => ({ fixedPos: s.pos, fixedVel: s.vel });
+  const coast = (extra = {}) => ({ type: 'lambert', model: 'nbody', fromBody: fix(s0), toBody: fix(s1),
+    departDate: iso(d0), arrivalDate: iso(d1), forces: { planets: false, relativity: false, srp: false }, ...extra });
+  const flight = (legs, extra = {}) => ({ key: 'x', name: 'x', legs, ...extra });
+
+  // 1. two-body
+  {
+    let worst = 0, miss = 0;
+    for (const join of ['forward', 'blend']) {
+      const s = E.solveCoast(coast({ join }), E.coastForces(flight([]), coast()));
+      for (let k = 0; k <= 500; k++) {
+        const t = d0 + (d1 - d0) * k / 500, w = E.keplerDrift(K, s0.pos, s0.vel, t - d0).pos;
+        worst = Math.max(worst, dist(E.nbodyLegState(s, t).pos, w));
+      }
+      miss = Math.max(miss, s.missKm[0]);
+    }
+    check('two-body: a coast with every term off is the Kepler orbit (forward and blend, between samples too)', worst * AU < 0.01 && miss < 0.01,
+          `worst ${(worst * AU).toFixed(4)} km, miss ${miss.toFixed(4)} km`);
+  }
+  // 2. blend: srp on (beta 2e-5) so forward misses the end fix
+  {
+    const leg = coast({ forces: { planets: false, relativity: false, srp: { beta: 2e-5 } } });
+    const f = E.coastForces(flight([]), leg);
+    const sb = E.solveCoast(leg, f), sf = E.solveCoast({ ...leg, join: 'forward' }, f);
+    const a = E.nbodyLegState(sb, d0), b = E.nbodyLegState(sb, d1);
+    const ends = Math.max(dist(a.pos, s0.pos), dist(b.pos, s1.pos)) * AU, endV = Math.max(dist(a.vel, s0.vel), dist(b.vel, s1.vel)) * AU / 86.4;
+    let jump = 0, outside = 0;
+    for (let k = 1; k < 2000; k++) {
+      const t = d0 + (d1 - d0) * k / 2000, h = 1e-4;
+      const p = E.nbodyLegState(sb, t), q = E.nbodyLegState(sb, t + h);
+      const dv = dist(q.pos.map((x, j) => (x - p.pos[j]) / h), p.vel) / Math.hypot(...p.vel);
+      jump = Math.max(jump, dv);
+      const F = E.nbodyLegState(sf, t).pos;
+      outside = Math.max(outside, dist(p.pos, F) - sb.missKm[0] / AU * 1.01);
+    }
+    check('blend: exact at both fixes, velocity the derivative of position, within the forward miss of the forward arc',
+          ends < 1e-6 && endV < 1e-6 && jump < 2e-4 && outside <= 0 && sb.missKm[0] > 100,
+          `ends ${ends.toExponential(1)} km, ${endV.toExponential(1)} m/s; |dx/dt - v|/v ${jump.toExponential(1)}; forward miss ${sb.missKm[0].toFixed(0)} km`);
+  }
+  // 3. craft properties
+  {
+    const mass = [{ t: iso(d0 - 10), kg: 4000, kind: 'known' }, { t: iso(d0 + 60), kg: 3800, kind: 'calculated' },
+                  { t: iso(d0 + 90), kg: 3800, kind: 'calculated' }, { t: iso(d0 + 90), kg: 2200, kind: 'known' }];
+    const area = [{ t: iso(d0), m2: 40 }, { t: iso(d0 + 90), m2: 40 }, { t: iso(d0 + 90), m2: 16 }];
+    const fl = flight([], { physical: { mass, srp: { cr: 1.3, areaM2: area } } });
+    const leg = coast({ forces: { planets: false, relativity: false }, join: 'forward' });
+    const f = E.coastForces(fl, leg);
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
+    const sched = { cr: 1.3, areaM2: area.map((p) => [tt(E.daysSinceJ2000(new Date(p.t))), p.m2]), massKg: mass.map((p) => [tt(E.daysSinceJ2000(new Date(p.t))), p.kg]) };
+    // nbody.js directly, stopping at each schedule point (as the leg's integrator does)
+    const sys = E.makeSystem({ star: { name: 'Sun', gm: K }, particles: [{ name: 'c', pos: s0.pos, vel: s0.vel, srp: sched }], epoch: tt(d0) });
+    let direct = sys;
+    let fine = sys;
+    for (const tq of [tt(d0 + 60), tt(d0 + 90), tt(d1)]) { direct = E.integrate(direct, tq, { tol: 1e-13 }); fine = E.integrate(fine, tq, { tol: 1e-15 }); }
+    const noise = dist([direct.x[3], direct.x[4], direct.x[5]], [fine.x[3], fine.x[4], fine.x[5]]) * AU;
+    const s = E.solveCoast(leg, f, { tol: 1e-13 }), got = E.nbodyLegState(s, d1).pos;
+    const dd = dist(got, [direct.x[3] - direct.x[0], direct.x[4] - direct.x[1], direct.x[5] - direct.x[2]]) * AU;
+    const noSrp = E.solveCoast(leg, E.coastForces(flight([]), leg));
+    const effect = dist(got, E.nbodyLegState(noSrp, d1).pos) * AU;
+    const over = E.coastForces(fl, coast({ forces: { srp: { beta: 3e-6 } } })).srp;
+    const dflt = E.coastForces(fl, { ...coast(), forces: undefined });
+    const thermalOff = dflt.thermal === null && dflt.srp && dflt.planets && dflt.relativity;
+    const refuse = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+    const r1 = refuse(() => E.coastForces(flight([], { physical: { mass: [{ t: iso(d0), kg: 1, kind: 'guessed' }], srp: { cr: 1, areaM2: 1 } } }), coast({ forces: { srp: true } })));
+    const r2 = refuse(() => E.coastForces(fl, coast({ thrust: [{ from: iso(d0), to: iso(d1) }] })));
+    const r3 = refuse(() => E.coastForces(fl, coast({ forces: { drag: true } })));
+    check('craft properties: mass history (known, calculated, a step) and a changing area equal nbody.js schedules; leg override; defaults; refusals',
+          dd < 2 * noise + 0.01 && effect > 100 && over.beta === 3e-6 && thermalOff && r1 && r2 && r3,
+          `vs nbody.js ${dd.toFixed(3)} km (nbody.js tol 1e-13 vs 1e-15: ${noise.toFixed(3)} km; srp moves it ${effect.toFixed(0)} km); override ${over.beta}; thermal off by default ${thermalOff}; refused kind/thrust/unknown ${r1}/${r2}/${r3}`);
+  }
+  // 4. dispatch through the registry
+  {
+    const legs = [
+      { type: 'lambert', fromBody: 'Earth', toBody: fix(s0), departDate: iso(d0 - 30), arrivalDate: iso(d0) },
+      coast(),
+    ];
+    legs[1].fromBody.fix = 'f1'; legs[1].toBody.fix = 'f2';
+    E.registerFlight('coast_check', flight(legs, { key: 'coast_check', operatingAsOf: '2026-12-01' }));
+    const s = E.getNbodyLeg('coast_check', 1);
+    let worst = 0, vErr = 0;
+    for (let k = 1; k < 50; k++) {
+      const t = d0 + (d1 - d0) * k / 50;
+      worst = Math.max(worst, dist(E.flightPositionAt('coast_check', t), E.nbodyLegState(s, t).pos));
+      const v = E.getCraftVelocity('coast_check', t).au, h = 1e-3;
+      const p1 = E.flightPositionAt('coast_check', t + h), p0 = E.flightPositionAt('coast_check', t - h);
+      vErr = Math.max(vErr, dist(v, p1.map((x, j) => (x - p0[j]) / (2 * h))) / Math.hypot(...v));
+    }
+    const lam = E.computeFlightPosition(E.getSolvedLeg('coast_check', 1), d0 + 90);
+    const differs = dist(lam, E.flightPositionAt('coast_check', d0 + 90)) * AU;
+    const before = dist(E.flightPositionAt('coast_check', d0 - 15), E.computeFlightPosition(E.getSolvedLeg('coast_check', 0), d0 - 15));
+    const ca = E.coastAfterPath('coast_check');
+    const caOk = ca && Math.abs(ca.elements.a - el.a) < 1e-9 && Math.abs(ca.elements.e - el.e) < 1e-9;
+    check('dispatch: position and velocity inside the coast leg come from it; other legs untouched; the coast after the path starts from the end fix velocity',
+          worst === 0 && vErr < 1e-6 && differs < 1 && before === 0 && caOk,
+          `position ${worst}, velocity vs derivative ${vErr.toExponential(1)}; Lambert vs coast mid-leg ${differs.toFixed(3)} km (two-body orbit); lambert leg ${before}; coast after path a ${ca && ca.elements.a.toFixed(6)}`);
+    const again = E.getNbodyLeg('coast_check', 1) === s;
+    E.registerFlight('coast_check', flight(legs, { key: 'coast_check' }));
+    const fresh = E.getNbodyLeg('coast_check', 1) !== s;
+    check('cache: integrated once per leg; re-registering the flight clears it', again && fresh, `same object ${again}, cleared ${fresh}`);
+  }
+  // 5. planet table vs analytic planets at every stage
+  {
+    const e2 = { a: 1.15, e: 0.12, i: 0.02, Om: 0.1, w: 0.3, M: 2.2 };
+    const p0 = E.elementsToState(K, e2), tA = 8000, tB = 8120;
+    const tab = E.planetTable(tA, tB);
+    const exact = (t, x, v, o) => {
+      for (const [n, gm] of E.PLANET_PERTURBERS) {
+        const p = E.computeStateVectorAnalytic(E.PLANET_ELEMENTS[n], t).pos;
+        const dx = p[0] - x[3], dy = p[1] - x[4], dz = p[2] - x[5], d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, q3 = (p[0] ** 2 + p[1] ** 2 + p[2] ** 2) ** 1.5;
+        o[3] += gm * (dx / d3 - p[0] / q3); o[4] += gm * (dy / d3 - p[1] / q3); o[5] += gm * (dz / d3 - p[2] / q3);
+      }
+    };
+    const sys = E.makeSystem({ star: { name: 'Sun', gm: K }, particles: [{ name: 'c', pos: p0.pos, vel: p0.vel }], epoch: tA });
+    const ex = E.integrate(sys, tB, { tol: 1e-13, forces: [exact] });
+    const seg = E.integrateCoast({ t0: tA, pos: p0.pos, vel: p0.vel, t1: tB, relativity: false, tol: 1e-13, table: tab });
+    const n = seg.ts.length - 1, d = dist(seg.P[n], [ex.x[3], ex.x[4], ex.x[5]]) * AU;
+    const kep = dist(seg.P[n], E.keplerDrift(K, p0.pos, p0.vel, tB - tA).pos) * AU;
+    check('planets: the per-leg table pulls as the analytic planets do (120 d near 1 AU)', d < 1e-6 * kep && kep > 1000,
+          `table vs every-stage analytic ${d.toFixed(4)} km; planets move it ${kep.toFixed(0)} km`);
+  }
+  return out;
+}"""
+
+
+def main():
+    res = run_engine_js(JS, None)
+    fails = 0
+    for r in res:
+        print(f"{'PASS' if r['ok'] else 'FAIL'}  {r['name']}: {r['detail']}")
+        fails += not r["ok"]
+    print(f"checks: {len(res)}, failed: {fails}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

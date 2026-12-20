@@ -52,7 +52,8 @@ const J2000 = 2451545.0;
 export const SMALL_BODY_SAMPLE_DAYS = 16;   // Hermite error ~5 km at 2 AU (tested 4, 8, 16 d on Lucy's targets)
 const GM_MOON_KM3_S2 = 4902.800118;     // DE440; PLANET_ELEMENTS' Earth is the Earth-Moon barycentre
 const KM3S2_TO_AU3D2 = GM_SUN_AU3_DAY2 / GM_SUN_KM3_S2;
-const PERTURBERS = [['Mercury', GM_MERCURY_KM3_S2], ['Venus', GM_VENUS_KM3_S2], ['Earth', GM_EARTH_KM3_S2 + GM_MOON_KM3_S2],
+// Exported (engine 0.18.0) for coastlegs.js, which uses the same planets.
+export const PLANET_PERTURBERS = [['Mercury', GM_MERCURY_KM3_S2], ['Venus', GM_VENUS_KM3_S2], ['Earth', GM_EARTH_KM3_S2 + GM_MOON_KM3_S2],
   ['Mars', GM_MARS_KM3_S2], ['Jupiter', GM_JUPITER_KM3_S2], ['Saturn', GM_SATURN_KM3_S2], ['Uranus', GM_URANUS_KM3_S2],
   ['Neptune', GM_NEPTUNE_KM3_S2]].map(([n, gm]) => [n, gm * KM3S2_TO_AU3D2]);
 
@@ -67,7 +68,7 @@ export function smallBodyFixesGeneration() { return _generation; }
 // The planets' pull on the particle at x[q..q+2], heliocentric (a
 // star-centred frame: the direct term minus the planet's pull on the Sun).
 function planetPull(t, x, out, q) {
-  for (const [n, gm] of PERTURBERS) {
+  for (const [n, gm] of PLANET_PERTURBERS) {
     const p = computeStateVectorAnalytic(PLANET_ELEMENTS[n], t).pos;
     const dx = p[0] - x[q], dy = p[1] - x[q + 1], dz = p[2] - x[q + 2];
     const d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, p3 = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) ** 1.5;

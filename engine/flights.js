@@ -119,7 +119,12 @@ export function coastAfterPath(key) {
     const leg = last && raw.legs[last.index];
     if (last && last.type === 'lambert' && leg.toBody && typeof leg.toBody === 'object' && leg.toBody.fixedPos) {
       let elements = null;
-      if (raw.legs.some((l) => l.type === 'gravity_assist')) {
+      // engine 0.18.0: a coast leg ends on a fix with its velocity: coast on from that state
+      if (leg.model === 'nbody' && leg.toBody.fixedVel) {
+        const o = stateVectorToElements(leg.toBody.fixedPos, leg.toBody.fixedVel);
+        elements = { a: o.a, e: o.e, i: o.i, Om: o.Om, w: o.w, M0: o.M, epochDays: last.aDays };
+      }
+      if (!elements && raw.legs.some((l) => l.type === 'gravity_assist')) {
         const seg = getGAChain(key).find((x) => x.legIndex === last.index);
         if (seg) elements = seg.elements;
       }
