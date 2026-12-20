@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/nbody.js (engine 0.16.0), headless via Playwright.
+"""Self-checks of engine/nbody.js (engine 0.18.0), headless via Playwright.
 
   1. RKF 7(8) table: each row of a sums to c; the 8th-order weights sum to 1.
   2. Two-body: a star and one planet (e = 0.3), and a massless particle
@@ -53,6 +53,16 @@
      exactly as Kepler about (1 - beta) GM; {cr, areaM2, massKg} gives
      beta = cr A/m L / (4 pi c GM) (Sun: 7.65e-4 kg/m^2 x cr A/m); off
      ['srp'] equals no srp; wh refuses it; a massive body can't carry it.
+ 23. Radiation pressure with a changing area and mass (engine 0.18.0):
+     schedules [[t, v], ...]; a flat schedule equals the constant; linear
+     mass loss and a mass step (two points at one t) equal an independent
+     extra force with the same beta(t); scheduleAt holds the ends.
+ 24. Thermal re-radiation (engine 0.18.0): a plate (absorptance 1, front
+     emitting only) on an absorbing craft (cr 1) equals cr 5/3 (Jones et
+     al. 2017's diffuse shield); k = [kr, 0, 0] equals beta = kr; the RTN
+     terms kt, kn equal an independent extra force; off ['thermal']
+     equals none; wh refuses it.
+ 25. maxStep as a function of the state: every accepted step obeys it.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -558,6 +568,70 @@ JS = r"""async () => {
     check('srp: beta moves a particle as Kepler about (1 - beta) GM; {cr, A, m} maps to beta; off equals none; wh and massive bodies refuse',
           e < 1e-10 && Math.abs(bAdv / bWant - 1) < 1e-12 && Math.abs(kgm2 / 7.65e-4 - 1) < 2e-3 && offRun === 0 && whRefuses && bodyRefused,
           `vs Kepler ${e.toExponential(1)} AU after ${T} d, beta(cr 1.3, 90 m2, 1300 kg) ${bAdv.toExponential(4)}, per kg/m2 ${kgm2.toExponential(4)}, off ${offRun}`);
+  }
+  // 23. srp schedules: area and mass that change with time
+  {
+    const el = { a: 0.9, e: 0.4, i: 0.1, Om: 0.5, w: 0.9, M: 0.2 }, st = N.elementsToState(K, el);
+    const sun = { name: 'S', gm: K }, unit = N.srpBeta({ cr: 1, areaM2: 1, massKg: 1 }, sun);
+    const mk = (srp) => N.makeSystem({ star: sun, particles: [{ name: 'c', pos: st.pos, vel: st.vel, ...(srp ? { srp } : {}) }] });
+    const run = (sys, opts = {}) => N.bodyState(N.integrate(sys, 400, { tol: 1e-13, ...opts }), 'c').pos;
+    const flat = dist(run(mk({ cr: 1.3, areaM2: [[0, 30], [500, 30]], massKg: [[0, 4000], [500, 4000]] })), run(mk({ cr: 1.3, areaM2: 30, massKg: 4000 })));
+    // linear loss 4000 -> 3000 kg over 0..400 d with a step to 2000 kg at 250 d
+    const mass = [[0, 4000], [250, 3375], [250, 2000], [400, 1800]];
+    const mAt = (t) => (t < 250 ? 4000 - 2.5 * t : 2000 - (200 / 150) * (t - 250));
+    const ref = (t, x, v, out) => {
+      const b = unit * 1.3 * 30 / mAt(t), dx = x[3] - x[0], dy = x[4] - x[1], dz = x[5] - x[2], r2 = dx * dx + dy * dy + dz * dz, f = b * K / (r2 * Math.sqrt(r2));
+      out[3] += f * dx; out[4] += f * dy; out[5] += f * dz;
+    };
+    // integrate in two pieces so neither run steps across the step at 250 d
+    const two = (sys, opts) => N.integrate(N.integrate(sys, 250, { tol: 1e-13, ...opts }), 400, { tol: 1e-13, ...opts });
+    const sched = N.bodyState(two(mk({ cr: 1.3, areaM2: 30, massKg: mass })), 'c').pos;
+    const indep = N.bodyState(two(mk(null), { forces: [ref] }), 'c').pos;
+    const effect = dist(sched, run(mk({ cr: 1.3, areaM2: 30, massKg: 4000 })));
+    const ends = N.scheduleAt(mass, -5) === 4000 && N.scheduleAt(mass, 999) === 1800 && N.scheduleAt(mass, 250) === 2000 && N.scheduleAt(mass, 125) === 3687.5;
+    const at = N.srpBetaAt({ cr: 1.3, areaM2: 30, massKg: mass }, sun, 100), atWant = unit * 1.3 * 30 / 3750;
+    check('srp schedules: flat equals constant; linear loss and a step equal an independent force; ends held; beta(t)',
+          flat < 1e-15 && dist(sched, indep) < 1e-11 && effect > 1e-7 && ends && Math.abs(at / atWant - 1) < 1e-12,
+          `flat ${flat.toExponential(1)}, vs independent ${dist(sched, indep).toExponential(1)} AU (mass history moves it ${(effect * 1.496e8).toFixed(0)} km in 400 d), ends ${ends}`);
+  }
+  // 24. thermal re-radiation: plate, k, RTN, off, wh
+  {
+    const el = { a: 0.5, e: 0.8, i: 0.05, Om: 0.3, w: 1.1, M: 0.4 }, st = N.elementsToState(K, el);
+    const sun = { name: 'S', gm: K };
+    const mk = (p) => N.makeSystem({ star: sun, particles: [{ name: 'c', pos: st.pos, vel: st.vel, ...p }] });
+    const run = (sys, opts = {}) => N.bodyState(N.integrate(sys, 300, { tol: 1e-13, ...opts }), 'c').pos;
+    const area = 4.155, mass = 555;
+    const plate = run(mk({ srp: { cr: 1, areaM2: area, massKg: mass }, thermal: { absorptance: 1, emitFront: 1, emitBack: 0 } }));
+    const cr53 = run(mk({ srp: { cr: 5 / 3, areaM2: area, massKg: mass } }));
+    const kr = 3e-6, kOnly = run(mk({ thermal: { k: [kr, 0, 0] } })), bOnly = run(mk({ srp: { beta: kr } }));
+    const kt = 2e-7, kn = -1e-7;
+    const ref = (t, x, v, out) => {
+      const r = [x[3] - x[0], x[4] - x[1], x[5] - x[2]], u = [v[3] - v[0], v[4] - v[1], v[5] - v[2]];
+      const rn = Math.hypot(...r), R = r.map((q) => q / rn);
+      const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h), Nn = h.map((q) => q / hn);
+      const T = [Nn[1] * R[2] - Nn[2] * R[1], Nn[2] * R[0] - Nn[0] * R[2], Nn[0] * R[1] - Nn[1] * R[0]];
+      const s = K / (rn * rn);
+      for (let j = 0; j < 3; j++) out[3 + j] += s * (kt * T[j] + kn * Nn[j]);
+    };
+    const rtn = run(mk({ thermal: { k: [0, kt, kn] } })), indep = run(mk({}), { forces: [ref] }), none = run(mk({}));
+    const offRun = dist(N.bodyState(N.integrate(mk({ thermal: { k: [0, kt, kn] } }), 100, { tol: 1e-13, off: ['thermal'] }), 'c').pos,
+                        N.bodyState(N.integrate(mk({}), 100, { tol: 1e-13 }), 'c').pos);
+    let whRefuses = false;
+    try { N.integrate(mk({ thermal: { k: [kr, 0, 0] } }), 10, { method: 'wh', step: 1 }); } catch (err) { whRefuses = /thermal/.test(err.message); }
+    const krPlate = N.thermalPlateKr({ absorptance: 1, emitFront: 1, emitBack: 0 }, { cr: 1, areaM2: area, massKg: mass }, sun, 0);
+    const want = (2 / 3) * N.srpBeta({ cr: 1, areaM2: area, massKg: mass }, sun);
+    check('thermal: plate on cr 1 equals cr 5/3; k = [kr,0,0] equals beta kr; RTN equals an independent force; off equals none; wh refuses',
+          dist(plate, cr53) < 1e-13 && dist(kOnly, bOnly) < 1e-14 && dist(rtn, indep) < 1e-12 && dist(rtn, none) > 1e-6 && offRun === 0 && whRefuses && Math.abs(krPlate / want - 1) < 1e-12,
+          `plate vs cr 5/3 ${dist(plate, cr53).toExponential(1)}, k vs beta ${dist(kOnly, bOnly).toExponential(1)}, RTN vs independent ${dist(rtn, indep).toExponential(1)} AU (RTN moves it ${(dist(rtn, none) * 1.496e8).toFixed(0)} km in 300 d), off ${offRun}`);
+  }
+  // 25. maxStep(s): a function of the state caps every accepted step
+  {
+    const st = N.elementsToState(K, { a: 0.4, e: 0.85, i: 0, Om: 0, w: 0, M: 0 });
+    const sys = N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel }] });
+    const cap = (s) => { const r = Math.hypot(s.x[3] - s.x[0], s.x[4] - s.x[1], s.x[5] - s.x[2]); return 2 * r; };
+    let worst = 0, prev = 0, n = 0, prevCap = cap(sys);
+    N.integrate(sys, 200, { tol: 1e-12, maxStep: cap, onStep: (s) => { worst = Math.max(worst, (s.t - prev) / prevCap); prev = s.t; prevCap = cap(s); n++; } });
+    check('maxStep(s): every accepted step within the state-dependent cap', worst <= 1 + 1e-12 && n > 50, `${n} steps, worst step / cap ${worst.toFixed(3)}`);
   }
   return out;
 }"""
