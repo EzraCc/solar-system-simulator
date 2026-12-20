@@ -25,6 +25,9 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      flyby-free coast near 1 AU).
   6. Cache: a leg is integrated once (same object back); re-registering
      the flight clears it.
+  7. v2 drawing: drawMultiLegArcs strokes a coast leg from its kept
+     samples (the whole path, and a window as a slice with exact ends),
+     without solving it again.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
@@ -144,6 +147,21 @@ JS = r"""async () => {
     E.registerFlight('coast_check', flight(legs, { key: 'coast_check' }));
     const fresh = E.getNbodyLeg('coast_check', 1) !== s;
     check('cache: integrated once per leg; re-registering the flight clears it', again && fresh, `same object ${again}, cleared ${fresh}`);
+    // 7. v2 drawing: drawMultiLegArcs strokes the coast from its samples (whole path and a window)
+    const D = await import('/v2/src/render/draw.js');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1000;
+    const pts = [];
+    const cam = { worldToScreen: (x, y, z) => { pts.push([x, y, z]); return [500 + 300 * x, 500 + 300 * y]; }, rotateWorld: (p) => p, pxPerAU: 300, viewW: 1000, viewH: 1000 };
+    D.bindFrame(cv.getContext('2d'), cam, { days: d0 + 50, selectedFlightKey: 'coast_check' });
+    const solved = E.getNbodyLeg('coast_check', 1);
+    pts.length = 0; D.drawMultiLegArcs('coast_check', {});
+    const whole = pts.length;
+    pts.length = 0; D.drawMultiLegArcs('coast_check', { windowStart: d0 + 40, windowEnd: d0 + 60 });
+    const nWin = pts.length, inside = solved.ts.filter((t) => t > d0 + 40 && t < d0 + 60).length;
+    const same = E.getNbodyLeg('coast_check', 1) === solved;
+    check('v2 draw: drawMultiLegArcs strokes the coast leg from its samples (whole path, and a window as a slice plus exact ends)',
+          whole >= solved.ts.length && nWin >= inside + 2 && same,
+          `${whole} points for the whole path (${solved.ts.length} coast samples), window ${nWin} points (${inside} samples inside + ends), leg not re-solved ${same}`);
   }
   // 5. planet table vs analytic planets at every stage
   {
