@@ -6,7 +6,7 @@ Updated 2026-12-20. **First audit batch (STEREO-A, Parker, BepiColombo) is stage
 Everything is on `main` (through PR #74). Merged branches and worktrees were deleted 2026-12-19.
 | Branch | State |
 |---|---|
-| `main` | live: v1 (`app.js?v=132`) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
+| `main` | live: v1 (`app.js?v=133`, deprecated prototype) at the root, **v2 at /v2/** (https://ezracc.github.io/solar-system-simulator/v2/) |
 | `v2/core-data` | behind main; branch topics off main instead |
 | `textured-spheres` | 5 commits not on main, waiting on the user's real-GPU check (postponed by the user); keep |
 | `v2/now-stereo-a` | this doc and TODO (PR #75); merge it, then delete |
@@ -42,7 +42,7 @@ Staged in `staging/{stereo_a,psp,bepicolombo}/` (git-ignored), each with `audit-
 - v2/* pushes and merges to main by PR since 2026-12-16 (live at /v2/). A v2 merge shouldn't touch v1 files unless the change is meant for both (say so in the PR). Code commits before data commits.
 - Shell work F13/F14 (mission links, citations) still on hold (paused 2026-12-13).
 - Source archives (git-ignored): sources/pdfs/, sources/horizons/ with tracked CITATIONS.md; Horizons fetches only for active/new craft (tools/source_store.py).
-- **v1 is a deprecated prototype (user, 2026-12-20):** last changes are the planet-fix port and a deprecation banner (agent running; two PRs); no v1 updates after. Renumber engine versions at each merge; run tools/check_frames.py after touching frame/pole code.
+- **v1 is a deprecated prototype (user, 2026-12-20):** done: planet fixes ported (#76: worst errors now 543 km Mercury to 38,445 km Pluto, v1 = v2 to 0 km, planet allowances gone) and deprecation notice (#77), both merged 2026-12-20; no v1 updates after. Renumber engine versions at each merge; run tools/check_frames.py after touching frame/pole code.
 - No spot-fixing missions with waypoints: physics first, then W1.
 - Agent models: Sonnet for data/checks, Haiku for mechanical work, Opus for physics/review.
 - v2 URL: only pane choices write it; the exact view goes out by Share (permalink). Don't make playing or the camera rewrite the URL.
