@@ -130,6 +130,13 @@ def tdb_jd(d):
     return jd_utc(d) + tdb_minus_utc_s(d) / SEC_PER_DAY
 
 
+def utc_of_tdb_jd(jd):
+    """TDB JD -> aware UTC datetime (inverse of tdb_jd; one correction step,
+    good to microseconds except across a leap second)."""
+    d = EPOCH + dt.timedelta(days=jd - J2000_JD)
+    return d - dt.timedelta(seconds=tdb_minus_utc_s(d))
+
+
 def engine_days(d):
     """The engine's time argument: days since J2000 on the UTC clock
     (engine/time.js parses catalog dates as UTC)."""

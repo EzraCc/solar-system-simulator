@@ -4,6 +4,16 @@ Optional dev-only tooling. **Not part of the shipped site** — the browser
 app has no server component and never touches Python; nothing here is a
 runtime dependency.
 
+**Time scales (user, 2026-12-20).** Times people type or read are UTC:
+command-line dates, log lines, recorded event and arc times. TDB
+(Barycentric Dynamical Time, Horizons' native clock, 69 s ahead of UTC
+today) stays where the physics runs: Horizons queries and sample grids,
+the engine's planet and moon positions, and the `jdTdb`/`tdbJd` numbers
+kept as each value's source record. `horizons_fit.tdb_jd` and
+`utc_of_tdb_jd` convert. Older reports and notes that quote TDB times
+stay as written. (`fit_horizons_path.py` still compares on the TDB clock
+reading, the convention the existing waypoints were built on.)
+
 Scripts:
 
 - `check_horizons.py` — **the trajectory verifier.** Compares the position

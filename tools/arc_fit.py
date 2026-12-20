@@ -164,8 +164,17 @@ def craft_header(text):
     return hd
 
 
-def jd_iso(jd):
+def jd_iso_tdb(jd):
+    """A TDB JD as Horizons' 'YYYY-MM-DD HH:MM' (TDB): for queries only."""
     return (dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=jd - J2000_JD)).strftime("%Y-%m-%d %H:%M")
+
+
+def jd_iso(jd):
+    """A TDB JD as a UTC label 'YYYY-MM-DD HH:MM'. Everything people read or
+    record is UTC (user, 2026-12-20); TDB stays inside the Horizons queries and
+    the jd numbers kept for provenance."""
+    import horizons_fit as hf  # noqa: E402
+    return (hf.utc_of_tdb_jd(jd) + dt.timedelta(seconds=30)).strftime("%Y-%m-%d %H:%M")
 
 
 # ------------------------------------------------------------------ engine
@@ -704,8 +713,8 @@ def main():
     global VEL, BETA_AT, KICKS
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("flight", nargs="?")
-    ap.add_argument("--start", help="first sample, YYYY-MM-DD (TDB)")
-    ap.add_argument("--stop", help="last sample, YYYY-MM-DD (TDB)")
+    ap.add_argument("--start", help="first sample, YYYY-MM-DD (UTC date; samples sit on Horizons' daily TDB grid, 69 s before UTC midnight)")
+    ap.add_argument("--stop", help="last sample, YYYY-MM-DD (UTC date)")
     ap.add_argument("--list-srp", nargs="?", const=os.path.join(ROOT, "data", "flights"), metavar="DIR",
                     help="list flights whose file records forces.srp.matters (default data/flights; or a folder"
                          " such as staging) with the command that rechecks each, and exit")
@@ -757,7 +766,7 @@ def main():
     # the planets to ~0.2 km.
     jd, hpos, hvel, text = vectors(target, args.start, args.stop, header=True, centre="500@10")
     hd = craft_header(text)
-    log(f"{args.flight} ({target}): {len(jd)} daily samples {jd_iso(jd[0])} .. {jd_iso(jd[-1])} TDB; "
+    log(f"{args.flight} ({target}): {len(jd)} daily samples {jd_iso(jd[0])} .. {jd_iso(jd[-1])} UTC; "
         f"Horizons revised {hd['revised']}, {hd['fitLine']}")
     screened = []
     if args.screen_velocity:
@@ -769,7 +778,7 @@ def main():
         if args.fine_events:
             for e in json.load(open(args.fine_events))["events"]:
                 if e["closestApproach"]["fromCentreKm"] <= args.fine_km:
-                    dates.append(e["closestApproach"]["tdb"].replace(" ", "T"))
+                    dates.append(jd_iso_tdb(e["closestApproach"]["jdTdb"]).replace(" ", "T"))
         fine = fine_windows(dates, args.fine_days, args.fine_step)
         extra = [vectors(target, a, b, st, centre="500@10") for a, b, st in fine]
         have = {round(j, 6) for j in jd}
@@ -827,7 +836,7 @@ def main():
                      "Mars-Pluto barycentres from Horizons at each arc start; DE440 GMs"
                      + ("; SRP (engine srp, cannonball), beta fitted per arc" if args.srp else ""),
             "horizons": {"revised": hd["revised"], "fitThrough": hd["fitThrough"], "fitLine": hd["fitLine"],
-                         "kernels": hd["kernels"], "centre": "500@10 (craft) + Horizons Sun about 500@0", "step": "1 d", "timeScale": "TDB"},
+                         "kernels": hd["kernels"], "centre": "500@10 (craft) + Horizons Sun about 500@0", "step": "1 d", "timeScale": "times UTC; samples on Horizons' daily TDB grid"},
             "samples": {"first": jd_iso(jd[0]), "last": jd_iso(jd[-1]), "n": int(len(jd))},
             "arcs": [{"start": jd_iso(jd[a["i0"]]), "end": jd_iso(jd[a["i1"]]), "days": int(round(jd[a["i1"]] - jd[a["i0"]])),
                       "stateAU": [float(q) for q in a["fit"]["state"]], "epochJdTdb": float(jd[a["i0"]]),

@@ -46,8 +46,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fit_horizons_path as h1  # noqa: E402
+import horizons_fit as hf  # noqa: E402
 from source_store import horizons_dir  # noqa: E402
-from arc_fit import vectors, jd_iso, AU_KM, IDS, J2000_JD  # noqa: E402
+from arc_fit import vectors, jd_iso_tdb, AU_KM, IDS, J2000_JD  # noqa: E402
 from check_nbody_horizons import GM  # noqa: E402
 
 h1.CACHE = horizons_dir("event_points")
@@ -109,7 +110,14 @@ def jd_of_date(s):
     return (dt.datetime.fromisoformat(s) - dt.datetime(2000, 1, 1, 12)).total_seconds() / DAY + J2000_JD
 
 
+def utc_s(jd):
+    """A TDB JD as 'YYYY-MM-DD HH:MM:SS' UTC: the times this tool records
+    (user, 2026-12-20: UTC going forward; jdTdb kept for provenance)."""
+    return (hf.utc_of_tdb_jd(jd) + dt.timedelta(milliseconds=500)).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def iso_min(jd):
+    """A TDB JD as a TDB string, for Horizons queries only."""
     d = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=jd - J2000_JD)
     return d.strftime("%Y-%m-%d %H:%M:%S")
 
@@ -206,7 +214,7 @@ def main():
     events, used = [], {}
     for label, key, hid, _r, *rest in FLIGHTS[args.flight]:
         guess = rest[0] if rest else None
-        bjd, bp, _ = vectors(hid, jd_iso(jd[0])[:10], jd_iso(jd[-1] + 1)[:10], "1 d", centre=CENTRE)
+        bjd, bp, _ = vectors(hid, jd_iso_tdb(jd[0])[:10], jd_iso_tdb(jd[-1] + 1)[:10], "1 d", centre=CENTRE)
         bmap = dict(zip(np.round(bjd, 6), bp))
         sel = [i for i, j in enumerate(jd) if round(j, 6) in bmap]
         bpos = np.array([bmap[round(jd[i], 6)] for i in sel])
@@ -229,7 +237,7 @@ def main():
         jdc, dmin, vrel = refine_min(craft, hid, jd[sel[k]])
         planet = key in PLANET_GM
         ev = {"label": label, "body": key, "horizonsId": hid, "closestApproach": {
-            "tdb": iso_min(jdc), "jdTdb": round(jdc, 7), "fromCentreKm": round(dmin, 1), "relSpeedKms": round(vrel, 3)}}
+            "utc": utc_s(jdc), "jdTdb": round(jdc, 7), "fromCentreKm": round(dmin, 1), "relSpeedKms": round(vrel, 3)}}
         if planet:
             ev["closestApproach"]["altitudeKm"] = round(dmin - RADIUS[key], 1)
             # hourly over +-60 d for the SOI and gravity spheres
@@ -249,12 +257,12 @@ def main():
             grav = ds_craft * math.sqrt(gmr / args.fraction)      # pull ratio = fraction
             sx = crossings(wj, db, soi)
             gx = crossings(wj, db, grav)
-            ev["soi"] = [{"edge": e, "tdb": iso_min(t), "jdTdb": round(t, 6),
+            ev["soi"] = [{"edge": e, "utc": utc_s(t), "jdTdb": round(t, 6),
                           "radiusKm": round(float(np.interp(t, wj, soi)), 0),
                           "vRelKms": round(float(np.interp(t, wj, np.linalg.norm(wcv - wbv, axis=1))) * AU_KM / DAY, 3)}
                          for e, t in sx]
             ev["gravityMatters"] = {"fraction": args.fraction, "crossings": [
-                {"edge": e, "tdb": iso_min(t), "jdTdb": round(t, 6), "radiusKm": round(float(np.interp(t, wj, grav)), 0)}
+                {"edge": e, "utc": utc_s(t), "jdTdb": round(t, 6), "radiusKm": round(float(np.interp(t, wj, grav)), 0)}
                 for e, t in gx]}
             vin = [s["vRelKms"] for s in ev["soi"] if s["edge"] == "in"]
             vout = [s["vRelKms"] for s in ev["soi"] if s["edge"] == "out"]
@@ -267,7 +275,7 @@ def main():
                                                   window(mid, jdc - 3, jdc + 3, "1 h"))
                 dm = np.linalg.norm(mc - mb, axis=1) * AU_KM
                 q = int(np.argmin(dm))
-                ev.setdefault("moons", []).append({"body": m, "closestInWindowTdb": iso_min(mj[q]),
+                ev.setdefault("moons", []).append({"body": m, "closestInWindowUtc": utc_s(mj[q]),
                                                    "distanceKm": round(float(dm[q]), 0), "note": "hourly, +-3 d of the planet's closest approach"})
         # precise fixes of craft and body at every event time
         times = [("closestApproach", jdc)]
@@ -280,15 +288,15 @@ def main():
         ev["fixes"] = [{"at": a, "jdTdb": round(t, 7), "craft": c, "body": b} for (a, t), c, b in zip(times, cs, bs)]
         events.append(ev)
         ca = ev["closestApproach"]
-        log(f"{label}: {ca['tdb']} TDB, {ca['fromCentreKm']:,.1f} km from centre"
+        log(f"{label}: {ca['utc']} UTC, {ca['fromCentreKm']:,.1f} km from centre"
             + (f" ({ca['altitudeKm']:,.1f} km alt)" if "altitudeKm" in ca else "")
             + f", {ca['relSpeedKms']:.2f} km/s"
-            + (f"; SOI {[s['tdb'][:10] for s in ev['soi']]}, 1% {[g['tdb'][:10] for g in ev['gravityMatters']['crossings']]}"
+            + (f"; SOI {[s['utc'][:10] for s in ev['soi']]}, 1% {[g['utc'][:10] for g in ev['gravityMatters']['crossings']]}"
                if planet else ""))
     out = {"flight": args.flight, "craft": craft, "tool": "tools/event_points.py",
            "run": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "horizons": {"revised": hd["revised"], "fitThrough": hd["fitThrough"], "centre": CENTRE,
-                        "frame": "ecliptic J2000", "units": "AU, AU/day", "timeScale": "TDB"},
+                        "frame": "ecliptic J2000", "units": "AU, AU/day", "timeScale": "times UTC; jdTdb and the fixes' epochs TDB (Horizons)"},
            "gravityFraction": args.fraction,
            "soiRule": "Laplace r = d_sun (GM/GM_sun)^0.4, d_sun the body's distance from the Sun"
                       + (" (the Moon: its distance from Earth and GM_earth, pull ratio against Earth)"
