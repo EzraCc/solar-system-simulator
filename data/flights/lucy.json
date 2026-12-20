@@ -4,8 +4,6 @@
  "rocket": "Atlas V 401",
  "payload": "Lucy spacecraft (~1,550 kg wet mass)",
  "status": "En Route",
- "significance": "Lucy is NASA's first mission to the Jupiter Trojans, the two swarms of asteroids that share Jupiter's orbit 60 degrees ahead of and behind the planet. Over a twelve-year tour it flies past eleven asteroids, counting their moons: three in the main belt and eight Trojans. The Trojans are thought to be leftovers from the outer Solar System's formation, held in place ever since. Lucy maps each target's geology, colour and composition, measures its mass and density, and searches for moons and rings, to ask how the giant planets formed and whether they migrated, and where primordial organic matter came from. Its name follows the 'Lucy' hominin fossil: the Trojans as fossils of planet formation.",
- "statusNote": "Drawn as two-body (Sun-only) Lambert arcs between JPL Horizons fixes, with the three Earth passes as flyby markers; fixes after Horizons' fit-through date are predictions. Not modelled: solar radiation pressure (large for Lucy's 7.3 m arrays), and, until small-body fix windows exist, the targets' true positions at the flybys (see the audit record). The asteroids' moons are not drawn.",
  "legs": [
   {
    "type": "lambert",
@@ -6216,7 +6214,7 @@
    "source": "nasa-polymele-moon"
   }
  ],
- "modelNote": "Drawn as two-body (Sun-only) Lambert arcs between JPL Horizons fixes, with the three Earth passes as flyby markers; fixes after Horizons' fit-through date are predictions. Not modelled: solar radiation pressure (large for Lucy's 7.3 m arrays), and, until small-body fix windows exist, the targets' true positions at the flybys (see the audit record). The asteroids' moons are not drawn.",
+ "modelNote": "Drawn as two-body (Sun-only) Lambert arcs between 120 JPL Horizons fixes, with the three Earth passes as gravity assists; fixes after Horizons' fit-through date are predictions. Solar radiation pressure, large for Lucy's 7.3 m arrays, is measured in the audit's arc fit (forces.srp) but not applied to the drawn path: the fixes are close enough to absorb it. Each asteroid is pinned to Horizons' position around its flyby and moved by n-body physics (Sun and planets) while Lucy heads to it or leaves it, within 430 km of Horizons; outside that span it is hidden. The asteroids' moons are not drawn.",
  "milestones": [
   {
    "date": "2021-10-16",

@@ -1,8 +1,8 @@
 // Mission and body cards (P4b, docs/ux-plan.md 3.5): shown in the sheet
 // over the tab panels, summary first, then accordions (<details>). Text,
 // images, credits and sources come only from data we already have:
-//   mission: the index record + the info file (loader.loadInfo): significance,
-//     statusNote, payload, timeline, milestones, assets (images, galleryLinks),
+//   mission: the index record + the info file (loader.loadInfo): summary/goals/
+//     modelNote (audited) or significance/statusNote (not yet audited), payload, timeline, milestones, assets (images, galleryLinks),
 //     dataSources, lastContactSource / operatingSource;
 //   body: the bodies catalog (loader.loadBodies) + engine facts + the index.
 // Every image carries its credit and licence from the credits catalog
@@ -171,16 +171,21 @@ export function mountCards(index, { chapters } = {}) {
     try { info = await loader.loadInfo(key); } catch (e) { if (my === token) sumP.textContent = 'Could not load this mission’s details.'; return; }
     const cr = await creditsP();
     if (my !== token) return;
-    sumP.textContent = summary(info.significance);
+    // Audited flights (docs/flight-audit-checklist.md §5) carry summary/goals/
+    // modelNote in place of the retired significance/statusNote; others still
+    // have the old two fields until their audit.
+    const whyText = info.summary ? [info.summary, info.goals].filter(Boolean).join('\n') : info.significance;
+    const noteText = info.summary ? info.modelNote : info.statusNote;
+    sumP.textContent = summary(info.summary || info.significance);
 
     const [why, whyB] = acc('Why it matters');
-    for (const para of plain(info.significance).split(/\n+/)) whyB.append(el('p', null, para));
+    for (const para of plain(whyText).split(/\n+/)) whyB.append(el('p', null, para));
     card.append(why);
 
-    if (info.statusNote || info.payload) {
+    if (noteText || info.payload) {
       const [notes, nB] = acc('Mission notes');
       if (info.payload) nB.append(el('p', 'card-meta', `Payload: ${plain(info.payload)}`));
-      if (info.statusNote) nB.append(el('p', null, plain(info.statusNote)));
+      if (noteText) nB.append(el('p', null, plain(noteText)));
       card.append(notes);
     }
 

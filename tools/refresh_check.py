@@ -18,8 +18,8 @@ It checks three things:
    planet orbits, check_horizons.py for cruise legs).
    It also tries a Horizons name search for flights with no ID yet.
 
-2. Dated notes. Every date written in a flight's statusNote that falls
-   between the last pass and today, or that sits next to a word like
+2. Dated notes. Every date written in a flight's modelNote (statusNote
+   on flights not yet audited) that falls between the last pass and today, or that sits next to a word like
    "planned", "estimated", "target" or "expected". Those are the
    placeholders to replace with real numbers once the event happens.
 
@@ -132,7 +132,7 @@ DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 def dated_notes(flights, since, today):
     rows = []
     for key, f in flights.items():
-        note = f.get("statusNote") or ""
+        note = f.get("modelNote") or f.get("statusNote") or ""  # modelNote replaces statusNote on audited flights
         for m in DATE_RE.finditer(note):
             try:
                 d = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
@@ -292,7 +292,7 @@ def main():
             lines += [f"Flights not in horizons_ids.json (never checked): {', '.join(unlisted)}", ""]
 
     lines += ["## 2. Dated notes to revisit", "",
-              "Dates in a statusNote that have passed since the last pass, or that are marked as planned/estimated.", "",
+              "Dates in a modelNote/statusNote that have passed since the last pass, or that are marked as planned/estimated.", "",
               "| Flight | Date | State | Tentative | Context |", "|---|---|---|---|---|"]
     for key, d, state, tent, ctx in sorted(dated_notes(flights, since, today), key=lambda r: r[1]):
         lines.append(f"| {key} | {d} | {state} | {'yes' if tent else ''} | …{ctx.replace('|', '/')}… |")

@@ -135,7 +135,7 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 - [ ] Records and firsts, cited, in `findings[]` or `surprises[]`.
 - [ ] Dated claims carry dates and sources; no stale "planned" or "estimated" left.
 - [ ] **Findability:** natural synonyms where they read well (orbital mechanics / astrodynamics, flyby / gravity assist / swing-by, probe / orbiter / lander, the agency's full name and abbreviation, native-script names); no keyword stuffing (docs/ux-plan.md §3.11).
-- [ ] `significance` and `statusNote` are retired once their content has moved into the fields above (kept in history).
+- [ ] `significance` and `statusNote` are removed (retired by the user, 2026-12-19): their old text goes under `history`, and both apps read `summary` + `goals` ("Why it matters") and `modelNote` ("Notes") in their place. `modelNote` is current: it names what the engine now models (SRP, small-body fixes) and what it doesn't.
 
 **Story version: theatrical, for presentation.**
 - [ ] One story per mission, with subheadings for its chapters (§6). It draws on the database fields, but it's written as a story, not stitched together from them.
