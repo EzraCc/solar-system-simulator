@@ -4,6 +4,16 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-20
+
+- **Engine 0.18.0: coasts drawn by physics.** A flight leg can now be a
+  coast integrated with the engine's n-body physics (the Sun with its
+  relativistic term, the planets, sunlight pressure from the craft's own
+  area and mass history, and optionally its thermal re-radiation) between
+  event fixes, instead of many dense JPL Horizons fixes. Nothing in the
+  data uses it yet; every flight draws as before. Tried on staged
+  BepiColombo and Parker Solar Probe data (not live).
+
 ## 2026-12-02
 
 - **Date field works like a date field.** The date box is now masked: it
