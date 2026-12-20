@@ -59,6 +59,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 SRC_FLIGHTS = os.path.join(REPO_ROOT, "data", "flights")
+FLIGHTS_DIR = [None]    # --flights-dir: staged <key>.json files read in place of data/flights/<key>.json
 SRC_BODIES = os.path.join(REPO_ROOT, "data", "bodies", "info.json")
 SRC_PLANET_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "planet_fixes.json")  # PL1; optional
 SRC_MOON_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "moon_fixes.json")  # PL1c system layer; optional
@@ -328,7 +329,7 @@ def derive_hook(index):
     -> v2/dev/derive.html): launchDays, arrivalDays, span, colorIndex,
     primaries, destinations, endpoints. Never re-implemented in Python."""
     from v2_derive import derive
-    derived = derive()
+    derived = derive(flights_dir=FLIGHTS_DIR[0])
     missing = sorted(set(index) - set(derived))
     if missing:
         raise SystemExit(f"build_v2_data: derive gave no fields for {missing}")
@@ -394,6 +395,15 @@ def flight_agencies():
     return out
 
 
+def flight_file(key):
+    """data/flights/<key>.json, or the staged copy in --flights-dir."""
+    if FLIGHTS_DIR[0]:
+        staged = os.path.join(FLIGHTS_DIR[0], key + ".json")
+        if os.path.isfile(staged):
+            return staged
+    return os.path.join(SRC_FLIGHTS, key + ".json")
+
+
 def build(derived_override=None, run_derive=True):
     manifest_src = load_json(os.path.join(SRC_FLIGHTS, "manifest.json"))
     order = manifest_src["order"]
@@ -408,7 +418,7 @@ def build(derived_override=None, run_derive=True):
     sb_src = load_json(SRC_SMALL_BODY_FIXES) if os.path.exists(SRC_SMALL_BODY_FIXES) else None
     sb_parts = small_body_parts(sb_src) if sb_src else {}
     for key in order:
-        raw = load_json(os.path.join(SRC_FLIGHTS, key + ".json"))
+        raw = load_json(flight_file(key))
         if raw.get("key", key) != key:
             raise SystemExit(f"build_v2_data: {key}.json has key {raw.get('key')!r}")
         record = {k: v for k, v in raw.items()
@@ -623,7 +633,16 @@ def main():
     ap.add_argument("--derived", help="JSON file {key: derived fields} to use instead of running the derive step")
     ap.add_argument("--no-derive", action="store_true", help="skip the headless derive step (derived = null)")
     ap.add_argument("--dry-run", action="store_true", help="build and self-check, write nothing")
+    ap.add_argument("--flights-dir", help="staged flight files <key>.json read in place of data/flights/<key>.json "
+                    "(the derive step too); use with --out so v2/data is not overwritten")
+    ap.add_argument("--out", help="write the built data here instead of v2/data (a scratch folder under the repo, "
+                    "so the dev server can serve it for tools/check_v2_parity.py --data)")
     args = ap.parse_args()
+    global OUT_DIR
+    if args.flights_dir:
+        FLIGHTS_DIR[0] = os.path.abspath(args.flights_dir)
+    if args.out:
+        OUT_DIR = os.path.abspath(args.out)
     override = load_json(args.derived) if args.derived else None
     files, stats = build(override, run_derive=not args.no_derive)
     print(f"self-check OK: {len(files)} files, {stats['runs']} planet_stay runs rebuild exactly, "
