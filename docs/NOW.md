@@ -29,7 +29,7 @@ Staged in `staging/{stereo_a,psp,bepicolombo}/` (git-ignored), each with `audit-
 - **After the batch:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters, Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B after the active ones.
 
 ## Waiting on the user
-- Lucy record review items (`docs/audits/lucy.md` end): v1 bounds sign-off (audit-bounds §0).
+- Lucy record review items (`docs/audits/lucy.md` end): bounds sign-off (audit-bounds §0); postponed by the user.
 - Parity allowances for the planet position fixes (PL1) still unsigned.
 - Postponed by the user: `textured-spheres` GPU check; shading-bug permalink.
 
@@ -42,7 +42,7 @@ Staged in `staging/{stereo_a,psp,bepicolombo}/` (git-ignored), each with `audit-
 - v2/* pushes and merges to main by PR since 2026-12-16 (live at /v2/). A v2 merge shouldn't touch v1 files unless the change is meant for both (say so in the PR). Code commits before data commits.
 - Shell work F13/F14 (mission links, citations) still on hold (paused 2026-12-13).
 - Source archives (git-ignored): sources/pdfs/, sources/horizons/ with tracked CITATIONS.md; Horizons fetches only for active/new craft (tools/source_store.py).
-- Fix v1 too for shared bugs. Renumber engine versions at each merge; run tools/check_frames.py after touching frame/pole code.
+- **v1 is a deprecated prototype (user, 2026-12-20):** last changes are the planet-fix port and a deprecation banner (agent running; two PRs); no v1 updates after. Renumber engine versions at each merge; run tools/check_frames.py after touching frame/pole code.
 - No spot-fixing missions with waypoints: physics first, then W1.
 - Agent models: Sonnet for data/checks, Haiku for mechanical work, Opus for physics/review.
 - v2 URL: only pane choices write it; the exact view goes out by Share (permalink). Don't make playing or the camera rewrite the URL.
