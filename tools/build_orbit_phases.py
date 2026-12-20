@@ -27,6 +27,17 @@ How:
 
 Needs numpy (tools/.venv). Horizons responses are cached in sources/horizons/check_horizons/.
 
+Times: --arrival, --start and --stop are **UTC** (the app's clock). The fit
+runs on Horizons' TDB, so --start and --stop are moved to TDB (TT - UTC, 69.184 s
+in 2026) before fitting, and every phase's start, end and epoch are written
+back in UTC. (Before 2026-12-20 --start and --stop were read as TDB, so a UTC
+time given to them was 69 s late; --append has always converted.)
+
+--out FILE writes the flight with its new `planetOrbit` block to FILE instead of
+data/flights/<flight>.json (audit staging: staging/<key>/<key>.json). If FILE
+already exists it is the base (so a staged file keeps its other edits);
+otherwise data/flights/<flight>.json is.
+
     tools/.venv/bin/python3 tools/build_orbit_phases.py mro --primary Mars \\
         --arrival 2006-03-10 --stop 2026-11-17 --dry-run
 """
@@ -317,12 +328,17 @@ def main():
     ap.add_argument("--append", action="store_true",
                     help="keep the flight's existing phases and fit only from the last phase's end to --stop")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--out", help="write the flight file here instead of data/flights/<flight>.json "
+                    "(an existing file here is the base)")
     args = ap.parse_args()
 
     with open(os.path.join(HERE, "horizons_ids.json")) as f:
         sc = json.load(f)[args.flight]["id"]
     center, gm, radius = PRIMARIES[args.primary]
     path = os.path.join(REPO_ROOT, "data", "flights", args.flight + ".json")
+    out_path = os.path.abspath(args.out) if args.out else path
+    if args.out and os.path.exists(out_path):
+        path = out_path                      # a staged file is the base for --append and for the rewrite
     existing = []
     if args.append:
         with open(path) as f:
@@ -335,9 +351,11 @@ def main():
         jd_start = last_end + tt_minus_utc_days(last_end)
     elif args.start:
         jd_start = to_jd(args.start)
+        jd_start += tt_minus_utc_days(jd_start)          # --start is UTC; the fit runs in TDB
     else:
         jd_start = find_capture(sc, center, gm, to_jd(args.arrival))
     jd_stop = to_jd(args.stop)
+    jd_stop += tt_minus_utc_days(jd_stop)                # --stop is UTC too
     print(f"{args.flight}: orbit {iso(jd_start)} -> {iso(jd_stop)}", flush=True)
 
     phases, worst = [], 0.0
@@ -397,8 +415,9 @@ def main():
     data = json.loads(src)
     data["planetOrbit"] = block
     out = dump_flight(data, ascii_only=("\\u" in src)) + ("\n" if src.endswith("\n") else "")
-    open(path, "w").write(out)
-    print(f"wrote {path}")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    open(out_path, "w").write(out)
+    print(f"wrote {out_path}")
     return 0
 
 
