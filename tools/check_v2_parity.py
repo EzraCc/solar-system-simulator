@@ -28,18 +28,20 @@ Pass: positions within 1 km, velocity-derived values within 1e-9
 relative, everything else equal. Prints a per-flight table, lists the
 failures and exits 1 on any.
 
-Planet fixes (PL1, engine 0.7.0): v1 has the analytic planets only, so the
-default run loads v2 *without* the planet fixes (parity.html without
-?planetFixes=1) and the 1 km rule stands. --planet-fixes loads them and
-reports how far each flight and body moves, failing only past the
-documented allowance (PLANET_FIX_* below); velocities, flyby speeds, SOI
-windows, hodograph frames and orbit elements are not compared in that mode
-(they change with the planets). Whether the fixes bring v2 closer to the
-real trajectories is a separate check: tools/check_horizons.py --v2 with
-and without --planet-fixes.
+Planet fixes (PL1, engine 0.7.0+): the default run loads v2 *without* the
+planet fixes (parity.html without ?planetFixes=1) and blocks v1's own
+data/bodies/planet_fixes.json, so both sides are the analytic planets and
+the 1 km rule stands. --planet-fixes loads them on both sides (v1 has had
+them since v1/planet-fixes), with the same 1 km rule and every readout
+compared. --planet-fixes --v1-analytic keeps v1 analytic and reports how far
+each flight and body moves, failing only past the documented allowance
+(PLANET_FIX_* below). Whether the fixes bring v2 closer to the real
+trajectories is a separate check: tools/check_horizons.py --v2 with and
+without --planet-fixes.
 
     tools/.venv/bin/python tools/check_v2_parity.py [--only key,key]
     tools/.venv/bin/python tools/check_v2_parity.py --planet-fixes
+    tools/.venv/bin/python tools/check_v2_parity.py --planet-fixes --v1-analytic
 """
 
 import argparse
@@ -60,15 +62,14 @@ REPO_ROOT = os.path.dirname(HERE)
 AU_KM = 149597870.7
 POS_TOL_KM = 1.0
 REL_TOL = 1e-9
-# --planet-fixes (PL1): v1 has only the analytic planets, so with the fixes
-# loaded v2's planets move by up to the analytic model's own error against
-# Horizons (max over 1955-2040, docs/fit-reports/planets.md, "before"), and
-# so do Lambert legs that end at them. Documented allowance: a flight (or
-# body) may move by up to PLANET_FIX_ALLOW_FACTOR times the largest such
-# error among the bodies its legs name (Earth always counted: launch).
-# Patched-conic chains after a flyby can amplify an endpoint shift, hence
-# the factor; anything over it is listed for review. Without the flag the
-# fixes are off and the 1 km tolerance applies as before.
+# --planet-fixes: v2 and v1 both with the planet fixes (v1 since v1/planet-fixes,
+# 2026-12-20): the normal 1 km rule and every readout compare stand, and all
+# 117 flights agree to 0 km. The allowances below are only for
+# `--planet-fixes --v1-analytic`, which keeps v1 on the analytic planets (its
+# state before that PR) to measure how far the fixes move each flight. There
+# a flight (or body) may move by up to PLANET_FIX_ALLOW_FACTOR times the
+# largest analytic-model error (max over 1955-2040, docs/fit-reports/planets.md,
+# "before") among the bodies its legs name (Earth always counted: launch).
 PLANET_FIX_MAX_KM = {"Mercury": 9101, "Venus": 16359, "Earth": 21122, "Mars": 139682, "Jupiter": 1607732,
                      "Saturn": 4535443, "Uranus": 1849657, "Neptune": 1725852, "Pluto": 17188494}
 PLANET_FIX_ALLOW_FACTOR = 3.0
@@ -76,17 +77,16 @@ PLANET_FIX_ALLOW_FACTOR = 3.0
 # check_horizons.py) start from the planet's state plus the turned
 # v-infinity, so a planet *velocity* change (Earth's centre moves ~12 m/s
 # against the Earth-Moon barycentre the elements give) grows along the
-# leg. Measured 2026-12-12 (max shift, km) with check_horizons.py --v2 on
-# the leg named, Horizons max deviation fixes off -> on (AU): all of these
-# legs were already 0.001-0.05 AU off Horizons, and the shift is a small
-# part of that. Allowed: 1.25 x the measured shift.
+# leg. Measured max flight shift (km), --planet-fixes --v1-analytic,
+# 2026-12-20 (was 2026-12-12: stereo_b 575,814 and lucy 464,299 fell to
+# these once the Moon and small-body fixes landed); allowed 1.25 x this.
 PLANET_FIX_PATCHED_KM = {
-    "stardust": 397214,     # leg 4 Earth->Wild 2: 0.021 -> 0.023 AU
-    "stereo_b": 575814,     # leg 2 Moon->waypoint: 0.044 -> 0.046 AU
-    "stereo_a": 137288,     # leg 2 Moon->waypoint: 6.82 -> 6.93 million km off Horizons (measured 2026-12-12, after the Moon fix merge)
-    "lucy": 464299,         # leg 5 Earth->Dinkinesh: 0.053 -> 0.050 AU
-    "messenger": 74010,     # leg 4 Earth->waypoint: 0.001 -> 0.001 AU
-    "bepicolombo": 105108,  # leg 3 Earth->Venus: 0.005 -> 0.005 AU; leg 5 Venus->Venus 0.004 -> 0.005 AU
+    "stardust": 382000,     # was 397,214
+    "stereo_b": 7730,       # was 575,814
+    "stereo_a": 142000,     # was 137,288 (grew a little with later Moon fixes)
+    "lucy": 5190,           # was 464,299
+    "messenger": 68000,     # was 74,010
+    "bepicolombo": 90300,   # was 105,108
 }
 # Flights allowed to differ in readouts (v1 none, v2 value) for a known,
 # documented reason. Was {new_horizons, psp} for engine 0.6.0's single-pass
@@ -210,8 +210,12 @@ def interior(t0, t1, n):
     return [t0 + (i + 0.5) / n * (t1 - t0) for i in range(n)]
 
 
-def v1_page(browser, base):
+def v1_page(browser, base, planet_fixes=False):
     page = browser.new_page()
+    if not planet_fixes:
+        # v1 loads data/bodies/planet_fixes.json itself (v1/planet-fixes); the default run
+        # compares the analytic planets on both sides, so block it here.
+        page.route("**/data/bodies/planet_fixes.json*", lambda r: r.abort())
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(base + "/index.html?date=1900-01-01")
@@ -224,8 +228,12 @@ def main():
     ap.add_argument("--only", help="comma-separated flight keys (default: all)")
     ap.add_argument("--data", default="v2/data", help="v2 data directory, relative to the repo root (default v2/data)")
     ap.add_argument("--planet-fixes", action="store_true",
-                    help="v2 with the planet fixes loaded (PL1): report how far each flight moves, against PLANET_FIX_ALLOW")
+                    help="v2 and v1 both with the planet fixes loaded (v1 since v1/planet-fixes): the normal 1 km rule stands")
+    ap.add_argument("--v1-analytic", action="store_true",
+                    help="with --planet-fixes: keep v1 on the analytic planets (its state before v1/planet-fixes) and report how far "
+                         "each flight moves, against the PLANET_FIX_* allowances")
     args = ap.parse_args()
+    relaxed = args.planet_fixes and args.v1_analytic  # the old shift-measuring mode
     t_start = time.time()
 
     data_dir = os.path.join(REPO_ROOT, args.data)
@@ -254,7 +262,7 @@ def main():
             browser = p.chromium.launch()
             # 1. v1 dates and windows (a page of its own, so its caches don't
             #    affect the measured run's call order).
-            info_page, errs_a = v1_page(browser, base)
+            info_page, errs_a = v1_page(browser, base, args.planet_fixes and not args.v1_analytic)
             v1keys = info_page.evaluate("Object.keys(window.__VERIFY__.FLIGHTS_RAW)")
             if not args.only and v1keys != order:
                 fails.append(f"flight order differs: v1 {len(v1keys)} keys, v2 index {len(order)}")
@@ -293,7 +301,7 @@ def main():
             r2 = v2.evaluate("(q) => window.runParity(q)", q)
 
             # 3. v1, fresh page, same call order
-            v1, errs_b = v1_page(browser, base)
+            v1, errs_b = v1_page(browser, base, args.planet_fixes and not args.v1_analytic)
             r1 = v1.evaluate(V1_RUN_JS, q)
             browser.close()
         for e in errs_a + errs_b:
@@ -322,7 +330,7 @@ def main():
 
     def cmp_pos(label, k, a, b, tol=POS_TOL_KM):
         """-> (max km, compared, nulls ok); records failures."""
-        if args.planet_fixes:
+        if relaxed:
             tol = allowance(k)
         worst, n = 0.0, 0
         for i, (x, y) in enumerate(zip(a, b)):
@@ -333,7 +341,7 @@ def main():
             d = dist_km(x[:3], y[:3])
             n += 1
             worst = max(worst, d)
-            if len(x) > 3 and not args.planet_fixes:  # velocity too
+            if len(x) > 3 and not relaxed:  # velocity too
                 for c in range(3, 6):
                     if rel(x[c], y[c]) > REL_TOL and abs(x[c] - y[c]) * AU_KM > 1e-9:
                         fails.append(f"{k} {label}[{i}] velocity rel {rel(x[c], y[c]):.2e}")
@@ -362,7 +370,7 @@ def main():
         # (gravityAssist.js): where v1 has no value and v2 has one, for
         # these flights only, that's the intended divergence, not a
         # failure. Positions are still compared exactly.
-        known = k in DIVERGE_0_6_0 or args.planet_fixes
+        known = k in DIVERGE_0_6_0 or relaxed
         g2, g1 = r2["ga"].get(k), r1["ga"].get(k)
         if g1 or g2:
             if not g1 or not g2 or len(g1) != len(g2):
@@ -373,15 +381,15 @@ def main():
                         if known and e1[fld] is None and e2[fld] is not None:
                             diverged.append(f"{k} GA leg {e1['legIndex']} {fld}: v2 {e2[fld]:.3f}")
                             continue
-                        if args.planet_fixes:
+                        if relaxed:
                             continue  # flyby speeds change with the planets; counts and bodies still compared
                         if rel(e2[fld], e1[fld]) > REL_TOL:
                             fails.append(f"{k} GA leg {e1['legIndex']} {fld}: v1 {e1[fld]} v2 {e2[fld]}")
                     if e2["legIndex"] != e1["legIndex"] or e2["body"] != e1["body"]:
                         fails.append(f"{k} GA event mismatch {e1['legIndex']}/{e1['body']} vs {e2['legIndex']}/{e2['body']}")
-                    if not args.planet_fixes and ((e1["soi"] is None) != (e2["soi"] is None) or (e1["soi"] and max(abs(a - b) for a, b in zip(e1["soi"], e2["soi"])) > 1e-9)):
+                    if not relaxed and ((e1["soi"] is None) != (e2["soi"] is None) or (e1["soi"] and max(abs(a - b) for a, b in zip(e1["soi"], e2["soi"])) > 1e-9)):
                         fails.append(f"{k} GA leg {e1['legIndex']} SOI window differs")
-            if not args.planet_fixes and json.dumps(r2["frames"].get(k, [])) != json.dumps(r1["frameRef"].get(k, [])):
+            if not relaxed and json.dumps(r2["frames"].get(k, [])) != json.dumps(r1["frameRef"].get(k, [])):
                 fails.append(f"{k} hodograph frame options differ: v2 {r2['frames'].get(k)} v1 {r1['frameRef'].get(k)}")
             row["ga"] = len(g1 or [])
         # orbit elements
@@ -396,7 +404,7 @@ def main():
                 continue
             if o1["legType"] != o2["legType"] or o1["legLabel"] != o2["legLabel"]:
                 fails.append(f"{k} current orbit [{i}] label: {o1['legLabel']} vs {o2['legLabel']}")
-            for fld in (() if args.planet_fixes else ("a", "e", "i", "Om", "w", "M0", "epochDays")):
+            for fld in (() if relaxed else ("a", "e", "i", "Om", "w", "M0", "epochDays")):
                 x, y = o1["el"].get(fld), o2["el"].get(fld)
                 if x is None and y is None:
                     continue

@@ -1250,6 +1250,10 @@
   // instantaneous element set at time t (days since J2000), then return
   // heliocentric position (AU) and velocity (AU/day) in the ecliptic frame.
   function computeStateVector(elements, daysSinceEpoch) {
+    // Planet fixes (data/bodies/planet_fixes.json): the Horizons-pinned position, once loaded.
+    return elements._fix ? elements._fix(daysSinceEpoch) : computeStateVectorAnalytic(elements, daysSinceEpoch);
+  }
+  function computeStateVectorAnalytic(elements, daysSinceEpoch) {
     const T = daysSinceEpoch / DAYS_PER_CENTURY; // Julian centuries since J2000
 
     const a = elements.a + elements.aDot * T; // AU
@@ -1303,6 +1307,162 @@
     const vel = rotate(xOrbDot, yOrbDot);
 
     return { pos, vel, a, e, i, Om, w, M, nu, r };
+  }
+
+  /* =========================================================================
+     PLANET FIXES (port of engine/planetfixes.js, engine 0.8.0 / PL1c)
+     The analytic planets above are off from JPL's ephemeris by up to 9,100 km
+     (Mercury) to 17 million km (Pluto) over 1955-2040 (docs/fit-reports/
+     planets.md). data/bodies/planet_fixes.json holds Horizons states of the
+     eight system barycentres and Pluto's (UTC dates, ecliptic J2000, AU and
+     AU/day). Between fixes: the analytic model evaluated at TDB plus a cubic
+     Hermite of (Horizons - model) through the fixes (Mars and the outer
+     planets), or two-body arcs from the two neighbouring fixes,
+     smoothstep-blended (Mercury, Venus, the Earth-Moon barycentre); outside
+     the fixes the end correction is held. The planet's centre is its
+     barycentre plus the offset its moons give (Earth: the low-precision Moon;
+     the outer planets and Pluto: their moons' GM-weighted offsets). Same data
+     and same arithmetic as v2, so v1 and v2 draw the planets in the same
+     places (tools/check_v1_planets.py). All of it is loaded up front (about
+     200 KB); until it lands, and if it fails, the analytic model is used.
+  ========================================================================= */
+  const PF_J2000_JD = 2451545.0;
+  // TAI - UTC (s) from IERS Bulletin C, days since J2000 (UTC); TT - UTC = 32.184 + TAI - UTC.
+  // Before 1972: TT - UT1 (Delta T) from the Astronomical Almanac's table, linear between.
+  const PF_LEAP = [
+    ["1972-01-01", 10], ["1972-07-01", 11], ["1973-01-01", 12], ["1974-01-01", 13], ["1975-01-01", 14],
+    ["1976-01-01", 15], ["1977-01-01", 16], ["1978-01-01", 17], ["1979-01-01", 18], ["1980-01-01", 19],
+    ["1981-07-01", 20], ["1982-07-01", 21], ["1983-07-01", 22], ["1985-07-01", 23], ["1988-01-01", 24],
+    ["1990-01-01", 25], ["1991-01-01", 26], ["1992-07-01", 27], ["1993-07-01", 28], ["1994-07-01", 29],
+    ["1996-01-01", 30], ["1997-07-01", 31], ["1999-01-01", 32], ["2006-01-01", 33], ["2009-01-01", 34],
+    ["2012-07-01", 35], ["2015-07-01", 36], ["2017-01-01", 37],
+  ].map(([d, s]) => [(Date.parse(d + "T00:00:00Z") - Date.parse("2000-01-01T12:00:00Z")) / 864e5, s]);
+  const PF_EARLY = [[1955, 31.1], [1960, 33.2], [1965, 35.7], [1970, 40.2], [1972, 42.2]]
+    .map(([y, s]) => [(Date.parse(y + "-01-01T00:00:00Z") - Date.parse("2000-01-01T12:00:00Z")) / 864e5, s]);
+  function pfTtMinusUtcSeconds(t) {
+    if (t >= PF_LEAP[0][0]) {
+      let s = PF_LEAP[0][1];
+      for (const [d, v] of PF_LEAP) if (t >= d) s = v; else break;
+      return 32.184 + s;
+    }
+    if (t <= PF_EARLY[0][0]) return PF_EARLY[0][1];
+    for (let k = 1; k < PF_EARLY.length; k++) {
+      if (t <= PF_EARLY[k][0]) {
+        const [a, sa] = PF_EARLY[k - 1], [b, sb] = PF_EARLY[k];
+        return sa + (sb - sa) * (t - a) / (b - a);
+      }
+    }
+    return PF_EARLY[PF_EARLY.length - 1][1];
+  }
+  // The Moon, Astronomical Almanac low-precision formulae (about 0.3 deg), geocentric km,
+  // ecliptic J2000; used only for Earth's offset from the Earth-Moon barycentre. t: days since J2000 (TT).
+  function pfMoonLowPrecisionKm(tTT) {
+    const T = tTT / DAYS_PER_CENTURY;
+    const s = (a, b) => Math.sin((a + b * T) * D2R), c = (a, b) => Math.cos((a + b * T) * D2R);
+    const lam = 218.32 + 481267.881 * T + 6.29 * s(135.0, 477198.87) - 1.27 * s(259.3, -413335.36)
+      + 0.66 * s(235.7, 890534.22) + 0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03);
+    const bet = 5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21);
+    const par = 0.9508 + 0.0518 * c(135.0, 477198.87) + 0.0095 * c(259.3, -413335.36)
+      + 0.0078 * c(235.7, 890534.22) + 0.0028 * c(269.9, 954397.74);
+    const r = 6378.14 / Math.sin(par * D2R);
+    const L = (lam - 5029.0966 / 3600 * T) * D2R, B = bet * D2R;
+    return [r * Math.cos(B) * Math.cos(L), r * Math.cos(B) * Math.sin(L), r * Math.sin(B)];
+  }
+  const PF_MU_MOON = 4902.800118 / (398600.435436 + 4902.800118);
+  // GM in km^3/s^2: JPL SSD planetary satellite physical parameters and DE440 system GMs.
+  const PF_SYSTEM_GM = { Jupiter: 126712764.8, Saturn: 37940585.2, Uranus: 5794556.4, Neptune: 6836527.1, Pluto: 975.5 };
+  const PF_MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3,
+    Enceladus: 7.2, Tethys: 41.2, Dione: 73.1, Rhea: 153.9, Titan: 8978.1, Iapetus: 120.5,
+    Miranda: 4.3, Ariel: 83.4, Umbriel: 85.1, Titania: 228.4, Oberon: 205.3, Triton: 1428.5, Nereid: 2.0 };
+  function pfElementsOf(name) { return name === "Pluto" ? SMALL_BODIES.pluto.elements : PLANET_ELEMENTS[name]; }
+  function pfBasePos(name, t) {
+    const tdb = t + pfTtMinusUtcSeconds(t) / 86400;
+    return name === "Pluto" ? computeSmallBodyStateAnalytic(SMALL_BODIES.pluto.elements, tdb).pos
+      : computeStateVectorAnalytic(PLANET_ELEMENTS[name], tdb).pos;
+  }
+  function pfBaseState(name, t) {
+    const h = 0.01, a = pfBasePos(name, t - h), b = pfBasePos(name, t + h);
+    return { pos: pfBasePos(name, t), vel: [0, 1, 2].map((j) => (b[j] - a[j]) / (2 * h)) };
+  }
+  // The planet centre minus its system barycentre at t: { pos (AU), vel (AU/day) }.
+  function pfCentreOffset(name, t) {
+    const pos = [0, 0, 0], vel = [0, 0, 0];
+    const add = (el, k) => {
+      const m = computeSatelliteOffset(el, t);
+      for (let j = 0; j < 3; j++) { pos[j] -= k * m.posAU[j]; vel[j] -= k * m.velAU[j]; }
+    };
+    if (name === "Earth") {
+      const tdb = t + pfTtMinusUtcSeconds(t) / 86400, h = 0.01;
+      const m = pfMoonLowPrecisionKm(tdb), a = pfMoonLowPrecisionKm(tdb - h), b = pfMoonLowPrecisionKm(tdb + h);
+      for (let j = 0; j < 3; j++) { pos[j] = -PF_MU_MOON * m[j] / AU_KM; vel[j] = -PF_MU_MOON * (b[j] - a[j]) / (2 * h) / AU_KM; }
+    } else if (name === "Pluto") add(CHARON_ELEMENTS, 106.1 / PF_SYSTEM_GM.Pluto);
+    else if (PF_SYSTEM_GM[name]) for (const moon of OUTER_MOONS[name] || []) if (PF_MOON_GM[moon.name]) add(moon.elements, PF_MOON_GM[moon.name] / PF_SYSTEM_GM[name]);
+    return { pos, vel };
+  }
+  function pfFindInterval(ts, t) {
+    let lo = 0, hi = ts.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+    return [lo, hi];
+  }
+  function pfMakeCorrection(ts, dp, dv) {
+    const n = ts.length;
+    return (t) => {
+      if (t <= ts[0]) return { p: dp[0], v: [0, 0, 0] };
+      if (t >= ts[n - 1]) return { p: dp[n - 1], v: [0, 0, 0] };
+      const [lo, hi] = pfFindInterval(ts, t);
+      const h = ts[hi] - ts[lo], s = (t - ts[lo]) / h, s2 = s * s, s3 = s2 * s;
+      const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+      const d00 = (6 * s2 - 6 * s) / h, d10 = 3 * s2 - 4 * s + 1, d01 = (-6 * s2 + 6 * s) / h, d11 = 3 * s2 - 2 * s;
+      return { p: [0, 1, 2].map((j) => h00 * dp[lo][j] + h10 * h * dv[lo][j] + h01 * dp[hi][j] + h11 * h * dv[hi][j]),
+               v: [0, 1, 2].map((j) => d00 * dp[lo][j] + d10 * dv[lo][j] + d01 * dp[hi][j] + d11 * dv[hi][j]) };
+    };
+  }
+  function pfMakeKeplerArcs(ts, fx) {
+    const els = fx.map((f, k) => {
+      const e = stateVectorToElements(f.pos, f.vel);
+      return { a: e.a, e: e.e, i: e.i, Om: e.Om, w: e.w, M0: e.M, epochDays: ts[k] };
+    });
+    return (t) => {
+      const [lo, hi] = pfFindInterval(ts, t);
+      const h = ts[hi] - ts[lo], s = (t - ts[lo]) / h, w = s * s * (3 - 2 * s), dw = 6 * s * (1 - s) / h;
+      const pl = computeFlightPosition({ elements: els[lo] }, t), pr = computeFlightPosition({ elements: els[hi] }, t);
+      const vl = computeFlightVelocity(els[lo], t), vr = computeFlightVelocity(els[hi], t);
+      return { pos: [0, 1, 2].map((j) => (1 - w) * pl[j] + w * pr[j]),
+               vel: [0, 1, 2].map((j) => (1 - w) * vl[j] + w * vr[j] + dw * (pr[j] - pl[j])) };
+    };
+  }
+  function installPlanetFixes(name, b) {
+    const el = pfElementsOf(name);
+    if (!el || !b.fixes || !b.fixes.length) return;
+    // rows [jdUt, x, y, z, vx, vy, vz]
+    const fx = b.fixes.slice().sort((p, q) => p[0] - q[0]).map((r) => ({ pos: [r[1], r[2], r[3]], vel: [r[4], r[5], r[6]] }));
+    const ts = b.fixes.slice().sort((p, q) => p[0] - q[0]).map((r) => r[0] - PF_J2000_JD);
+    const dp = [], dv = [];
+    fx.forEach((f, k) => {
+      const base = pfBaseState(name, ts[k]);
+      dp.push([0, 1, 2].map((j) => f.pos[j] - base.pos[j]));
+      dv.push([0, 1, 2].map((j) => f.vel[j] - base.vel[j]));
+    });
+    const corr = pfMakeCorrection(ts, dp, dv);
+    const arcs = b.method === "kepler" ? pfMakeKeplerArcs(ts, fx) : null;
+    const t0 = ts[0], t1 = ts[ts.length - 1];
+    const analytic = name === "Pluto" ? computeSmallBodyStateAnalytic : computeStateVectorAnalytic;
+    el._fix = (t) => {
+      // a, e, i, ... stay the analytic elements' (the panels read them).
+      const o = pfCentreOffset(name, t);
+      if (arcs && t > t0 && t < t1) {
+        const s = arcs(t);
+        return { ...analytic(el, t), pos: [0, 1, 2].map((j) => s.pos[j] + o.pos[j]), vel: [0, 1, 2].map((j) => s.vel[j] + o.vel[j]) };
+      }
+      const base = pfBaseState(name, t), c = corr(t);
+      return { ...analytic(el, t), pos: [0, 1, 2].map((j) => base.pos[j] + c.p[j] + o.pos[j]), vel: [0, 1, 2].map((j) => base.vel[j] + c.v[j] + o.vel[j]) };
+    };
+  }
+  async function loadPlanetFixes() {
+    const res = await fetch(`data/bodies/planet_fixes.json?v=${BUILD_VERSION}`);
+    if (!res.ok) throw new Error("Failed to load data/bodies/planet_fixes.json: " + res.status);
+    const data = await res.json();
+    for (const [name, b] of Object.entries(data.bodies || {})) installPlanetFixes(name, b);
   }
 
   // Same shape and math as computeStateVector, for a SMALL_BODIES entry --
@@ -1436,7 +1596,7 @@
     const r3 = Math.hypot(x[0], x[1], x[2]) ** 3;
     const a = [-GM_SUN_AU3_DAY2 * x[0] / r3, -GM_SUN_AU3_DAY2 * x[1] / r3, -GM_SUN_AU3_DAY2 * x[2] / r3];
     for (const [n, gm] of SB_PERTURBERS) {
-      const p = computeStateVector(PLANET_ELEMENTS[n], t).pos;
+      const p = computeStateVectorAnalytic(PLANET_ELEMENTS[n], t).pos; // analytic, as engine/smallbodyfixes.js
       const dx = p[0] - x[0], dy = p[1] - x[1], dz = p[2] - x[2];
       const d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, p3 = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) ** 1.5;
       a[0] += gm * (dx / d3 - p[0] / p3); a[1] += gm * (dy / d3 - p[1] / p3); a[2] += gm * (dz / d3 - p[2] / p3);
@@ -11479,6 +11639,11 @@
   }, 250);
 
   async function bootstrap() {
+    // Planet fixes: one ~200 KB file, installed before anything is solved from the planets.
+    const planetFixesLoad = loadPlanetFixes().catch((err) => {
+      // Without it the planets fall back to the analytic model.
+      console.error("Failed to load planet fixes:", err);
+    });
     // Small-body fixes: one small file, fetched alongside the flights.
     const smallBodyFixesLoad = loadSmallBodyFixes().catch((err) => {
       // Without it the asteroids fall back to their single elements.
@@ -11498,6 +11663,7 @@
       note.textContent = "Failed to load flight data (see console)";
       flightsRows.appendChild(note);
     }
+    await planetFixesLoad;
     await smallBodyFixesLoad;
     try {
       await loadBodyInfo();
@@ -11539,7 +11705,7 @@
       getSolvedFlight, OUTER_MOONS, computeSatelliteOffset,
       getSolvedPlanetocentricLeg, planetocentricOffsetKm, planetocentricStateAt, primaryUnitKm, getPlanetTours, getPlanetOrbiters, orbiterPhaseAt, orbiterOffsetKm,
       getFlightTimeline, bodyTimelineRows, tlTicks, openTimeline,
-      SMALL_BODIES, computeSmallBodyState, smallBodyShown, smallBodyOrbitElements, isSmallBodyVisible,
+      PLANET_ELEMENTS, computeStateVector, computeStateVectorAnalytic, SMALL_BODIES, computeSmallBodyState, smallBodyShown, smallBodyOrbitElements, isSmallBodyVisible,
       viewBasisRows, iauBodyAxes, lockedMoonAxes, BODY_ROTATION, rotateWorld, systemPrimary, getCam: () => ({ yaw, pitch }), svHits: () => (systemView && systemView.hits) || [],
     };
     requestAnimationFrame(frame);
