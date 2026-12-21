@@ -33,8 +33,8 @@ Updated 2026-12-21. **#78-#82 merged** (2026-12-21; #82 = engine 0.19.0 ion thru
 2. Follow-ups to #80 (Sonnet): provisional-fix flag and `check_provisional_fixes.py`; per-craft mass at events; sub-craft orbit phases.
 3. v2 dotted predicted paths.
 4. Rerun the three audits from committed tools, then one data PR per mission.
-- **Next batch adds an ion-engine test (user, 2026-12-21):** we hold no daily Horizons data for any other electric-propulsion craft, so none could be tested now. Psyche (active, Hall thrusters, Horizons -255) and Hayabusa2 (active, ion engines, -37) join the next audit batch; both are active, so their Horizons pulls are allowed. Run `thrust_fit.py` then `thrust_model.py` on each, with each craft's own sourced Isp and thrust cap. Dawn (-203), Deep Space 1 (-30) and Hayabusa (-130) come later with the ended craft.
-- **After the batch:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters, Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B after the active ones.
+- **Next batch adds ion-engine tests (user, 2026-12-21).** The active-first rule is suspended for the audit (CLAUDE.md, Source archives): pick craft by what they test. Ion candidates: Dawn (-203; NSTAR ion engines, about 11 km/s of thrusting, the longest record), Deep Space 1 (-30; NSTAR, the first ion craft), Psyche (-255; active, Hall thrusters), Hayabusa2 (-37; active, ion engines). No daily Horizons data is held for any of them yet. Run `thrust_fit.py` then `thrust_model.py` on each, with each craft's own sourced specific impulse and thrust cap.
+- **After the batch:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters, Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B after the active ones. (Order is a guide while the active-first rule is suspended: physics-test craft can go earlier.)
 - Earlier decisions for the batch (Parker to 2033, BepiColombo MPO/Mio split, STEREO-A unload list, citations) are in TODO §0 and each `staging/<key>/audit-record.md`.
 
 ## Waiting on the user
@@ -50,7 +50,7 @@ Updated 2026-12-21. **#78-#82 merged** (2026-12-21; #82 = engine 0.19.0 ion thru
 ## Standing rules (details in CLAUDE.md and memory)
 - v2/* pushes and merges to main by PR since 2026-12-16 (live at /v2/). A v2 merge shouldn't touch v1 files unless the change is meant for both (say so in the PR). Code commits before data commits.
 - Shell work F13/F14 (mission links, citations) still on hold (paused 2026-12-13).
-- Source archives (git-ignored): sources/pdfs/, sources/horizons/ with tracked CITATIONS.md; Horizons fetches only for active/new craft (tools/source_store.py).
+- Source archives (git-ignored): sources/pdfs/, sources/horizons/ with tracked CITATIONS.md; Horizons fetches only for active/new craft (tools/source_store.py); suspended for the audit, see CLAUDE.md.
 - **v1 is a deprecated prototype (user, 2026-12-20):** done: planet fixes ported (#76: worst errors now 543 km Mercury to 38,445 km Pluto, v1 = v2 to 0 km, planet allowances gone) and deprecation notice (#77), both merged 2026-12-20; no v1 updates after. Renumber engine versions at each merge; run tools/check_frames.py after touching frame/pole code.
 - No spot-fixing missions with waypoints: physics first, then W1.
 - Agent models: Sonnet for data/checks, Haiku for mechanical work, Opus for physics/review.

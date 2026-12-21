@@ -53,6 +53,15 @@ PDFs we read go in `sources/pdfs/`, raw JPL Horizons responses in
 re-poll Horizons for data we hold: fetch only for active and new craft,
 add files only, then run `tools/source_store.py --citations`.
 
+**Suspended for the audit (user, 2026-12-21):** the active-first order
+and "fetch only for active and new craft" are lifted while the audit
+runs: "If we're doing a mission to fix the physics early on we need to
+use appropriate craft. we'll put it back in place after the audit."
+Pick craft by what they test (e.g. Dawn and Deep Space 1 for ion
+thrust) and fetch Horizons for ended craft as needed. Still: don't
+re-poll data we hold, add files only. Restore the rule when the audit
+ends (and say so in the conversation).
+
 ## Data pulls — check at the start of each session
 
 Run `tools/.venv/bin/python tools/refresh_check.py --todo` (no network).
