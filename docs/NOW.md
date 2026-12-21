@@ -1,12 +1,12 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-21. **#78-#82 merged** (2026-12-21; #82 = engine 0.19.0 ion thrust). **Open: PR on `engine/ion-mass`** (mass history from the thrust model; report `docs/fit-reports/ion-thrust.md`). **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet; what remains is in Next 1 and 4. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21. **#78-#82 merged** (2026-12-21; #82 = engine 0.19.0 ion thrust). **Open: PR #83 on `engine/ion-mass`** (mass history from the thrust model; report `docs/fit-reports/ion-thrust.md`). **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet; what remains is in Next 1 and 4. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
 |---|---|
 | `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#82 merged 2026-12-21 |
-| `engine/ion-mass` | PR: `thrust_model.py` mass history (xenon per arc, chemical kicks at a derived 300 s), report, NOW, TODO |
+| `engine/ion-mass` | PR #83: `thrust_model.py` mass history (xenon per arc, chemical kicks at a derived 300 s), report, NOW, TODO |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
