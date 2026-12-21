@@ -27,7 +27,9 @@ calculated), checks:
     craft[].events[].source, timeline[].source) resolves;
   - coast legs (engine 0.18.0, `model: "nbody"`): both ends carry
     fixedPos, fixedVel (equal to the fix's vel) and a fix; join is blend
-    or forward; no thrust spans yet; physical.mass points have t, kg > 0
+    or forward; no thrust list on a leg; physical.mass points have t, kg > 0;
+    physical.thrust rows [from, to, dv1, dv2, dv3] in order, derived ones
+    with tool and commit
     and kind known | calculated.
 
     tools/.venv/bin/python tools/check_schema2.py            # every flight
@@ -153,13 +155,29 @@ def check(key, raw):
         if leg.get("join", "blend") not in ("blend", "forward"):
             errs.append(f"{i}: join must be blend or forward")
         if leg.get("thrust"):
-            errs.append(f"{i}: thrust spans are not supported yet")
+            errs.append(f"{i}: a leg carries no thrust list (give it in physical.thrust)")
     phys = raw.get("physical")
     if phys is not None:
         for p in phys.get("mass", []):
             if not (isinstance(p.get("kg"), (int, float)) and p["kg"] > 0 and isinstance(p.get("t"), str)
                     and p.get("kind") in ("known", "calculated")):
                 errs.append(f"physical.mass: {p} needs t, kg > 0 and kind known | calculated")
+        th = phys.get("thrust")
+        if th is not None:   # engine 0.19.0: rows [from, to, dv1, dv2, dv3], in time order, not overlapping
+            if th.get("frame", "rtn") not in ("rtn", "inertial"):
+                errs.append(f"physical.thrust.frame {th.get('frame')!r} (rtn | inertial)")
+            if th.get("source") == "derived" and not (th.get("tool") and th.get("commit")):
+                errs.append("physical.thrust: derived rows need tool and commit")
+            prev = None
+            for r in th.get("rows", []):
+                ok = (isinstance(r, list) and len(r) == 5 and all(isinstance(q, str) for q in r[:2])
+                      and all(isinstance(q, (int, float)) for q in r[2:]))
+                if not ok:
+                    errs.append(f"physical.thrust row {r}: [from, to, dv1, dv2, dv3]")
+                    continue
+                if not r[0] < r[1] or (prev and r[0] < prev):
+                    errs.append(f"physical.thrust row {r[:2]}: out of order or overlapping")
+                prev = r[1]
     calc = raw.get("calculated")
     if calc is not None:
         for k in ("engine", "tool", "forceModel", "tolerances", "generated"):

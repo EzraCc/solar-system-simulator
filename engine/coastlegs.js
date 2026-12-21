@@ -19,30 +19,39 @@
 //   "model": "nbody",
 //   "fromBody": {"fixedPos": [...], "fixedVel": [...], "fix": "f041"},
 //   "toBody":   {"fixedPos": [...], "fixedVel": [...], "fix": "f060"},
-//   "forces": {"planets": true, "relativity": true, "srp": true, "thermal": false},
-//   "join": "blend" | "forward",
-//   "thrust": []        // reserved for thrust spans (ion engines: a later version)
+//   "forces": {"planets": true, "relativity": true, "srp": true, "thermal": false, "thrust": true},
+//   "join": "blend" | "forward"
 // so everything that reads a leg's type, dates and end points (leg
 // boundaries, timelines, flyby markers, v1) still works; only the drawn
 // position and velocity inside the leg come from here. `forces` switches
 // terms per leg (absent keys take the defaults above; srp defaults on when
 // the flight has a `physical.srp` block); `srp` and `thermal` may also be
 // objects that override the flight's values for this leg ({beta} from a
-// fit, or an area form).
+// fit, or an area form). `thrust` (engine 0.19.0) defaults on when the
+// flight has `physical.thrust`; a leg turns it off with "thrust": false.
+// A leg's own "thrust" list is refused: thrust is the flight's, by time.
 //
 // Craft properties, flight level (`physical`):
 //   "physical": {
 //     "mass": [{"t": "2018-10-20T01:45:00Z", "kg": 4074, "kind": "known", "source": "..."},
 //              {"t": "2026-06-15T13:24:00Z", "kg": 3684, "kind": "calculated", "how": "..."}, ...],
 //     "srp": {"cr": 1.3, "areaM2": 30.2},            // or areaM2: [{"t", "m2"}, ...]
-//     "thermal": {"absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0]}
+//     "thermal": {"absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0]},
+//     "thrust": {"frame": "rtn", "rows": [["2025-01-19T00:00:00Z", "2025-01-20T00:00:00Z", dvR, dvT, dvN], ...],
+//                "source": "derived", "tool": "tools/thrust_fit.py", "commit": "...", "isp": 4300}
 //   }
 // Mass and area are linear between points and held beyond the ends; two
 // points at the same time are a step (a module jettisoned). `kind` is
 // `known` (published) or `calculated` (ours: from burns and an Isp).
 // srp is the cannonball area form, beta = cr A(t) / m(t) x L / (4 pi c
 // GM_sun); thermal is nbody.js's plate and RTN form, off unless a leg
-// turns it on.
+// turns it on. thrust (engine 0.19.0; ion engines): rows of a constant
+// push, each the delta-v in m/s that it gives over its own time (from
+// tools/thrust_fit.py: one row per day), along R (from the Sun), T (N x
+// R) and N (r x v), or the ecliptic axes with "frame": "inertial"; rows
+// in time order, not overlapping. The leg's integration stops at every
+// row edge. The mass the thrust burns is in physical.mass (calculated
+// points from the same tool), so radiation pressure sees it.
 //
 // Joining the fixes: integrated forward from the start fix, the arc
 // misses the end fix by the model's error (a few hundred km over months
@@ -124,10 +133,12 @@ export function massSchedule(raw) {
 // {planets, relativity, srp: spec | null, thermal: spec | null}.
 export function coastForces(raw, leg) {
   const f = { ...TERM_DEFAULTS, srp: !!(raw.physical && raw.physical.srp), ...(leg.forces || {}) };
-  for (const k of Object.keys(f)) if (!['planets', 'relativity', 'srp', 'thermal', 'thrust'].includes(k)) throw new Error('coast legs: unknown force ' + k);
-  if ((leg.thrust && leg.thrust.length) || (f.thrust && f.thrust.length))
-    throw new Error('coast legs: thrust spans are not supported yet (planned: ion engines)');
   const phys = raw.physical || {};
+  if (!('thrust' in f)) f.thrust = !!phys.thrust;
+  for (const k of Object.keys(f)) if (!['planets', 'relativity', 'srp', 'thermal', 'thrust'].includes(k)) throw new Error('coast legs: unknown force ' + k);
+  if (leg.thrust && leg.thrust.length)
+    throw new Error('coast legs: a leg carries no thrust list; give it in physical.thrust (by time) and switch it per leg with forces.thrust');
+  if (f.thrust && typeof f.thrust !== 'boolean') throw new Error('coast legs: forces.thrust is true or false');
   const mass = massSchedule(raw);
   let srp = null;
   if (f.srp && typeof f.srp === 'object') srp = { ...f.srp };
@@ -154,7 +165,29 @@ export function coastForces(raw, leg) {
       thermal.massKg = mass;
     }
   }
-  return { planets: !!f.planets, relativity: !!f.relativity, srp, thermal };
+  let thrust = null;
+  if (f.thrust) {
+    if (!phys.thrust) throw new Error('coast legs: thrust is on but the flight has no physical.thrust');
+    thrust = thrustSpec(phys.thrust);
+  }
+  return { planets: !!f.planets, relativity: !!f.relativity, srp, thermal, thrust };
+}
+
+// physical.thrust -> an nbody particle `thrust` (acceleration form, TT days,
+// AU/day^2): each row's delta-v spread evenly over its own time.
+const MS_TO_AU_DAY = 86400 / (AU_KM * 1000);
+export function thrustSpec(th) {
+  const frame = th.frame || 'rtn';
+  if (!Array.isArray(th.rows)) throw new Error('coast legs: physical.thrust needs rows [[from, to, dv1, dv2, dv3], ...]');
+  const spans = th.rows.map((r) => {
+    if (!Array.isArray(r) || r.length !== 5 || typeof r[0] !== 'string' || typeof r[1] !== 'string' || r.slice(2).some((q) => !Number.isFinite(q)))
+      throw new Error('coast legs: a physical.thrust row is [from, to, dv1, dv2, dv3] (UTC times, m/s)');
+    const t0 = toTT(utcDays(r[0])), t1 = toTT(utcDays(r[1]));
+    if (!(t1 > t0)) throw new Error('coast legs: a physical.thrust row ends after it starts: ' + r[0]);
+    const k = MS_TO_AU_DAY / (t1 - t0);
+    return { t0, t1, acc: [r[2] * k, r[3] * k, r[4] * k] };
+  });
+  return { frame, spans };   // nbody.js checks the order and overlaps
 }
 
 // The planets' positions every PLANET_TABLE_DAYS over [ta, tb] (TT days)
@@ -191,11 +224,16 @@ function tablePull(tab, t, x, out, q) {
 // heliocentric ecliptic J2000, AU and AU/day). Returns {ts, P, V} in time
 // order (samples at every accepted step, the turn between samples capped
 // at dTheta) and stats. Exported for the tools' checks against Horizons.
-export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = true, srp = null, thermal = null,
+export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = true, srp = null, thermal = null, thrust = null,
   tol = COAST_TOL, dTheta = COAST_DTHETA, maxStepDays = COAST_MAX_STEP, table = null }) {
   const part = { name: 'craft', pos, vel };
   if (srp) part.srp = srp;
   if (thermal) part.thermal = thermal;
+  if (thrust) {   // only the rows that touch this integration (the engine stops at every edge it carries)
+    const lo = Math.min(t0, t1), hi = Math.max(t0, t1);
+    const spans = thrust.spans.filter((q) => q.t1 > lo && q.t0 < hi);
+    if (spans.length) part.thrust = { ...thrust, spans };
+  }
   const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [part], epoch: t0 });
   const tab = planets ? table || planetTable(t0, t1) : null;
   const forces = planets ? [(t, x, v, out) => tablePull(tab, t, x, out, 3)] : [];

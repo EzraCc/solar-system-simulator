@@ -44,7 +44,13 @@ trajectory) have the thrust in them. This takes it back out:
    span: its delta-v, xenon, mean and peak thrust, steering (the angle of
    the push from the velocity in the orbit plane, and out of it) and mean
    distance from the Sun.
-5. **Check (--validate).** Each span is integrated in one run from the
+5. **Flight block (--physical FILE).** What a flight file's `physical`
+   takes (engine/coastlegs.js, data/README.md "Coast legs"): `thrust.rows`
+   [from, to, dvR, dvT, dvN] (UTC, m/s) for every ion and small day, and
+   `mass` points (`calculated`, with how) at each span's start and end
+   plus the known mass. Impulses stay out: a chemical burn spread over a
+   day is the wrong shape (they stay fixes, as burns).
+6. **Check (--validate).** Each span is integrated in one run from the
    Horizons state the day before it to the day after, with the derived
    thrust table on the particle (acceleration form, RTN) and solar
    pressure, and compared with every daily Horizons position: the largest
@@ -185,8 +191,11 @@ def main():
     ap.add_argument("--validate", action="store_true", help="integrate each span with the derived thrust and compare")
     ap.add_argument("--rel", type=float, default=1e-5, help="bound for --validate: this times the distance from the Sun")
     ap.add_argument("--json", help="write the result here")
+    ap.add_argument("--physical", metavar="FILE", help="write the flight's physical block (thrust rows, mass points) here")
+    ap.add_argument("--mass-source", default="", help="with --physical: where --mass0 comes from (cited in the known point)")
     args = ap.parse_args()
     log = lambda *a: print(*a, file=sys.stderr, flush=True)  # noqa: E731
+    commit = git_head()                           # the code this run is: taken before anything can change it
 
     target = af.IDS[args.flight]["id"]
     jd, hpos, hvel, text = af.vectors(target, args.start, args.stop, header=True, centre="500@10")
@@ -291,7 +300,7 @@ def main():
             f"(max {r['thrustMaxMn']:.0f}), steer {r['steerInPlaneDeg']:+.0f}/{r['steerOutOfPlaneDeg']:+.0f} deg, "
             f"r {r['rSunAu']:.2f} AU, xenon {r['xenonKg']:.1f} kg")
     doc = {
-        "flight": args.flight, "target": target, "tool": "tools/thrust_fit.py", "commit": git_head(),
+        "flight": args.flight, "target": target, "tool": "tools/thrust_fit.py", "commit": commit,
         "engine": open(os.path.join(ROOT, "engine", "VERSION")).read().strip(),
         "run": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "command": "tools/.venv/bin/python tools/thrust_fit.py " + " ".join(sys.argv[1:]),
@@ -316,6 +325,11 @@ def main():
                   "dvRtnMs": [round(float(q) * ACC_TO_SI * dt_s, 4) for q in acc[i]],
                   "massKg": round(float(mass[i]), 2), "endMissKm": round(dr_day[i], 1)} for i in days],
     }
+    if args.physical:
+        block = physical_block(days, jd, acc, kind, mass, spans, args, commit, doc)
+        os.makedirs(os.path.dirname(os.path.abspath(args.physical)), exist_ok=True)
+        json.dump(block, open(args.physical, "w"), indent=1)
+        log(f"wrote {args.physical}: {len(block['thrust']['rows'])} thrust rows, {len(block['mass'])} mass points")
     if args.json:
         os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
         json.dump(doc, open(args.json, "w"), indent=1)
@@ -343,6 +357,35 @@ def flyby_days(days, jd, pos, model, frac):
             if dmin < rsun * math.sqrt(gm / (frac * gm_sun)):
                 out[i] = name
     return out
+
+
+def utc_iso(jd_tdb):
+    """A TDB JD as a UTC ISO time to the second (the row edges sit on Horizons' TDB grid)."""
+    import horizons_fit as hf  # noqa: E402
+    return (hf.utc_of_tdb_jd(jd_tdb) + dt.timedelta(microseconds=500000)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def physical_block(days, jd, acc, kind, mass, spans, args, commit, doc):
+    """The flight file's physical.thrust and physical.mass from this run."""
+    rows = [[utc_iso(jd[i]), utc_iso(jd[i + 1])] + [round(float(q) * ACC_TO_SI * DAY, 4) for q in acc[i]]
+            for i in days if kind[i] in ("ion", "small") and acc[i].any()]
+    how = (f"rocket equation over the derived ion thrust (tools/thrust_fit.py, commit {commit}), Isp {args.isp:.0f} s; "
+           f"xenon by Isp {doc['summary']['xenonKgByIsp']}")
+    pts = [{"t": args.mass_at if "T" in args.mass_at else args.mass_at + "T00:00",
+            "kg": args.mass0, "kind": "known", "source": args.mass_source or "given"}]
+    for sp in spans:
+        for i in (sp[0], sp[-1] + 1):
+            pts.append({"t": utc_iso(jd[i]), "kg": round(float(mass[i]), 1), "kind": "calculated", "how": how})
+    for p in pts:
+        if len(p["t"]) == 16:
+            p["t"] += ":00Z"
+    return {
+        "thrust": {"frame": "rtn", "rows": rows, "source": "derived", "tool": "tools/thrust_fit.py", "commit": commit,
+                   "engine": doc["engine"], "isp": args.isp, "command": doc["command"],
+                   "how": "one-day n-body propagation of Horizons states with SRP; the missing delta-v per day as a "
+                          "constant RTN push, Newton-refined; flyby days and chemical impulses left out (fixes)"},
+        "mass": pts,
+    }
 
 
 def classify(days, jd, dvms, mass, args, ion_off, flyby):

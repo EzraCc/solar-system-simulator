@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-checks of engine/coastlegs.js (engine 0.18.0): coasts drawn by
+"""Self-checks of engine/coastlegs.js (engine 0.18.0; thrust 0.19.0): coasts drawn by
 n-body physics between event fixes (leg `model: "nbody"`), headless via
 Playwright. Synthetic flights only: no data/ file has a coast leg yet.
 
@@ -28,6 +28,11 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
   7. v2 drawing: drawMultiLegArcs strokes a coast leg from its kept
      samples (the whole path, and a window as a slice with exact ends),
      without solving it again.
+  8. Thrust (engine 0.19.0): physical.thrust rows (delta-v per row, RTN)
+     give the same path as nbody.js with the equivalent particle thrust;
+     each row's delta-v is what it adds (straight-line check); thrust is
+     on by default with physical.thrust and off with forces.thrust false;
+     a leg's own thrust list and malformed rows are refused.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
@@ -182,6 +187,36 @@ JS = r"""async () => {
     const kep = dist(seg.P[n], E.keplerDrift(K, p0.pos, p0.vel, tB - tA).pos) * AU;
     check('planets: the per-leg table pulls as the analytic planets do (120 d near 1 AU)', d < 1e-6 * kep && kep > 1000,
           `table vs every-stage analytic ${d.toFixed(4)} km; planets move it ${kep.toFixed(0)} km`);
+  }
+  // 8. thrust
+  {
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
+    const rows = [[iso(d0 + 20), iso(d0 + 50), 3.0, 6.0, -1.5], [iso(d0 + 50), iso(d0 + 51), 0.0, 0.0, 2.0], [iso(d0 + 100), iso(d0 + 140), -1.0, -8.0, 0.5]];
+    const fl = flight([], { physical: { thrust: { frame: 'rtn', rows } } });
+    const leg = coast({ forces: { planets: false, relativity: false, srp: false }, join: 'forward' });
+    const f = E.coastForces(fl, leg);
+    const k = 86400 / (AU * 1000);
+    const spans = rows.map((r) => { const a = tt(E.daysSinceJ2000(new Date(r[0]))), b = tt(E.daysSinceJ2000(new Date(r[1]))); return { t0: a, t1: b, acc: r.slice(2).map((q) => q * k / (b - a)) }; });
+    const sys = E.makeSystem({ star: { name: 'Sun', gm: K }, particles: [{ name: 'c', pos: s0.pos, vel: s0.vel, thrust: { frame: 'rtn', spans } }], epoch: tt(d0) });
+    const direct = E.integrate(sys, tt(d1), { tol: 1e-13 });
+    const s = E.solveCoast(leg, f, { tol: 1e-13 }), got = E.nbodyLegState(s, d1).pos;
+    const dd = dist(got, [direct.x[3] - direct.x[0], direct.x[4] - direct.x[1], direct.x[5] - direct.x[2]]) * AU;
+    const none = E.solveCoast(leg, E.coastForces(fl, coast({ forces: { planets: false, relativity: false, srp: false, thrust: false }, join: 'forward' })));
+    const effect = dist(got, E.nbodyLegState(none, d1).pos) * AU, noneVsKepler = dist(E.nbodyLegState(none, d1).pos, s1.pos) * AU;
+    // a row's delta-v, inertial, with the Sun's pull made negligible: the velocity gained is the row's
+    const st = E.thrustSpec({ frame: 'inertial', rows: [[iso(d0), iso(d0 + 3), 1.0, -2.0, 2.0]] });
+    const far = E.makeSystem({ star: { name: 'S', gm: 1e-30 }, particles: [{ name: 'c', pos: [1, 0, 0], vel: [1e-3, 0, 0], thrust: st }], epoch: st.spans[0].t0 });
+    const fv = E.integrate(far, st.spans[0].t1, { tol: 1e-13 });
+    const gained = [fv.v[3] - 1e-3, fv.v[4], fv.v[5]].map((q) => q / k), dvErr = dist(gained, [1.0, -2.0, 2.0]);
+    const refuse = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+    const r1 = refuse(() => E.coastForces(fl, coast({ thrust: [{ from: iso(d0), to: iso(d1) }] })));
+    const r2 = refuse(() => E.coastForces(flight([], { physical: { thrust: { rows: [[iso(d0), iso(d0 - 1), 1, 0, 0]] } } }), coast()));
+    const r3 = refuse(() => E.solveCoast(leg, E.coastForces(flight([], { physical: { thrust: { rows: [[iso(d0 + 5), iso(d0 + 9), 1, 0, 0], [iso(d0 + 8), iso(d0 + 12), 1, 0, 0]] } } }), leg)));
+    const r4 = refuse(() => E.coastForces(flight([]), coast({ forces: { thrust: true } })));
+    const dflt = E.coastForces(fl, { ...coast(), forces: undefined }).thrust !== null;
+    check('thrust: physical.thrust rows equal nbody.js particle thrust; a row gives its delta-v; on by default, off per leg; refusals',
+          dd < 0.01 && effect > 1e4 && noneVsKepler < 0.01 && dvErr < 1e-9 && dflt && r1 && r2 && r3 && r4,
+          `vs nbody.js ${dd.toFixed(4)} km (thrust moves it ${effect.toFixed(0)} km); row delta-v off by ${dvErr.toExponential(1)} m/s; default on ${dflt}; refused leg list/backwards/overlap/missing ${r1}/${r2}/${r3}/${r4}`);
   }
   return out;
 }"""
