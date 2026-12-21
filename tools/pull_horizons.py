@@ -1135,14 +1135,14 @@ def main():
             f = make_fix(ids[i], pull, R["ds"][i], sid, kind)
             f["_target"] = plan["target"]
             new_fixes.append(f)
-        n_proj = sum(1 for f in new_fixes if f.get("kind") == "predicted")
-        if n_proj:
-            log(f"{n_proj} of {len(new_fixes)} fixes are after the fit-through date {fit_thru}: "
-                f"kind 'predicted', projected (planning prediction, not tracking)")
             cum_dv += idv.get(i, 0.0)
             cf = {"why": R["why"].get(i, "fit"), "horizonDays": round(R["horizons"].get(i, 0.0), 4),
                   "cumKm": round(cumk[i], 1), "cumDvKms": round(cum_dv, 6), "impliedDvMs": round(idv.get(i, 0.0) * 1000, 3)}
             calc_fixes[ids[i]] = cf
+        n_proj = sum(1 for f in new_fixes if f.get("kind") == "predicted")
+        if n_proj:
+            log(f"{n_proj} of {len(new_fixes)} fixes are after the fit-through date {fit_thru}: "
+                f"kind 'predicted', projected (planning prediction, not tracking)")
         for i0, i1, b in R["bigBurns"]:
             calc_burns.append({"fixes": [ids.get(i0), ids.get(i1)], "dvMs": round(b["dv_ms"], 3),
                                "from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))})

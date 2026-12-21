@@ -53,21 +53,20 @@ def held_samples(target, centre, revision):
     rows = {}
     for f in glob.glob(os.path.join(ROOT, "sources", "horizons", "*", "*.txt")):
         with open(f, encoding="utf-8", errors="replace") as fh:
-            head = fh.read(12000)
-            if f"({target})" not in (re.search(r"Target body name:.*", head) or [""])[0]:
-                continue
-            cb = re.search(r"Center body name:.*", head)
-            if not cb or f"({centre})" not in cb.group(0):
-                continue
-            rev = re.search(r"Revised:\s*(\w{3}) (\d{1,2}), (\d{4})", head)
-            if revision and (not rev or f"{rev.group(3)}-{MONTHS[rev.group(1)]:02d}-{int(rev.group(2)):02d}" != revision):
-                continue
-            if not re.search(r"Start time.*\bUT\b", head) and "TIME_TYPE" not in head and " UT " not in head:
-                continue
-            txt = head + fh.read()
-        if "$$SOE" not in txt or "JDUT" not in txt.split("$$SOE")[0]:
+            txt = fh.read()      # the header follows the kernel list, often past 1,500 lines
+        if "$$SOE" not in txt:
             continue
-        au = "AU-D" in txt.split("$$SOE")[0] or "au/day" in txt.split("$$SOE")[0].lower()
+        head = txt.split("$$SOE")[0]
+        tb = re.search(r"Target body name:.*", head)
+        cb = re.search(r"Center body name:.*", head)
+        if not tb or f"({target})" not in tb.group(0) or not cb or f"({centre})" not in cb.group(0):
+            continue
+        rev = re.search(r"Revised:\s*(\w{3}) (\d{1,2}), (\d{4})", head)
+        if revision and (not rev or f"{rev.group(3)}-{MONTHS[rev.group(1)]:02d}-{int(rev.group(2)):02d}" != revision):
+            continue
+        if "JDUT" not in head or not re.search(r"Start time.*\bUT\b", head):
+            continue
+        au = "AU-D" in head or "au/day" in head.lower()
         for line in txt.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines():
             p = [x.strip() for x in line.split(",")]
             try:

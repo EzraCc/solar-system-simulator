@@ -227,6 +227,12 @@ def check(key, raw):
         for r in calc.get("fixes") or []:
             if r[0] not in fix_by:
                 errs.append(f"calculated.fixes row {r[0]} names no fix")
+        # Every fix has its reason (a writer once recorded only the last fix: ba05200).
+        if calc.get("fixes") is not None:
+            have = {r[0] for r in calc["fixes"]}
+            missing = [fid for fid in fix_by if fid not in have]
+            if missing:
+                errs.append(f"calculated.fixes: no row for {len(missing)} of {len(fix_by)} fixes (first {missing[0]})")
         legs_all = raw.get("legs", [])
         if calc.get("legs") and calc.get("legColumns") != ["leg", "maxKm", "timingS", "ratio"]:
             errs.append(f"calculated.legColumns {calc.get('legColumns')}")
