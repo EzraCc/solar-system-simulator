@@ -36,6 +36,17 @@ The speed bound is relaxed inside planet zones, around burns and at launch
 (where the velocity turns faster than any sparse fix chain can follow); the
 position and timing bounds apply everywhere.
 
+## Coast placement (--coast, --physical FILE)
+
+Fixes at events only (launch, ends, kernel seams, flyby zones and their
+closest approaches, event points, bracketed burns) and the engine's n-body
+coast legs between them (engine 0.18.0+: planets, 1PN, the flight's light
+law, thrust and mass from `--physical`). A coast that misses the position
+or timing bound gets a midway fix at its worst sample, `why: provisional`,
+listed in `calculated.provisional` with its miss and the engine version, so
+tools/check_provisional_fixes.py can drop it once the physics covers it.
+Flyby zones, the launch window and bracketed burns keep two-body fix chains.
+
 ## Writing
 
     tools/.venv/bin/python tools/pull_horizons.py cassini --part cruise --report
@@ -206,6 +217,10 @@ PLANS = {
             "start": "2018-08-12T08:20:00Z",
             "stop": "2033-01-01T00:00:00Z",       # Horizons' record ends 2033-01-01 (the pull clips to coverage)
             "zones": {"Venus": 0.02},
+            # Each perihelion (solar encounter) is an event fix: coasts span one orbit. Coasts across two
+            # or more perihelia drift along-track past the bound (69 km at 0.046 AU) with the fitted light
+            # law (staging/psp/pull-coast1.log, 2026-12-21); one-orbit coasts pass.
+            "perihelia": {"maxAU": 0.3},
             # tools/event_points.py psp: seven Venus assists (SOI and 1% sphere edges) and the
             # distant pass of 2026-02-02 (1.51 million km: inside the 1% sphere, outside the SOI;
             # not an assist, so no gravity_assist marker, but event points) and the 2032 pass of the
@@ -498,6 +513,25 @@ def cruise(args, plan, flight):
     for a in c.get("anchorsAt", []):
         k = int(np.argmin(np.abs(tr.t - hf.engine_days(hf.utc(a["t"])))))
         anchors[k] = a["why"]
+    # Perihelia as events (plan "perihelia": {"maxAU": ...}): each local minimum of
+    # the Sun distance inside maxAU (Parker's numbered solar encounters). Sample
+    # nearest the minimum; outside flyby zones and the launch window.
+    if c.get("perihelia"):
+        r = np.linalg.norm(tr.p, axis=1)
+        lim = c["perihelia"]["maxAU"] * hf.AU_KM
+        for k in range(1, tr.n - 1):
+            if r[k] < lim and r[k] <= r[k - 1] and r[k] < r[k + 1] and not zone_mask[k] and not launch_win[k]:
+                anchors.setdefault(k, "perihelion")
+    # Kernel seams with a jump (detect_burns kind 'seam'): both samples either
+    # side are fixes, and no coast crosses the jump.
+    seam_fix = []
+    for b in burns:
+        if b["kind"] == "seam":
+            i0 = int(np.searchsorted(jd, b["jd0"] - 1e-9))
+            i1 = int(np.searchsorted(jd, b["jd1"] - 1e-9))
+            for k in (i0, i1):
+                anchors.setdefault(k, "seam")
+            seam_fix.append((i0, i1))
     burn_fix = []
     for b in big:
         i0 = int(np.searchsorted(jd, b["jd0"] - 1e-9))
@@ -509,38 +543,84 @@ def cruise(args, plan, flight):
     log(f"cruise: {tr.n} samples, {len(zones)} zones, {len(big)} burns >= {args.burn_anchor_ms} m/s, {len(seams)} seams")
     pts, hz = hf.place_fixes(tr, anchors.keys(), bounds, speed_on, log=log)
 
+    # Coast placement (--coast; TODO §0, user 2026-12-20: "lock down the physics
+    # and use the engine as much as possible, with event dates as anchors, and
+    # then added waypoints in between only when needed"): between anchors, where
+    # no flyby zone, launch window or bracketed burn lies, the engine's n-body
+    # coast legs (light law, thrust, mass from the flight's `physical`) replace
+    # the two-body fix chain; a coast over the bound gets a midway fix at its
+    # worst sample, flagged provisional (retested at each engine bump by
+    # tools/check_provisional_fixes.py).
+    blocked = zone_mask | launch_win
+    for i0, i1, _b in burn_fix:
+        blocked[i0 + 1:i1] = True
+    seam_cut = np.zeros(tr.n, bool)      # a coast may not span (i0, i1) of a seam jump
+    for i0, i1 in seam_fix:
+        seam_cut[i0 + 1:i1 + 1] = True
+    coast = set()
+    provisional = {}
+    if getattr(args, "coast", False):
+        def free(a, b):        # the open stretch a..b touches no zone, launch window, burn or seam jump
+            return not blocked[a + 1:b].any() and not (blocked[a] and blocked[b]) and not seam_cut[a + 1:b + 1].any()
+        keep = sorted(set(anchors) | {i for k, i in enumerate(pts) if
+                      (k > 0 and not free(pts[k - 1], i)) or (k + 1 < len(pts) and not free(i, pts[k + 1]))})
+        log(f"coast placement: {len(pts)} two-body fixes -> {len(keep)} kept (anchors and zone/burn chains)")
+        cause = np.where(zone_mask, "zone", np.where(launch_win, "launch", np.where(blocked, "burn", "")))
+        k = 0
+        while k < tr.n:
+            if cause[k]:
+                j = k
+                while j + 1 < tr.n and cause[j + 1] == cause[k]:
+                    j += 1
+                log(f"  no coast {hf.iso(ds[k])} .. {hf.iso(ds[j])} ({cause[k]})")
+                k = j + 1
+            else:
+                k += 1
+        pts = keep
+        coast = {(a, b) for a, b in zip(pts, pts[1:]) if free(a, b)}
+
     # Engine verification loop: write the candidate, run the engine at every
     # truth time, add a fix at the worst sample of any leg over a bound.
     legs_after = flight["legs"][tour_start(flight, plan):]
     res = None
     for it in range(args.max_engine_iter):
-        cand = build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, cas=cas)
+        cand = build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, cas=cas, coast=coast)
         res = engine_errors(args.flight, cand, tr, bounds, speed_on, pts)
         over = [lg for lg in res["legs"] if lg["ratio"] > 1 and lg["kind"] != "launch"]
-        log(f"engine pass {it + 1}: {len(pts)} fixes, {len(over)} legs over a bound")
+        log(f"engine pass {it + 1}: {len(pts)} fixes ({len(coast)} coast legs), {len(over)} legs over a bound")
         if not over:
             break
         for lg in over:
             k = lg["worstIdx"]
-            if k not in pts:
-                pts.append(k)
-                hz[k] = tr.horizon(k, bounds, speed_on)[1]
+            if k in pts:
+                continue
+            pts.append(k)
+            hz[k] = tr.horizon(k, bounds, speed_on)[1]
+            if lg["kind"] == "coast":
+                a, b = lg["pair"]
+                coast.discard((a, b))
+                coast |= {(a, k), (k, b)}
+                provisional[k] = {"missKm": round(lg["maxKm"], 1), "alongKm": round(lg["alongKm"], 1),
+                                  "crossKm": round(lg["crossKm"], 1), "timingS": round(lg["timingS"], 1),
+                                  "ratio": round(lg["ratioPosTiming"], 3), "coast": [a, b]}
+                log(f"  provisional fix {hf.iso(ds[k])}: coast {hf.iso(ds[a])} .. {hf.iso(ds[b])} missed by "
+                    f"{lg['maxKm']:,.1f} km ({lg['ratioPosTiming']:.2f} of the bound, timing {lg['timingS']:+.1f} s)")
         pts = sorted(pts)
     for i in pts:
         if i not in anchors:
-            why[i] = "drift" if hz.get(i, 0) < 60 else "fit"
+            why[i] = "provisional" if i in provisional else ("drift" if hz.get(i, 0) < 60 else "fit")
     for i, w in anchors.items():
         why[i] = w
     return {"pull": pull, "track": tr, "pts": pts, "horizons": hz, "why": why, "zones": zones, "cas": cas, "tH": t_h,
             "burns": burns, "bigBurns": burn_fix, "floorMs": floor_ms, "thrMs": thr_ms, "engine": res,
-            "candidate": cand, "bounds": bounds, "speedOn": speed_on, "ds": ds}
+            "candidate": cand, "bounds": bounds, "speedOn": speed_on, "ds": ds, "coast": coast, "provisional": provisional}
 
 
 def fix_id(prefix, n):
     return f"{prefix}{n:03d}"
 
 
-def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None, cas=None, sid=None):
+def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None, cas=None, sid=None, coast=()):
     """Launch leg + fix-to-fix Lambert legs, with a gravity_assist marker
     after the leg that ends at each flyby's closest-approach fix: date is
     Horizons' closest approach (to the second), periapsisKm the altitude
@@ -572,12 +652,23 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
             if sid:
                 ga["source"] = sid
             legs.append(ga)
+        if (a, b) in coast:      # an engine n-body coast between two fixes with their velocity (engine 0.18.0)
+            legs.append({"type": "lambert", "model": "nbody",
+                         "fromBody": {"fixedPos": raw_pos(raw, ds[a]), "fixedVel": raw_vel(raw, ds[a]), "fix": ids[a]},
+                         "toBody": {"fixedPos": raw_pos(raw, ds[b]), "fixedVel": raw_vel(raw, ds[b]), "fix": ids[b]},
+                         "departDate": hf.iso(ds[a]), "arrivalDate": hf.iso(ds[b]), "join": "blend"})
+            continue
         legs.append({"type": "lambert",
                      "fromBody": {"fixedPos": raw_pos(raw, ds[a]), "fix": ids[a]},
                      "toBody": {"fixedPos": raw_pos(raw, ds[b]), "fix": ids[b]},
                      "departDate": hf.iso(ds[a]), "arrivalDate": hf.iso(ds[b])})
     out["legs"] = legs + legs_after
+    if PHYSICAL:
+        out["physical"] = PHYSICAL
     return out
+
+
+PHYSICAL = {}     # --physical: the flight's craft properties for coast legs (srp law, mass, thrust)
 
 
 PULL_ROWS = {}
@@ -621,12 +712,22 @@ def engine_errors(key, cand, tr, bounds, speed_on, pts):
         sel = np.nonzero(m)[0]
         w = sel[np.argmax(rr[m])]
         pick = lambda a: float(a[sel][np.argmax(np.abs(a[sel]))])
-        legs.append({"leg": li, "kind": "launch" if li == 0 else "fix", "n": int(m.sum()),
+        lg_ = cand["legs"][li]
+        is_coast = lg_.get("model") == "nbody"
+        legs.append({"leg": li, "kind": "launch" if li == 0 else ("coast" if is_coast else "fix"), "n": int(m.sum()),
                      "maxKm": float(e["tot"][sel].max()), "radialKm": pick(e["radial"]), "alongKm": pick(e["along"]),
                      "crossKm": pick(e["cross"]), "timingS": pick(e["timing"]), "speedMs": pick(e["dspeed"]) * 1000,
                      "dvMs": float(e["dv"][sel].max() * 1000), "maxRel": float((e["tot"][sel] / tr.r[idx][sel]).max()),
-                     "ratio": float(rr[m].max()), "ratioPosTiming": float(rr_nov[m].max()),
-                     "worstIdx": int(idx[w]), "speedRelaxed": bool((~speed_on[idx][sel]).any())})
+                     "ratio": float(rr_nov[m].max() if is_coast else rr[m].max()), "ratioPosTiming": float(rr_nov[m].max()),
+                     "worstIdx": int(idx[sel[np.argmax(rr_nov[m])]] if is_coast else idx[w]),
+                     "speedRelaxed": bool((~speed_on[idx][sel]).any())})
+        legs[-1]["from"] = lg_.get("departDate")
+        legs[-1]["to"] = lg_.get("arrivalDate")
+        if is_coast:
+            at = getattr(tr, "_iso_idx", None)
+            if at is None:
+                at = tr._iso_idx = {hf.iso(d): i for i, d in enumerate(tr.ds)}
+            legs[-1]["pair"] = (at[lg_["departDate"]], at[lg_["arrivalDate"]])
     return {"legs": legs, "covered": int(ok.sum()), "samples": int(tr.n),
             "uncovered": [hf.iso(tr.ds[i]) for i in np.nonzero(~ok)[0][:5]]}
 
@@ -937,7 +1038,17 @@ def main():
     ap.add_argument("--out", default=None, help="with --write: write the flight file here instead of data/flights "
                     "(audit staging, e.g. staging/lucy/lucy.json)")
     ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--coast", action="store_true",
+                    help="place fixes against the engine's n-body coast legs: fixes at events only, coasts between, "
+                         "a midway fix (flagged provisional) only where a coast misses the bound")
+    ap.add_argument("--physical", metavar="FILE",
+                    help="the flight's craft properties for coast legs: a JSON `physical` block (srp law, mass, thrust; "
+                         "or a file with a top-level `physical`), written into the flight")
     args = ap.parse_args()
+    if args.physical:
+        doc = json.load(open(args.physical))
+        PHYSICAL.update(doc.get("physical", doc))
+        log(f"craft properties for coast legs from {args.physical}: {', '.join(sorted(PHYSICAL))}")
     h1.REFRESH[0] = args.refresh
     plan = PLANS.get(args.flight)
     if not plan:
@@ -971,7 +1082,7 @@ def main():
         sid = f"hz{plan['target']}-sun-{now:%Y-%m-%d}"
         ids = {i: fix_id("f", n + 1) for n, i in enumerate(pts)}
         cand = build_cruise_flight(flight, plan, tr, pts, R["ds"], flight["legs"][tour_start(flight, plan):],
-                                   R["why"], ids, cas=R["cas"], sid=sid)
+                                   R["why"], ids, cas=R["cas"], sid=sid, coast=R["coast"])
         # Re-verify the exact legs written (ids/raw positions) with the engine.
         res = engine_errors(args.flight, cand, tr, R["bounds"], R["speedOn"], pts)
         R["engine"] = res
@@ -1008,6 +1119,17 @@ def main():
                                "from": hf.iso(hf.dt_of_jd_utc(b["jd0"])), "to": hf.iso(hf.dt_of_jd_utc(b["jd1"]))})
         # Saturn-centred approach: SOI handover -> tour start.
         A = approach(args, plan, R["tH"]) if plan["cruise"].get("handover") else None
+        if R["coast"] or R["provisional"]:
+            if PHYSICAL:
+                out["physical"] = PHYSICAL
+            ev = hf.engine_version()
+            calc["provisional"] = [
+                {"fix": ids[k], "reason": "the n-body coast from " + ids[v["coast"][0]] + " to " + ids[v["coast"][1]]
+                 + " misses the bound without it (light law, thrust and mass as in physical)",
+                 "missKm": v["missKm"], "alongKm": v["alongKm"], "crossKm": v["crossKm"], "timingS": v["timingS"],
+                 "ofBound": v["ratio"], "engine": ev, "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"}
+                for k, v in sorted(R["provisional"].items())]
+            report["coast"] = {"legs": len(R["coast"]), "provisional": len(R["provisional"]), "fixes": len(pts)}
         if A is None:
             out["legs"] = cand["legs"]
             calc["legColumns"] = ["leg", "maxKm", "timingS", "ratio"]
@@ -1205,6 +1327,12 @@ def print_report(R):
         if fx:
             print(f"fix legs: max {max(lg['maxKm'] for lg in fx):,.1f} km, max pos/timing ratio "
                   f"{max(lg['ratioPosTiming'] for lg in fx):.2f}")
+        cl = [lg for lg in c["legs"] if lg["kind"] == "coast"]
+        if cl:
+            print(f"coast legs: {len(cl)}, max {max(lg['maxKm'] for lg in cl):,.1f} km, max pos/timing ratio "
+                  f"{max(lg['ratioPosTiming'] for lg in cl):.2f}")
+    if "coast" in R:
+        print(f"coast placement: {R['coast']['fixes']} fixes, {R['coast']['legs']} coast legs, {R['coast']['provisional']} provisional midway fixes")
     if "approach" in R:
         a = R["approach"]
         print(f"\n## Approach (Saturn-centred) from {a['handover']}: {a['samples']} samples, {a['fixes']} fixes")

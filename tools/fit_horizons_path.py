@@ -370,7 +370,14 @@ ENGINE_JS = """async ({ flightUrl, key, ts, fdIdx, gaBodies }) => {
     const i = legAt(t);
     pos.push(p);
     leg.push(i);
-    if (i >= 0) {
+    if (i >= 0 && legs[i].model === 'nbody') {
+      // n-body coast leg (engine 0.18.0+): the app's own velocity; its two-body
+      // Lambert elements say nothing about the coast (over a perihelion they
+      // gave 7 km/s for 188).
+      const v = core.getCraftVelocity(key, t);
+      vel.push(v ? v.au : null);
+      agree.push(0);
+    } else if (i >= 0) {
       vel.push(core.computeFlightVelocity(elOf[i], t));
       const q = core.computeFlightPosition({ elements: elOf[i] }, t);
       agree.push(p ? Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) : null);
