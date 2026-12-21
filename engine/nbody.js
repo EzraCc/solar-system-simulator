@@ -460,7 +460,7 @@ const polyInt = (c, a, b) => { let s = 0; for (let k = 0; k < c.length; k++) s +
 function lawOf(s) { return s.law || null; }
 function spanForm(s) {
   const L = lawOf(s);
-  if (L) return L.forceN ? 'force' : L.acc ? 'acc' : null;
+  if (L) return L.forceN || L.powerN ? 'force' : L.acc ? 'acc' : null;
   return s.forceN ? 'force' : s.acc ? 'acc' : null;
 }
 function thrustEntry(th, units = {}, epoch = 0) {
@@ -483,9 +483,16 @@ function thrustEntry(th, units = {}, epoch = 0) {
     e.t0[i] = s.t0; e.t1[i] = s.t1;
     const L = lawOf(s);
     if (L) {
-      const mag = L.forceN || L.acc, al = L.alpha || [0], be = L.beta || [0];
+      const P = L.powerN;
+      if (P && L.forceN) throw new Error('nbody thrust: a law has forceN or powerN (with a throttle), not both');
+      const mag = P ? (L.throttle || [1]) : (L.forceN || L.acc), al = L.alpha || [0], be = L.beta || [0];
       for (const c of [mag, al, be]) if (!Array.isArray(c) || !c.length || c.some((q) => !Number.isFinite(q))) throw new Error('nbody thrust: a law needs number lists (magnitude, alpha, beta)');
-      e.law[i] = { tRef: L.tRef ?? s.t0, mag: mag.map((q) => q * k), alpha: al, beta: be };
+      let pw = null;
+      if (P) {
+        if (!(P.f1 > 0 && P.fmax > 0 && Number.isFinite(P.n) && (P.rRef == null || P.rRef > 0))) throw new Error('nbody thrust: powerN is {f1 > 0, fmax > 0, n, rRef > 0} (newtons, distance in system units)');
+        pw = { f1: P.f1 * k, fmax: P.fmax * k, n: P.n, rRef: P.rRef ?? 1 };
+      }
+      e.law[i] = { tRef: L.tRef ?? s.t0, mag: P ? mag.slice() : mag.map((q) => q * k), alpha: al, beta: be, pw };
     } else {
       const vec = force ? s.forceN : s.acc;
       if (!Array.isArray(vec) || vec.length !== 3 || vec.some((q) => !Number.isFinite(q))) throw new Error('nbody thrust: a constant span needs ' + (force ? 'forceN' : 'acc') + ' [3 numbers]');
@@ -507,10 +514,14 @@ function thrustEntry(th, units = {}, epoch = 0) {
   return e;
 }
 // The push of span i at t, in the frame's components (system units, /mass in the force form).
-function spanVector(e, i, t) {
+// A power-limited law (Hall and ion engines on solar arrays): the most the
+// engine can give at distance r from the star, min(fmax, f1 (r/rRef)^-n).
+export function powerLimit(pw, r) { return Math.min(pw.fmax, pw.f1 * Math.pow(r / pw.rRef, -pw.n)); }
+function spanVector(e, i, t, r) {
   const L = e.law[i];
   if (!L) return [e.a[3 * i], e.a[3 * i + 1], e.a[3 * i + 2]];
-  const x = t - L.tRef, m = poly(L.mag, x), al = poly(L.alpha, x), be = poly(L.beta, x), cb = Math.cos(be);
+  const x = t - L.tRef, al = poly(L.alpha, x), be = poly(L.beta, x), cb = Math.cos(be);
+  const m = poly(L.mag, x) * (L.pw ? powerLimit(L.pw, r) : 1);
   return e.rtn ? [m * cb * Math.sin(al), m * cb * Math.cos(al), m * Math.sin(be)]
                : [m * cb * Math.cos(al), m * cb * Math.sin(al), m * Math.sin(be)];
 }
@@ -528,13 +539,22 @@ export function thrustMassSchedule(th, opts = {}) {
   if (spans.length && !(isp > 0)) throw new Error('nbody thrust: thrustMassSchedule needs isp > 0 (s)');
   const ve = isp * G0_SI;
   // |push| integrated over [ta, tb] inside span s (system units x time)
+  const rOf = th.r ? checkSchedule(th.r, 'thrust r') : null;
   const pushInt = (s, ta, tb) => {
     const L = lawOf(s);
     if (!L) return Math.hypot(...(s.forceN || s.acc)) * (tb - ta);
     const r = L.tRef ?? s.t0;
-    return polyInt(L.forceN || L.acc, ta - r, tb - r);
+    if (!L.powerN) return polyInt(L.forceN || L.acc, ta - r, tb - r);
+    // power-limited: throttle x min(fmax, f1 (d/rRef)^-n) along the craft's distance schedule (Simpson, panels of at most 0.05 time units)
+    if (!rOf) throw new Error('nbody thrust: a powerN law with isp needs th.r, the craft\'s distance from the star as a schedule [[t, r], ...]');
+    const P = { f1: L.powerN.f1, fmax: L.powerN.fmax, n: L.powerN.n, rRef: L.powerN.rRef ?? 1 }, thr = L.throttle || [1];
+    const f = (t) => Math.abs(poly(thr, t - r)) * powerLimit(P, scheduleAt(rOf, t));
+    const N = Math.max(32, 2 * Math.ceil((tb - ta) / 0.1)), h = (tb - ta) / N;
+    let sum = f(ta) + f(tb);
+    for (let j = 1; j < N; j++) sum += (j % 2 ? 4 : 2) * f(ta + j * h);
+    return sum * h / 3;
   };
-  const isForce = (s) => !!(s.forceN || (s.law && s.law.forceN));
+  const isForce = (s) => !!(s.forceN || (s.law && (s.law.forceN || s.law.powerN)));
   const burn = (s, m, ta, tb) => (isForce(s) ? m - pushInt(s, ta, tb) / ve * timeS : m * Math.exp(-pushInt(s, ta, tb) * accToSI * timeS / ve));
   const unburn = (s, m, ta, tb) => (isForce(s) ? m + pushInt(s, ta, tb) / ve * timeS : m * Math.exp(pushInt(s, ta, tb) * accToSI * timeS / ve));
   const pts = new Set([tm]);
@@ -587,12 +607,14 @@ function thrustEdges(thrust) {
   return Float64Array.from([...s].sort((p, q) => p - q));
 }
 // The thrust acceleration of a particle's `thrust` at t, in its frame
-// (rtn or inertial; system units): for reports and checks.
-export function thrustAt(th, t, units = {}, epoch = 0) {
+// (rtn or inertial; system units): for reports and checks. r: the craft's
+// distance from the star (needed by a powerN law).
+export function thrustAt(th, t, units = {}, epoch = 0, r = null) {
   const e = thrustEntry(th, units, epoch), i = thrustSpanAt(e, t);
   if (i < 0) return [0, 0, 0];
+  if (e.law[i] && e.law[i].pw && !(r > 0)) throw new Error('nbody thrust: thrustAt on a powerN law needs r');
   const m = e.mass == null ? 1 : scheduleAt(e.mass, t);
-  return spanVector(e, i, t).map((q) => q / m);
+  return spanVector(e, i, t, r).map((q) => q / m);
 }
 // The frame's unit vectors (rows) for particle q's state in x, v.
 function frameRows(x, v, q) {
@@ -609,8 +631,9 @@ function thrustAccelerations(sys, x, v, out, t) {
   for (const e of sys.thrust) {
     const i = thrustSpanAt(e, tSpan);
     if (i < 0) continue;
-    const m = e.mass == null ? 1 : scheduleAt(e.mass, t);
-    const [a1, a2, a3] = spanVector(e, i, t).map((q) => q / m), q = 3 * e.k;
+    const m = e.mass == null ? 1 : scheduleAt(e.mass, t), q = 3 * e.k;
+    const r = e.law[i] && e.law[i].pw ? Math.hypot(x[q] - x[0], x[q + 1] - x[1], x[q + 2] - x[2]) : 0;
+    const [a1, a2, a3] = spanVector(e, i, t, r).map((c) => c / m);
     if (!e.rtn) { out[q] += a1; out[q + 1] += a2; out[q + 2] += a3; continue; }
     const [R, T, N] = frameRows(x, v, q);
     for (let j = 0; j < 3; j++) out[q + j] += a1 * R[j] + a2 * T[j] + a3 * N[j];

@@ -82,6 +82,11 @@
      of a run is in the state there and one at the start of a forward run
      is not (chained runs equal one run); with an isp the mass steps by
      the rocket equation.
+ 30. Power-limited thrust (engine 0.20.0; Hall and ion engines on solar
+     arrays): a powerN law with n = 0 equals the constant force law; on an
+     orbit crossing the knee, throttle x min(fmax, f1 r^-n) from the
+     craft's own distance equals an independent force; the mass with an
+     isp and a distance schedule equals the integral |F| dt / ve.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -748,6 +753,45 @@ JS = r"""async () => {
     check('thrust laws: constant law equals the constant span; drifting, turning law with a pause equals an independent force; force law mass exact',
           dist(cst, law) < 1e-14 && dist(lawRun, indep) < 1e-12 && moved > 1e-5 && Math.abs(N.scheduleAt(ms, 100) - want) < 1e-9,
           `constant ${dist(cst, law).toExponential(1)}, vs independent ${dist(lawRun, indep).toExponential(1)} AU (moves it ${(moved * 1.496e8).toFixed(0)} km), mass ${N.scheduleAt(ms, 100).toFixed(3)} vs ${want.toFixed(3)} kg`);
+  }
+  // 30. power-limited thrust
+  {
+    const st = N.elementsToState(K, { a: 1.8, e: 0.3, i: 0.05, Om: 0.2, w: 0.6, M: 2.5 });
+    const mk = (thrust) => N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel, ...(thrust ? { thrust } : {}) }] });
+    const run = (sys, opts = {}) => N.bodyState(N.integrate(sys, 300, { tol: 1e-13, ...opts }), 'c').pos;
+    const m = 1000, acc = 149597870700 / 86400 ** 2;
+    const flat = run(mk({ massKg: m, spans: [{ t0: 0, t1: 250, law: { forceN: [0.2], alpha: [0.3], beta: [0.1] } }] }));
+    const flatP = run(mk({ massKg: m, spans: [{ t0: 0, t1: 250, law: { powerN: { f1: 0.2, fmax: 0.2, n: 0 }, alpha: [0.3], beta: [0.1] } }] }));
+    const P = { f1: 1.2, fmax: 0.25, n: 1.9, rRef: 1 }, thr = [0.9, 0.0004];
+    const law = { tRef: 0, powerN: P, throttle: thr, alpha: [0.2, 0.002], beta: [-0.05] };
+    const got = run(mk({ massKg: m, spans: [{ t0: 0, t1: 120, law }, { t0: 130, t1: 250, law }] }));
+    const pv = (c, x) => c.reduce((y, q, k) => y + q * x ** k, 0);
+    let rMin = 9, rMax = 0;
+    const ref = (t, x, v, out) => {
+      const r = [x[3] - x[0], x[4] - x[1], x[5] - x[2]], u = [v[3] - v[0], v[4] - v[1], v[5] - v[2]];
+      const rn = Math.hypot(...r), R = r.map((q) => q / rn);
+      rMin = Math.min(rMin, rn); rMax = Math.max(rMax, rn);
+      const F = pv(thr, t) * Math.min(P.fmax, P.f1 * rn ** -P.n), mg = F / m / acc, a = pv(law.alpha, t), b = law.beta[0];
+      const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h), Nn = h.map((q) => q / hn);
+      const T = [Nn[1] * R[2] - Nn[2] * R[1], Nn[2] * R[0] - Nn[0] * R[2], Nn[0] * R[1] - Nn[1] * R[0]];
+      const c = [mg * Math.cos(b) * Math.sin(a), mg * Math.cos(b) * Math.cos(a), mg * Math.sin(b)];
+      for (let j = 0; j < 3; j++) out[3 + j] += c[0] * R[j] + c[1] * T[j] + c[2] * Nn[j];
+    };
+    const indep = N.bodyState([0, 120, 130, 250, 300].reduce((q, t, k) => N.integrate(q, t, { tol: 1e-13, ...(k === 1 || k === 3 ? { forces: [ref] } : {}) }), mk(null)), 'c').pos;
+    const moved = dist(got, run(mk(null)));
+    // mass: isp with a distance schedule (the reference path's r every day)
+    const plain = N.integrate(mk(null), 0, { tol: 1e-13 });
+    const rs = []; let q = plain;
+    for (let t = 0; t <= 250; t += 1) { q = N.integrate(q, t, { tol: 1e-13 }); const b = N.bodyState(q, 'c').pos; rs.push([t, Math.hypot(...b)]); }
+    const ms = N.thrustMassSchedule({ spans: [{ t0: 0, t1: 120, law }, { t0: 130, t1: 250, law }], massKg: m, isp: 1600, r: rs });
+    let want = 0;
+    for (const [a, b] of [[0, 120], [130, 250]]) { const n2 = 24000, hh = (b - a) / n2; for (let j = 0; j < n2; j++) { const t = a + (j + 0.5) * hh; want += pv(thr, t) * Math.min(P.fmax, P.f1 * N.scheduleAt(rs, t) ** -P.n) * hh; } }
+    want = m - want * 86400 / (1600 * N.G0_SI);
+    const massErr = Math.abs(N.scheduleAt(ms, 250) - want);
+    const needR = (() => { try { N.thrustMassSchedule({ spans: [{ t0: 0, t1: 10, law }], massKg: m, isp: 1600 }); return false; } catch (e) { return true; } })();
+    check('power-limited thrust: n = 0 equals the constant law; throttle x min(fmax, f1 r^-n) from the craft\'s distance equals an independent force across the knee; mass with a distance schedule exact; needs the schedule',
+          dist(flat, flatP) < 1e-15 && dist(got, indep) < 1e-12 && moved > 1e-4 && rMin < (P.f1 / P.fmax) ** (1 / P.n) && rMax > (P.f1 / P.fmax) ** (1 / P.n) && massErr < 1e-6 && needR,
+          `n = 0 ${dist(flat, flatP).toExponential(1)}, vs independent ${dist(got, indep).toExponential(1)} AU (moves it ${(moved * 1.496e8).toFixed(0)} km; r ${rMin.toFixed(2)}-${rMax.toFixed(2)} AU, knee ${((P.f1 / P.fmax) ** (1 / P.n)).toFixed(2)}), mass ${N.scheduleAt(ms, 250).toFixed(4)} vs ${want.toFixed(4)} kg (off ${massErr.toExponential(1)}), needs r ${needR}`);
   }
   // 29. kicks
   {

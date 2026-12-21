@@ -1,12 +1,12 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-21. **#78-#82 merged** (2026-12-21; #82 = engine 0.19.0 ion thrust). **Open: PR #83 on `engine/ion-mass`** (mass history from the thrust model; report `docs/fit-reports/ion-thrust.md`). **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet; what remains is in Next 1 and 4. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21. **#78-#83 merged** (2026-12-21; #82 engine 0.19.0 ion thrust, #83 mass history). **Now: Psyche and Dawn first (user, 2026-12-21: "We need to verify the physics and get Hall thrusters in the engine early rather than later")** on branch `engine/hall-thrust`. **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet; what remains is in Next 1 and 4. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
 |---|---|
-| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#82 merged 2026-12-21 |
-| `engine/ion-mass` | PR #83: `thrust_model.py` mass history (xenon per arc, chemical kicks at a derived 300 s), report, NOW, TODO |
+| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#83 merged 2026-12-21 |
+| `engine/hall-thrust` | PR #84: engine 0.20.0 power-limited thrust law (engine `powerN`, coast-leg power arcs, `thrust_model.py --power`); Psyche and Dawn fitted; report `docs/fit-reports/electric-thrust-psyche-dawn.md` |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
@@ -17,6 +17,12 @@ Updated 2026-12-21. **#78-#82 merged** (2026-12-21; #82 = engine 0.19.0 ion thru
 - **Thrust as physics** (user, 2026-12-21: "The goal is physics, not data tables"): `tools/thrust_model.py` fits each span as an arc (on/off times, thrust level and drift, steering polynomials) or kicks; 37 arcs and 32 kicks, 813 numbers against the table's 2,433, every span within 0.10 of the bound; 64 fixes when flying the model.
 - Mass history from the model (user: "do what we can on the mass loss"): 4,074 kg at launch to 3,726 kg at the last burn; xenon 285.5 kg (of 581 loaded), chemical 62.5 kg at 300 s (derived from Jehn 2011). No burn needs a waypoint: all 32 are modelled within the bound.
 - Burns checked: 2023-05-19 = two chemical burns (3.4 m/s each, sourced to ESA); 2024-07-31 = a 31 m/s instantaneous kick in one minute, position continuous, no file join (consistent with a real burn, no source names it).
+
+## Psyche and Dawn (2026-12-21; `docs/fit-reports/electric-thrust-psyche-dawn.md`)
+- Thrust is set by solar power: Dawn follows min(91 mN, 338 mN r^-1.90) to 0.6 mN, throttle 0.97-1.00 on every arc; Psyche's operators throttled below its ceiling (0.79-0.96 in 2024 to early 2025, about 1.0 from June 2025). Engine law `powerN`: thrust = throttle x min(fmax, f1 r^-n) from the craft's own distance.
+- Fits: Psyche 594 numbers (table 1,419), worst 0.09 of the bound; Dawn to its Vesta approach 751 (table 3,009), worst 0.07. Psyche xenon to 2026-10-22: 360 kg at a derived 1,630 s, against JPL's "about one third" (362 kg).
+- Psyche 2026-02-24: a 14-hour Hall burn (3.2 m/s) beside a 2.6 km trajectory seam.
+- Next for these two: Dawn's Vesta and Ceres orbits (needs those bodies' gravity); fix placement against the app's coast legs; data PRs.
 
 ## Decisions 2026-12-20 (evening)
 - **Predicted paths dotted:** solid = tracked, dashed = calculated, dotted = predicted (mission plan past Horizons' fit-to-tracking date), with a small key and words in hover/info. TODO §0; after #80.
@@ -33,7 +39,7 @@ Updated 2026-12-21. **#78-#82 merged** (2026-12-21; #82 = engine 0.19.0 ion thru
 2. Follow-ups to #80 (Sonnet): provisional-fix flag and `check_provisional_fixes.py`; per-craft mass at events; sub-craft orbit phases.
 3. v2 dotted predicted paths.
 4. Rerun the three audits from committed tools, then one data PR per mission.
-- **Next batch adds ion-engine tests (user, 2026-12-21).** The active-first rule is suspended for the audit (CLAUDE.md, Source archives): pick craft by what they test. Ion candidates: Dawn (-203; NSTAR ion engines, about 11 km/s of thrusting, the longest record), Deep Space 1 (-30; NSTAR, the first ion craft), Psyche (-255; active, Hall thrusters), Hayabusa2 (-37; active, ion engines). No daily Horizons data is held for any of them yet. Run `thrust_fit.py` then `thrust_model.py` on each, with each craft's own sourced specific impulse and thrust cap.
+- **Next audit batch: Psyche and Dawn first (user, 2026-12-21).** Their thrust physics is done (PR #84: `staging/psyche/`, `staging/dawn/`, report `docs/fit-reports/electric-thrust-psyche-dawn.md`); the rest of each audit is queued, not started: §1 identity, §2 launch, §5 narrative (database and story versions), §6 chapters, §8 provenance, §9 checks, and the §3 parts other than thrust (event points, Mars flybys, Dawn's Vesta and Ceres orbits, fix placement against the app's coast legs). Then Deep Space 1 and Hayabusa2 as further ion tests. The active-first rule is suspended for the audit (CLAUDE.md, Source archives).
 - **After the batch:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters, Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B after the active ones. (Order is a guide while the active-first rule is suspended: physics-test craft can go earlier.)
 - Earlier decisions for the batch (Parker to 2033, BepiColombo MPO/Mio split, STEREO-A unload list, citations) are in TODO §0 and each `staging/<key>/audit-record.md`.
 
