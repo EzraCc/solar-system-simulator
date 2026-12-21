@@ -130,7 +130,7 @@ function schedule(series, field, what) {
   if (!Array.isArray(series)) return series;
   if (!series.length) throw new Error('coast legs: ' + what + ' is empty');
   return series.map((p) => {
-    if (!(p[field] > 0) || typeof p.t !== 'string') throw new Error('coast legs: ' + what + ' points are {t, ' + field + ' > 0}');
+    if (!(field === 'deg' ? Number.isFinite(p[field]) : p[field] > 0) || typeof p.t !== 'string') throw new Error('coast legs: ' + what + ' points are {t, ' + field + (field === 'deg' ? '}' : ' > 0}'));
     if (p.kind != null && !MASS_KINDS.includes(p.kind)) throw new Error('coast legs: ' + what + ' kind is known or calculated, not ' + p.kind);
     return [toTT(utcDays(p.t)), p[field]];
   });
@@ -158,14 +158,19 @@ export function coastForces(raw, leg) {
   else if (f.srp) {
     const s = phys.srp;
     if (!s) throw new Error('coast legs: srp is on but the flight has no physical.srp');
+    // a value by time [{t, m2|deg}] -> nbody schedule; {byR} and numbers pass as they are
+    const law = (q, field, what) => (Array.isArray(q) ? schedule(q, field, what) : q);
     srp = s.beta != null ? { beta: s.beta } : {
-      cr: s.cr,
-      areaM2: Array.isArray(s.areaM2) ? schedule(s.areaM2, 'm2', 'physical.srp.areaM2') : s.areaM2,
+      ...(s.cr != null ? { cr: s.cr } : {}),
+      ...(s.areaM2 != null ? { areaM2: law(s.areaM2, 'm2', 'physical.srp.areaM2') } : {}),
       massKg: s.massKg != null ? s.massKg : mass,
     };
+    if (s.plates) srp.plates = s.plates.map((pl, i) => ({ ...pl, areaM2: law(pl.areaM2, 'm2', 'physical.srp.plates[' + i + '].areaM2'),
+      ...(pl.tiltDeg != null ? { tiltDeg: law(pl.tiltDeg, 'deg', 'physical.srp.plates[' + i + '].tiltDeg') } : {}) }));
+    if (s.shadow) srp.shadow = s.shadow;   // no occulters in a coast leg (planets are a table): kept for the engine's other uses
   }
-  if (srp && srp.beta == null && (srp.massKg == null || srp.areaM2 == null || !(srp.cr > 0)))
-    throw new Error('coast legs: the srp area form needs cr, areaM2 and a mass (physical.mass)');
+  if (srp && srp.beta == null && (srp.massKg == null || (srp.areaM2 == null && !srp.plates) || (srp.areaM2 != null && !(srp.cr > 0))))
+    throw new Error('coast legs: the srp area form needs cr, areaM2 (or plates) and a mass (physical.mass)');
   let thermal = null;
   if (f.thermal) {
     const t = typeof f.thermal === 'object' ? f.thermal : phys.thermal;
@@ -290,7 +295,8 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
   // stop at every point of a mass or area schedule inside the leg (a step,
   // a jettison, or a change of slope), so no step straddles one
   const stops = new Set();
-  for (const q of [srp && srp.areaM2, srp && srp.massKg, thermal && thermal.areaM2, thermal && thermal.massKg])
+  const plateLaws = (srp && srp.plates || []).flatMap((pl) => [pl.areaM2, pl.tiltDeg]);
+  for (const q of [srp && srp.areaM2, srp && srp.massKg, thermal && thermal.areaM2, thermal && thermal.massKg, ...plateLaws])
     if (Array.isArray(q)) for (const p of q) if ((p[0] - t0) * (t1 - p[0]) > 0) stops.add(p[0]);
   const ends = [...stops].sort((a, b) => (t1 > t0 ? a - b : b - a));
   ends.push(t1);

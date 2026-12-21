@@ -93,8 +93,9 @@
 // may also be {raiser: lag}, as the satellite ephemerides give per moon).
 // Figure, tides and a moving pole need RKF 7(8) (time- and velocity-
 // dependent; not in energy()).
-// Light on a massless particle (a craft): `srp` (radiation pressure,
-// radial; area and mass may change with time) and `thermal` (the craft's
+// Light on a massless particle (a craft): `srp` (radiation pressure: a
+// sphere, area and mass may change with time; from 0.21.0 an area by
+// distance, flat plates that tilt, and shadow) and `thermal` (the craft's
 // own re-radiation of absorbed light, radial and along the RTN axes); see
 // srpBeta and thermalAccelerations. Both rkf78 only.
 // Engines on a massless particle: `thrust` (engine 0.19.0), piecewise-
@@ -212,9 +213,11 @@ export function makeSystem(def) {
   parts.forEach((p, j) => {
     if (p.srp) {
       const e = srpEntry(p.srp, star, def.units);
+      if (e.real) e.sh = occultersOf(e.shadow, bodies, star, def.units);
       if (e.beta || e.unit) srp.push({ k: nMassive + j, ...e });
     }
-    if (p.thermal) thermal.push({ k: nMassive + j, ...thermalEntry(p.thermal, p.srp, star, def.units) });
+    if (p.thermal) thermal.push({ k: nMassive + j, ...thermalEntry(p.thermal, p.srp, star, def.units),
+      sh: p.srp && p.srp.shadow ? occultersOf(p.srp.shadow, bodies, star, def.units) : null });
     if (p.thrust) { const e = thrustEntry(p.thrust, def.units, def.epoch || 0); if (e.t0.length || e.kt.length) thrust.push({ k: nMassive + j, ...e }); }
   });
   if (bodies.some((b) => b.srp || b.thermal || b.thrust)) throw new Error('nbody: srp, thermal and thrust are for massless particles (craft), not massive bodies');
@@ -262,7 +265,8 @@ export function bodyState(sys, name, about = null) {
 // ---- radiation pressure (engine 0.16.0)
 // The star's light pushing a particle (a spacecraft) straight outward:
 //   a = beta * GM_star * r / |r|^3,   r = particle - star,
-// a "cannonball" model (the craft as a sphere, no attitude, no shadow).
+// a "cannonball" model (the craft as a sphere, no attitude, no shadow;
+// the 0.21.0 forms below add those).
 // It falls off as 1/r^2 like gravity, so a particle feels the star as if
 // its GM were (1 - beta) GM: the simple form is that one number. The
 // photons' momentum comes from the star's light, not its mass, so the star
@@ -310,9 +314,193 @@ export function scheduleAt(q, t) {
   const [t0, v0] = q[lo], [t1, v1] = q[hi];
   return t1 > t0 ? v0 + (v1 - v0) * (t - t0) / (t1 - t0) : v1;
 }
-// {beta} (constant) or {unit, cr, area, mass} (time-varying area form).
+// (engine 0.21.0) Light on real craft: solar arrays that tilt or retract
+// with distance from the star, flat plates, and shadow. Each is optional
+// and costs nothing when absent; the forms above are unchanged.
+//  - areaM2: {byR: [[r, A], ...]}: the effective area as a function of the
+//    craft's distance from the star (system length units, r strictly
+//    increasing; a smooth monotone cubic through the points, held beyond
+//    the ends), or {rPoly: [c0, c1, ...], rMin?, rMax?}: a power series
+//    in r (clamped to [rMin, rMax]; an area never below 0). Arrays that open out away from the
+//    star or fold behind a shield near it (Parker's flap angle, which its
+//    navigation team fits as a power series in distance: Jones et al.
+//    2017, AAS 17-576, p. 5) give a push that is radial but not 1/r^2.
+//  - plates: [{areaM2, specular, diffuse, tiltDeg, axis, mirror}]: flat
+//    plates (arrays, a sunshade) on a craft that points at the star. Each
+//    plate's lit face starts facing the star and is turned by tiltDeg
+//    about the craft's axis `axis` ('N' (default): along r x v, so the
+//    normal leans toward the motion, T; 'T': the normal leans toward N).
+//    areaM2 and tiltDeg may each be a number, a time schedule, {byR} or {rPoly}.
+//    The force of a flat plate (absorbed, specular and diffuse light,
+//    Lambertian diffuse; Montenbruck and Gill 2000, eq. 3.73; Jones et
+//    al. 2017 eq. 1):
+//      a = P A/m cos(t) [(1 - s) u - 2 (s cos(t) + d/3) n],
+//    u the light's direction (outward), n the lit face's normal (toward
+//    the star), t the angle between them, P = L / (4 pi c r^2). A plate
+//    turned past 90 degrees shows its back, taken with the same optics.
+//    mirror: true splits the area into two halves at +tilt and -tilt (two
+//    wings folding symmetrically): the sideways pushes cancel and the
+//    radial ones add. A plate facing the star (tilt 0) is the area form
+//    with cr = 1 + s + 2d/3. With plates, cr and areaM2 are optional (a
+//    Sun-facing part such as a heat shield), massKg is required.
+//  - shadow: true (every massive body with a `radius`) or a list of body
+//    names: the fraction of the star's disc seen from the craft (conical
+//    shadow, umbra and penumbra; Montenbruck and Gill 2000, sec. 3.4.2)
+//    scales the light, srp and the particle's thermal term alike. Needs
+//    the star's radius: star.radius, defaulting to the Sun's 695,700 km
+//    (IAU 2015 B3, Prša et al. 2016) when the system is in AU. Several occulters multiply
+//    (exact unless two overlap on the disc at once).
+const SUN_RADIUS_AU = 695700 / 149597870.7;
+function checkTable(q, what, allowNeg = false) {
+  if (!Array.isArray(q) || !q.length || q.some((p) => !Array.isArray(p) || p.length < 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1]) || (!allowNeg && p[1] < 0)))
+    throw new Error('nbody: ' + what + ' must be [[x, value' + (allowNeg ? '' : ' >= 0') + '], ...]');
+  for (let i = 1; i < q.length; i++) if (q[i][0] < q[i - 1][0]) throw new Error('nbody: ' + what + ' must be in increasing order');
+  return q;
+}
+// A smooth curve through a distance table: monotone cubic (Fritsch and
+// Carlson 1980; slopes by Fritsch and Butland 1984), so no overshoot between points and no kink at them,
+// with zero slope at the ends and held flat beyond them. A force that is
+// linear between points has kinks where the slope jumps, which an
+// adaptive integrator steps across badly (37 m in 180 d on an eccentric
+// orbit at tol 1e-13 against 0.1 m for a smooth force): the cubic is
+// smooth in value and slope.
+function smoothTable(q) {
+  const n = q.length, x = q.map((p) => p[0]), y = q.map((p) => p[1]), m = new Array(n).fill(0);
+  if (n > 1) {
+    const d = [];
+    for (let i = 0; i < n - 1; i++) d.push(x[i + 1] > x[i] ? (y[i + 1] - y[i]) / (x[i + 1] - x[i]) : 0);
+    for (let i = 1; i < n - 1; i++) {
+      if (d[i - 1] * d[i] <= 0) continue;
+      const w1 = 2 * (x[i + 1] - x[i]) + (x[i] - x[i - 1]), w2 = (x[i + 1] - x[i]) + 2 * (x[i] - x[i - 1]);
+      m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);   // weighted harmonic mean (Fritsch and Butland): monotone
+    }
+  }
+  return { x, y, m };
+}
+function smoothAt(S, r) {
+  const { x, y, m } = S, n = x.length;
+  if (r <= x[0]) return y[0];
+  if (r >= x[n - 1]) return y[n - 1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (x[mid] <= r) lo = mid; else hi = mid; }
+  const h = x[hi] - x[lo];
+  if (!(h > 0)) return y[hi];
+  const u = (r - x[lo]) / h, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * y[lo] + (u3 - 2 * u2 + u) * h * m[lo] + (-2 * u3 + 3 * u2) * y[hi] + (u3 - u2) * h * m[hi];
+}
+// A value given as a number, a time schedule, {byR} or {rPoly}: -> {c} | {t: table} | {r: smooth table} | {p: coefficients}.
+function lightLaw(q, what, allowNeg = false) {
+  if (typeof q === 'number') { if (!Number.isFinite(q) || (!allowNeg && q < 0)) throw new Error('nbody: ' + what + ' must be a number' + (allowNeg ? '' : ' >= 0')); return { c: q }; }
+  if (Array.isArray(q)) return { t: allowNeg ? checkTable(q, what + ' schedule', true) : checkTable(q, what + ' schedule') };
+  if (q && q.byR) {
+    const tab = checkTable(q.byR, what + ' byR', allowNeg);
+    for (let i = 1; i < tab.length; i++) if (!(tab[i][0] > tab[i - 1][0])) throw new Error('nbody: ' + what + ' byR distances must increase strictly');
+    return { r: smoothTable(tab) };
+  }
+  if (q && q.rPoly) {
+    if (!Array.isArray(q.rPoly) || !q.rPoly.length || q.rPoly.some((c) => !Number.isFinite(c))) throw new Error('nbody: ' + what + ' rPoly is [c0, c1, ...]');
+    return { p: q.rPoly.slice(), lo: q.rMin ?? 0, hi: q.rMax ?? Infinity, floor: allowNeg ? -Infinity : 0 };
+  }
+  throw new Error('nbody: ' + what + ' is a number, a schedule [[t, v], ...], {byR: [[r, v], ...]} or {rPoly: [c0, c1, ...]}');
+}
+function polyAt(L, r) {
+  const x = Math.min(L.hi, Math.max(L.lo, r));
+  let y = 0;
+  for (let k = L.p.length - 1; k >= 0; k--) y = y * x + L.p[k];
+  return Math.max(L.floor, y);
+}
+const lightAt = (L, t, r) => (L.c != null ? L.c : L.t ? scheduleAt(L.t, t) : L.r ? smoothAt(L.r, r) : polyAt(L, r));
+function needsReal(srp) { return srp.plates != null || srp.shadow || (srp.areaM2 && typeof srp.areaM2 === 'object' && !Array.isArray(srp.areaM2)); }
+// The 0.21.0 forms: {unit, real: true, ball: {cr, area law} | null, plates, mass, shadow}.
+function realEntry(srp, star, units) {
+  const unit = srpUnit(star, units);
+  const { cr, areaM2, massKg } = srp;
+  if (massKg == null) throw new Error('nbody srp: plates, {byR} areas and shadow need massKg');
+  const mass = isSchedule(massKg) ? checkSchedule(massKg, 'srp massKg') : massKg;
+  if (!isSchedule(mass) && !(mass > 0)) throw new Error('nbody srp: massKg must be > 0');
+  let ball = null;
+  if (areaM2 != null) {
+    if (!(cr > 0)) throw new Error('nbody srp: an area needs cr > 0');
+    ball = { cr, area: lightLaw(areaM2, 'srp areaM2') };
+  } else if (srp.plates == null) throw new Error('nbody srp: give areaM2 (with cr) or plates');
+  const plates = (srp.plates || []).map((pl, i) => {
+    const what = 'srp plate ' + i;
+    const sp = pl.specular ?? 0, df = pl.diffuse ?? 0;
+    if (!(sp >= 0 && df >= 0 && sp + df <= 1)) throw new Error('nbody: ' + what + ' needs specular, diffuse >= 0 with sum <= 1');
+    const axis = pl.axis ?? 'N';
+    if (axis !== 'N' && axis !== 'T') throw new Error('nbody: ' + what + ' axis is N or T');
+    if (pl.areaM2 == null) throw new Error('nbody: ' + what + ' needs areaM2');
+    return { area: lightLaw(pl.areaM2, what + ' areaM2'), tilt: lightLaw(pl.tiltDeg ?? 0, what + ' tiltDeg', true), sp, df, axisN: axis === 'N', mirror: !!pl.mirror };
+  });
+  return { beta: 0, unit, real: true, ball, plates, mass, shadow: srp.shadow || null };
+}
+// Occulters for a shadow spec: [{k, R}] over the massive bodies with a radius.
+function occultersOf(spec, bodies, star, units) {
+  if (!spec) return null;
+  const want = spec === true ? null : spec;
+  if (want && !Array.isArray(want)) throw new Error('nbody srp: shadow is true or a list of body names');
+  const occ = [];
+  bodies.forEach((b, i) => {
+    if (want ? want.includes(b.name) : b.radius != null) {
+      if (!(b.radius > 0)) throw new Error('nbody srp: shadow by ' + b.name + ' needs its radius');
+      occ.push({ k: 1 + i, R: b.radius });
+    }
+  });
+  if (want) for (const n of want) if (!bodies.some((b) => b.name === n)) throw new Error('nbody srp: no body ' + n + ' for shadow');
+  const Rs = star.radius ?? (units && units.gmToSI != null ? null : SUN_RADIUS_AU);
+  if (!(Rs > 0)) throw new Error('nbody srp: shadow needs star.radius in system units');
+  return { occ, Rs };
+}
+// Fraction of the star's disc seen from particle q (1 in full light).
+function shadowFactor(sys, sh, q, x) {
+  let f = 1;
+  const sx = x[0] - x[q], sy = x[1] - x[q + 1], sz = x[2] - x[q + 2], ds = Math.hypot(sx, sy, sz);
+  const a = Math.asin(Math.min(1, sh.Rs / ds));
+  for (const o of sh.occ) {
+    const k = 3 * o.k, ox = x[k] - x[q], oy = x[k + 1] - x[q + 1], oz = x[k + 2] - x[q + 2], dob = Math.hypot(ox, oy, oz);
+    if (dob >= ds || dob <= o.R) { if (dob <= o.R) f = 0; continue; }   // behind the craft's view of the star, or inside the body
+    const b = Math.asin(o.R / dob);
+    const c = Math.acos(Math.max(-1, Math.min(1, (sx * ox + sy * oy + sz * oz) / (ds * dob))));
+    if (c >= a + b) continue;
+    if (c <= b - a) return 0;                                    // umbra
+    if (c <= a - b) { f *= 1 - (b * b) / (a * a); continue; }    // annular
+    const xx = (c * c + a * a - b * b) / (2 * c), yy = Math.sqrt(Math.max(0, a * a - xx * xx));
+    const A = a * a * Math.acos(Math.max(-1, Math.min(1, xx / a))) + b * b * Math.acos(Math.max(-1, Math.min(1, (c - xx) / b))) - c * yy;
+    f *= 1 - A / (Math.PI * a * a);
+  }
+  return f;
+}
+// The same fraction for given positions (star at starPos, radius starR;
+// occulters [{pos, R}]; the craft at p): for checks and for tools.
+export function shadowFraction(starPos, starR, occ, p) {
+  const x = [...starPos, ...occ.flatMap((o) => o.pos), ...p];
+  return shadowFactor(null, { Rs: starR, occ: occ.map((o, i) => ({ k: 1 + i, R: o.R })) }, 3 * (1 + occ.length), x);
+}
+// Acceleration of the 0.21.0 forms at one particle, added into out (also
+// returns its radial part as a beta, for srpBetaAt).
+function realAcc(e, g0, r, rhat, that, nhat, t, mass, out) {
+  const s = e.unit * g0 / (r * r) / mass;
+  let ax = 0, ay = 0, az = 0;
+  if (e.ball) { const k = s * e.ball.cr * lightAt(e.ball.area, t, r); ax += k * rhat[0]; ay += k * rhat[1]; az += k * rhat[2]; }
+  for (const p of e.plates) {
+    const A = lightAt(p.area, t, r);
+    if (!(A > 0)) continue;
+    const th = lightAt(p.tilt, t, r) * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th), side = p.axisN ? that : nhat;
+    // lit-face normal toward the star: -rhat cos + side sin; flipped if the back is lit
+    let ca = ct, sg = 1;
+    if (ca < 0) { ca = -ca; sg = -1; }
+    const kR = s * A * ca * (1 - p.sp), kN = -2 * s * A * ca * (p.sp * ca + p.df / 3);
+    // n = sg (-cos rhat + sin side): radial part of kN n is -sg cos kN, sideways sg sin kN
+    const rad = kR - sg * ct * kN, sw = p.mirror ? 0 : sg * st * kN;
+    ax += rad * rhat[0] + sw * side[0]; ay += rad * rhat[1] + sw * side[1]; az += rad * rhat[2] + sw * side[2];
+  }
+  if (out) { out[0] += ax; out[1] += ay; out[2] += az; }
+  return (ax * rhat[0] + ay * rhat[1] + az * rhat[2]) * r * r / g0;
+}
+// {beta} (constant) or {unit, cr, area, mass} (time-varying area form), or the 0.21.0 forms.
 function srpEntry(srp, star, units) {
   if (srp.beta != null) return { beta: srpBeta(srp, star, units) };
+  if (needsReal(srp)) return realEntry(srp, star, units);
   const { cr, areaM2, massKg } = srp;
   if (!isSchedule(areaM2) && !isSchedule(massKg)) return { beta: srpBeta(srp, star, units) };
   if (!(cr > 0)) throw new Error('nbody srp: the area form needs cr > 0');
@@ -331,16 +519,39 @@ export function srpBeta(srp, star, units = {}) {
   if (!(cr > 0 && areaM2 > 0 && massKg > 0)) throw new Error('nbody srp: give {beta} or {cr, areaM2, massKg}');
   return cr * areaM2 / massKg * srpUnit(star, units);
 }
-// beta of a particle's srp at time t (either form; schedules evaluated at t).
-export function srpBetaAt(srp, star, t, units = {}) {
+// beta of a particle's srp at time t (either form; schedules evaluated at
+// t). For the 0.21.0 forms: the radial part in full light at distance r
+// (system length units; default 1), with a plate's T and N axes taken as
+// any pair perpendicular to the light (its radial part does not depend on them).
+export function srpBetaAt(srp, star, t, units = {}, r = 1) {
   const e = srpEntry(srp, star, units);
+  if (e.real) return realAcc(e, 1, r, [1, 0, 0], [0, 1, 0], [0, 0, 1], t, scheduleAt(e.mass, t), null);
   return e.unit ? e.unit * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : e.beta;
 }
-function srpAccelerations(sys, x, out, t) {
+// The particle's RTN axes about the star (R outward, N along r x v, T = N x R).
+function rtnAxes(x, v, q) {
+  const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2], r = Math.hypot(rx, ry, rz);
+  const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
+  let nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux;
+  const nn = Math.hypot(nx, ny, nz);
+  nx /= nn; ny /= nn; nz /= nn;
+  const R = [rx / r, ry / r, rz / r];
+  return { r, R, N: [nx, ny, nz], T: [ny * R[2] - nz * R[1], nz * R[0] - nx * R[2], nx * R[1] - ny * R[0]] };
+}
+function srpAccelerations(sys, x, v, out, t) {
   const g0 = sys.gm[0];
   for (const e of sys.srp) {
+    const q = 3 * e.k;
+    if (e.real) {
+      const f = e.sh ? shadowFactor(sys, e.sh, q, x) : 1;
+      if (!(f > 0)) continue;
+      const ax = rtnAxes(x, v, q), acc = [0, 0, 0];
+      realAcc(e, g0, ax.r, ax.R, ax.T, ax.N, t, scheduleAt(e.mass, t), acc);
+      out[q] += f * acc[0]; out[q + 1] += f * acc[1]; out[q + 2] += f * acc[2];
+      continue;
+    }
     const beta = e.unit ? e.unit * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : e.beta;
-    const q = 3 * e.k, dx = x[q] - x[0], dy = x[q + 1] - x[1], dz = x[q + 2] - x[2];
+    const dx = x[q] - x[0], dy = x[q + 1] - x[1], dz = x[q + 2] - x[2];
     const r2 = dx * dx + dy * dy + dz * dz, f = beta * g0 / (r2 * Math.sqrt(r2));
     out[q] += f * dx; out[q + 1] += f * dy; out[q + 2] += f * dz;
   }
@@ -380,7 +591,7 @@ function thermalEntry(th, srp, star, units) {
     if (!(a >= 0 && a <= 1) || !(f >= 0) || !(b >= 0) || !(f + b > 0)) throw new Error('nbody thermal: plate needs 0 <= absorptance <= 1 and emissivities >= 0');
     const area = th.areaM2 ?? srp?.areaM2, mass = th.massKg ?? srp?.massKg;
     if (area == null || mass == null) throw new Error('nbody thermal: a plate needs areaM2 and massKg (its own or the particle srp area form)');
-    e.area = isSchedule(area) ? checkSchedule(area, 'thermal areaM2') : area;
+    e.area = isSchedule(area) ? { t: checkSchedule(area, 'thermal areaM2') } : lightLaw(area, 'thermal areaM2');
     e.mass = isSchedule(mass) ? checkSchedule(mass, 'thermal massKg') : mass;
     e.plate = srpUnit(star, units) * (2 / 3) * a * (f - b) / (f + b);
   }
@@ -389,15 +600,17 @@ function thermalEntry(th, srp, star, units) {
 // The plate's radial coefficient at t (0 without a plate).
 export function thermalPlateKr(th, srp, star, t, units = {}) {
   const e = thermalEntry(th, srp, star, units);
-  return e.plate ? e.plate * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : 0;
+  return e.plate ? e.plate * lightAt(e.area, t, 1) / scheduleAt(e.mass, t) : 0;
 }
 function thermalAccelerations(sys, x, v, out, t) {
   const g0 = sys.gm[0];
   for (const e of sys.thermal) {
     const q = 3 * e.k;
     const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2];
-    const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), s = g0 / r2;
-    const kr = e.kr + (e.plate ? e.plate * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : 0);
+    const sf = e.sh ? shadowFactor(sys, e.sh, q, x) : 1;
+    if (!(sf > 0)) continue;
+    const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), s = sf * g0 / r2;
+    const kr = e.kr + (e.plate ? e.plate * lightAt(e.area, t, r) / scheduleAt(e.mass, t) : 0);
     let ax = s * kr * rx / r, ay = s * kr * ry / r, az = s * kr * rz / r;
     if (e.kt || e.kn) {
       const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
@@ -684,7 +897,7 @@ export function accelerations(sys, x, v, out, relativity = false, t = sys.t) {
   if (sys.rings?.length && !off?.rings) ringAccelerations(sys, x, out);
   if (sys.figures?.length && !off?.figure) figureAccelerations(sys, x, v, out, t);
   if (sys.tides?.length && !off?.tides) tideAccelerations(sys, x, v, out);
-  if (sys.srp?.length && !off?.srp) srpAccelerations(sys, x, out, t);
+  if (sys.srp?.length && !off?.srp) srpAccelerations(sys, x, v, out, t);
   if (sys.thermal?.length && !off?.thermal) thermalAccelerations(sys, x, v, out, t);
   if (sys.thrust?.length && !off?.thrust) thrustAccelerations(sys, x, v, out, t);
   if (relativity === 'eih') eihAccelerations(sys, x, v, out);

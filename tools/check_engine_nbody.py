@@ -87,6 +87,19 @@
      orbit crossing the knee, throttle x min(fmax, f1 r^-n) from the
      craft's own distance equals an independent force; the mass with an
      isp and a distance schedule equals the integral |F| dt / ve.
+ 31. Radiation pressure on real craft (engine 0.21.0): an area by distance
+     ({byR}, a monotone cubic through the points: through them, no
+     overshoot; {rPoly}, a power series) equals an independent force with
+     that area; a flat {byR}
+     equals the constant area form; a plate facing the star equals cr =
+     1 + s + 2d/3; a tilted plate equals an independent flat-plate force
+     (with its sideways push), a mirrored pair has none and equals its
+     independent force; srpBetaAt gives the radial part.
+ 32. Shadow (engine 0.21.0): shadowFraction against a brute-force count of
+     the star's disc (umbra, penumbra, annular, full light); a craft
+     orbiting a planet through its shadow equals an independent force with
+     that fraction, and differs from the run without shadow; shadow by
+     no body (far away) equals none.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -753,6 +766,105 @@ JS = r"""async () => {
     check('thrust laws: constant law equals the constant span; drifting, turning law with a pause equals an independent force; force law mass exact',
           dist(cst, law) < 1e-14 && dist(lawRun, indep) < 1e-12 && moved > 1e-5 && Math.abs(N.scheduleAt(ms, 100) - want) < 1e-9,
           `constant ${dist(cst, law).toExponential(1)}, vs independent ${dist(lawRun, indep).toExponential(1)} AU (moves it ${(moved * 1.496e8).toFixed(0)} km), mass ${N.scheduleAt(ms, 100).toFixed(3)} vs ${want.toFixed(3)} kg`);
+  }
+  // 31. radiation pressure on real craft: area by distance, flat plates
+  {
+    const el = { a: 0.6, e: 0.7, i: 0.05, Om: 0.3, w: 1.1, M: 0.4 }, st = N.elementsToState(K, el);
+    const sun = { name: 'S', gm: K }, unit = N.srpBeta({ cr: 1, areaM2: 1, massKg: 1 }, sun);
+    const mk = (srp) => N.makeSystem({ star: sun, particles: [{ name: 'c', pos: st.pos, vel: st.vel, ...(srp ? { srp } : {}) }] });
+    const run = (sys, opts = {}) => N.bodyState(N.integrate(sys, 300, { tol: 1e-13, ...opts }), 'c').pos;
+    const geo = (x, v) => {
+      const r = [x[3] - x[0], x[4] - x[1], x[5] - x[2]], u = [v[3] - v[0], v[4] - v[1], v[5] - v[2]];
+      const rn = Math.hypot(...r), R = r.map((q) => q / rn);
+      const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h), Nn = h.map((q) => q / hn);
+      return { rn, R, Nn, T: [Nn[1] * R[2] - Nn[2] * R[1], Nn[2] * R[0] - Nn[0] * R[2], Nn[0] * R[1] - Nn[1] * R[0]] };
+    };
+    const mass = 600, byR = [[0.1, 2], [0.5, 6], [1.2, 9]];
+    // the monotone cubic written out for these three points: slopes 0 at the ends; inside,
+    // Fritsch and Butland's weighted harmonic mean of the two secants (both positive here)
+    const d1 = 4 / 0.4, d2 = 3 / 0.7, w1 = 2 * 0.7 + 0.4, w2 = 0.7 + 2 * 0.4, mMid = (w1 + w2) / (w1 / d1 + w2 / d2);
+    const herm = (u, h, y0, m0, y1, m1) => (2 * u ** 3 - 3 * u ** 2 + 1) * y0 + (u ** 3 - 2 * u ** 2 + u) * h * m0 + (-2 * u ** 3 + 3 * u ** 2) * y1 + (u ** 3 - u ** 2) * h * m1;
+    const areaAt = (r) => (r <= 0.1 ? 2 : r >= 1.2 ? 9 : r < 0.5 ? herm((r - 0.1) / 0.4, 0.4, 2, 0, 6, mMid) : herm((r - 0.5) / 0.7, 0.7, 6, mMid, 9, 0));
+    const rPoly = [1.5, 6, -2.5], polyArea = (r) => Math.max(0, rPoly[0] + rPoly[1] * r + rPoly[2] * r * r);
+    const refP = (t, x, v, out) => { const g = geo(x, v), b = unit * 1.4 * polyArea(g.rn) / mass, f = b * K / (g.rn * g.rn); for (let j = 0; j < 3; j++) out[3 + j] += f * g.R[j]; };
+    const pLaw = run(mk({ cr: 1.4, areaM2: { rPoly }, massKg: mass })), pInd = run(mk(null), { forces: [refP] });
+    // through the points, and no overshoot between them
+    let through = true, mono = true, prev = -1;
+    for (let r = 0.05; r <= 1.3; r += 0.01) { const b = N.srpBetaAt({ cr: 1, areaM2: { byR }, massKg: 1 }, sun, 0, {}, r) / unit; if (b < prev - 1e-12 || b > 9 + 1e-12 || b < 2 - 1e-12) mono = false; prev = b; }
+    for (const [r, A] of byR) through = through && Math.abs(N.srpBetaAt({ cr: 1, areaM2: { byR }, massKg: 1 }, sun, 0, {}, r) / unit - A) < 1e-12;
+    const refR = (t, x, v, out) => { const g = geo(x, v), b = unit * 1.4 * areaAt(g.rn) / mass, f = b * K / (g.rn * g.rn); for (let j = 0; j < 3; j++) out[3 + j] += f * g.R[j]; };
+    const rLaw = run(mk({ cr: 1.4, areaM2: { byR }, massKg: mass })), rInd = run(mk(null), { forces: [refR] });
+    const flatR = dist(run(mk({ cr: 1.4, areaM2: { byR: [[0.1, 5], [2, 5]] }, massKg: mass })), run(mk({ cr: 1.4, areaM2: 5, massKg: mass })));
+    // a plate facing the star: cr = 1 + s + 2d/3
+    const sp = 0.3, df = 0.2;
+    const face = dist(run(mk({ plates: [{ areaM2: 5, specular: sp, diffuse: df }], massKg: mass })), run(mk({ cr: 1 + sp + 2 * df / 3, areaM2: 5, massKg: mass })));
+    // a tilted plate (about N, toward T) and a mirrored pair, against the flat-plate formula by hand
+    const tilt = 40, th = tilt * Math.PI / 180;
+    const plateRef = (mirror) => (t, x, v, out) => {
+      const g = geo(x, v), s = unit * K / (g.rn * g.rn) * 5 / mass, ca = Math.cos(th);
+      const halves = mirror ? [[th, 0.5], [-th, 0.5]] : [[th, 1]];
+      for (const [a, w] of halves) {
+        const n = g.R.map((q, j) => -Math.cos(a) * q + Math.sin(a) * g.T[j]);
+        for (let j = 0; j < 3; j++) out[3 + j] += w * s * ca * ((1 - sp) * g.R[j] - 2 * (sp * ca + df / 3) * n[j]);
+      }
+    };
+    const tl = run(mk({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt }], massKg: mass })), tlInd = run(mk(null), { forces: [plateRef(false)] });
+    const mr = run(mk({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt, mirror: true }], massKg: mass })), mrInd = run(mk(null), { forces: [plateRef(true)] });
+    const sideways = dist(tl, mr);
+    const bAt = N.srpBetaAt({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt }], massKg: mass }, sun, 0);
+    const bWant = unit * 5 / mass * Math.cos(th) * ((1 - sp) + 2 * (sp * Math.cos(th) + df / 3) * Math.cos(th));
+    const bR = N.srpBetaAt({ cr: 1.4, areaM2: { byR }, massKg: mass }, sun, 0, {}, 0.3), bRWant = unit * 1.4 * areaAt(0.3) / mass;
+    let bad = false;
+    try { mk({ plates: [{ areaM2: 5, specular: 0.8, diffuse: 0.5 }], massKg: mass }); } catch (err) { bad = true; }
+    check('srp on real craft: {byR} area (smooth monotone cubic) and {rPoly} equal independent forces; flat {byR} equals constant; facing plate equals cr 1+s+2d/3; tilted and mirrored plates equal independent forces; srpBetaAt',
+          dist(rLaw, rInd) < 1e-12 && dist(pLaw, pInd) < 1e-12 && through && mono && flatR < 1e-15 && face < 1e-14 && dist(tl, tlInd) < 1e-12 && dist(mr, mrInd) < 1e-12 && sideways > 1e-7
+            && Math.abs(bAt / bWant - 1) < 1e-12 && Math.abs(bR / bRWant - 1) < 1e-12 && bad,
+          `byR vs independent ${dist(rLaw, rInd).toExponential(1)} (through the points ${through}, monotone ${mono}), rPoly ${dist(pLaw, pInd).toExponential(1)}, flat ${flatR.toExponential(1)}, facing ${face.toExponential(1)}, tilted ${dist(tl, tlInd).toExponential(1)}, mirrored ${dist(mr, mrInd).toExponential(1)} AU (the sideways push moves it ${(sideways * 1.496e8).toFixed(0)} km in 300 d)`);
+  }
+  // 32. shadow
+  {
+    // brute force: the fraction of the star's disc (seen from p) not covered by the sphere
+    const brute = (S, Rs, O, Ro, p, n = 400) => {
+      const sub = (a, b) => a.map((q, j) => q - b[j]), nrm = (a) => Math.hypot(...a);
+      const ds = sub(S, p), dsn = nrm(ds), u = ds.map((q) => q / dsn);
+      const e1 = nrm([u[1], -u[0], 0]) > 1e-6 ? [u[1], -u[0], 0] : [0, u[2], -u[1]], e1n = nrm(e1), a1 = e1.map((q) => q / e1n);
+      const a2 = [u[1] * a1[2] - u[2] * a1[1], u[2] * a1[0] - u[0] * a1[2], u[0] * a1[1] - u[1] * a1[0]];
+      const ang = Math.asin(Rs / dsn), dO = sub(O, p), dOn = nrm(dO), bo = Math.asin(Ro / dOn), uo = dO.map((q) => q / dOn);
+      let tot = 0, lit = 0;
+      for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) {
+        const x = (2 * (i + 0.5) / n - 1), y = (2 * (k + 0.5) / n - 1);
+        if (x * x + y * y > 1) continue;
+        tot++;
+        const dir = u.map((q, j) => q + Math.tan(ang) * (x * a1[j] + y * a2[j])), dn = nrm(dir);
+        const c = Math.acos(Math.min(1, dir.reduce((s, q, j) => s + q * uo[j], 0) / dn));
+        if (!(c < bo && dOn < dsn)) lit++;
+      }
+      return lit / tot;
+    };
+    const Rs = 0.00465, S = [0, 0, 0], Ro = 4.26e-5, O = [1, 0, 0];   // a Sun and an Earth
+    const cases = [[1 + 1e-4, 0, 0], [1 + 6e-4, 4.4e-5, 0], [1 + 6e-4, 4.9e-5, 0], [1 + 3e-3, 0, 0], [1 + 2e-4, 3e-4, 0], [1 + 6e-4, 4.65e-5, 2e-6], [1.02, 0, 0], [1.02, 2.5e-5, 0], [1 + 6e-4, 4.7e-5, 0]];
+    let worst = 0;
+    const got = cases.map((p) => { const f = N.shadowFraction(S, Rs, [{ pos: O, R: Ro }], p), b = brute(S, Rs, O, Ro, p); worst = Math.max(worst, Math.abs(f - b)); return f.toFixed(3); });
+    // a craft orbiting a planet in the ecliptic, through its shadow every orbit
+    const pl = N.elementsToState(K, { a: 1, e: 0, i: 0, Om: 0, w: 0, M: 0 }), gp = 3e-6 * K;
+    const orb = N.elementsToState(gp, { a: 1.5e-4, e: 0, i: 0.02, Om: 0, w: 0, M: 0 });
+    const craft = { pos: pl.pos.map((q, j) => q + orb.pos[j]), vel: pl.vel.map((q, j) => q + orb.vel[j]) };
+    const srp = { cr: 1.3, areaM2: 20, massKg: 500 };
+    const mk = (sh, srpOn = true) => N.makeSystem({ star: { name: 'S', gm: K }, bodies: [{ name: 'P', gm: gp, pos: pl.pos, vel: pl.vel, radius: Ro }],
+      particles: [{ name: 'c', pos: craft.pos, vel: craft.vel, ...(srpOn ? { srp: { ...srp, ...(sh ? { shadow: sh } : {}) } } : {}) }], frame: 'barycentric' });
+    const beta = N.srpBeta(srp, { name: 'S', gm: K });
+    const ref = (t, x, v, out) => {
+      const f = N.shadowFraction([x[0], x[1], x[2]], 695700 / 149597870.7, [{ pos: [x[3], x[4], x[5]], R: Ro }], [x[6], x[7], x[8]]);
+      const dx = x[6] - x[0], dy = x[7] - x[1], dz = x[8] - x[2], r2 = dx * dx + dy * dy + dz * dz, k = f * beta * K / (r2 * Math.sqrt(r2));
+      out[6] += k * dx; out[7] += k * dy; out[8] += k * dz;
+    };
+    const T = 3;
+    const pos = (sys, o = {}) => N.bodyState(N.integrate(sys, T, { tol: 1e-13, ...o }), 'c', 'P').pos;
+    const shd = pos(mk(true)), ind = pos(mk(null, false), { forces: [ref] }), noSh = pos(mk(null));
+    const named = dist(pos(mk(['P'])), shd);
+    check('shadow: fraction against a brute-force disc count; an orbit through the shadow equals an independent force and differs from none; named body equals all',
+          worst < 3e-3 && dist(shd, ind) < 1e-13 && dist(shd, noSh) > 1e-10 && named === 0,
+          `fractions ${got.join(', ')} (worst vs brute ${worst.toExponential(1)}); vs independent ${dist(shd, ind).toExponential(1)} AU; shadow moves it ${(dist(shd, noSh) * 1.496e8 * 1000).toFixed(1)} m in ${T} d`);
   }
   // 30. power-limited thrust
   {
