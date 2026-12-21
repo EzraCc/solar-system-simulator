@@ -35,11 +35,11 @@ Each response is written once, when fetched, so a file's write time is
 its access date. Per-folder first and last access:
 
 <!-- access-table:start -->
-Table rebuilt 2026-12-20 by `tools/source_store.py --citations` (dates are file write times, UTC).
+Table rebuilt 2026-12-21 by `tools/source_store.py --citations` (dates are file write times, UTC).
 
 | Folder | Written by | Files | Size | First accessed | Last accessed |
 |---|---|---:|---:|---|---|
-| `arc_fit/` | ? | 289 | 132.1 MB | 2026-12-19 | 2026-12-20 |
+| `arc_fit/` | ? | 585 | 158.8 MB | 2026-12-19 | 2026-12-21 |
 | `bepicolombo_audit/` | ? | 10 | 0.1 MB | 2026-12-20 | 2026-12-20 |
 | `build_heliosphere_path/` | build_heliosphere_path.py (outer-craft vectors) | 5 | 0.2 MB | 2026-11-28 | 2026-11-29 |
 | `build_solar_orbit/` | build_solar_orbit.py, build_solar_orbit_h.py (heliocentric craft) | 9 | 0.0 MB | 2026-11-27 | 2026-11-29 |

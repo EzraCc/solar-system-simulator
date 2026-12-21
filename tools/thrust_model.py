@@ -621,7 +621,7 @@ def main():
     log(f"mass: {M['mass0']:.0f} kg at {M['massAt']} -> {end:.1f} kg; xenon {tot['xenon']:.1f} kg (Isp {lo_x:.0f}-{hi_x:.0f} s: "
         f"{mass_summary['xenonRangeKg'][0]}-{mass_summary['xenonRangeKg'][1]}), chemical {tot['chemical']:.1f} kg "
         f"(Isp {lo_c:.0f}-{hi_c:.0f} s: {mass_summary['chemicalRangeKg'][0]}-{mass_summary['chemicalRangeKg'][1]}); "
-        (f"short kicks {tot['shortKickMs']:.1f} m/s at {SHORT_ISP:.0f} s, in the xenon" if SHORT_ISP else
+        + (f"short kicks {tot['shortKickMs']:.1f} m/s at {SHORT_ISP:.0f} s, in the xenon" if SHORT_ISP else
          f"short kicks {tot['shortKickMs']:.1f} m/s take none ({mass_summary['shortKicksKgIfIon']} kg if ion, {mass_summary['shortKicksKgIfChemical']} kg if chemical)"))
     tot_n = sum(r["numbers"] for r in results); tot_d = sum(r["perDayNumbers"] for r in results)
     worst = max((r["check"]["maxOfBound"] for r in results), default=0)
