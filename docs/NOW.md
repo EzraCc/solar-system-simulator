@@ -1,12 +1,11 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-21. **#78-#83 merged** (2026-12-21; #82 engine 0.19.0 ion thrust, #83 mass history). **Now: Psyche and Dawn first (user, 2026-12-21: "We need to verify the physics and get Hall thrusters in the engine early rather than later")** on branch `engine/hall-thrust`. **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet; what remains is in Next 1 and 4. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21. **#78-#84 merged** (2026-12-21; #82 engine 0.19.0 ion thrust, #83 mass history, #84 engine 0.20.0 power-limited thrust with Psyche and Dawn fitted). **No open PRs.** **Next: the audit batch, Psyche and Dawn first** (thrust physics done; the rest of each audit queued, see Next). **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
 |---|---|
-| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#83 merged 2026-12-21 |
-| `engine/hall-thrust` | PR #84: engine 0.20.0 power-limited thrust law (engine `powerN`, coast-leg power arcs, `thrust_model.py --power`); Psyche and Dawn fitted; report `docs/fit-reports/electric-thrust-psyche-dawn.md` |
+| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#84 merged 2026-12-21 |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
