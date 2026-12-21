@@ -63,6 +63,15 @@
      terms kt, kn equal an independent extra force; off ['thermal']
      equals none; wh refuses it.
  25. maxStep as a function of the state: every accepted step obeys it.
+ 26. Thrust, acceleration form (engine 0.19.0): with the star's pull made
+     negligible, an inertial span gives x = a t^2 / 2 exactly, switched on
+     and off mid-run; no accepted step straddles an edge, forward or back;
+     the RTN form equals an independent force on an orbit; off ['thrust']
+     equals none; wh refuses it; overlapping spans are refused.
+ 27. Thrust, force form with isp: the velocity gained is the rocket
+     equation's ve ln(m0/m1) and the mass falls by |F| t / ve; massAt
+     inside the spans anchors the mass both ways; the acceleration form's
+     mass follows the rocket equation; a = F / m in system units.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -632,6 +641,71 @@ JS = r"""async () => {
     let worst = 0, prev = 0, n = 0, prevCap = cap(sys);
     N.integrate(sys, 200, { tol: 1e-12, maxStep: cap, onStep: (s) => { worst = Math.max(worst, (s.t - prev) / prevCap); prev = s.t; prevCap = cap(s); n++; } });
     check('maxStep(s): every accepted step within the state-dependent cap', worst <= 1 + 1e-12 && n > 50, `${n} steps, worst step / cap ${worst.toFixed(3)}`);
+  }
+  // 26. thrust, acceleration form
+  {
+    const far = { name: 'S', gm: 1e-30 };   // a star too light to matter: straight-line motion
+    const a = [3e-6, -1e-6, 2e-6], A = Math.hypot(...a);
+    const u0 = 1e-3;   // a drift along y (an all-zero velocity leaves the step control no scale)
+    const mk = (thrust) => N.makeSystem({ star: far, particles: [{ name: 'c', pos: [1, 0, 0], vel: [0, u0, 0], ...(thrust ? { thrust } : {}) }] });
+    const th = { frame: 'inertial', spans: [{ t0: 10, t1: 30, acc: a }] };
+    // exact: still until 10, a t^2/2 to 30, then coasting at 20 a
+    const want = (t) => { const u = Math.min(Math.max(t - 10, 0), 20), c = Math.max(t - 30, 0); return [0, 1, 2].map((j) => (j === 0 ? 1 : 0) + (j === 1 ? u0 * t : 0) + a[j] * (u * u / 2 + 20 * c)); };
+    let straddle = 0;
+    const edges = [10, 30];
+    const watch = (prev) => (s) => { for (const e of edges) if ((prev - e) * (s.t - e) < 0) straddle++; prev = s.t; };
+    const fwd = N.integrate(mk(th), 45, { tol: 1e-13, h0: 7, onStep: watch(0) });
+    const errF = dist(N.bodyState(fwd, 'c').pos, want(45));
+    const back = N.integrate(fwd, 0, { tol: 1e-13, h0: 7, onStep: watch(45) });   // back to the start: undoes the burn
+    const errB = dist(N.bodyState(back, 'c').pos, [1, 0, 0]);
+    const off = dist(N.bodyState(N.integrate(mk(th), 45, { tol: 1e-13, off: ['thrust'] }), 'c').pos, [1, 45 * u0, 0]);
+    let whRefuses = false, overlapRefused = false;
+    try { N.integrate(mk(th), 5, { method: 'wh', step: 1 }); } catch (err) { whRefuses = /thrust/.test(err.message); }
+    try { mk({ spans: [{ t0: 0, t1: 5, acc: a }, { t0: 4, t1: 6, acc: a }] }); } catch (err) { overlapRefused = /overlap/.test(err.message); }
+    // RTN on an orbit against the same push as an independent force
+    const st = N.elementsToState(K, { a: 0.7, e: 0.3, i: 0.2, Om: 0.4, w: 1.0, M: 0.5 });
+    const rtnA = [1e-7, 4e-7, -2e-7];
+    const mkO = (thrust) => N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel, ...(thrust ? { thrust } : {}) }] });
+    const ref = (t, x, v, out) => {   // applied in the middle piece only
+      const r = [x[3] - x[0], x[4] - x[1], x[5] - x[2]], u = [v[3] - v[0], v[4] - v[1], v[5] - v[2]];
+      const rn = Math.hypot(...r), R = r.map((q) => q / rn);
+      const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h), Nn = h.map((q) => q / hn);
+      const T = [Nn[1] * R[2] - Nn[2] * R[1], Nn[2] * R[0] - Nn[0] * R[2], Nn[0] * R[1] - Nn[1] * R[0]];
+      for (let j = 0; j < 3; j++) out[3 + j] += rtnA[0] * R[j] + rtnA[1] * T[j] + rtnA[2] * Nn[j];
+    };
+    const three = (sys, mid = {}) => N.integrate(N.integrate(N.integrate(sys, 20, { tol: 1e-13 }), 80, { tol: 1e-13, ...mid }), 150, { tol: 1e-13 });
+    const rtn = N.bodyState(three(mkO({ spans: [{ t0: 20, t1: 80, acc: rtnA }] })), 'c').pos;
+    const indep = N.bodyState(three(mkO(null), { forces: [ref] }), 'c').pos;
+    const moved = dist(rtn, N.bodyState(three(mkO(null)), 'c').pos);
+    const at = N.thrustAt({ spans: [{ t0: 20, t1: 80, acc: rtnA }] }, 50), at0 = N.thrustAt({ spans: [{ t0: 20, t1: 80, acc: rtnA }] }, 80);
+    check('thrust (acc): exact straight-line burn on/off, forward and back; no step straddles an edge; RTN equals an independent force; off; wh and overlaps refused',
+          errF < 1e-14 && errB < 1e-13 && straddle === 0 && dist(rtn, indep) < 1e-12 && moved > 1e-5 && off < 1e-16 && whRefuses && overlapRefused
+            && at[1] === rtnA[1] && at0[1] === 0,
+          `burn vs exact ${errF.toExponential(1)} AU (moved ${(20 * 20 / 2 * A * 1.496e8).toFixed(0)} km), back ${errB.toExponential(1)}, straddles ${straddle}, RTN vs independent ${dist(rtn, indep).toExponential(1)} AU (moves it ${(moved * 1.496e8).toFixed(0)} km), off ${off}`);
+  }
+  // 27. thrust, force form with isp: mass and the rocket equation
+  {
+    const far = { name: 'S', gm: 1e-30 };
+    const F = 0.25, isp = 4300, m0 = 4000, ve = isp * N.G0_SI, toSI = 149597870700 / 86400 ** 2;
+    const span = { t0: 0, t1: 200, forceN: [0, F, 0] };
+    const sys = N.makeSystem({ star: far, particles: [{ name: 'c', pos: [1, 0, 0], vel: [1e-3, 0, 0], thrust: { frame: 'inertial', spans: [span], massKg: m0, isp } }] });
+    const end = N.integrate(sys, 200, { tol: 1e-13 });
+    const dv = N.bodyState(end, 'c').vel[1] * toSI * 86400;                  // m/s
+    const m1 = m0 - F / ve * 200 * 86400, dvWant = ve * Math.log(m0 / m1);
+    const sched = N.thrustMassSchedule({ spans: [span], massKg: m0, isp });
+    // mass known in the middle of two spans: taken back and forward
+    const two = [{ t0: 0, t1: 50, forceN: [F, 0, 0] }, { t0: 80, t1: 100, forceN: [0, 0, 2 * F] }];
+    const mid = N.thrustMassSchedule({ spans: two, massKg: 3000, isp, massAt: 25 });
+    const rate = F / ve * 86400;                                              // kg/day at F
+    const midOk = Math.abs(N.scheduleAt(mid, 0) - (3000 + 25 * rate)) < 1e-9 && Math.abs(N.scheduleAt(mid, 65) - (3000 - 25 * rate)) < 1e-9
+      && Math.abs(N.scheduleAt(mid, 100) - (3000 - 25 * rate - 40 * rate)) < 1e-9;
+    // acceleration form: the rocket equation
+    const acc = 7e-5 / toSI, accS = N.thrustMassSchedule({ spans: [{ t0: 0, t1: 100, acc: [acc, 0, 0] }], massKg: 4000, isp });
+    const accOk = Math.abs(N.scheduleAt(accS, 100) / (4000 * Math.exp(-7e-5 * 100 * 86400 / ve)) - 1) < 1e-12;
+    const aAt = N.thrustAt({ frame: 'inertial', spans: [span], massKg: 4000 }, 1)[1] * toSI;
+    check('thrust (force, isp): dv = ve ln(m0/m1); mass falls |F| t / ve; massAt anchors both ways; acc form follows the rocket equation; a = F/m',
+          Math.abs(dv / dvWant - 1) < 1e-10 && Math.abs(N.scheduleAt(sched, 200) - m1) < 1e-9 && midOk && accOk && Math.abs(aAt / (F / 4000) - 1) < 1e-12,
+          `dv ${dv.toFixed(4)} m/s vs ${dvWant.toFixed(4)} (${(m0 - m1).toFixed(2)} kg of propellant at Isp ${isp} s), massAt ${midOk}, acc form ${accOk}`);
   }
   return out;
 }"""

@@ -97,6 +97,9 @@
 // radial; area and mass may change with time) and `thermal` (the craft's
 // own re-radiation of absorbed light, radial and along the RTN axes); see
 // srpBeta and thermalAccelerations. Both rkf78 only.
+// Engines on a massless particle: `thrust` (engine 0.19.0), piecewise-
+// constant spans in RTN or inertial axes, as acceleration or as force with
+// a mass that falls by the rocket equation; see thrustEntry. rkf78 only.
 //
 // Self-checks (tools/check_engine_nbody.py): energy and angular momentum
 // conservation, a two-body system against Kepler, the integrators against
@@ -205,21 +208,23 @@ export function makeSystem(def) {
   });
   if (parts.some((p) => p.figure || p.tides)) throw new Error('nbody: a massless particle has no figure or tides');
   // Radiation pressure from the star on particles (engine 0.16.0): see srpBeta.
-  const srp = [], thermal = [];
+  const srp = [], thermal = [], thrust = [];
   parts.forEach((p, j) => {
     if (p.srp) {
       const e = srpEntry(p.srp, star, def.units);
       if (e.beta || e.unit) srp.push({ k: nMassive + j, ...e });
     }
     if (p.thermal) thermal.push({ k: nMassive + j, ...thermalEntry(p.thermal, p.srp, star, def.units) });
+    if (p.thrust) { const e = thrustEntry(p.thrust, def.units, def.epoch || 0); if (e.t0.length) thrust.push({ k: nMassive + j, ...e }); }
   });
-  if (bodies.some((b) => b.srp || b.thermal)) throw new Error('nbody: srp and thermal are for massless particles (craft), not massive bodies');
+  if (bodies.some((b) => b.srp || b.thermal || b.thrust)) throw new Error('nbody: srp, thermal and thrust are for massless particles (craft), not massive bodies');
   for (const f of figures) if (f.locked) {
     const q = names.indexOf(f.locked);
     if (q < 0 || q >= nMassive || q === f.k) throw new Error('nbody figure: locked needs another massive body, not ' + f.locked);
     f.host = q;
   }
-  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp, thermal };
+  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp, thermal, thrust,
+    thrustEdges: thrustEdges(thrust) };
   if (frame === 'star') toBarycentric(sys);
   return sys;
 }
@@ -406,6 +411,130 @@ function thermalAccelerations(sys, x, v, out, t) {
   }
 }
 
+// ---- thrust (engine 0.19.0)
+// An engine on a massless particle (a craft): ion and other low-thrust
+// propulsion, or any burn long enough that it isn't a kick. Thrust is
+// piecewise constant: a list of spans, each with one vector, nothing
+// between them. Particle `thrust`:
+//   {frame: 'rtn' | 'inertial',
+//    spans: [{t0, t1, acc: [a1, a2, a3]}, ...]       (acceleration form), or
+//           [{t0, t1, forceN: [f1, f2, f3]}, ...]    (force form),
+//    massKg, isp, massAt}
+//  - frame 'rtn' (default): the axes R (outward from the star), T (N x R,
+//    roughly along the motion) and N (along r x v), as thermal's; ion
+//    engines are steered in this frame. 'inertial': the system's axes.
+//  - acceleration form: acc in system units (length/time^2), e.g. a fit's
+//    output (tools/thrust_fit.py) or a teaching run ("switch on 0.1 mm/s^2
+//    along the motion").
+//  - force form: forceN in newtons with the craft's massKg (a number or a
+//    schedule, as srp's): a = F / m(t), in system units through
+//    def.units.accToSI (default AU/day^2 -> m/s^2). With isp (s) and a
+//    number massKg the mass falls while the engine fires, dm/dt =
+//    -|F| / (isp g0): massKg is the mass at massAt (default the system's
+//    epoch), before and after which the mass is taken back and forward
+//    (thrustMassSchedule; constant force: linear inside a span, exact).
+// Spans are in time order and don't overlap (they may touch). The
+// integrator stops at every span edge, so no step straddles a switch-on
+// or switch-off, and each step takes the span its middle lies in. Off
+// unless a particle carries it; off per run with off: ['thrust']; rkf78
+// only. Mass from an acceleration form needs an isp too and is the rocket
+// equation, m1 = m0 exp(-|a| dt / (isp g0)) (thrustMassSchedule).
+export const G0_SI = 9.80665;   // standard gravity, m/s^2 (Isp in seconds)
+const ACC_AU_DAY2_TO_SI = 149597870700 / (86400 * 86400);
+function thrustEntry(th, units = {}, epoch = 0) {
+  const frame = th.frame || 'rtn';
+  if (frame !== 'rtn' && frame !== 'inertial') throw new Error("nbody thrust: frame is 'rtn' or 'inertial', not " + frame);
+  const spans = th.spans || [];
+  if (!Array.isArray(spans)) throw new Error('nbody thrust: spans must be a list');
+  const force = spans.some((s) => s.forceN);
+  const accToSI = units.accToSI ?? ACC_AU_DAY2_TO_SI;
+  const t0 = new Float64Array(spans.length), t1 = new Float64Array(spans.length), a = new Float64Array(3 * spans.length);
+  spans.forEach((s, i) => {
+    const vec = force ? s.forceN : s.acc;
+    if (!Array.isArray(vec) || vec.length !== 3 || vec.some((q) => !Number.isFinite(q)))
+      throw new Error('nbody thrust: every span needs ' + (force ? 'forceN' : 'acc') + ' [3 numbers] (one form per particle)');
+    if (!(Number.isFinite(s.t0) && Number.isFinite(s.t1) && s.t1 > s.t0)) throw new Error('nbody thrust: a span needs t0 < t1');
+    if (i && s.t0 < spans[i - 1].t1) throw new Error('nbody thrust: spans must be in time order and not overlap');
+    t0[i] = s.t0; t1[i] = s.t1;
+    for (let j = 0; j < 3; j++) a[3 * i + j] = force ? vec[j] / accToSI : vec[j];
+  });
+  const e = { rtn: frame === 'rtn', t0, t1, a, mass: null };
+  if (force) {
+    if (th.isp != null) {
+      if (isSchedule(th.massKg)) throw new Error('nbody thrust: with isp, massKg is the mass at massAt (a number); the engine works out the rest');
+      e.mass = thrustMassSchedule(th, { units, epoch });
+    } else if (isSchedule(th.massKg)) e.mass = checkSchedule(th.massKg, 'thrust massKg');
+    else if (th.massKg > 0) e.mass = th.massKg;
+    else throw new Error('nbody thrust: the force form needs massKg');
+  }
+  return e;
+}
+// The mass of a thrusting craft as a schedule [[t, kg], ...] (one point at
+// each span edge and at massAt): from {spans, massKg, isp, massAt} (force
+// form: |F| / (isp g0) kg/s; acceleration form: the rocket equation per
+// span). Feed it to srp's massKg so radiation pressure sees the same mass.
+// opts: {units, epoch} (massAt defaults to the epoch).
+export function thrustMassSchedule(th, opts = {}) {
+  const units = opts.units || {}, spans = th.spans || [];
+  const accToSI = units.accToSI ?? ACC_AU_DAY2_TO_SI, timeS = units.timeS ?? 86400;
+  const m0 = th.massKg, tm = th.massAt ?? opts.epoch ?? 0, isp = th.isp;
+  if (!(m0 > 0) || isSchedule(m0)) throw new Error('nbody thrust: thrustMassSchedule needs massKg > 0 (a number, the mass at massAt)');
+  if (!(isp > 0)) throw new Error('nbody thrust: thrustMassSchedule needs isp > 0 (s)');
+  const ve = isp * G0_SI;
+  const size = (s) => Math.hypot(...(s.forceN || s.acc));
+  // mass after dt (system units, >= 0) inside span s, from m
+  const burn = (s, m, dt) => (s.forceN ? m - size(s) / ve * dt * timeS : m * Math.exp(-size(s) * accToSI * dt * timeS / ve));
+  // and before: the mass dt earlier that burns down to m
+  const unburn = (s, m, dt) => (s.forceN ? m + size(s) / ve * dt * timeS : m * Math.exp(size(s) * accToSI * dt * timeS / ve));
+  const edges = [...new Set([tm, ...spans.flatMap((s) => [s.t0, s.t1])])].sort((p, q) => p - q);
+  const spanAt = (ta, tb) => spans.find((s) => s.t0 <= ta && tb <= s.t1) || null;   // the span covering [ta, tb], or none
+  const k0 = edges.indexOf(tm), m = new Array(edges.length);
+  m[k0] = m0;
+  for (let k = k0 + 1; k < edges.length; k++) { const s = spanAt(edges[k - 1], edges[k]); m[k] = s ? burn(s, m[k - 1], edges[k] - edges[k - 1]) : m[k - 1]; }
+  for (let k = k0 - 1; k >= 0; k--) { const s = spanAt(edges[k], edges[k + 1]); m[k] = s ? unburn(s, m[k + 1], edges[k + 1] - edges[k]) : m[k + 1]; }
+  if (m.some((q) => !(q > 0))) throw new Error('nbody thrust: the craft runs out of mass (check massKg, isp and the thrust)');
+  return edges.map((t, k) => [t, m[k]]);
+}
+// The span index holding t (-1 between spans).
+function thrustSpanAt(e, t) {
+  let lo = 0, hi = e.t0.length - 1;
+  if (hi < 0 || t < e.t0[0] || t >= e.t1[hi]) return -1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (e.t0[mid] <= t) lo = mid; else hi = mid - 1; }
+  return t < e.t1[lo] ? lo : -1;
+}
+// Every span edge of the system's thrust, sorted (the integrator stops at each).
+function thrustEdges(thrust) {
+  const s = new Set();
+  for (const e of thrust) for (let i = 0; i < e.t0.length; i++) { s.add(e.t0[i]); s.add(e.t1[i]); }
+  return Float64Array.from([...s].sort((p, q) => p - q));
+}
+// The thrust acceleration of a particle's `thrust` at t, in its frame
+// (rtn or inertial; system units): for reports and checks.
+export function thrustAt(th, t, units = {}, epoch = 0) {
+  const e = thrustEntry(th, units, epoch), i = thrustSpanAt(e, t);
+  if (i < 0) return [0, 0, 0];
+  const m = e.mass == null ? 1 : scheduleAt(e.mass, t);
+  return [0, 1, 2].map((j) => e.a[3 * i + j] / m);
+}
+function thrustAccelerations(sys, x, v, out, t) {
+  const tSpan = sys.tStepMid ?? t;   // a step never straddles an edge: its middle names the span
+  for (const e of sys.thrust) {
+    const i = thrustSpanAt(e, tSpan);
+    if (i < 0) continue;
+    const m = e.mass == null ? 1 : scheduleAt(e.mass, t);
+    const a1 = e.a[3 * i] / m, a2 = e.a[3 * i + 1] / m, a3 = e.a[3 * i + 2] / m, q = 3 * e.k;
+    if (!e.rtn) { out[q] += a1; out[q + 1] += a2; out[q + 2] += a3; continue; }
+    const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2], r = Math.hypot(rx, ry, rz);
+    const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
+    let nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux;
+    const nn = Math.hypot(nx, ny, nz);
+    nx /= nn; ny /= nn; nz /= nn;
+    const Rx = rx / r, Ry = ry / r, Rz = rz / r;
+    const tx = ny * Rz - nz * Ry, ty = nz * Rx - nx * Rz, tz = nx * Ry - ny * Rx;   // T = N x R
+    out[q] += a1 * Rx + a2 * tx + a3 * nx; out[q + 1] += a1 * Ry + a2 * ty + a3 * ny; out[q + 2] += a1 * Rz + a2 * tz + a3 * nz;
+  }
+}
+
 // ---- forces
 // Accelerations of every body and particle (barycentric x, v -> a).
 // Massive bodies pull everything; particles pull nothing. With
@@ -434,6 +563,7 @@ export function accelerations(sys, x, v, out, relativity = false, t = sys.t) {
   if (sys.tides?.length && !off?.tides) tideAccelerations(sys, x, v, out);
   if (sys.srp?.length && !off?.srp) srpAccelerations(sys, x, out, t);
   if (sys.thermal?.length && !off?.thermal) thermalAccelerations(sys, x, v, out, t);
+  if (sys.thrust?.length && !off?.thrust) thrustAccelerations(sys, x, v, out, t);
   if (relativity === 'eih') eihAccelerations(sys, x, v, out);
   else if (relativity) {
     const g0 = gm[0], c2 = sys.c * sys.c;
@@ -920,6 +1050,7 @@ export const RKF78_TABLE = { c: RK_C, a: RK_A, b8: RK_B8 };
 function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
   const N = x.length;
   const kx = scratch.kx, kv = scratch.kv, xs = scratch.xs, vs = scratch.vs;
+  if (sys.thrust?.length) sys.tStepMid = t + h / 2;   // thrust: the span this step lies in
   for (let s = 0; s < 13; s++) {
     const row = RK_A[s];
     for (let q = 0; q < N; q++) {
@@ -932,6 +1063,7 @@ function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
     accelerations(sys, xs, vs, kv[s], rel, ts);
     if (forces) for (const f of forces) f(ts, xs, vs, kv[s], sys);
   }
+  sys.tStepMid = undefined;
   const xn = new Float64Array(N), vn = new Float64Array(N);
   let err = 0;
   for (let q = 0; q < N; q++) {
@@ -945,6 +1077,15 @@ function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
   return { x: xn, v: vn, err };
 }
 
+// The first edge strictly ahead of t in direction dir (null if none).
+function nextEdge(edges, t, dir) {
+  let lo = 0, hi = edges.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (edges[mid] <= t) lo = mid + 1; else hi = mid; }
+  if (dir > 0) return lo < edges.length ? edges[lo] : null;
+  let k = lo - 1;
+  while (k >= 0 && edges[k] >= t) k--;
+  return k >= 0 ? edges[k] : null;
+}
 function rkf78(sys, t1, opts) {
   const s = cloneSystem(sys);
   s.off = offSet(opts.off);
@@ -963,8 +1104,13 @@ function rkf78(sys, t1, opts) {
   if (opts.maxStep && !opts.fixed) h = dir * Math.min(Math.abs(h), typeof opts.maxStep === 'function' ? opts.maxStep(s) : opts.maxStep);
   let steps = 0, rejected = 0;
   const onStep = opts.onStep;
+  const edges = s.thrust?.length && !s.off?.thrust ? s.thrustEdges : null;
   while (dir * (t1 - s.t) > 0) {
     if (dir * (s.t + h - t1) > 0) h = t1 - s.t;
+    if (edges) {   // stop at the next thrust edge ahead, so no step straddles a switch
+      const e = nextEdge(edges, s.t, dir);
+      if (e != null && dir * (s.t + h - e) > 0) h = e - s.t;
+    }
     const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch, s.t, forces);
     if (r.err <= 1 || opts.fixed) {
       s.x = r.x; s.v = r.v; s.t += h; steps++;
@@ -1016,8 +1162,8 @@ export function keplerDrift(gm, r0v, v0v, dt) {
 function wh(sys, t1, opts) {
   const off = offSet(opts.off);
   if (opts.relativity === 'eih' || opts.forces?.length || (sys.figures?.length && !off?.figure) || (sys.tides?.length && !off?.tides)
-      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)) || (sys.srp?.length && !off?.srp) || (sys.thermal?.length && !off?.thermal))
-    throw new Error("nbody wh: relativity 'eih', forces, figure, tides, srp, thermal and a moving zonal pole need rkf78");
+      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)) || (sys.srp?.length && !off?.srp) || (sys.thermal?.length && !off?.thermal) || (sys.thrust?.length && !off?.thrust))
+    throw new Error("nbody wh: relativity 'eih', forces, figure, tides, srp, thermal, thrust and a moving zonal pole need rkf78");
   const s = cloneSystem(sys);
   s.off = off;
   const n = s.gm.length, nM = s.nMassive, g0 = s.gm[0];
@@ -1088,7 +1234,7 @@ function wh(sys, t1, opts) {
 }
 
 // Terms a run leaves out: opts.off, e.g. ['figure', 'tides'] or {tides: true}.
-const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp', 'thermal'];
+const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp', 'thermal', 'thrust'];
 function offSet(off) {
   if (!off) return null;
   const o = Array.isArray(off) ? Object.fromEntries(off.map((q) => [q, true])) : { ...off };
@@ -1114,7 +1260,7 @@ export function unnormalise(n, m) {
 //   eihMinGM: the least GM that is a 1PN source);
 //   forces: [f(t, x, v, out, sys)] extra accelerations added to out (rkf78);
 //   off: terms the system carries but this run leaves out ('zonal', 'rings',
-//   'figure', 'tides', 'srp', 'thermal'), e.g. to see what each one does.
+//   'figure', 'tides', 'srp', 'thermal', 'thrust'), e.g. to see what each one does.
 export function integrate(sys, t1, opts = {}) {
   const m = opts.method || 'rkf78';
   if (m === 'rkf78') return rkf78(sys, t1, opts);
