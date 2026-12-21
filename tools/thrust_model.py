@@ -125,7 +125,7 @@ class Model:
                 on.append(pair)
             arcs.append({"tRef": a["tRef"], "on": on, "mag": mag, "alpha": al, "beta": be})
         for q in self.kicks:
-            kicks.append({"t": v[i], "dv": list(v[i + 1:i + 4])}); i += 4
+            kicks.append({"t": v[i], "dv": list(v[i + 1:i + 4]), "kind": q.get("kind")}); i += 4
         out = Model(arcs, kicks)
         out.joints, out.window = self.joints, self.window
         return out.tidy()
@@ -468,7 +468,9 @@ def main():
                         m, cost = m2, c2
                     cands.append(("arc", m, cost))
             if len(days) <= args.kick_max_days or any(r["kind"] == "impulse" for r in sp):
-                kicks = [{"t": r["jd"] + 0.5, "dv": list(r["dv"])} for r in sp]
+                # an impulse day (over what the engines give) is a chemical burn; a short push fitted
+                # better as a kick stays "short" (its engine is not known)
+                kicks = [{"t": r["jd"] + 0.5, "dv": list(r["dv"]), "kind": "chemical" if r["kind"] == "impulse" else "short"} for r in sp]
                 m, cost = F.fit(i0, i1, Model([], kicks), mass)
                 cands.append(("kick", m, cost))
             if not cands:
@@ -490,7 +492,7 @@ def main():
                 row["dvMs"] = round(sum(r["dvn"] for r in days), 1)
                 all_arcs += m.arcs
             else:
-                row["kicks"] = [{"t": af.jd_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]],
+                row["kicks"] = [{"t": af.jd_iso(q["t"]), "kind": q["kind"], "dvMs": [round(x, 4) for x in q["dv"]],
                                  "size": round(float(np.linalg.norm(q["dv"])), 3)} for q in m.kicks]
                 all_kicks += m.kicks
             results.append(row)
@@ -520,7 +522,7 @@ def main():
         arcs = [{"tRef": tf.utc_iso(a["tRef"]), "on": [[tf.utc_iso(p), tf.utc_iso(q)] for p, q in a["on"]],
                  "thrustMn": [round(c, 4) for c in a["mag"]], "alphaDeg": [round(c, 6) for c in a["alpha"]],
                  "betaDeg": [round(c, 6) for c in a["beta"]]} for a in sorted(all_arcs, key=lambda a: a["on"][0][0])]
-        kicks = [{"t": tf.utc_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]], "kind": "chemical"}
+        kicks = [{"t": tf.utc_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]], "kind": q["kind"]}
                  for q in sorted(all_kicks, key=lambda q: q["t"])]
         json.dump({"thrust": {"frame": "rtn", "arcs": arcs, "kicks": kicks, "isp": isp, "ispChem": args.isp_chem,
                               "source": "derived", "tool": "tools/thrust_model.py", "commit": commit, "command": doc["command"],

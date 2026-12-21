@@ -33,6 +33,10 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      each row's delta-v is what it adds (straight-line check); thrust is
      on by default with physical.thrust and off with forces.thrust false;
      a leg's own thrust list and malformed rows are refused.
+  9. Thrust arcs and kicks: physical.thrust arcs (thrust mN and steering
+     degrees as polynomials, on-intervals with a pause) and a kick give
+     the same path as nbody.js with the law spans and kick; arcs without
+     a mass, arcs with rows, and a malformed kick are refused.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
@@ -217,6 +221,32 @@ JS = r"""async () => {
     check('thrust: physical.thrust rows equal nbody.js particle thrust; a row gives its delta-v; on by default, off per leg; refusals',
           dd < 0.01 && effect > 1e4 && noneVsKepler < 0.01 && dvErr < 1e-9 && dflt && r1 && r2 && r3 && r4,
           `vs nbody.js ${dd.toFixed(4)} km (thrust moves it ${effect.toFixed(0)} km); row delta-v off by ${dvErr.toExponential(1)} m/s; default on ${dflt}; refused leg list/backwards/overlap/missing ${r1}/${r2}/${r3}/${r4}`);
+  }
+  // 9. thrust arcs (laws) and kicks
+  {
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
+    const T = (d) => tt(E.daysSinceJ2000(new Date(iso(d))));
+    const arcs = [{ tRef: iso(d0 + 20), on: [[iso(d0 + 20), iso(d0 + 45)], [iso(d0 + 47), iso(d0 + 80)]], thrustMn: [200, -0.3], alphaDeg: [10, 0.2], betaDeg: [-2] }];
+    const kicks = [{ t: iso(d0 + 100), dvMs: [1.5, -4.0, 0.7], kind: 'chemical' }];
+    const mass = [{ t: iso(d0), kg: 4000, kind: 'known' }, { t: iso(d1), kg: 4000, kind: 'known' }];
+    const fl = flight([], { physical: { mass, thrust: { frame: 'rtn', arcs, kicks } } });
+    const leg = coast({ forces: { planets: false, relativity: false, srp: false }, join: 'forward' });
+    const s = E.solveCoast(leg, E.coastForces(fl, leg), { tol: 1e-13 }), got = E.nbodyLegState(s, d1).pos;
+    const D = Math.PI / 180, k = 86400 / (AU * 1000);
+    const law = { tRef: T(d0 + 20), forceN: [0.2, -0.0003], alpha: [10 * D, 0.2 * D], beta: [-2 * D] };
+    const sys = E.makeSystem({ star: { name: 'Sun', gm: K }, particles: [{ name: 'c', pos: s0.pos, vel: s0.vel, thrust: { frame: 'rtn', massKg: 4000,
+      spans: [{ t0: T(d0 + 20), t1: T(d0 + 45), law }, { t0: T(d0 + 47), t1: T(d0 + 80), law }], kicks: [{ t: T(d0 + 100), dv: [1.5 * k, -4.0 * k, 0.7 * k] }] } }], epoch: tt(d0) });
+    const direct = E.integrate(sys, tt(d1), { tol: 1e-13 });
+    const dd = dist(got, [direct.x[3] - direct.x[0], direct.x[4] - direct.x[1], direct.x[5] - direct.x[2]]) * AU;
+    const none = E.nbodyLegState(E.solveCoast(leg, E.coastForces(flight([]), coast({ forces: { planets: false, relativity: false, srp: false }, join: 'forward' }))), d1).pos;
+    const effect = dist(got, none) * AU;
+    const refuse = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+    const r1 = refuse(() => E.coastForces(flight([], { physical: { thrust: { arcs } } }), leg));                 // arcs need a mass
+    const r2 = refuse(() => E.coastForces(flight([], { physical: { mass, thrust: { arcs, rows: [] } } }), leg)); // not both
+    const r3 = refuse(() => E.coastForces(flight([], { physical: { thrust: { kicks: [{ t: iso(d0), dvMs: [1, 2] }] } } }), leg));
+    check('thrust arcs and kicks: physical.thrust laws (mN, degrees, pauses) and a kick equal nbody.js; refusals',
+          dd < 0.01 && effect > 1e4 && r1 && r2 && r3,
+          `vs nbody.js ${dd.toFixed(4)} km (thrust moves it ${effect.toFixed(0)} km); refused no mass/both/bad kick ${r1}/${r2}/${r3}`);
   }
   return out;
 }"""

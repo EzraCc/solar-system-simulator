@@ -28,7 +28,9 @@ calculated), checks:
   - coast legs (engine 0.18.0, `model: "nbody"`): both ends carry
     fixedPos, fixedVel (equal to the fix's vel) and a fix; join is blend
     or forward; no thrust list on a leg; physical.mass points have t, kg > 0;
-    physical.thrust rows [from, to, dv1, dv2, dv3] in order, derived ones
+    physical.thrust rows [from, to, dv1, dv2, dv3] in order, or arcs (laws:
+    tRef, on intervals not overlapping, thrustMn/alphaDeg/betaDeg
+    polynomials) and kicks (t, dvMs), derived ones
     with tool and commit
     and kind known | calculated.
 
@@ -178,6 +180,31 @@ def check(key, raw):
                 if not r[0] < r[1] or (prev and r[0] < prev):
                     errs.append(f"physical.thrust row {r[:2]}: out of order or overlapping")
                 prev = r[1]
+            if th.get("arcs") is not None and th.get("rows") is not None:
+                errs.append("physical.thrust: arcs (laws) or rows, not both")
+            if th.get("arcs") is not None and not phys.get("mass"):
+                errs.append("physical.thrust: arcs need physical.mass (a = F / m)")
+            ivs = []
+            for a in th.get("arcs", []):
+                polys = [a.get(k) for k in ("thrustMn", "alphaDeg", "betaDeg")]
+                if not (isinstance(a.get("tRef"), str) and isinstance(a.get("on"), list) and a["on"]
+                        and all(isinstance(c, list) and c and all(isinstance(q, (int, float)) for q in c) for c in polys[:1])
+                        and all(c is None or (isinstance(c, list) and all(isinstance(q, (int, float)) for q in c)) for c in polys[1:])):
+                    errs.append(f"physical.thrust arc {a.get('tRef')}: tRef, on [[from, to], ...], thrustMn [...], alphaDeg, betaDeg")
+                    continue
+                for iv in a["on"]:
+                    if not (isinstance(iv, list) and len(iv) == 2 and all(isinstance(q, str) for q in iv) and iv[0] < iv[1]):
+                        errs.append(f"physical.thrust arc {a['tRef']}: on interval {iv} is [from, to] with from < to")
+                    else:
+                        ivs.append(iv)
+            ivs.sort()
+            for x, y in zip(ivs, ivs[1:]):
+                if y[0] < x[1]:
+                    errs.append(f"physical.thrust arcs: on intervals {x} and {y} overlap")
+            for q in th.get("kicks", []):
+                if not (isinstance(q.get("t"), str) and isinstance(q.get("dvMs"), list) and len(q["dvMs"]) == 3
+                        and all(isinstance(x, (int, float)) for x in q["dvMs"])):
+                    errs.append(f"physical.thrust kick {q}: t, dvMs [dR, dT, dN]")
     calc = raw.get("calculated")
     if calc is not None:
         for k in ("engine", "tool", "forceModel", "tolerances", "generated"):
