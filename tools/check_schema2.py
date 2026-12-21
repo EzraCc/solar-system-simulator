@@ -34,9 +34,14 @@ calculated), checks:
     dvMs), derived ones
     with tool and commit
     and kind known | calculated.
+  - engine 0.22.0: mass points (the flight's and each craft[].physical.mass)
+    in time order with a source (known) or how (calculated); a sub-craft's
+    planetOrbit has primaryBody, contiguous phases with elements, starts at
+    its separation, and `calculated` (if given) is a boolean.
 
     tools/.venv/bin/python tools/check_schema2.py            # every flight
     tools/.venv/bin/python tools/check_schema2.py cassini psp
+    tools/.venv/bin/python tools/check_schema2.py --file staging/bepicolombo/bepicolombo-subcraft.json
 
 Exit 1 on any failure.
 """
@@ -52,6 +57,11 @@ import horizons_fit as hf  # noqa: E402
 
 FLIGHTS = os.path.join(hf.ROOT, "data", "flights")
 ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
+
+
+def to_dt(s):
+    import datetime as dt
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
 def is_vec(v):
@@ -160,11 +170,21 @@ def check(key, raw):
         if leg.get("thrust"):
             errs.append(f"{i}: a leg carries no thrust list (give it in physical.thrust)")
     phys = raw.get("physical")
-    if phys is not None:
-        for p in phys.get("mass", []):
+
+    def mass_points(series, what):   # engine 0.22.0: the flight's (primary's) and each sub-craft's own
+        last = None
+        for p in series:
             if not (isinstance(p.get("kg"), (int, float)) and p["kg"] > 0 and isinstance(p.get("t"), str)
                     and p.get("kind") in ("known", "calculated")):
-                errs.append(f"physical.mass: {p} needs t, kg > 0 and kind known | calculated")
+                errs.append(f"{what}: {p} needs t, kg > 0 and kind known | calculated")
+                continue
+            if not (p.get("source") if p["kind"] == "known" else (p.get("how") or p.get("source"))):
+                errs.append(f"{what}: {p['t']} needs a source (known) or how (calculated)")
+            if last and to_dt(p["t"]) < to_dt(last):
+                errs.append(f"{what}: {p['t']} before {last} (points in time order)")
+            last = p["t"]
+    if phys is not None:
+        mass_points(phys.get("mass", []), "physical.mass")
         th = phys.get("thrust")
         if th is not None:   # engine 0.19.0: rows [from, to, dv1, dv2, dv3], in time order, not overlapping
             if th.get("frame", "rtn") not in ("rtn", "inertial"):
@@ -294,6 +314,26 @@ def check(key, raw):
             need(c["source"], f"craft {c.get('key')}")
         for e in c.get("events", []):
             need(e.get("source"), f"craft {c.get('key')} event {e.get('type')}")
+        # engine 0.22.0: a sub-craft's own mass history and orbit phases
+        if (c.get("physical") or {}).get("mass") is not None:
+            mass_points(c["physical"]["mass"], f"craft {c.get('key')} physical.mass")
+        po = c.get("planetOrbit")
+        if po is not None:
+            ph = po.get("phases") or []
+            if c.get("role") != "sub-craft" or not po.get("primaryBody") or not ph:
+                errs.append(f"craft {c.get('key')} planetOrbit: a sub-craft's, with primaryBody and phases")
+            if "calculated" in po and not isinstance(po["calculated"], bool):
+                errs.append(f"craft {c.get('key')} planetOrbit: calculated is true or false")
+            for k, q in enumerate(ph):
+                el = q.get("elements") or {}
+                if not all(isinstance(el.get(f), (int, float)) for f in ("aKm", "e", "iDeg", "OmDeg0", "wDeg0", "M0Deg", "periodSiderealDays")) \
+                        or not isinstance(q.get("epochDays"), (int, float)) or to_dt(q["end"]) < to_dt(q["start"]):
+                    errs.append(f"craft {c.get('key')} planetOrbit phase {k}: start <= end, epochDays and elements")
+                if k and q["start"] != ph[k - 1]["end"] and abs((to_dt(q["start"]) - to_dt(ph[k - 1]["end"])).total_seconds()) > 1:
+                    errs.append(f"craft {c.get('key')} planetOrbit phase {k}: starts {q['start']}, the last ended {ph[k - 1]['end']}")
+            sep = (c.get("separation") or {}).get("t")
+            if ph and sep and abs((to_dt(ph[0]["start"]) - to_dt(sep)).total_seconds()) > 1:
+                errs.append(f"craft {c.get('key')} planetOrbit starts {ph[0]['start']}, not at the separation {sep}")
     for s in sources:
         if s.get("type") == "publication" and not (s.get("citation") or s.get("url")):
             errs.append(f"source {s.get('id')}: publication without citation or url")
@@ -301,14 +341,21 @@ def check(key, raw):
 
 
 def main():
-    keys = sys.argv[1:] or sorted(f[:-5] for f in os.listdir(FLIGHTS) if f.endswith(".json") and f != "manifest.json")
+    args = sys.argv[1:]
+    files = {}
+    while "--file" in args:   # a staged flight file (audit staging) in place of data/flights/<key>.json
+        i = args.index("--file")
+        files[json.load(open(args[i + 1], encoding="utf-8"))["key"]] = args[i + 1]
+        del args[i:i + 2]
+    keys = args + [k for k in files if k not in args]
+    keys = keys or sorted(f[:-5] for f in os.listdir(FLIGHTS) if f.endswith(".json") and f != "manifest.json")
     bad = 0
     n = 0
     for key in keys:
-        with open(os.path.join(FLIGHTS, key + ".json"), encoding="utf-8") as f:
+        with open(files.get(key) or os.path.join(FLIGHTS, key + ".json"), encoding="utf-8") as f:
             raw = json.load(f)
         if not (raw.get("schemaVersion") == 2 or any(k in raw for k in ("sources", "fixes", "calculated"))):
-            if sys.argv[1:]:
+            if args or files:
                 print(f"{key}: not schema 2 (skipped)")
             continue
         n += 1

@@ -29,6 +29,7 @@ import {
   getRaw, listFlights, hasPart, pathPending, getLegBoundaries,
   systemPrimary, systemMoons, findOuterMoon, getPlanetTours, getPlanetOrbiters, getSystemMissions,
   missionOffsetKm, orbiterPhaseAt, orbiterOffsetKm, planetocentricStateAt, tourCurrentOrbitWindow,
+  systemMissionFor, daysSinceJ2000, parseFlightDate, // v2 (engine 0.22.0): the flight's mission flying at t (composite, then sub-craft)
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, SMALL_BODIES, AU_KM, SYSTEM_VIEW_PRIMARIES,
   // v2 (P3.1b): the Earth system
@@ -42,6 +43,7 @@ import { slidingGrids } from './pathcache.js'; // v2
 // v2: orbit lines kept between frames (pathcache.js): per moon its next
 // period, per fitted orbiter its current revolution.
 const _moonGrid = slidingGrids(), _orbiterGrid = slidingGrids();
+const isoDays = (s) => daysSinceJ2000(parseFlightDate(s)); // v2 (engine 0.22.0)
 // v2: first index of a tour's samples (sorted by time) at or after t.
 function tourIndexAt(pts, t) {
   let lo = 0, hi = pts.length;
@@ -152,7 +154,7 @@ export function systemFollowKm(primary, f, t) {
     return m ? computeSatelliteOffset(m.elements, t).posAU.map((v) => v * AU_KM) : null;
   }
   if (primary === 'Earth') return earthCraftKm(f.flight, t); // v2 (P3.1b)
-  const m = getSystemMissions(primary).find((x) => x.key === f.flight);
+  const m = systemMissionFor(primary, f.flight, t); // engine 0.22.0: a sub-craft orbit after a separation
   return m ? missionOffsetKm(m, t) : null;
 }
 
@@ -332,6 +334,13 @@ export function systemNeeds(primary, t, selectedFlightKey) {
       const tour = getPlanetTours(primary).find((tr) => tr.key === key);
       const here = tour && (selected || (t >= tour.tStart && t <= tour.tEnd));
       if (here) parts.push({ key, part: 'info' });
+    }
+    // v2 (engine 0.22.0): sub-craft orbit phases (craft[].planetOrbit, e.g.
+    // BepiColombo's MPO and Mio after the separation) ride in the info tier
+    // with craft[]; the index names each one's span (build_v2_data.py).
+    if (sysFiles.subcraft && !hasPart(key, 'info') && raw.files.info &&
+        (selected || Object.values(sysFiles.subcraft).some(([a, b]) => t >= isoDays(a) && t <= isoDays(b)))) {
+      parts.push({ key, part: 'info' });
     }
     if (sysFiles.orbit && sysFiles.orbit[year] && !orbitYearLoaded(raw, primary, year)) {
       parts.push({ key, part: 'orbit', primary, years: [Number(year)] });
@@ -614,7 +623,7 @@ export function drawSystemFrame(c, camera, opts) {
   getPlanetTours(primary).forEach((tour) => {
     for (const sc of subcraftInSystem(tour.key, primary)) {
       const st = subcraftStateKm(tour.key, sc.key, t);
-      if (!st || st.primary !== primary) continue;
+      if (!st || st.primary !== primary || st.phase === 'orbit') continue; // engine 0.22.0: orbit phases are drawn with the orbiters
       const dim = dimOf(tour.key);
       const name = sc.name || sc.key;
       const landedMs = sc.landed ? Date.parse(sc.landed.t) : Infinity;
@@ -661,9 +670,13 @@ export function drawSystemFrame(c, camera, opts) {
     // slides with the date, ends exact. Rebuilt for a new phase.
     const M0 = el.M0Deg * rad;
     const atE = (E) => orbiterOffsetKm(ph, ph.epochDays + ((E - e * Math.sin(E)) - M0) / (2 * Math.PI) * P);
-    const grid = _orbiterGrid(orb.key)(ph, (2 * Math.PI) / 200, Enow - Math.PI, Enow + Math.PI, atE);
+    const grid = _orbiterGrid(orb.craftKey ? orb.key + ':' + orb.craftKey : orb.key)(ph, (2 * Math.PI) / 200, Enow - Math.PI, Enow + Math.PI, atE);
     const pts = [atE(Enow - Math.PI), ...grid, atE(Enow + Math.PI)].map(svProject);
+    // v2 (engine 0.22.0): a calculated track (Mio from the separation
+    // state, not fitted to tracking) is dashed, as calculated paths are.
+    if (orb.calculated) { ctx.save(); ctx.setLineDash([5, 4]); }
     strokePath(pts, hexWithAlpha(orb.color, 0.6 * dim), 1.2);
+    if (orb.calculated) { ctx.restore(); pts.estimate = true; }
     paths.push({ name: orb.name, flightKey: orb.key, color: orb.color, segments: [pts] }); // v2
     const pos = orbiterOffsetKm(ph, t);
     const [sx, sy, rz] = svProject(pos);
@@ -678,7 +691,7 @@ export function drawSystemFrame(c, camera, opts) {
       ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 2 * Math.PI); ctx.fill();
       ctx.fillStyle = "rgba(232,237,247,0.95)";
       ctx.font = "12px system-ui, sans-serif";
-      if (opts.labels !== false) placeLabel(`${orb.name}  ${where}`, sx + 7, sy - 6);
+      if (opts.labels !== false) placeLabel(`${orb.name}  ${where}${orb.calculated ? ' (calculated)' : ''}`, sx + 7, sy - 6);
       ctx.restore();
     } });
   });
@@ -749,7 +762,7 @@ export function drawSystemFrame(c, camera, opts) {
 // the flight has no planet-centred data here yet.
 export function fitSystemFlight(camera, primary, key, t) {
   const pts = [[0, 0, 0]];
-  const m = primary === 'Earth' ? null : getSystemMissions(primary).find((x) => x.key === key);
+  const m = primary === 'Earth' ? null : systemMissionFor(primary, key, t); // engine 0.22.0
   if (primary === 'Earth') {
     // v2 (P3.1b): the craft's near-Earth path within +/-30 days, else all of it.
     const raw = getRaw(key);
