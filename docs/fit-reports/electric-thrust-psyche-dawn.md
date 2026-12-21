@@ -39,7 +39,7 @@ The hardware shows unprompted. Dawn holds 91 mN through 2008-2010 and falls past
 
 **2026-02-24 on Psyche: a real burn beside a trajectory seam.** The detector found a lone 3.2 m/s day with odd steering next to the join between two Horizons segments (2026-02-23). At 15-minute steps (`staging/psyche/seam_check.py`): at 20:29 on the 23rd the position jumps 2.6 km with no velocity change (the seam; far inside the bound of about 2,400 km), and from 02:29 to 16:14 on the 24th the craft gains a steady 0.064 m/s every 15 minutes with the position continuous: about 170 mN on 2,400 kg for nearly 14 hours, with a short pause near 10:00, a Hall-thruster correction before the May 2026 Mars flyby.
 
-## Power-limited thrust (engine `powerN`)
+## Power-limited thrust (engine 0.20.0 `powerN`)
 
 Each fitted arc's thrust level against the craft's distance from the Sun (`staging/psyche/power_law.py`):
 

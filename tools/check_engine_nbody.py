@@ -82,7 +82,7 @@
      of a run is in the state there and one at the start of a forward run
      is not (chained runs equal one run); with an isp the mass steps by
      the rocket equation.
- 30. Power-limited thrust (engine 0.19.0; Hall and ion engines on solar
+ 30. Power-limited thrust (engine 0.20.0; Hall and ion engines on solar
      arrays): a powerN law with n = 0 equals the constant force law; on an
      orbit crossing the knee, throttle x min(fmax, f1 r^-n) from the
      craft's own distance equals an independent force; the mass with an

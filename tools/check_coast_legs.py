@@ -37,7 +37,7 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      degrees as polynomials, on-intervals with a pause) and a kick give
      the same path as nbody.js with the law spans and kick; arcs without
      a mass, arcs with rows, and a malformed kick are refused.
- 10. Power-limited arcs: physical.thrust.power {f1Mn, fmaxMn, n} with
+ 10. Power-limited arcs (engine 0.20.0): physical.thrust.power {f1Mn, fmaxMn, n} with
      arcs giving a throttle equal nbody.js's powerN law (the craft's own
      distance from the Sun); a throttle without power, and an arc with both
      thrustMn and throttle, are refused.
