@@ -1,4 +1,4 @@
-// nbody.js -- n-body integration for any star system (engine 0.15.0).
+// nbody.js -- n-body integration for any star system (engine 0.18.0).
 //
 // A system is a central star plus bodies, each with a GM and a starting
 // state (or orbital elements about the star) at an epoch; spacecraft are
@@ -93,6 +93,10 @@
 // may also be {raiser: lag}, as the satellite ephemerides give per moon).
 // Figure, tides and a moving pole need RKF 7(8) (time- and velocity-
 // dependent; not in energy()).
+// Light on a massless particle (a craft): `srp` (radiation pressure,
+// radial; area and mass may change with time) and `thermal` (the craft's
+// own re-radiation of absorbed light, radial and along the RTN axes); see
+// srpBeta and thermalAccelerations. Both rkf78 only.
 //
 // Self-checks (tools/check_engine_nbody.py): energy and angular momentum
 // conservation, a two-body system against Kepler, the integrators against
@@ -201,19 +205,21 @@ export function makeSystem(def) {
   });
   if (parts.some((p) => p.figure || p.tides)) throw new Error('nbody: a massless particle has no figure or tides');
   // Radiation pressure from the star on particles (engine 0.16.0): see srpBeta.
-  const srp = [];
+  const srp = [], thermal = [];
   parts.forEach((p, j) => {
-    if (!p.srp) return;
-    const beta = srpBeta(p.srp, star, def.units);
-    if (beta) srp.push({ k: nMassive + j, beta });
+    if (p.srp) {
+      const e = srpEntry(p.srp, star, def.units);
+      if (e.beta || e.unit) srp.push({ k: nMassive + j, ...e });
+    }
+    if (p.thermal) thermal.push({ k: nMassive + j, ...thermalEntry(p.thermal, p.srp, star, def.units) });
   });
-  if (bodies.some((b) => b.srp)) throw new Error('nbody: srp is for massless particles (craft), not massive bodies');
+  if (bodies.some((b) => b.srp || b.thermal)) throw new Error('nbody: srp and thermal are for massless particles (craft), not massive bodies');
   for (const f of figures) if (f.locked) {
     const q = names.indexOf(f.locked);
     if (q < 0 || q >= nMassive || q === f.k) throw new Error('nbody figure: locked needs another massive body, not ' + f.locked);
     f.host = q;
   }
-  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp };
+  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp, thermal };
   if (frame === 'star') toBarycentric(sys);
   return sys;
 }
@@ -265,10 +271,52 @@ export function bodyState(sys, name, about = null) {
 //    nominal solar 3.828e26 W) and its GM in SI from def.units.gmToSI
 //    (default: AU^3/day^2 -> m^3/s^2). For the Sun this is
 //    beta = 7.65e-4 kg/m^2 * cr * A/m.
+//  - (engine 0.18.0) in the area form, areaM2 and massKg may each be a
+//    schedule [[t, value], ...] (system time units, t increasing) instead
+//    of a number: linear between points, held beyond the ends, and two
+//    points at the same t are a step (a module jettisoned, arrays
+//    stowed). Then beta(t) = cr A(t) / m(t) x the same constant: e.g.
+//    a craft losing propellant, or a separation. Constant inputs cost
+//    what they did (one number).
 // Switched off per run with off: ['srp']; rkf78 only.
 export const SOLAR_LUMINOSITY_W = 3.828e26;   // IAU 2015 Resolution B3 nominal
 const C_SI = 299792458;
 const AU3D2_TO_SI = (149597870700 ** 3) / (86400 * 86400);
+// beta per unit cr A/m (m^2/kg): L / (4 pi c GM_star)
+function srpUnit(star, units = {}) {
+  const gmSI = star.gm * (units.gmToSI ?? AU3D2_TO_SI), L = star.luminosityW ?? SOLAR_LUMINOSITY_W;
+  return L / (4 * Math.PI * C_SI * gmSI);
+}
+// A number, or a schedule [[t, v], ...] -> a function of t (null for a number).
+function isSchedule(q) { return Array.isArray(q); }
+function checkSchedule(q, what) {
+  if (!q.length || q.some((p) => !Array.isArray(p) || p.length < 2 || !Number.isFinite(p[0]) || !(p[1] > 0)))
+    throw new Error('nbody: ' + what + ' schedule must be [[t, value > 0], ...]');
+  for (let i = 1; i < q.length; i++) if (q[i][0] < q[i - 1][0]) throw new Error('nbody: ' + what + ' schedule must be in time order');
+  return q;
+}
+export function scheduleAt(q, t) {
+  if (!isSchedule(q)) return q;
+  const n = q.length;
+  if (t <= q[0][0]) return q[0][1];
+  if (t >= q[n - 1][0]) return q[n - 1][1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (q[mid][0] <= t) lo = mid; else hi = mid; }
+  const [t0, v0] = q[lo], [t1, v1] = q[hi];
+  return t1 > t0 ? v0 + (v1 - v0) * (t - t0) / (t1 - t0) : v1;
+}
+// {beta} (constant) or {unit, cr, area, mass} (time-varying area form).
+function srpEntry(srp, star, units) {
+  if (srp.beta != null) return { beta: srpBeta(srp, star, units) };
+  const { cr, areaM2, massKg } = srp;
+  if (!isSchedule(areaM2) && !isSchedule(massKg)) return { beta: srpBeta(srp, star, units) };
+  if (!(cr > 0)) throw new Error('nbody srp: the area form needs cr > 0');
+  const area = isSchedule(areaM2) ? checkSchedule(areaM2, 'srp areaM2') : areaM2;
+  const mass = isSchedule(massKg) ? checkSchedule(massKg, 'srp massKg') : massKg;
+  if (!isSchedule(area) && !(area > 0)) throw new Error('nbody srp: areaM2 must be > 0');
+  if (!isSchedule(mass) && !(mass > 0)) throw new Error('nbody srp: massKg must be > 0');
+  return { beta: 0, unit: cr * srpUnit(star, units), area, mass };
+}
 export function srpBeta(srp, star, units = {}) {
   if (srp.beta != null) {
     if (!(srp.beta > -1 && srp.beta < 1)) throw new Error('nbody srp: beta must be in (-1, 1)');
@@ -276,15 +324,85 @@ export function srpBeta(srp, star, units = {}) {
   }
   const { cr, areaM2, massKg } = srp;
   if (!(cr > 0 && areaM2 > 0 && massKg > 0)) throw new Error('nbody srp: give {beta} or {cr, areaM2, massKg}');
-  const gmSI = star.gm * (units.gmToSI ?? AU3D2_TO_SI), L = star.luminosityW ?? SOLAR_LUMINOSITY_W;
-  return cr * areaM2 / massKg * L / (4 * Math.PI * C_SI * gmSI);
+  return cr * areaM2 / massKg * srpUnit(star, units);
 }
-function srpAccelerations(sys, x, out) {
+// beta of a particle's srp at time t (either form; schedules evaluated at t).
+export function srpBetaAt(srp, star, t, units = {}) {
+  const e = srpEntry(srp, star, units);
+  return e.unit ? e.unit * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : e.beta;
+}
+function srpAccelerations(sys, x, out, t) {
   const g0 = sys.gm[0];
-  for (const { k, beta } of sys.srp) {
-    const q = 3 * k, dx = x[q] - x[0], dy = x[q + 1] - x[1], dz = x[q + 2] - x[2];
+  for (const e of sys.srp) {
+    const beta = e.unit ? e.unit * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : e.beta;
+    const q = 3 * e.k, dx = x[q] - x[0], dy = x[q + 1] - x[1], dz = x[q + 2] - x[2];
     const r2 = dx * dx + dy * dy + dz * dz, f = beta * g0 / (r2 * Math.sqrt(r2));
     out[q] += f * dx; out[q + 1] += f * dy; out[q + 2] += f * dz;
+  }
+}
+
+// ---- thermal re-radiation (engine 0.18.0)
+// A craft re-emits the sunlight it absorbs as heat; where the emission is
+// lopsided it pushes. Like the light itself it scales as 1/r^2 from the
+// star, so it is given as fractions of the star's pull, like beta, along
+// the particle's RTN axes about the star (R outward, N along r x v, T =
+// N x R, roughly along the motion):
+//   a = GM_star / r^2 * (kr R + kt T + kn N).
+// Forms of the particle's `thermal`:
+//  - {k: [kr, kt, kn]}: the coefficients (e.g. a fitted or bounded
+//    non-radial term: navigation's "S/C-bus element", Jones et al. 2017,
+//    AAS 17-576, eq. 2, is this with the bus axes taken as T and N);
+//  - {absorptance, emitFront, emitBack} (+ optional k for extra RTN
+//    terms): a flat plate facing the star (a heat shield, a sunshade).
+//    It absorbs that fraction of the light and, in equilibrium, emits it
+//    all again from both faces in proportion to their emissivities;
+//    Lambertian emission carries 2/3 of the emitted momentum along the
+//    normal, so kr = unit * A/m * (2/3) absorptance (eF - eB)/(eF + eB),
+//    with unit = L / (4 pi c GM_star) as in srp and A, m from the
+//    particle's srp area form (schedules too) or the plate's own
+//    areaM2/massKg. A plate whose back is dark (eB = 0) and absorbs
+//    everything adds 2/3 to cr = 1: navigation's cr = 1.667 for Parker's
+//    shield (a "perfectly diffuse reflector" in Jones et al. 2017, p. 5,
+//    chosen for its emission out of the front).
+// Off unless a particle carries it; switched off per run with
+// off: ['thermal']; rkf78 only.
+function thermalEntry(th, srp, star, units) {
+  const k = th.k || [0, 0, 0];
+  if (k.length !== 3 || k.some((q) => !Number.isFinite(q))) throw new Error('nbody thermal: k is [kr, kt, kn]');
+  const e = { kr: k[0], kt: k[1], kn: k[2], plate: 0, area: null, mass: null };
+  if (th.absorptance != null) {
+    const { absorptance: a, emitFront: f, emitBack: b = 0 } = th;
+    if (!(a >= 0 && a <= 1) || !(f >= 0) || !(b >= 0) || !(f + b > 0)) throw new Error('nbody thermal: plate needs 0 <= absorptance <= 1 and emissivities >= 0');
+    const area = th.areaM2 ?? srp?.areaM2, mass = th.massKg ?? srp?.massKg;
+    if (area == null || mass == null) throw new Error('nbody thermal: a plate needs areaM2 and massKg (its own or the particle srp area form)');
+    e.area = isSchedule(area) ? checkSchedule(area, 'thermal areaM2') : area;
+    e.mass = isSchedule(mass) ? checkSchedule(mass, 'thermal massKg') : mass;
+    e.plate = srpUnit(star, units) * (2 / 3) * a * (f - b) / (f + b);
+  }
+  return e;
+}
+// The plate's radial coefficient at t (0 without a plate).
+export function thermalPlateKr(th, srp, star, t, units = {}) {
+  const e = thermalEntry(th, srp, star, units);
+  return e.plate ? e.plate * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : 0;
+}
+function thermalAccelerations(sys, x, v, out, t) {
+  const g0 = sys.gm[0];
+  for (const e of sys.thermal) {
+    const q = 3 * e.k;
+    const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2];
+    const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), s = g0 / r2;
+    const kr = e.kr + (e.plate ? e.plate * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : 0);
+    let ax = s * kr * rx / r, ay = s * kr * ry / r, az = s * kr * rz / r;
+    if (e.kt || e.kn) {
+      const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
+      let nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux;
+      const nn = Math.hypot(nx, ny, nz);
+      nx /= nn; ny /= nn; nz /= nn;
+      const tx = (ny * rz - nz * ry) / r, ty = (nz * rx - nx * rz) / r, tz = (nx * ry - ny * rx) / r;   // T = N x R
+      ax += s * (e.kt * tx + e.kn * nx); ay += s * (e.kt * ty + e.kn * ny); az += s * (e.kt * tz + e.kn * nz);
+    }
+    out[q] += ax; out[q + 1] += ay; out[q + 2] += az;
   }
 }
 
@@ -314,7 +432,8 @@ export function accelerations(sys, x, v, out, relativity = false, t = sys.t) {
   if (sys.rings?.length && !off?.rings) ringAccelerations(sys, x, out);
   if (sys.figures?.length && !off?.figure) figureAccelerations(sys, x, v, out, t);
   if (sys.tides?.length && !off?.tides) tideAccelerations(sys, x, v, out);
-  if (sys.srp?.length && !off?.srp) srpAccelerations(sys, x, out);
+  if (sys.srp?.length && !off?.srp) srpAccelerations(sys, x, out, t);
+  if (sys.thermal?.length && !off?.thermal) thermalAccelerations(sys, x, v, out, t);
   if (relativity === 'eih') eihAccelerations(sys, x, v, out);
   else if (relativity) {
     const g0 = gm[0], c2 = sys.c * sys.c;
@@ -841,6 +960,7 @@ function rkf78(sys, t1, opts) {
   scratch.xScale = 1e-3 * xs; scratch.vScale = 1e-3 * vs;
   const dir = Math.sign(t1 - s.t) || 1;
   let h = dir * Math.abs(opts.fixed ?? opts.h0 ?? Math.min(Math.abs(t1 - s.t) || 1, 1));
+  if (opts.maxStep && !opts.fixed) h = dir * Math.min(Math.abs(h), typeof opts.maxStep === 'function' ? opts.maxStep(s) : opts.maxStep);
   let steps = 0, rejected = 0;
   const onStep = opts.onStep;
   while (dir * (t1 - s.t) > 0) {
@@ -853,7 +973,7 @@ function rkf78(sys, t1, opts) {
     if (opts.fixed) { h = dir * Math.abs(opts.fixed); continue; }
     const fac = r.err === 0 ? 4 : Math.min(4, Math.max(0.2, 0.9 * Math.pow(r.err, -1 / 8)));
     h *= fac;
-    if (opts.maxStep) h = dir * Math.min(Math.abs(h), opts.maxStep);
+    if (opts.maxStep) h = dir * Math.min(Math.abs(h), typeof opts.maxStep === 'function' ? opts.maxStep(s) : opts.maxStep);
     if (steps + rejected > (opts.maxSteps ?? 1e7)) throw new Error('nbody rkf78: too many steps');
   }
   s.stats = { steps, rejected };
@@ -896,8 +1016,8 @@ export function keplerDrift(gm, r0v, v0v, dt) {
 function wh(sys, t1, opts) {
   const off = offSet(opts.off);
   if (opts.relativity === 'eih' || opts.forces?.length || (sys.figures?.length && !off?.figure) || (sys.tides?.length && !off?.tides)
-      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)) || (sys.srp?.length && !off?.srp))
-    throw new Error("nbody wh: relativity 'eih', forces, figure, tides, srp and a moving zonal pole need rkf78");
+      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)) || (sys.srp?.length && !off?.srp) || (sys.thermal?.length && !off?.thermal))
+    throw new Error("nbody wh: relativity 'eih', forces, figure, tides, srp, thermal and a moving zonal pole need rkf78");
   const s = cloneSystem(sys);
   s.off = off;
   const n = s.gm.length, nM = s.nMassive, g0 = s.gm[0];
@@ -968,7 +1088,7 @@ function wh(sys, t1, opts) {
 }
 
 // Terms a run leaves out: opts.off, e.g. ['figure', 'tides'] or {tides: true}.
-const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp'];
+const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp', 'thermal'];
 function offSet(off) {
   if (!off) return null;
   const o = Array.isArray(off) ? Object.fromEntries(off.map((q) => [q, true])) : { ...off };
@@ -987,11 +1107,14 @@ export function unnormalise(n, m) {
 
 // Integrate a system to t1 (forward or backward). opts:
 //   method: 'rkf78' (default; tol, h0, maxStep, onStep) or 'wh' (step);
+//   maxStep may be a function of the current state, maxStep(s) (e.g. a
+//   step tied to a particle's angular rate, so onStep's states are close
+//   enough to interpolate);
 //   relativity: true for the star's 1PN term, 'eih' for every body's (rkf78;
 //   eihMinGM: the least GM that is a 1PN source);
 //   forces: [f(t, x, v, out, sys)] extra accelerations added to out (rkf78);
 //   off: terms the system carries but this run leaves out ('zonal', 'rings',
-//   'figure', 'tides'), e.g. to see what each one does.
+//   'figure', 'tides', 'srp', 'thermal'), e.g. to see what each one does.
 export function integrate(sys, t1, opts = {}) {
   const m = opts.method || 'rkf78';
   if (m === 'rkf78') return rkf78(sys, t1, opts);

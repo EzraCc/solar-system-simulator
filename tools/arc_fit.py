@@ -59,6 +59,33 @@ quality tier of the samples.
     tools/.venv/bin/python tools/arc_fit.py lucy --srp --json staging/lucy/arcs.json
     tools/.venv/bin/python tools/arc_fit.py lucy --rel 3e-6 --floor-km 100
 
+## Options added for the first audit batch (STEREO-A, Parker, BepiColombo)
+
+- `--srp-spec CR,AREA,MASS`: solar pressure from the craft's specification
+  in the engine's own form (particle `srp: {cr, areaM2, massKg}`, beta =
+  cr A / m x L / (4 pi c GM_sun)); beta is **not fitted**. A published
+  specification then fixes the coefficient and the fit shows what is left.
+- `--mass-history FILE`: the mass (and facing area) as a step table: points
+  that are `known` (published masses and areas) or `calculated` (a burn's
+  propellant from its delta-v and a sourced specific impulse, rocket
+  equation, or a given `dmKg`). Each arc takes beta from the mass and area
+  at its first sample. The resolved table goes into the JSON.
+- `--thrust-spans`: spans where no coasting arc of `--coast-min-days` (20)
+  or more fits, with the sum of the arc-fit break delta-vs inside each
+  (a lower-bound indicator of thrust, not a measured delta-v): the ion-engine
+  spans of BepiColombo.
+- `--cadence`: one-day propagation residuals find impulsive steps; evenly
+  spaced steps of similar size are reported as a cadence (STEREO-A's
+  momentum unloads, 40-48 days apart, 0.06-0.1 m/s). `--impulses FILE` takes
+  a dated list of known impulses that the propagation applies, so arcs run
+  through them.
+- `--screen-velocity`: single-sample velocity glitches (served velocity
+  against the five-point difference of the served positions) are listed, and
+  their start-state guess is replaced.
+- `--fine-around DATES` / `--fine-events FILE`: sub-daily samples (default 1 h,
+  +-1 day) near close flybys, where a daily sample cannot follow the bend
+  (Parker's Venus 3 at 835 km).
+
 Report only: nothing under data/ is written.
 """
 import argparse
@@ -128,8 +155,8 @@ def vectors(target, start, stop, step="1 d", header=False, centre="500@0"):
 def craft_header(text):
     hd = h1.parse_header(text)
     kern = []
-    for m in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s+(?:to\s+)?"
-                         r"(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s*$", text.split("$$SOE")[0], re.M):
+    for m in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s+(?:to\s+)?"
+                         r"(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s*$", text.split("$$SOE")[0], re.M):
         kern.append({"name": m.group(1), "start": m.group(2), "stop": m.group(3)})
     hd["kernels"] = kern
     if hd.get("fitLine"):   # parse_header's match can run on into the kernel table
@@ -137,8 +164,17 @@ def craft_header(text):
     return hd
 
 
-def jd_iso(jd):
+def jd_iso_tdb(jd):
+    """A TDB JD as Horizons' 'YYYY-MM-DD HH:MM' (TDB): for queries only."""
     return (dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=jd - J2000_JD)).strftime("%Y-%m-%d %H:%M")
+
+
+def jd_iso(jd):
+    """A TDB JD as a UTC label 'YYYY-MM-DD HH:MM'. Everything people read or
+    record is UTC (user, 2026-12-20); TDB stays inside the Horizons queries and
+    the jd numbers kept for provenance."""
+    import horizons_fit as hf  # noqa: E402
+    return (hf.utc_of_tdb_jd(jd) + dt.timedelta(seconds=30)).strftime("%Y-%m-%d %H:%M")
 
 
 # ------------------------------------------------------------------ engine
@@ -155,7 +191,17 @@ async (a) => {
   const nM = sys.nMassive;
   const pos = [], vel0 = [];
   let s = sys;
+  const kicks = a.kicks || [];   // known impulses {t, dv: [x, y, z] AU/day}, sorted: the same on every particle
+  let ki = 0;
   for (const t of a.times) {
+    while (ki < kicks.length && kicks[ki].t <= t) {
+      const k = kicks[ki++];
+      if (k.t > s.t) s = nb.integrate(s, k.t, {tol: a.tol, relativity: true});
+      for (let p = 0; p < a.parts.length; p++) {
+        const q = 3 * (nM + p);
+        s.v[q] += k.dv[0]; s.v[q + 1] += k.dv[1]; s.v[q + 2] += k.dv[2];
+      }
+    }
     if (t !== s.t) s = nb.integrate(s, t, {tol: a.tol, relativity: true});
     const row = [];
     for (let k = 0; k < a.parts.length; k++) {
@@ -201,12 +247,17 @@ class Engine:
 class Model:
     """The n-body scene: body states on the daily grid, from Horizons."""
 
-    def __init__(self, start, stop):
+    def __init__(self, start, stop, fine=()):
+        """fine: (start, stop, step) windows with sub-daily body states too
+        (the sub-daily craft samples near close flybys start arcs there)."""
         self.jd = None
         self.states = {}
         for name, hid in [("Sun", "10")] + BODIES:
             jd, p, v = vectors(hid, start, stop)
             self.states[name] = {round(j, 6): (pp.tolist(), vv.tolist()) for j, pp, vv in zip(jd, p, v)}
+            for a, b, step in fine:
+                jd, p, v = vectors(hid, a, b, step)
+                self.states[name].update({round(j, 6): (pp.tolist(), vv.tolist()) for j, pp, vv in zip(jd, p, v)})
 
     def scene(self, jd0):
         k = round(jd0, 6)
@@ -222,6 +273,8 @@ class Model:
 
 # ------------------------------------------------------------------ fit
 DPOS_KM, DVEL_MMS, DBETA = 1.0, 0.1, 1e-7   # finite-difference steps
+BETA_AT = lambda jd: 0.0   # noqa: E731  beta of an arc starting at jd (--srp-spec / --mass-history; 0 = none)
+KICKS = []                 # known impulses [(jd_tdb, [dvx, dvy, dvz] AU/day)], sorted (--impulses)
 
 
 def propagate(eng, model, jd0, state, beta, times_jd, jac=True, srp=False):
@@ -241,6 +294,9 @@ def propagate(eng, model, jd0, state, beta, times_jd, jac=True, srp=False):
                     b += sgn * DBETA
                 parts.append({"pos": r.tolist(), "vel": v.tolist(), "beta": b})
     arg = dict(model.scene(jd0), parts=parts, times=[t - J2000_JD for t in times_jd], tol=1e-12)
+    if KICKS:
+        tmax = max(times_jd)
+        arg["kicks"] = [{"t": kt - J2000_JD, "dv": list(map(float, kv))} for kt, kv in KICKS if jd0 < kt <= tmax]
     out = eng.run(arg)
     return np.array(out["pos"]), np.array(out["vel0"])
 
@@ -251,7 +307,7 @@ def fit_arc(eng, model, jd, pos, i0, i1, guess=None, srp=False, scale_km=100.0, 
     idx = np.arange(i0, i1 + 1)
     keep = np.array([i not in exclude for i in idx])
     if guess is None:
-        guess = (np.concatenate([pos[i0], VEL[i0]]), 0.0)
+        guess = (np.concatenate([pos[i0], VEL[i0]]), BETA_AT(jd[i0]))
     state, beta = np.array(guess[0], float), float(guess[1])
     npar = 7 if srp else 6
     lam = 1e-3
@@ -351,7 +407,7 @@ def segment(eng, model, jd, pos, rsun, rel, floor, srp, log, min_len=5):
                 bad = m
         n = np.linalg.norm(gfit["res"], axis=1)
         log(f"  arc {len([x for x in arcs if 'i0' in x]) + 1}: {jd_iso(jd[a])} .. {jd_iso(jd[good])} "
-            f"({good - a} d), max {n.max():,.0f} km, rms {math.sqrt((n ** 2).mean()):,.0f} km"
+            f"({jd[good] - jd[a]:.0f} d), max {n.max():,.0f} km, rms {math.sqrt((n ** 2).mean()):,.0f} km"
             + (f", beta {gfit['beta']:.3e}" if srp else "") + (f", {len(gout)} outlier(s)" if gout else ""))
         arcs.append({"i0": int(a), "i1": int(good), "fit": gfit, "outliers": gout})
         a = good + 1
@@ -374,7 +430,7 @@ def classify(eng, model, jd, pos, rsun, arcs, rel, floor, srp):
         k = max(3, len(n) // 5)
         tail = float(np.sqrt((n[-k:] ** 2).mean()) / b[-k:].mean())
         head = float(np.sqrt((n[:-k] ** 2).mean()) / b[:-k].mean()) if len(n) > k else 0.0
-        gap = B["i0"] - A["i1"]
+        gap = round(jd[B["i0"]] - jd[A["i1"]])
         dvn = float(np.linalg.norm(dv))
         # An impulsive burn leaves A flat to the end and B starts clean; a
         # missing force shows up as A's residuals climbing toward the bound.
@@ -382,6 +438,248 @@ def classify(eng, model, jd, pos, rsun, arcs, rel, floor, srp):
         out.append({"after": jd_iso(jd[A["i1"]]), "before": jd_iso(jd[B["i0"]]), "gapDays": int(gap),
                     "dvMs": round(dvn, 3), "dv": [round(float(q), 3) for q in dv], "drKm": round(float(np.linalg.norm(dr)), 1),
                     "tailOfBound": round(tail, 2), "headOfBound": round(head, 2), "kind": kind})
+    return out
+
+
+
+# ------------------------------------------------------------------ solar pressure from a specification
+G0 = 9.80665                      # m/s^2 (standard gravity, for Isp)
+SOLAR_LUMINOSITY_W = 3.828e26     # IAU 2015 nominal, as engine/nbody.js
+C_SI = 299792458.0
+
+
+def srp_beta(cr, area_m2, mass_kg):
+    """beta of engine/nbody.js srpBeta: cr A / m x L / (4 pi c GM_sun)."""
+    gm_si = GM_AU["Sun"] * (149597870700.0 ** 3) / (86400.0 ** 2)
+    return cr * area_m2 / mass_kg * SOLAR_LUMINOSITY_W / (4 * math.pi * C_SI * gm_si)
+
+
+def parse_utc_to_tdb_jd(text, scale="UTC"):
+    """'2026-06-15T13:24:00Z' (or a date) -> TDB JD. scale 'TDB' is taken as it is."""
+    t = dt.datetime.fromisoformat(text.replace("Z", "")).replace(tzinfo=dt.timezone.utc)
+    if scale.upper() == "TDB":
+        return J2000_JD + (t - dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)).total_seconds() / DAY
+    import horizons_fit as hf  # noqa: E402  (leap seconds, TDB-UTC)
+    return hf.tdb_jd(t)
+
+
+class MassHistory:
+    """Mass and facing area as step functions of time, from `points`.
+
+    File (JSON): {"cr": 1.3, "areaM2": 42.0, "massKg": 4074,
+                  "ispS": 4300, "ispSource": "...",
+                  "points": [{"t": "...Z", "kind": "calculated", "dvMs": 12.3},
+                             {"t": "...Z", "kind": "calculated", "dmKg": 3.1},
+                             {"t": "...Z", "kind": "known", "massKg": 2238, "areaM2": 15.9}]}
+    A `known` point (a published mass, and an area if given) sets the value. A
+    `calculated` point loses propellant: `dmKg` as given, else from its
+    `dvMs` by the rocket equation with the point's or the file's `ispS`
+    (m_after = m exp(-dv / (g0 Isp)); dm = m - m_after). Each resolved point
+    keeps its epoch, dv, Isp source and dm, so the table says how it was got.
+    A specification on the command line (--srp-spec) overrides the file's
+    cr, area and initial mass."""
+
+    def __init__(self, spec, doc=None):
+        doc = doc or {}
+        self.cr = spec[0] if spec else doc["cr"]
+        self.area0 = spec[1] if spec else doc["areaM2"]
+        self.mass0 = spec[2] if spec else doc["massKg"]
+        self.points = []
+        m, a = self.mass0, self.area0
+        for p in sorted(doc.get("points", []), key=lambda q: parse_utc_to_tdb_jd(q["t"], q.get("scale", "UTC"))):
+            r = {"t": p["t"], "kind": p.get("kind", "calculated"), "jdTdb": parse_utc_to_tdb_jd(p["t"], p.get("scale", "UTC"))}
+            if "massKg" in p:
+                r["dmKg"] = round(m - p["massKg"], 4)
+                m = p["massKg"]
+            else:
+                if "dmKg" in p:
+                    dm = p["dmKg"]
+                else:
+                    isp = p.get("ispS", doc.get("ispS"))
+                    if not isp or "dvMs" not in p:
+                        raise SystemExit(f"mass history point {p['t']}: needs massKg, dmKg, or dvMs with ispS")
+                    dm = m * (1 - math.exp(-p["dvMs"] / (G0 * isp)))
+                    r["ispS"] = isp
+                    r["ispSource"] = p.get("ispSource", doc.get("ispSource"))
+                if "dvMs" in p:
+                    r["dvMs"] = p["dvMs"]
+                r["dmKg"] = round(dm, 4)
+                m -= dm
+            if "areaM2" in p:
+                a = p["areaM2"]
+            r["massKg"], r["areaM2"] = round(m, 3), a
+            self.points.append(r)
+        self._jd = [r["jdTdb"] for r in self.points]
+
+    def at(self, jd):
+        """(massKg, areaM2) in force at jd (TDB)."""
+        k = int(np.searchsorted(self._jd, jd, side="right")) - 1
+        return (self.mass0, self.area0) if k < 0 else (self.points[k]["massKg"], self.points[k]["areaM2"])
+
+    def beta(self, jd):
+        m, a = self.at(jd)
+        return srp_beta(self.cr, a, m)
+
+    def table(self):
+        return {"cr": self.cr, "areaM2": self.area0, "massKg": self.mass0,
+                "points": [{k: v for k, v in r.items() if k != "jdTdb"} for r in self.points]}
+
+
+# ------------------------------------------------------------------ thrust spans, steps, cadence
+def thrust_spans(jd, arcs, breaks, min_days=20.0, min_gap=2.0, short_days=10.0):
+    """Spans between consecutive coasting arcs of at least min_days where nothing
+    that long fits: the ion-thrust spans. breakDvMs sums the arc-fit break
+    delta-vs inside (a lower-bound indicator, not a measured delta-v)."""
+    coast = [a for a in arcs if "i0" in a and jd[a["i1"]] - jd[a["i0"]] >= min_days]
+    out = []
+    for a, b in zip(coast, coast[1:]):
+        gap = jd[b["i0"]] - jd[a["i1"]]
+        if gap <= min_gap:
+            continue
+        t0, t1 = jd_iso(jd[a["i1"]]), jd_iso(jd[b["i0"]])
+        dv = sum(x["dvMs"] for x in breaks if t0 <= x["after"] < t1)
+        out.append({"from": t0[:10], "to": t1[:10], "days": int(round(gap)), "breakDvMs": round(dv, 1),
+                    "short": bool(gap <= short_days)})
+    return out
+
+
+def rtn_frame(r, v):
+    rh = r / np.linalg.norm(r)
+    nh = np.cross(r, v)
+    nh = nh / np.linalg.norm(nh)
+    return rh, np.cross(nh, rh), nh
+
+
+def detect_steps(eng, model, jd, pos, vel, hpos, hvel, min_ms=0.05):
+    """Impulsive steps from one-day propagation residuals: each sample's state
+    propagated to the next (one day apart) and compared with the next's
+    served velocity (true - model, m/s), in the radial-tangential-normal frame.
+    A single-sample velocity glitch in the served table shows as two equal and
+    opposite residuals on consecutive days; such pairs are dropped and counted
+    apart. Steps over min_ms are returned: {jd (the pair's midpoint), dvMs, rtn};
+    the second value is the number of glitch pairs dropped."""
+    rows = []
+    for i in range(len(jd) - 1):
+        if abs(jd[i + 1] - jd[i] - 1.0) > 1e-6:
+            continue
+        P, V = propagate(eng, model, jd[i], list(pos[i]) + list(vel[i]), BETA_AT(jd[i]), [jd[i + 1]], jac=False, srp=False)
+        dv = (vel[i + 1] - V[0]) / KMS_TO_AUD * 1000.0
+        rh, th, nh = rtn_frame(hpos[i], hvel[i])
+        rows.append((i, dv, [float(dv @ u) for u in (rh, th, nh)]))
+    drop, glitches = set(), 0
+    for (i, dv, _), (k, dv2, _) in zip(rows, rows[1:]):
+        m = float(np.linalg.norm(dv))
+        if k == i + 1 and m >= min_ms and np.linalg.norm(dv + dv2) < 0.3 * m:
+            drop.update((i, k))
+            glitches += 1
+    out = []
+    for i, dv, rtn in rows:
+        m = float(np.linalg.norm(dv))
+        if m >= min_ms and i not in drop:
+            out.append({"jd": float(jd[i] + 0.5), "dvMs": round(m, 4), "rtn": [round(x, 4) for x in rtn]})
+    return out, glitches
+
+
+def cadence_runs(steps, min_count=4, spacing_tol=0.35, dv_ratio=3.0, min_gap=10.0, max_gap=200.0):
+    """Evenly spaced steps of similar size (momentum unloads: STEREO-A's 40-48 day
+    spacing, 0.06-0.1 m/s, one direction). From each seed pair a chain grows over
+    later steps whose gap from the chain's last member is within spacing_tol of
+    the seed gap (or of twice it, a missed one) and whose size is within dv_ratio
+    of the seed's; other steps in between are skipped, not chain-breaking. The
+    longest chain of min_count or more is reported, its members removed, and the
+    search repeats."""
+    pool = sorted(steps, key=lambda x: x["jd"])
+    runs = []
+    while True:
+        best = []
+        for a in range(len(pool)):
+            for b in range(a + 1, len(pool)):
+                g = pool[b]["jd"] - pool[a]["jd"]
+                if g > max_gap:
+                    break
+                if g < min_gap or not (pool[a]["dvMs"] / dv_ratio <= pool[b]["dvMs"] <= pool[a]["dvMs"] * dv_ratio):
+                    continue
+                chain = [a, b]
+                for c in range(b + 1, len(pool)):
+                    gap = pool[c]["jd"] - pool[chain[-1]]["jd"]
+                    if gap > 2 * g * (1 + spacing_tol):
+                        break
+                    ok = abs(gap - g) <= spacing_tol * g or abs(gap - 2 * g) <= spacing_tol * g
+                    if ok and pool[a]["dvMs"] / dv_ratio <= pool[c]["dvMs"] <= pool[a]["dvMs"] * dv_ratio:
+                        chain.append(c)
+                if len(chain) > len(best):
+                    best = chain
+        if len(best) < min_count:
+            break
+        runs.append([pool[i] for i in best])
+        pool = [x for i, x in enumerate(pool) if i not in set(best)]
+    out = []
+    for r in sorted(runs, key=lambda r: r[0]["jd"]):
+        gaps = np.diff([c["jd"] for c in r])
+        dvs = [c["dvMs"] for c in r]
+        out.append({"from": jd_iso(r[0]["jd"]), "to": jd_iso(r[-1]["jd"]), "count": len(r),
+                    "medianSpacingDays": round(float(np.median(gaps)), 1),
+                    "spacingRangeDays": [round(float(gaps.min()), 1), round(float(gaps.max()), 1)],
+                    "dvMsRange": [min(dvs), max(dvs)], "medianDvMs": round(float(np.median(dvs)), 4),
+                    "meanRtnMs": [round(float(np.mean([c["rtn"][k] for c in r])), 4) for k in range(3)],
+                    "members": [jd_iso(c["jd"]) for c in r]})
+    return out
+
+
+def load_impulses(path, jd, hpos, hvel):
+    """Known impulses -> KICKS. File: {"impulses": [{"t": "2006-12-13T..Z" or a date,
+    "dvMs": 0.08, "rtn": [-0.86, -0.17, 0.0] (direction; unit vector or components,
+    scaled to dvMs), "scale": "UTC"}], "rtn": default direction, "dvMs": default size}.
+    The direction is in the radial-tangential-normal frame at the nearest sample."""
+    doc = json.load(open(path))
+    kicks, used = [], []
+    for e in doc["impulses"]:
+        dv = e.get("dvMs", doc.get("dvMs"))
+        d = e.get("rtn", doc.get("rtn"))
+        if dv is None or d is None:
+            raise SystemExit(f"impulse {e.get('t')}: needs dvMs and an rtn direction (here or at file level)")
+        d = np.array(d, float)
+        d = d / np.linalg.norm(d) * dv
+        t = parse_utc_to_tdb_jd(e["t"], e.get("scale", doc.get("scale", "UTC")))
+        i = int(np.argmin(abs(jd - t)))
+        rh, th, nh = rtn_frame(hpos[i], hvel[i])
+        vec = (d[0] * rh + d[1] * th + d[2] * nh) * 1e-3 * KMS_TO_AUD        # m/s -> AU/day
+        if jd[0] < t <= jd[-1]:
+            kicks.append((t, vec))
+            used.append({"t": e["t"], "dvMs": round(float(np.linalg.norm(d)), 4)})
+    kicks.sort(key=lambda k: k[0])
+    return kicks, used
+
+
+def screen_velocity(jd, pos, vel, thr_ms=1.0, isolation=3.0):
+    """Single-sample velocity glitches: the served velocity against the five-point
+    central difference of the served positions (daily grid; ordinary days agree to
+    ~1e-4 m/s). A sample is flagged if the difference is over thr_ms m/s and over
+    `isolation` times each neighbour's (an isolated spike, not a burn or a flyby).
+    Returns (flags, velocity with each flagged sample replaced by the difference)."""
+    n = len(jd)
+    v5 = np.full_like(vel, np.nan)
+    for i in range(2, n - 2):
+        if abs(jd[i + 2] - jd[i - 2] - 4.0) < 1e-6:
+            v5[i] = (8 * (pos[i + 1] - pos[i - 1]) - (pos[i + 2] - pos[i - 2])) / 12.0
+    mag = np.linalg.norm(np.nan_to_num(vel - v5, nan=0.0), axis=1) / KMS_TO_AUD * 1000.0   # m/s
+    flags, fixed = [], vel.copy()
+    for i in range(3, n - 3):
+        if np.isnan(v5[i, 0]) or mag[i] < thr_ms:
+            continue
+        if mag[i] > isolation * max(mag[i - 1], mag[i + 1]):
+            flags.append({"t": jd_iso(jd[i]), "velocityErrorMs": round(float(mag[i]), 3)})
+            fixed[i] = v5[i]
+    return flags, fixed
+
+
+def fine_windows(dates, days, step):
+    """(start, stop, step) strings around each ISO date."""
+    out = []
+    for d in dates:
+        t = dt.datetime.fromisoformat(d.replace("Z", "").replace(" ", "T"))
+        out.append(((t - dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M"),
+                    (t + dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M"), step))
     return out
 
 
@@ -412,17 +710,33 @@ def list_srp(folder):
 
 
 def main():
-    global VEL
+    global VEL, BETA_AT, KICKS
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("flight", nargs="?")
-    ap.add_argument("--start", help="first sample, YYYY-MM-DD (TDB)")
-    ap.add_argument("--stop", help="last sample, YYYY-MM-DD (TDB)")
+    ap.add_argument("--start", help="first sample, YYYY-MM-DD (UTC date; samples sit on Horizons' daily TDB grid, 69 s before UTC midnight)")
+    ap.add_argument("--stop", help="last sample, YYYY-MM-DD (UTC date)")
     ap.add_argument("--list-srp", nargs="?", const=os.path.join(ROOT, "data", "flights"), metavar="DIR",
                     help="list flights whose file records forces.srp.matters (default data/flights; or a folder"
                          " such as staging) with the command that rechecks each, and exit")
     ap.add_argument("--rel", type=float, default=1e-5, help="bound: this times the distance from the Sun")
     ap.add_argument("--floor-km", type=float, default=10.0)
     ap.add_argument("--srp", action="store_true", help="fit a cannonball SRP coefficient per arc (engine srp term)")
+    ap.add_argument("--srp-spec", metavar="CR,AREA,MASS",
+                    help="fixed solar pressure from the specification (cr, area m^2, mass kg), not fitted")
+    ap.add_argument("--mass-history", metavar="FILE",
+                    help="JSON mass/area step table (known and calculated points); beta per arc from the mass at its start")
+    ap.add_argument("--thrust-spans", action="store_true", help="report the spans where no long coasting arc fits")
+    ap.add_argument("--coast-min-days", type=float, default=20.0, help="with --thrust-spans: a coasting arc is at least this long")
+    ap.add_argument("--cadence", action="store_true", help="find impulsive steps (one-day residuals) and report evenly spaced runs")
+    ap.add_argument("--cadence-min-ms", type=float, default=0.05, help="with --cadence: smallest step, m/s")
+    ap.add_argument("--impulses", metavar="FILE", help="dated list of known impulses to apply in the propagation")
+    ap.add_argument("--screen-velocity", action="store_true",
+                    help="list single-sample velocity glitches and replace their start-state velocity")
+    ap.add_argument("--fine-around", help="comma list of ISO dates: sub-daily craft samples around each")
+    ap.add_argument("--fine-events", metavar="FILE", help="tools/event_points.py JSON: sub-daily samples around its closest approaches")
+    ap.add_argument("--fine-km", type=float, default=50000.0, help="with --fine-events: only passes within this distance of the body")
+    ap.add_argument("--fine-days", type=float, default=1.0, help="half-width of each sub-daily window, days")
+    ap.add_argument("--fine-step", default="1 h", help="sample step inside the windows")
     ap.add_argument("--json", help="write arcs, breaks, outliers and the header here")
     args = ap.parse_args()
     if args.list_srp:
@@ -431,6 +745,18 @@ def main():
         ap.error("flight, --start and --stop are required")
 
     log = lambda *a: print(*a, file=sys.stderr, flush=True)  # noqa: E731
+    if args.srp and (args.srp_spec or args.mass_history):
+        ap.error("--srp fits beta; --srp-spec and --mass-history fix it: choose one")
+    spec = tuple(float(x) for x in args.srp_spec.split(",")) if args.srp_spec else None
+    if spec and len(spec) != 3:
+        ap.error("--srp-spec takes CR,AREA,MASS")
+    mass_hist = None
+    if args.mass_history or spec:
+        doc = json.load(open(args.mass_history)) if args.mass_history else {}
+        mass_hist = MassHistory(spec, doc)
+        BETA_AT = mass_hist.beta
+        log(f"fixed solar pressure: cr {mass_hist.cr}, area {mass_hist.area0} m^2, mass {mass_hist.mass0} kg, "
+            f"beta {mass_hist.beta(-1e9):.4e} at start, {len(mass_hist.points)} mass point(s)")
     target = IDS[args.flight]["id"]
     # The craft Sun-centred, then put on DE441's barycentre with Horizons'
     # own Sun: a craft kernel built on an older ephemeris (Lucy:
@@ -440,22 +766,66 @@ def main():
     # the planets to ~0.2 km.
     jd, hpos, hvel, text = vectors(target, args.start, args.stop, header=True, centre="500@10")
     hd = craft_header(text)
-    log(f"{args.flight} ({target}): {len(jd)} daily samples {jd_iso(jd[0])} .. {jd_iso(jd[-1])} TDB; "
+    log(f"{args.flight} ({target}): {len(jd)} daily samples {jd_iso(jd[0])} .. {jd_iso(jd[-1])} UTC; "
         f"Horizons revised {hd['revised']}, {hd['fitLine']}")
-    model = Model(jd_iso(jd[0])[:10], jd_iso(jd[-1] + 1)[:10])
+    screened = []
+    if args.screen_velocity:
+        screened, hvel = screen_velocity(jd, hpos, hvel)
+        log(f"velocity screen: {len(screened)} isolated single-sample glitch(es)")
+    fine, n_fine = [], 0
+    if args.fine_around or args.fine_events:
+        dates = [d for d in (args.fine_around or "").split(",") if d]
+        if args.fine_events:
+            for e in json.load(open(args.fine_events))["events"]:
+                if e["closestApproach"]["fromCentreKm"] <= args.fine_km:
+                    dates.append(jd_iso_tdb(e["closestApproach"]["jdTdb"]).replace(" ", "T"))
+        fine = fine_windows(dates, args.fine_days, args.fine_step)
+        extra = [vectors(target, a, b, st, centre="500@10") for a, b, st in fine]
+        have = {round(j, 6) for j in jd}
+        add = [(j, p, v) for ej, ep, ev in extra for j, p, v in zip(ej, ep, ev) if round(j, 6) not in have and jd[0] < j < jd[-1]]
+        add = sorted({round(a[0], 6): a for a in add}.values(), key=lambda a: a[0])
+        if add:
+            jd = np.concatenate([jd, [a[0] for a in add]])
+            hpos = np.concatenate([hpos, [a[1] for a in add]])
+            hvel = np.concatenate([hvel, [a[2] for a in add]])
+            order = np.argsort(jd, kind="stable")
+            jd, hpos, hvel = jd[order], hpos[order], hvel[order]
+        n_fine = len(add)
+        log(f"sub-daily samples: {len(add)} added in {len(fine)} window(s) ({args.fine_step}, +-{args.fine_days} d)")
+    model = Model(jd_iso(jd[0])[:10], jd_iso(jd[-1] + 1)[:10], fine)
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd])
     sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
     pos, vel = hpos + sun, hvel + sunv
     VEL = vel
     rsun = np.linalg.norm(hpos, axis=1)
+    impulses_used = []
+    if args.impulses:
+        KICKS, impulses_used = load_impulses(args.impulses, jd, hpos, hvel)
+        log(f"known impulses applied: {len(KICKS)} of the file's list inside the samples")
     t0 = time.time()
+    steps, glitch_pairs = [], 0
     with Engine() as eng:
         arcs = segment(eng, model, jd, pos, rsun, args.rel, args.floor_km, args.srp, log)
         breaks = classify(eng, model, jd, pos, rsun, arcs, args.rel, args.floor_km, args.srp)
+        if args.cadence:
+            steps, glitch_pairs = detect_steps(eng, model, jd, pos, vel, hpos, hvel, args.cadence_min_ms)
         calls = eng.calls
     log(f"{len([a for a in arcs if 'i0' in a])} arcs, {len(breaks)} breaks, {calls} engine calls, {time.time() - t0:.0f} s")
     for b in breaks:
         log(f"  {b['after']} -> {b['before']}: {b['kind']}, dv {b['dvMs']} m/s, tail {b['tailOfBound']} of bound")
+    spans = thrust_spans(jd, arcs, breaks, args.coast_min_days) if args.thrust_spans else None
+    if spans is not None:
+        log(f"{len(spans)} thrust span(s) (no coasting arc of {args.coast_min_days:g} d or more), "
+            f"{sum(x['days'] for x in spans)} d, break dv {sum(x['breakDvMs'] for x in spans):.1f} m/s")
+        for x in spans:
+            log(f"  {x['from']} .. {x['to']} ({x['days']} d){' short' if x['short'] else ''}: break dv {x['breakDvMs']} m/s")
+    cadence = cadence_runs(steps) if args.cadence else None
+    if cadence is not None:
+        log(f"{len(steps)} impulsive step(s) of {args.cadence_min_ms} m/s or more ({glitch_pairs} single-sample "
+            f"velocity glitch pair(s) set aside), {len(cadence)} cadence run(s)")
+        for c in cadence:
+            log(f"  {c['from']} .. {c['to']}: {c['count']} steps, every {c['medianSpacingDays']} d "
+                f"({c['spacingRangeDays'][0]}-{c['spacingRangeDays'][1]}), median {c['medianDvMs']} m/s")
     if args.json:
         real = [a for a in arcs if "i0" in a]
         out = {
@@ -466,9 +836,9 @@ def main():
                      "Mars-Pluto barycentres from Horizons at each arc start; DE440 GMs"
                      + ("; SRP (engine srp, cannonball), beta fitted per arc" if args.srp else ""),
             "horizons": {"revised": hd["revised"], "fitThrough": hd["fitThrough"], "fitLine": hd["fitLine"],
-                         "kernels": hd["kernels"], "centre": "500@10 (craft) + Horizons Sun about 500@0", "step": "1 d", "timeScale": "TDB"},
+                         "kernels": hd["kernels"], "centre": "500@10 (craft) + Horizons Sun about 500@0", "step": "1 d", "timeScale": "times UTC; samples on Horizons' daily TDB grid"},
             "samples": {"first": jd_iso(jd[0]), "last": jd_iso(jd[-1]), "n": int(len(jd))},
-            "arcs": [{"start": jd_iso(jd[a["i0"]]), "end": jd_iso(jd[a["i1"]]), "days": int(a["i1"] - a["i0"]),
+            "arcs": [{"start": jd_iso(jd[a["i0"]]), "end": jd_iso(jd[a["i1"]]), "days": int(round(jd[a["i1"]] - jd[a["i0"]])),
                       "stateAU": [float(q) for q in a["fit"]["state"]], "epochJdTdb": float(jd[a["i0"]]),
                       "beta": float(a["fit"]["beta"]),
                       "maxKm": round(float(np.linalg.norm(a["fit"]["res"], axis=1).max()), 1),
@@ -477,6 +847,24 @@ def main():
             "skipped": [jd_iso(jd[a["skip"]]) for a in arcs if "skip" in a],
             "breaks": breaks,
         }
+        # Options added for the first audit batch: keys appear only when the option was used.
+        if mass_hist:
+            out["srpSpec"] = {"cr": mass_hist.cr, "areaM2": mass_hist.area0, "massKg": mass_hist.mass0,
+                              "betaAtStart": mass_hist.beta(-1e9), "fitted": False}
+            if mass_hist.points:
+                out["massHistory"] = mass_hist.table()
+            out["model"] += "; SRP fixed from the specification (beta not fitted)"
+        if spans is not None:
+            out["thrustSpans"] = {"coastMinDays": args.coast_min_days, "spans": spans}
+        if args.cadence:
+            out["steps"] = {"minMs": args.cadence_min_ms, "count": len(steps), "glitchPairsDropped": glitch_pairs, "list": [
+                dict(t=jd_iso(x["jd"]), **{k: x[k] for k in ("dvMs", "rtn")}) for x in steps], "cadence": cadence}
+        if args.impulses:
+            out["impulsesApplied"] = impulses_used
+        if args.screen_velocity:
+            out["velocityScreen"] = screened
+        if fine:
+            out["fineSamples"] = {"windows": [{"start": a, "stop": b, "step": st} for a, b, st in fine], "n": n_fine}
         os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
         with open(args.json, "w") as f:
             json.dump(out, f, indent=1)

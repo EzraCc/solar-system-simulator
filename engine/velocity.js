@@ -15,6 +15,7 @@ import {
   isMultiLeg, lastContactDays, coastAfterPath, pathPending, flightPositionAt, pastSolView,
 } from './flights.js';
 import { getSolvedLeg } from './multileg.js';
+import { getNbodyLeg, nbodyLegState } from './coastlegs.js';
 import { computeFlightVelocity, getGAChain } from './gravityAssist.js';
 import { getSolvedPlanetocentricLeg } from './planetocentric.js';
 
@@ -91,6 +92,7 @@ function multiLegVelocity(key, t) {
   for (const b of boundaries) {
     if (t < b.dDays || t > b.aDays) continue;
     if (b.type === 'lambert') {
+      if (rawLegs[b.index].model === 'nbody') return nbodyLegState(getNbodyLeg(key, b.index), t).vel; // engine 0.18.0
       if (hasGA) {
         const seg = getGAChain(key).find((s) => s.legIndex === b.index);
         if (seg) return keplerVelocity(seg.elements, t);

@@ -4,6 +4,28 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-20
+
+- **Engine 0.18.0: coasts drawn by physics.** A flight leg can now be a
+  coast integrated with the engine's n-body physics (the Sun with its
+  relativistic term, the planets, sunlight pressure from the craft's own
+  area and mass history, and optionally its thermal re-radiation) between
+  event fixes, instead of many dense JPL Horizons fixes. Nothing in the
+  data uses it yet; every flight draws as before. Tried on staged
+  BepiColombo and Parker Solar Probe data (not live).
+
+- **Tools (no app or data change).** `tools/` can now pull, fit and check STEREO-A,
+  Parker Solar Probe and BepiColombo: Horizons plans and event points (with the
+  Moon and Mercury), `arc_fit.py` with a fixed solar-pressure specification, a
+  mass history, thrust spans, an unload cadence with known impulses, a velocity
+  screen and sub-daily samples near close flybys, `--flights-dir` for checking a
+  staged flight file, `build_orbit_phases.py --out`. Behind the first audit batch
+  (docs/TODO.md section 0).
+- **Tools record times in UTC.** `event_points.py` writes `utc` times (was
+  `tdb`; `jdTdb` kept), `arc_fit.py` labels and `--start`/`--stop` are UTC,
+  and `build_orbit_phases.py --start`/`--stop` are UTC. Physics still runs on
+  TDB; Lucy's event points come out identical apart from the labels.
+
 ## 2026-12-02
 
 - **Date field works like a date field.** The date box is now masked: it
