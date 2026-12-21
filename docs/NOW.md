@@ -1,6 +1,6 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-21. **#78-#84 merged** (2026-12-21; #82 engine 0.19.0 ion thrust, #83 mass history, #84 engine 0.20.0 power-limited thrust with Psyche and Dawn fitted). **No open PRs.** **Next: the audit batch, Psyche and Dawn first** (thrust physics done; the rest of each audit queued, see Next). **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21. **#78-#84 merged** (2026-12-21; #82 engine 0.19.0 ion thrust, #83 mass history, #84 engine 0.20.0 power-limited thrust with Psyche and Dawn fitted). **Open: engine 0.21.0, radiation pressure on real craft** (branch `engine/srp-plates`; done first at the user's request so the audits aren't redone). **Then: the audit batch, Psyche and Dawn first** (thrust physics done; the rest of each audit queued, see Next). **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
@@ -16,6 +16,11 @@ Updated 2026-12-21. **#78-#84 merged** (2026-12-21; #82 engine 0.19.0 ion thrust
 - **Thrust as physics** (user, 2026-12-21: "The goal is physics, not data tables"): `tools/thrust_model.py` fits each span as an arc (on/off times, thrust level and drift, steering polynomials) or kicks; 37 arcs and 32 kicks, 813 numbers against the table's 2,433, every span within 0.10 of the bound; 64 fixes when flying the model.
 - Mass history from the model (user: "do what we can on the mass loss"): 4,074 kg at launch to 3,726 kg at the last burn; xenon 285.5 kg (of 581 loaded), chemical 62.5 kg at 300 s (derived from Jehn 2011). No burn needs a waypoint: all 32 are modelled within the bound.
 - Burns checked: 2023-05-19 = two chemical burns (3.4 m/s each, sourced to ESA); 2024-07-31 = a 31 m/s instantaneous kick in one minute, position continuous, no file join (consistent with a real burn, no source names it).
+
+## Radiation pressure on real craft (2026-12-21; `docs/fit-reports/srp-arrays.md`)
+- Engine 0.21.0: area by distance (`{byR}` smooth monotone cubic, `{rPoly}`), flat plates with a tilt law (N or T axis, mirror), shadow; `tools/srp_fit.py` (one law per craft over all coasting arcs), `arc_fit.py --srp-model`. Checks 42/42 and 11/11, parity 0 km.
+- Parker: area 4.174 + 1.046 r m^2 (shield 4.155 m^2 near the Sun, arrays opening out farther): 33 arcs vs 36 with the sphere, error -16%. Its remaining misses (~1,000 km on 4 arcs) are momentum dumps (thrust), not light.
+- BepiColombo stack with the derived mass: 34.9 m^2 (was 30.2), or 3.45 + 38.0 r m^2 (matches ESA's 42 m^2 face-on at 1 AU and Airbus's 75-degree tilt near Mercury). MPO alone: one wing as a plate plus Mercury's shadow, later. Dawn: shadow at Vesta and Ceres.
 
 ## Psyche and Dawn (2026-12-21; `docs/fit-reports/electric-thrust-psyche-dawn.md`)
 - Thrust is set by solar power: Dawn follows min(91 mN, 338 mN r^-1.90) to 0.6 mN, throttle 0.97-1.00 on every arc; Psyche's operators throttled below its ceiling (0.79-0.96 in 2024 to early 2025, about 1.0 from June 2025). Engine law `powerN`: thrust = throttle x min(fmax, f1 r^-n) from the craft's own distance.
@@ -34,7 +39,7 @@ Updated 2026-12-21. **#78-#84 merged** (2026-12-21; #82 engine 0.19.0 ion thrust
 - **v1 frozen** on a data snapshot (#81).
 
 ## Next
-1. Ion engines, continued: fix placement against the app's coast legs flying the model's arcs and kicks (`pull_horizons.py` item, TODO §0), sub-daily samples at flybys, SRP re-fit with the derived mass, then other low-thrust craft.
+1. Ion engines, continued: fix placement against the app's coast legs flying the model's arcs and kicks (`pull_horizons.py` item, TODO §0), sub-daily samples at flybys, then other low-thrust craft (SRP re-fit with the derived mass: done in 0.21.0's report). Parker's momentum dumps as kicks.
 2. Follow-ups to #80 (Sonnet): provisional-fix flag and `check_provisional_fixes.py`; per-craft mass at events; sub-craft orbit phases.
 3. v2 dotted predicted paths.
 4. Rerun the three audits from committed tools, then one data PR per mission.
