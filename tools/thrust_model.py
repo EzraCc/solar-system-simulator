@@ -63,7 +63,7 @@ async (a) => {
     bodies: sc.bodies.map((b) => ({name: b.name, gm: b.gm, pos: b.pos, vel: b.vel, ...(b.zonal ? {zonal: b.zonal} : {})})),
     particles: a.parts.map((p, k) => ({name: 'p' + k, pos: a.pos, vel: a.vel, ...(a.beta ? {srp: {beta: a.beta}} : {}),
                                        ...(p.spans.length || p.kicks.length ? {thrust: {frame: 'rtn', spans: p.spans, kicks: p.kicks,
-                                           massKg: a.mass, massAt: sc.t0, isp: a.isp, ispKick: a.ispKick}} : {})})),
+                                           massKg: a.mass, massAt: sc.t0, isp: a.isp}} : {})})),
     epoch: sc.t0, frame: 'barycentric'});
   let s = sys;
   const nM = s.nMassive, P = [], V = [];
@@ -144,8 +144,9 @@ class Model:
             prev = iv[1]
         return self
 
-    def engine(self):
-        """nbody particle thrust (force form, system time = JD - J2000)."""
+    def engine(self, isp_chem=None):
+        """nbody particle thrust (force form, system time = JD - J2000). A chemical kick takes mass
+        at isp_chem (the rocket equation); a short kick (engine unknown) takes none."""
         spans = []
         for a in self.arcs:
             law = {"tRef": a["tRef"] - af.J2000_JD, "forceN": [c / 1000 for c in a["mag"]],
@@ -153,7 +154,9 @@ class Model:
             for t0, t1 in a["on"]:
                 spans.append({"t0": t0 - af.J2000_JD, "t1": t1 - af.J2000_JD, "law": law})
         spans.sort(key=lambda s: s["t0"])
-        kicks = [{"t": q["t"] - af.J2000_JD, "dv": [x / 1000 / KMS for x in q["dv"]]} for q in sorted(self.kicks, key=lambda q: q["t"])]
+        kicks = [{"t": q["t"] - af.J2000_JD, "dv": [x / 1000 / KMS for x in q["dv"]],
+                  **({"isp": isp_chem} if isp_chem and q.get("kind") == "chemical" else {})}
+                 for q in sorted(self.kicks, key=lambda q: q["t"])]
         return {"spans": spans, "kicks": kicks}
 
     def numbers(self):
@@ -266,9 +269,9 @@ class Fitter:
     def run(self, i0, i1, models, mass):
         """Positions and velocities [nt, nmodels, 3] at samples i0+1..i1 from the state at i0."""
         arg = {"scene": self.model.scene(self.jd[i0]), "pos": list(map(float, self.pos[i0])), "vel": list(map(float, self.vel[i0])),
-               "beta": self.beta_of(mass), "mass": float(mass), "isp": self.isp, "ispKick": self.isp_kick,
+               "beta": self.beta_of(mass), "mass": float(mass), "isp": self.isp,
                "times": [j - af.J2000_JD for j in self.jd[i0 + 1:i1 + 1]], "tol": 1e-12,
-               "parts": [m.engine() for m in models]}
+               "parts": [m.engine(self.isp_kick) for m in models]}
         self.eng.calls += 1
         out = self.eng.page.evaluate(RUN_JS, arg)
         return np.array(out["P"]), np.array(out["V"])
@@ -367,6 +370,37 @@ def split_worst(m, t):
     return out
 
 
+def poly_integral(c, a, b):
+    return sum(q * (b ** (k + 1) - a ** (k + 1)) / (k + 1) for k, q in enumerate(c))
+
+
+def mass_events(m):
+    """The model's burns in time order: ('arc', t0, t1, newton-days) and ('kick', t, |dv| m/s, kind)."""
+    ev = []
+    for a in m.arcs:
+        for t0, t1 in a["on"]:
+            ev.append(("arc", t0, t1, poly_integral(a["mag"], t0 - a["tRef"], t1 - a["tRef"]) / 1000))
+    for q in m.kicks:
+        ev.append(("kick", q["t"], q["t"], float(np.linalg.norm(q["dv"])), q.get("kind")))
+    return sorted(ev, key=lambda e: e[1])
+
+
+def advance_mass(m, mass, isp, isp_chem):
+    """Mass after a model's burns: xenon |F| dt / (isp g0) per arc (exact for the polynomial),
+    the rocket equation for a chemical kick at isp_chem; short kicks take none."""
+    points, used = [], {"xenon": 0.0, "chemical": 0.0}
+    for e in mass_events(m):
+        if e[0] == "arc":
+            dm = e[3] * DAY / (isp * G0)
+            points.append((e[1], mass)); mass -= dm; used["xenon"] += dm
+            points.append((e[2], mass))
+        elif e[4] == "chemical" and isp_chem:
+            dm = mass * (1 - math.exp(-e[3] / (isp_chem * G0)))
+            points.append((e[1], mass)); mass -= dm; used["chemical"] += dm
+            points.append((e[1], mass))
+    return mass, points, used
+
+
 def burned(m, isp, isp_kick):
     """Propellant used by a model (kg per kg of start mass is not linear; this is |F| dt / ve in kg)."""
     kg = 0.0
@@ -385,7 +419,10 @@ def main():
     ap.add_argument("--start", default=None, help="Horizons request start (default: the detector's)")
     ap.add_argument("--stop", default=None, help="Horizons request stop (default: the detector's)")
     ap.add_argument("--kick-max-days", type=int, default=2, help="spans this short are also tried as kicks")
-    ap.add_argument("--isp-chem", type=float, help="chemical Isp, s (default: kicks take no mass)")
+    ap.add_argument("--isp-chem", type=float, help="chemical Isp, s: chemical kicks take mass by the rocket equation (default: none)")
+    ap.add_argument("--chemical", default="", help="comma list of days (YYYY-MM-DD) whose kicks a source names as chemical burns")
+    ap.add_argument("--isp-chem-range", help="LO,HI chemical Isp for the reported spread")
+    ap.add_argument("--isp-chem-source", help="where the chemical Isp comes from (written with the mass points)")
     ap.add_argument("--rel", type=float, default=1e-5)
     ap.add_argument("--floor-km", type=float, default=10.0)
     ap.add_argument("--refine", type=int, default=4, help="steering knots added at most per span while it misses")
@@ -403,6 +440,9 @@ def main():
     start = args.start or cmd[cmd.index("--start") + 1]
     stop = args.stop or cmd[cmd.index("--stop") + 1]
     M = det["model"]
+    chem_days = {d for d in args.chemical.split(",") if d}
+    if "--mass-source" in cmd and not M.get("massSource"):
+        M["massSource"] = cmd[cmd.index("--mass-source") + 1]
     isp = M["isp"]
     cr, area = (M["srp"]["cr"], M["srp"]["areaM2"]) if M.get("srp") else (None, None)
 
@@ -442,12 +482,15 @@ def main():
     with af.Engine() as eng:
         F = Fitter(eng, model, jd, pos, vel, hpos, beta_of, isp, args.isp_chem, args.rel, args.floor_km)
         F.iters, F.verbose = args.iters, args.verbose
+        run_mass = M["mass0"]
+        mass_points = [(af.parse_utc_to_tdb_jd(M["massAt"].replace("T", " ")), run_mass)]
+        all_models = []
         for sp in spans:
             k0, k1 = sp[0]["k"], sp[-1]["k"]
             i0, i1 = k0, k1 + 1                                     # samples bracketing the span
             # fill the span's days (quiet days inside too) for the first guess
             days = [r for r in rows if k0 <= r["k"] <= k1]
-            mass = float(sp[0]["mass"])
+            mass = run_mass                                  # the model's own mass at the span's start
             label = f"{tf.day(jd[k0])} .. {tf.day(jd[k1 + 1])}"
             cands = []
             if all(r["kind"] != "impulse" for r in sp):
@@ -470,7 +513,8 @@ def main():
             if len(days) <= args.kick_max_days or any(r["kind"] == "impulse" for r in sp):
                 # an impulse day (over what the engines give) is a chemical burn; a short push fitted
                 # better as a kick stays "short" (its engine is not known)
-                kicks = [{"t": r["jd"] + 0.5, "dv": list(r["dv"]), "kind": "chemical" if r["kind"] == "impulse" else "short"} for r in sp]
+                kicks = [{"t": r["jd"] + 0.5, "dv": list(r["dv"]),
+                          "kind": "chemical" if r["kind"] == "impulse" or tf.day(r["jd"]) in chem_days else "short"} for r in sp]
                 m, cost = F.fit(i0, i1, Model([], kicks), mass)
                 cands.append(("kick", m, cost))
             if not cands:
@@ -480,15 +524,18 @@ def main():
             kind, m, cost = cands[0]
             chk = F.check(i0, i1, m, mass)
             nums = m.numbers()
+            run_mass, pts, used = advance_mass(m, mass, isp, args.isp_chem)
+            mass_points += pts
+            all_models.append(m)
             row = {"from": tf.day(jd[k0]), "to": tf.day(jd[k1 + 1]), "model": kind, "numbers": nums,
                    "perDayNumbers": 3 * len([r for r in days if r["dvn"] > 0]), "check": chk,
-                   "alternatives": {c[0]: round(c[2], 1) for c in cands}}
+                   "alternatives": {c[0]: round(c[2], 1) for c in cands},
+                   "massKg": [round(mass, 2), round(run_mass, 2)], "xenonKg": round(used["xenon"], 2), "chemicalKg": round(used["chemical"], 2)}
             if kind == "arc":
                 row["arcs"] = [{"tRef": af.jd_iso(a["tRef"]), "on": [[af.jd_iso(p), af.jd_iso(q)] for p, q in a["on"]],
                                 "onDays": round(sum(q - p for p, q in a["on"]), 3),
                                 "thrustMn": [round(c, 4) for c in a["mag"]], "alphaDeg": [round(c, 5) for c in a["alpha"]],
                                 "betaDeg": [round(c, 5) for c in a["beta"]]} for a in m.arcs]
-                row["xenonKg"] = round(burned(m, isp, None), 2)
                 row["dvMs"] = round(sum(r["dvn"] for r in days), 1)
                 all_arcs += m.arcs
             else:
@@ -501,6 +548,29 @@ def main():
             log(f"  {label}: {kind} ({nums} numbers vs {row['perDayNumbers']} per-day): max {chk['maxKm']:,.0f} km "
                 f"({chk['maxOfBound']:.2f} of bound); {desc}")
 
+    def totals(isp_x, isp_c):
+        mass, out = M["mass0"], {"xenon": 0.0, "chemical": 0.0, "shortKickMs": 0.0}
+        for mm in all_models:
+            mass, _, u = advance_mass(mm, mass, isp_x, isp_c)
+            out["xenon"] += u["xenon"]; out["chemical"] += u["chemical"]
+            out["shortKickMs"] += sum(float(np.linalg.norm(q["dv"])) for q in mm.kicks if q.get("kind") != "chemical")
+        return mass, out
+    lo_x, hi_x = (float(x) for x in (M.get("ispRange") or f"{isp},{isp}").split(","))
+    lo_c, hi_c = (float(x) for x in (args.isp_chem_range or f"{args.isp_chem or 0},{args.isp_chem or 0}").split(","))
+    end, tot = totals(isp, args.isp_chem)
+    mass_summary = {"startKg": M["mass0"], "startAt": M["massAt"], "endKg": round(end, 1),
+                    "xenonKg": round(tot["xenon"], 1), "chemicalKg": round(tot["chemical"], 1),
+                    "xenonRangeKg": [round(totals(hi_x, args.isp_chem)[1]["xenon"], 1), round(totals(lo_x, args.isp_chem)[1]["xenon"], 1)],
+                    "chemicalRangeKg": [round(totals(isp, hi_c or None)[1]["chemical"], 1), round(totals(isp, lo_c or None)[1]["chemical"], 1)],
+                    "shortKicksMs": round(tot["shortKickMs"], 2),
+                    "shortKicksKgIfChemical": round(end * (math.exp(tot["shortKickMs"] / ((args.isp_chem or 300) * G0)) - 1), 1),
+                    "shortKicksKgIfIon": round(end * (math.exp(tot["shortKickMs"] / (isp * G0)) - 1), 2),
+                    "isp": isp, "ispRange": [lo_x, hi_x], "ispChem": args.isp_chem, "ispChemRange": [lo_c, hi_c],
+                    "ispChemSource": args.isp_chem_source}
+    log(f"mass: {M['mass0']:.0f} kg at {M['massAt']} -> {end:.1f} kg; xenon {tot['xenon']:.1f} kg (Isp {lo_x:.0f}-{hi_x:.0f} s: "
+        f"{mass_summary['xenonRangeKg'][0]}-{mass_summary['xenonRangeKg'][1]}), chemical {tot['chemical']:.1f} kg "
+        f"(Isp {lo_c:.0f}-{hi_c:.0f} s: {mass_summary['chemicalRangeKg'][0]}-{mass_summary['chemicalRangeKg'][1]}); "
+        f"short kicks {tot['shortKickMs']:.1f} m/s take none ({mass_summary['shortKicksKgIfIon']} kg if ion, {mass_summary['shortKicksKgIfChemical']} kg if chemical)")
     tot_n = sum(r["numbers"] for r in results); tot_d = sum(r["perDayNumbers"] for r in results)
     worst = max((r["check"]["maxOfBound"] for r in results), default=0)
     over = [r for r in results if r["check"]["maxOfBound"] > 1]
@@ -514,6 +584,7 @@ def main():
            "model": {"isp": isp, "ispChem": args.isp_chem, "srp": M.get("srp"), "rel": args.rel, "floorKm": args.floor_km,
                      "weights": "positions 1 km, velocities 1 mm/s"},
            "summary": {"spans": len(results), "numbers": tot_n, "perDayNumbers": tot_d, "worstOfBound": worst, "overBound": len(over)},
+           "mass": mass_summary,
            "spans": results}
     if args.json:
         json.dump(doc, open(args.json, "w"), indent=1)
@@ -524,12 +595,19 @@ def main():
                  "betaDeg": [round(c, 6) for c in a["beta"]]} for a in sorted(all_arcs, key=lambda a: a["on"][0][0])]
         kicks = [{"t": tf.utc_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]], "kind": q["kind"]}
                  for q in sorted(all_kicks, key=lambda q: q["t"])]
-        json.dump({"thrust": {"frame": "rtn", "arcs": arcs, "kicks": kicks, "isp": isp, "ispChem": args.isp_chem,
+        how = (f"from {M['mass0']:.0f} kg at {M['massAt']}: xenon |F| dt / (Isp g0) per arc at {isp:.0f} s"
+               + (f", chemical kicks by the rocket equation at {args.isp_chem:.0f} s ({args.isp_chem_source})" if args.isp_chem else "")
+               + "; short kicks (engine unknown) take none")
+        pts = [mass_points[0]] + [p for k, p in enumerate(mass_points[1:], 1) if abs(p[1] - mass_points[k - 1][1]) > 0.005 or k == len(mass_points) - 1]
+        mass_doc = [{"t": tf.utc_iso(pts[0][0]), "kg": round(pts[0][1], 2), "kind": "known", "source": M.get("massSource") or "launch mass (thrust_fit.py --mass-source)"}]
+        mass_doc += [{"t": tf.utc_iso(t), "kg": round(kg, 2), "kind": "calculated", "how": how} for t, kg in pts[1:]]
+        json.dump({"mass": mass_doc, "massSummary": mass_summary,
+                   "thrust": {"frame": "rtn", "arcs": arcs, "kicks": kicks, "isp": isp, "ispChem": args.isp_chem,
                               "source": "derived", "tool": "tools/thrust_model.py", "commit": commit, "command": doc["command"],
                               "how": "engine arcs (on-intervals, thrust level and drift, steering polynomials) and kicks fitted to "
                                      "Horizons positions and velocities per span; thrust_fit.py's per-day pushes as the first guess"}},
                   open(args.physical, "w"), indent=1)
-        log(f"wrote {args.physical}: {len(arcs)} arcs, {len(kicks)} kicks")
+        log(f"wrote {args.physical}: {len(arcs)} arcs, {len(kicks)} kicks, {len(mass_doc)} mass points")
     return 0
 
 
