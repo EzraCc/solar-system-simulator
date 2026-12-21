@@ -21,7 +21,16 @@ trajectory) have the thrust in them. This takes it back out:
 2. **Kinds.** A day's push is `ion` (within what the engines can give:
    --max-thrust-n over the mass), `impulse` (more than that in one day: a
    chemical burn) or quiet (under --min-dv). Days after --ion-off are never
-   ion (ESA switched BepiColombo's engines off on 2026-06-15).
+   ion (ESA switched BepiColombo's engines off on 2026-06-15). A day whose
+   straight line between its two samples passes inside a planet's 1%
+   sphere (its pull over 1% of the Sun's, as the audits' event points) is
+   `flyby`: no thrust is taken from it, since a one-day step past a close
+   flyby misses the bend (false "impulses" of 20-50 m/s at BepiColombo's
+   200 km Mercury passes); coast legs keep their fixes there anyway. A span
+   of at most --small-days days whose mean thrust is under --min-ion-n
+   (the T6's lowest setting, 75 mN) is `small`: a push too weak and short
+   to be an ion arc (thruster tests, wheel offloads, trajectory-kernel
+   seams); it stays in the thrust table but takes no xenon.
 3. **Mass.** The rocket equation day by day, m1 = m0 exp(-dv / (Isp g0)),
    from --mass0 at --mass-at, with the Isp given (default 4,300 s: the T6
    ground test with the optimized neutralizer, Snyder et al. 2010, and
@@ -168,6 +177,9 @@ def main():
     ap.add_argument("--max-thrust-n", type=float, default=0.29, help="most the engines give, N (BepiColombo: 290 mN)")
     ap.add_argument("--min-dv", type=float, default=0.02, help="a day under this, m/s, is quiet")
     ap.add_argument("--ion-off", help="UTC time after which no push is ion (engines switched off)")
+    ap.add_argument("--min-ion-n", type=float, default=0.075, help="weakest ion thrust, N (T6: 75 mN)")
+    ap.add_argument("--small-days", type=int, default=3, help="a span this short and under --min-ion-n is small, not ion")
+    ap.add_argument("--sphere", type=float, default=0.01, help="flyby days: inside the sphere where a planet pulls this fraction of the Sun's pull")
     ap.add_argument("--join-gap", type=int, default=1, help="quiet days allowed inside one span")
     ap.add_argument("--iterations", type=int, default=2, help="Newton refinements of each day's thrust")
     ap.add_argument("--validate", action="store_true", help="integrate each span with the derived thrust and compare")
@@ -205,6 +217,9 @@ def main():
     mass = np.full(len(jd), args.mass0)
     acc = np.zeros((len(jd), 3))                  # RTN, AU/day^2, per day i
     axes = {i: mid_axes(hpos[i], hvel[i], hpos[i + 1], hvel[i + 1]) for i in days}
+    flyby = flyby_days(days, jd, pos, model, args.sphere)
+    log(f"flyby days (inside a {args.sphere:.0%} sphere, no thrust taken): "
+        + ", ".join(f"{day(jd[i])} {b}" for i, b in sorted(flyby.items())))
     with af.Engine() as eng:
         for it in range(args.iterations + 1):
             tasks = []
@@ -214,13 +229,15 @@ def main():
             out = run_tasks(eng, model, tasks)
             worst = 0.0
             for i, o in zip(days, out):
+                if i in flyby:
+                    continue
                 dv = vel[i + 1] - o["V"][0]       # AU/day still missing
                 d_rtn = axes[i] @ dv
                 acc[i] += d_rtn / 1.0             # over one day
                 worst = max(worst, float(np.linalg.norm(dv)) * AU_M / DAY)
             # mass: rocket equation over the ion days, forward and back from mass_at
             dvms = np.linalg.norm(acc, axis=1) * ACC_TO_SI * dt_s
-            kind = classify(days, jd, dvms, mass, args, ion_off)
+            kind = classify(days, jd, dvms, mass, args, ion_off, flyby)
             mass = mass_history(days, jd, dvms, kind, args.mass0, mass_at, ve,
                                 args.isp_chem * G0 if args.isp_chem else None)
             log(f"pass {it}: largest velocity still missing after a day {worst:.4f} m/s")
@@ -233,10 +250,20 @@ def main():
 
         dvms = np.linalg.norm(acc, axis=1) * ACC_TO_SI * dt_s
         spans = make_spans(days, jd, kind, args.join_gap)
+        small = [sp for sp in spans if len(sp) <= args.small_days
+                 and np.mean([np.linalg.norm(acc[i]) * ACC_TO_SI * mass[i] for i in sp]) < args.min_ion_n]
+        for sp in small:
+            for i in sp:
+                kind[i] = "small"
+        spans = [sp for sp in spans if sp not in small]
+        mass = mass_history(days, jd, dvms, kind, args.mass0, mass_at, ve, args.isp_chem * G0 if args.isp_chem else None)
         rows = [span_report(s, jd, hpos, hvel, acc, mass, dvms, axes, dr_day) for s in spans]
         imp = [{"day": day(jd[i]), "dvMs": round(float(dvms[i]), 3),
                 "dvRtnMs": [round(float(q) * ACC_TO_SI * dt_s, 3) for q in acc[i]]}
                for i in days if kind[i] == "impulse"]
+        smalls = [{"from": day(jd[sp[0]]), "to": day(jd[sp[-1] + 1]), "dvMs": round(float(sum(dvms[i] for i in sp)), 3),
+                   "thrustMeanMn": round(float(np.mean([np.linalg.norm(acc[i]) * ACC_TO_SI * mass[i] for i in sp])) * 1000, 1)}
+                  for sp in small]
         if args.validate:
             for s, row in zip(spans, rows):
                 row["check"] = validate(eng, model, s, jd, pos, vel, hpos, acc, mass, beta_of, args.rel)
@@ -256,7 +283,9 @@ def main():
         + ", ".join(f"{k} s {v:.0f} kg" for k, v in xenon.items())
         + f"; thrust max {max(force) * 1000 if force else 0:.0f} mN, median {np.median(force) * 1000 if force else 0:.0f} mN")
     log(f"impulses (more than the engines give in a day, or after the engines were switched off): {len(imp)}, "
-        f"{sum(x['dvMs'] for x in imp):.1f} m/s")
+        f"{sum(x['dvMs'] for x in imp):.1f} m/s: " + ", ".join(f"{x['day']} {x['dvMs']:.1f}" for x in imp))
+    log(f"small pushes (<= {args.small_days} d under {args.min_ion_n * 1000:.0f} mN; no xenon): {len(smalls)}, "
+        f"{sum(x['dvMs'] for x in smalls):.1f} m/s")
     for r in rows:
         log(f"  {r['from']} .. {r['to']} ({r['days']} d): {r['dvMs']:7.1f} m/s, thrust {r['thrustMeanMn']:.0f} mN "
             f"(max {r['thrustMaxMn']:.0f}), steer {r['steerInPlaneDeg']:+.0f}/{r['steerOutOfPlaneDeg']:+.0f} deg, "
@@ -270,15 +299,19 @@ def main():
         "model": {"srp": {"cr": cr, "areaM2": area} if cr else None, "isp": args.isp, "ispRange": args.isp_range,
                   "ispChem": args.isp_chem, "mass0": args.mass0, "massAt": args.mass_at,
                   "maxThrustN": args.max_thrust_n, "minDvMs": args.min_dv, "ionOff": args.ion_off,
+                  "minIonN": args.min_ion_n, "smallDays": args.small_days, "sphere": args.sphere,
                   "frame": "rtn (R from the Sun, T = N x R, N along r x v), middle of each day",
                   "iterations": args.iterations},
         "summary": {"ionDays": len(ion_days), "spans": len(spans), "ionDvMs": round(dv_ion, 1),
                     "massEndKg": round(m_end, 1), "xenonKgByIsp": xenon,
                     "thrustMaxMn": round(max(force) * 1000, 1) if force else None,
                     "thrustMedianMn": round(float(np.median(force)) * 1000, 1) if force else None,
-                    "impulses": len(imp), "impulseDvMs": round(sum(x["dvMs"] for x in imp), 2)},
+                    "impulses": len(imp), "impulseDvMs": round(sum(x["dvMs"] for x in imp), 2),
+                    "small": len(smalls), "smallDvMs": round(sum(x["dvMs"] for x in smalls), 2),
+                    "flybyDays": [f"{day(jd[i])} {b}" for i, b in sorted(flyby.items())]},
         "spans": rows,
         "impulses": imp,
+        "small": smalls,
         "days": [{"day": day(jd[i]), "kind": kind[i],
                   "dvRtnMs": [round(float(q) * ACC_TO_SI * dt_s, 4) for q in acc[i]],
                   "massKg": round(float(mass[i]), 2), "endMissKm": round(dr_day[i], 1)} for i in days],
@@ -290,9 +323,34 @@ def main():
     return 0
 
 
-def classify(days, jd, dvms, mass, args, ion_off):
+def flyby_days(days, jd, pos, model, frac):
+    """{day index: body} for days whose straight line between the two samples
+    passes inside the body's sphere (its pull over frac of the Sun's)."""
+    gm_sun = af.GM_AU["Sun"]
+    out = {}
+    for name, _ in af.BODIES:
+        if name == "Moon":
+            continue                                    # inside Earth's sphere whenever it matters
+        gm = af.GM_AU[name]
+        for i in days:
+            b0 = np.array(model.states[name][round(jd[i], 6)][0]); b1 = np.array(model.states[name][round(jd[i + 1], 6)][0])
+            s0 = np.array(model.states["Sun"][round(jd[i], 6)][0])
+            d0, d1 = pos[i] - b0, pos[i + 1] - b1
+            seg = d1 - d0
+            u = float(np.clip(-(d0 @ seg) / max(seg @ seg, 1e-30), 0, 1))
+            dmin = float(np.linalg.norm(d0 + u * seg))
+            rsun = float(np.linalg.norm(b0 - s0))
+            if dmin < rsun * math.sqrt(gm / (frac * gm_sun)):
+                out[i] = name
+    return out
+
+
+def classify(days, jd, dvms, mass, args, ion_off, flyby):
     kind = {}
     for i in days:
+        if i in flyby:
+            kind[i] = "flyby"
+            continue
         most = args.max_thrust_n / mass[i] * DAY * 1.15      # m/s in a day at full thrust, 15% margin
         if dvms[i] < args.min_dv:
             kind[i] = "quiet"
