@@ -180,14 +180,22 @@ PLANS = {
                        "segments ahead_*.depm, fit to tracking through the header's date, planning prediction after it "
                        "(the last segment is an .epm). Asked Sun-centred (tools/arc_fit.py DE430/DE441 note). "
                        "Fixes after fitThrough are kind 'predicted' (drawn as projected)."),
-        "speedRelaxedIn": "Moon zone (0.0008 AU), burn windows, first 3 days after launch",
+        "speedRelaxedIn": "Earth zone (0.02 AU, outside the 1% gravity sphere), Moon zone (0.0008 AU), burn windows, first 3 days after launch",
         "cruise": {
             # Launch 2006-10-26 00:52 UT (Wikipedia, as cited in the flight file; the audit
             # record explains the NASA-window conflict with the Horizons header time).
             "launchBody": "Earth", "launch": "2006-10-26T00:52:00Z", "launchSrc": "wikipedia-stereo",
             "start": "2006-10-26T01:00:00Z",
             "stop": "2027-03-31T00:00:00Z",
-            "zones": {"Moon": 0.0008},
+            # Earth zone 0.02 AU, just outside Earth's 1% gravity sphere (0.0174 AU with the Moon's GM),
+            # as in the other plans' Earth zones: the phasing loops (perigee to ~450,000 km, four
+            # perigees, manoeuvres A1, A2+, P2, A4+) and the escape after the lunar swing-by stay fix
+            # chains, since a coast leg's force model (the analytic Earth-Moon barycentre as one point
+            # mass, 3,200-5,900 km off Horizons' barycentre in 2006-07, 4,700 km from Earth's centre,
+            # no Moon) can't follow a craft inside Earth's well (engine/coastlegs.js: coasts end at a
+            # flyby's 1% gravity sphere). Without it: 20 provisional fixes, misses to 335,000 km
+            # (staging/stereo_a/pull-event.log; audit record "Earth zone").
+            "zones": {"Earth": 0.02, "Moon": 0.0008},
             "anchorsAt": [
                 {"t": "2006-12-15T03:39:38Z", "why": "soi"},        # Moon SOI in (Laplace about Earth)
                 {"t": "2006-12-16T15:05:04Z", "why": "soi"},        # Moon SOI out
@@ -416,6 +424,12 @@ def cruise_truth(plan, target):
         pp.fetch(best[1] - dt.timedelta(hours=span), best[1] + dt.timedelta(hours=span), "2 m")
         planet_fine[z["body"] + z["d0"].isoformat()] = pp
         z["planetPull"] = pp
+    # A zone that holds the launch (an Earth zone) fetches around its closest approach,
+    # the first sample, so before the plan's start: Horizons' record can begin before the
+    # launch (STEREO-A: 00:02 against launch 00:52), and a fix there would put the first
+    # leg's arrival before its departure. The truth starts at the plan's start.
+    for k in [k for k, row in pull.rows.items() if row[0] < t0]:
+        del pull.rows[k]
     return pull, zones, t_h
 
 
