@@ -76,6 +76,30 @@ The fitted levels match the hardware unprompted: 249-252 mN on every arc from 20
 
 **Fixes needed** (same greedy placement, flying the model; kicks are now physics, so impulse days no longer end a leg): **64 fixes** (42 in flyby spheres, 4 placed by the bound, 21 physics legs), against 68 with the per-day table and 320 without thrust. The same caveat applies: this counts against the tools' model, not the app's coast legs.
 
+## Mass history (from the model)
+
+User, 2026-12-21: "Do what we can on the mass loss part of it." `thrust_model.py` now carries the craft's mass through the mission: each span is fitted at the mass the model has left by then, xenon is |F| dt / (Isp g0) per arc (exact for the polynomial thrust), and a chemical kick takes mass by the rocket equation. The flight file gets the mass points (`physical.mass`, `calculated`, each with how it was made), so radiation pressure and the thrust's acceleration F / m see the same mass.
+
+```
+tools/.venv/bin/python tools/thrust_model.py bepicolombo --detector staging/bepicolombo/thrust-fit.json \
+    --isp-chem 300 --isp-chem-range 290,330 --isp-chem-source "Jehn et al. 2011 (ISSFD): ..." --chemical 2023-05-19 \
+    --json staging/bepicolombo/thrust-model.json --physical staging/bepicolombo/thrust-model-physical.json
+```
+
+| | Value | Spread | Bound from sources |
+|---|---|---|---|
+| Launch | 4,074 kg (Airbus module sum) | ESA says 4,100 kg | |
+| Xenon used | 285.5 kg at 4,300 s | 240.7-297.9 kg at 5,100-4,120 s | 581 kg loaded ([ESA](https://www.esa.int/ESA_Multimedia/Images/2018/07/MTM_after_xenon_loading)) |
+| Chemical used (4 sourced or impulse burns, 47.6 m/s) | 62.5 kg at 300 s | 56.9-64.7 kg at 330-290 s | about 825 kg loaded for the transfer module and the orbiter (Airbus fact sheet); Jehn 2011 budgets 80 kg for cruise navigation |
+| Short kicks (24.9 m/s, engine unknown) | none taken | 2.2 kg if ion, 31.7 kg if chemical | |
+| Mass at the last burn (2026-08-12) | **3,726 kg** | | |
+
+**Chemical specific impulse, derived:** no figure is published for the transfer module's 10 N thrusters, but ESOC's navigation paper (Jehn et al. 2011, navigation tier) gives two consistent ones. The xenon engines' specific impulse is "14 times higher" (4,300 / 14 = 307 s), and "the 32 m/s TCM requires 40 kg of fuel" (294-326 s at 3,600-4,000 kg). We use 300 s, spread 290-330 s. The same paper budgets about 70 m/s of chemical corrections for the cruise; the burns found here total 47.6 m/s, or 72.5 m/s if every short kick was chemical.
+
+**No published mass checkpoint** after launch was found (searched 2026-12-21), so the history is checked only against the propellant loaded and the budget. The xenon used (49% of the load) and chemical used are inside both.
+
+**Waypoints at burns:** none needed. Every velocity change in the data is modelled (a time and a velocity change for each kick, fitted to Horizons), and every span flies within 0.10 of the bound with it. The user's rule (2026-12-21): where a burn can't be modelled from data, a waypoint keeps the physics either side accurate. No BepiColombo burn needs one. Daily samples can merge two burns hours apart (2023-05-19) into one kick, still within the bound.
+
 ## The two burns the user asked about
 
 **2023-05-19 (6.8 m/s): a real chemical manoeuvre.** BepiColombo's transfer module carries 24 bipropellant thrusters (10 N) besides its ion engines ([ESA, 2017](https://www.esa.int/ESA_Multimedia/Images/2017/07/Mercury_Transfer_Module_thruster_detail), accessed 2026-12-21). ESA called the 19 May 2023 burn "the largest chemical propulsion manoeuvre the mission has seen". It corrected the errors left by thruster outages in the preceding electric arc; without it BepiColombo would have been "24 000 km too far from Mercury and on the wrong side of the planet" at the third flyby ([ESA, 14 June 2023](https://www.esa.int/Science_Exploration/Space_Science/BepiColombo/BepiColombo_braces_for_third_Mercury_flyby), accessed 2026-12-21). Horizons at one-minute steps shows two kicks, 3.39 m/s at 02:12 and 3.40 m/s at 05:31 UTC, with the ion engines off. So the "312 mN" day was never ion thrust: it was chemical burns averaged over a day, which is why the excess over the engines' maximum looked like only 22 mN. Daily samples can't separate the two burns, so the model fits them as one 6.79 m/s kick at 03:52, inside the bound.
@@ -87,7 +111,7 @@ The fitted levels match the hardware unprompted: 249-252 mN on every arc from 20
 ## Open questions
 
 - 2024-07-31: no published source names the manoeuvre yet.
-- The chemical Isp is unsourced, so kicks take no mass for now (`--isp-chem` adds it once a value is found).
+- The chemical Isp is derived (300 s from Jehn 2011), not published; short kicks take no mass until their engine is known.
 - Short pushes fitted as kicks (`kind: "short"`, e.g. 0.35 m/s on 2019-08-09, 2020-02-26, 2021-01-27 and 2021-04-07; 1.7-3.6 m/s in June-July 2021): their engine is not known.
 - Steering: in-plane angles near 0 deg (accelerating) or about 180 deg (braking), as expected for a spiral toward Mercury, with out-of-plane components on some arcs (2023-08 +47 deg, 2023-11 +72 deg). These are untested against any published thrust-arc schedule, which has not been found (plan §4).
 - SRP: the mass is now derived. Re-fitting the coasting arcs' effective area with it moves A_eff by about 8% (to be done).
