@@ -57,6 +57,8 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
+from v2_derive import serve_flights_from
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 AU_KM = 149597870.7
@@ -210,8 +212,9 @@ def interior(t0, t1, n):
     return [t0 + (i + 0.5) / n * (t1 - t0) for i in range(n)]
 
 
-def v1_page(browser, base, planet_fixes=False):
+def v1_page(browser, base, planet_fixes=False, flights_dir=None):
     page = browser.new_page()
+    serve_flights_from(page, flights_dir)
     if not planet_fixes:
         # v1 loads data/bodies/planet_fixes.json itself (v1/planet-fixes); the default run
         # compares the analytic planets on both sides, so block it here.
@@ -227,12 +230,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--only", help="comma-separated flight keys (default: all)")
     ap.add_argument("--data", default="v2/data", help="v2 data directory, relative to the repo root (default v2/data)")
+    ap.add_argument("--flights-dir", help="staged flight files <key>.json that v1 reads in place of data/flights/<key>.json; "
+                    "build the matching v2 data with tools/build_v2_data.py --flights-dir DIR --out SCRATCH and pass "
+                    "--data SCRATCH (relative to the repo root), so a staged flight is checked without copying it into data/")
     ap.add_argument("--planet-fixes", action="store_true",
                     help="v2 and v1 both with the planet fixes loaded (v1 since v1/planet-fixes): the normal 1 km rule stands")
     ap.add_argument("--v1-analytic", action="store_true",
                     help="with --planet-fixes: keep v1 on the analytic planets (its state before v1/planet-fixes) and report how far "
                          "each flight moves, against the PLANET_FIX_* allowances")
     args = ap.parse_args()
+    flights_dir = os.path.abspath(args.flights_dir) if args.flights_dir else None
     relaxed = args.planet_fixes and args.v1_analytic  # the old shift-measuring mode
     t_start = time.time()
 
@@ -262,7 +269,7 @@ def main():
             browser = p.chromium.launch()
             # 1. v1 dates and windows (a page of its own, so its caches don't
             #    affect the measured run's call order).
-            info_page, errs_a = v1_page(browser, base, args.planet_fixes and not args.v1_analytic)
+            info_page, errs_a = v1_page(browser, base, args.planet_fixes and not args.v1_analytic, flights_dir)
             v1keys = info_page.evaluate("Object.keys(window.__VERIFY__.FLIGHTS_RAW)")
             if not args.only and v1keys != order:
                 fails.append(f"flight order differs: v1 {len(v1keys)} keys, v2 index {len(order)}")
@@ -301,7 +308,7 @@ def main():
             r2 = v2.evaluate("(q) => window.runParity(q)", q)
 
             # 3. v1, fresh page, same call order
-            v1, errs_b = v1_page(browser, base, args.planet_fixes and not args.v1_analytic)
+            v1, errs_b = v1_page(browser, base, args.planet_fixes and not args.v1_analytic, flights_dir)
             r1 = v1.evaluate(V1_RUN_JS, q)
             browser.close()
         for e in errs_a + errs_b:

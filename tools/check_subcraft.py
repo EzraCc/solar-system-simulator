@@ -15,7 +15,8 @@ state (today: Cassini > Huygens):
   4. the primary craft is unchanged by craft[]: computeMultiLegPosition and
      planetocentricStateAt agree to 0 km with craft[] removed;
   5. the v2 phase bar (v2/src/ui/chapters.js buildChapters) has a
-     separation phase and a landing phase for each such sub-craft.
+     separation phase, and a landing phase when a sub-craft lands (an
+     orbiter such as BepiColombo's MPO or Mio has no landing to show).
 
     tools/.venv/bin/python tools/check_subcraft.py [flight ...]
 
@@ -38,7 +39,8 @@ JS = """async ({ key }) => {
   core.registerFlight(key, raw);
   const bare = JSON.parse(JSON.stringify(raw)); delete bare.craft;
   core.registerFlight(key + '__nocraft', bare);
-  const out = { subs: [], primaryMaxKm: 0, primarySamples: 0, phases: null, phaseError: null };
+  const out = { subs: [], primaryMaxKm: 0, primarySamples: 0, phases: null, phaseError: null,
+                anyLanded: core.listSubcraft(key).some((c) => c.landed) };
   const day = (s) => core.daysSinceJ2000(core.parseFlightDate(s));
   for (const c of core.listSubcraft(key)) {
     const r = { key: c.key, name: c.name };
@@ -151,9 +153,10 @@ def main():
                     fails += 1
                 else:
                     kinds = [c["kind"] for c in r["phases"]]
-                    ok = "separation" in kinds and "landing" in kinds
+                    ok = "separation" in kinds and ("landing" in kinds or not r["anyLanded"])
                     fails += not ok
-                    print(f"  [{'ok' if ok else 'FAIL'}] phases include separation and landing ({len(kinds)} phases):")
+                    what = "separation and landing" if r["anyLanded"] else "separation (no sub-craft lands: no landing required)"
+                    print(f"  [{'ok' if ok else 'FAIL'}] phases include {what} ({len(kinds)} phases):")
                     for c in r["phases"]:
                         print(f"      {c['start']} .. {c['end']}  {c['title']}  [{c['kind']}, {c['scope']}]")
             b.close()

@@ -175,7 +175,7 @@ def hz_get(params):
 def _hz_time(s):
     """'2018-AUG-12 08:17:51.0000' (from a coverage message) -> datetime."""
     s = s.strip()
-    date, clock = s.split(" ")[:2]
+    date, clock = (s.split(" ") + ["00:00"])[:2]       # a date-only row means 00:00
     y, mon, d = date.split("-")
     parts = clock.split(":")
     sec = float(parts[2]) if len(parts) > 2 else 0.0
@@ -245,7 +245,10 @@ def parse_header(text):
     if m:
         out["fitThrough"] = f"{m.group(2)}-{MONTHS[m.group(3).upper()]:02d}-{int(m.group(4)):02d}"
         out["fitLine"] = " ".join(m.group(1).split())
-    for km in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s+(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s*$", text, re.M):
+    # Rows are "name start stop"; the clock is optional ("ahead_*.depm" of
+    # STEREO-A, -234, lists dates only) and "to" may sit between the dates.
+    for km in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s+(?:to\s+)?"
+                          r"(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s*$", text, re.M):
         out["kernels"].append({"name": km.group(1), "start": km.group(2), "stop": km.group(3)})
     return out
 
