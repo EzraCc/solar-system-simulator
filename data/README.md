@@ -149,7 +149,7 @@ Many flights have no Horizons trajectory: most launched before about 1990, Sovie
 - **Coast legs (engine 0.18.0):** a leg with `"model": "nbody"` is drawn by the engine's n-body physics instead of a two-body Lambert arc (below). v1 draws its Lambert fallback; v1/v2 parity leaves such legs out.
 - **The v2 data build** puts `sources`, `fixes` and `calculated` into a lazy per-flight **provenance** file (`prov/`), loaded only for power users or when the engine needs a fix velocity. They never go in the startup index.
 
-### Coast legs and craft properties (engine 0.18.0)
+### Coast legs and craft properties (engine 0.18.0; thrust 0.19.0)
 
 A coast between event fixes (launch, burns, gravity-sphere crossings, the end) is drawn by physics instead of dense "drift" fixes. The leg stays a schema-1 `lambert` leg, so everything that reads leg types, dates and end points works unchanged:
 
@@ -158,13 +158,12 @@ A coast between event fixes (launch, burns, gravity-sphere crossings, the end) i
   "fromBody": { "fixedPos": [], "fixedVel": [], "fix": "f041" },   // fixedVel == fixes[f041].vel (checked)
   "toBody":   { "fixedPos": [], "fixedVel": [], "fix": "f060" },
   "departDate": "…Z", "arrivalDate": "…Z",
-  "forces": { "planets": true, "relativity": true, "srp": true, "thermal": false },  // absent keys: these defaults
-  "join": "blend",          // blend (default): exact at both fixes | forward: from the start fix only
-  "thrust": [] }            // reserved: thrust spans (ion engines), not supported yet
+  "forces": { "planets": true, "relativity": true, "srp": true, "thermal": false, "thrust": true },  // absent keys: these defaults
+  "join": "blend" }         // blend (default): exact at both fixes | forward: from the start fix only
 ```
 
-- The engine integrates the craft from the start fix with the Sun (1PN), the eight planets and the terms switched on, and (with `blend`) back from the end fix, blending the two. `srp: true` uses the flight's `physical.srp`; an object overrides it for the leg (`{"beta": …}` from a fit, or `{"cr", "areaM2", "massKg"}`). `thermal: true` uses `physical.thermal`; it is off unless a leg turns it on.
-- Coasts stop at a flyby's gravity sphere (the 1% sphere) and at thrust spans: inside them the flight keeps its fixes (the planets are analytic in the integration, and their ephemeris error is amplified at a flyby).
+- The engine integrates the craft from the start fix with the Sun (1PN), the eight planets and the terms switched on, and (with `blend`) back from the end fix, blending the two. `srp: true` uses the flight's `physical.srp`; an object overrides it for the leg (`{"beta": …}` from a fit, or `{"cr", "areaM2", "massKg"}`). `thermal: true` uses `physical.thermal`; it is off unless a leg turns it on. `thrust` (engine 0.19.0) is on when the flight has `physical.thrust` and off with `"thrust": false`; a leg carries no thrust list of its own.
+- Coasts stop at a flyby's gravity sphere (the 1% sphere): inside it the flight keeps its fixes (the planets are analytic in the integration, and their ephemeris error is amplified at a flyby). Chemical burns stay fixes too. Ion thrust arcs no longer stop a coast once the flight has `physical.thrust`.
 - **Craft properties**, flight level:
 
 ```jsonc
@@ -174,12 +173,22 @@ A coast between event fixes (launch, burns, gravity-sphere crossings, the end) i
             { "t": "2026-09-03T12:00:00Z", "kg": 3684, "kind": "calculated" },
             { "t": "2026-09-03T12:00:00Z", "kg": 2238, "kind": "known" } ],      // two points at one time: a step
   "srp": { "cr": 1.3, "areaM2": 30.2 },          // or "areaM2": [ { "t", "m2" }, … ]
-  "thermal": { "absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0] }   // optional
+  "thermal": { "absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0] },  // optional
+  "thrust": { "frame": "rtn",                    // or "inertial" (ecliptic J2000 axes)
+              "arcs": [ { "tRef": "2025-08-21T11:58:51Z",                       // the physics: one engine arc
+                          "on": [ [ "2025-08-21T16:01:00Z", "2025-10-09T17:27:00Z" ], … ],   // firing intervals; the gaps are pauses
+                          "thrustMn": [ 174.2, -0.16 ],                          // mN: level, drift per day, … (days from tRef)
+                          "alphaDeg": [ -9.07, 1.83, -0.065 ], "betaDeg": [ -0.27, -0.008 ] }, … ],
+              "kicks": [ { "t": "2024-07-31T21:47:00Z", "dvMs": [ 0.4, -30.9, 1.2 ], "kind": "chemical" }, … ],
+              // or "rows": [ [ from, to, dvR, dvT, dvN ], … ]  (tools/thrust_fit.py's per-day pushes; not with arcs)
+              "source": "derived", "tool": "tools/thrust_model.py", "commit": "…", "engine": "0.19.0",
+              "isp": 4300, "how": "…", "command": "…" }
 }
 ```
 
   Mass and area are linear between points and held beyond the ends. `kind` is `known` (published; cite `source`) or `calculated` (ours; say `how`). SRP is the cannonball area form, beta = cr A(t) / m(t) x 7.65e-4 kg/m^2. `thermal` is a Sun-facing plate re-emitting what it absorbs (`absorptance`, front and back emissivities) and/or `k`, accelerations along the radial, transverse and normal axes as fractions of the Sun's pull (engine/nbody.js).
-- Checked by `tools/check_schema2.py` (fixedVel equals the fix, both ends on fixes, `join`, no thrust yet, mass points) and `tools/check_coast_legs.py`.
+  `thrust` (engine 0.19.0): **arcs** are the physics of an electric (ion) engine: on over its `on` intervals, a thrust `thrustMn` (mN, a polynomial in days from `tRef`: the throttle level and its drift as the arrays' power changes), pointed `alphaDeg` from T toward R and `betaDeg` out of the orbit plane toward N (polynomials likewise); acceleration F / m with m from `physical.mass` (which the same thrust burns, at `isp`). **kicks** are instantaneous delta-v (m/s along R, T, N just before), the way agencies' trajectory files carry chemical burns. `tools/thrust_model.py --physical` fits both to Horizons states. **rows**, the older form, are tools/thrust_fit.py's detector output: each row is a constant push over its own time, given as the delta-v it adds (m/s) along R (from the Sun), T (N x R, roughly along the motion) and N (along r x v). Rows are in time order and don't overlap; the integration stops at each edge. `tools/thrust_fit.py --physical` writes the rows (one per day, from Horizons states) and the `calculated` mass points that the same thrust burns, so radiation pressure sees that mass.
+- Checked by `tools/check_schema2.py` (fixedVel equals the fix, both ends on fixes, `join`, no thrust list on a leg, mass points, thrust rows, arcs and kicks) and `tools/check_coast_legs.py`.
 
 ## Planet fixes (`bodies/planet_fixes.json`; PL1, engine 0.7.0; barycentres since PL1c, engine 0.8.0)
 **Close, not definitive.** Every value here is within a stated bound of JPL Horizons, which is the definitive source: use Horizons (https://ssd.jpl.nasa.gov/horizons/) where exact values matter. Accuracy: each system barycentre within 1e-5 of its distance from the Sun (`bodies.<Name>.bound`; Mercury ≤ 545 km … Pluto ≤ 38,000 km); planet centres add their moons' offset, ≤ 28.5 km (Earth) and ≤ 3 km elsewhere off Horizons' centres. Horizons targets 1–9 (system barycentres; 1 and 2 are Mercury's and Venus's centres, 3 the Earth–Moon barycentre), centre 500@10 (the Sun), ephemeris DE441 (per `sources[].ephemeris`).

@@ -1,0 +1,537 @@
+#!/usr/bin/env python3
+"""Thrust as physics: engine arcs and chemical kicks fitted to JPL Horizons
+states (engine 0.19.0 thrust laws and kicks; docs/fit-reports/ion-thrust.md).
+
+tools/thrust_fit.py is the detector: a push per day, with its kind (ion,
+impulse, small, flyby, quiet). This turns that evidence into a few numbers
+per manoeuvre:
+
+- **Arc** (ion engines): on over intervals with pauses between (start and
+  end times to the minute), a thrust level with its drift (mN, a polynomial
+  in days: the throttle setting and the arrays' power), and steering (the
+  angle alpha from the along-track axis toward the Sun-outward axis, and
+  beta out of the orbit plane, degrees, polynomials in days). Mass flow
+  |F| / (Isp g0). Where the steering can't follow one polynomial, the arc
+  splits at a pause (where the attitude was changed).
+- **Kick** (chemical burns, small pushes): a time and a delta-v (RTN),
+  instantaneous, as the agencies' trajectory files carry them.
+
+Fit: per span, from the Horizons state at the daily sample before it, the
+craft integrated with the n-body model (as tools/arc_fit.py: Horizons
+planets, the Moon, Earth's J2-J5, the Sun's 1PN term, SRP from the spec)
+and the law's thrust in the engine's force form, to the sample after it;
+Levenberg-Marquardt on positions (1 km) and velocities (1 mm/s) at every
+daily sample in between; finite-difference Jacobian with each perturbed
+parameter set as its own particle in one engine run. A span of at most
+--kick-max-days days is fitted both as an arc and as one kick per day, and
+the better is kept (kicks on a tie: fewer numbers).
+
+Check: the fitted model's largest miss in each span against
+max(1e-5 r, 10 km), as thrust_fit.py --validate.
+
+    tools/.venv/bin/python tools/thrust_model.py bepicolombo --detector staging/bepicolombo/thrust-fit.json \\
+        --json staging/bepicolombo/thrust-model.json --physical staging/bepicolombo/thrust-model-physical.json
+
+Report only: nothing under data/ is written.
+"""
+import argparse
+import datetime as dt
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import arc_fit as af  # noqa: E402
+import thrust_fit as tf  # noqa: E402
+
+ROOT = af.ROOT
+AU_KM, DAY = af.AU_KM, af.DAY
+KMS = AU_KM / DAY                      # AU/day -> km/s
+G0 = 9.80665
+EDGE_MIN = 1.0 / 1440                  # an on-interval lasts at least a minute
+
+RUN_JS = r"""
+async (a) => {
+  const nb = await import('/engine/nbody.js');
+  const sc = a.scene;
+  const sys = nb.makeSystem({
+    star: {name: 'Sun', gm: sc.sunGm, pos: sc.sun[0], vel: sc.sun[1]},
+    bodies: sc.bodies.map((b) => ({name: b.name, gm: b.gm, pos: b.pos, vel: b.vel, ...(b.zonal ? {zonal: b.zonal} : {})})),
+    particles: a.parts.map((p, k) => ({name: 'p' + k, pos: a.pos, vel: a.vel, ...(a.beta ? {srp: {beta: a.beta}} : {}),
+                                       ...(p.spans.length || p.kicks.length ? {thrust: {frame: 'rtn', spans: p.spans, kicks: p.kicks,
+                                           massKg: a.mass, massAt: sc.t0, isp: a.isp, ispKick: a.ispKick}} : {})})),
+    epoch: sc.t0, frame: 'barycentric'});
+  let s = sys;
+  const nM = s.nMassive, P = [], V = [];
+  for (const t of a.times) {
+    s = nb.integrate(s, t, {tol: a.tol, relativity: true});
+    const pr = [], vr = [];
+    for (let k = 0; k < a.parts.length; k++) { const q = 3 * (nM + k); pr.push([s.x[q], s.x[q + 1], s.x[q + 2]]); vr.push([s.v[q], s.v[q + 1], s.v[q + 2]]); }
+    P.push(pr); V.push(vr);
+  }
+  return {P, V};
+}
+"""
+
+
+# ------------------------------------------------------------------ the model
+class Model:
+    """A span's thrust: arcs (laws over on-intervals) and kicks, as a flat
+    parameter vector. Times are TDB JD; thrust mN; angles degrees."""
+
+    def __init__(self, arcs, kicks):
+        self.arcs, self.kicks = arcs, kicks     # arcs: [{tRef, on: [[a, b]], mag: [...], alpha, beta}]; kicks: [{t, dv}]
+        # a join between two arcs (one's end is the next one's start: the engine stays on and only the
+        # steering law changes) is a fixed knot, not two free on/off edges
+        edges = [(iv[0], iv[1]) for a in arcs for iv in a["on"]]
+        starts, ends = {round(p, 9) for p, _ in edges}, {round(q, 9) for _, q in edges}
+        self.joints = starts & ends
+        self.window = None                      # (a, b) JD: the fit's samples; thrust outside them is unobservable
+
+    def vector(self):
+        v, steps = [], []
+        for a in self.arcs:
+            for k, c in enumerate(a["mag"]):
+                v.append(c); steps.append([1.0, 0.1, 0.005][k])
+            for key in ("alpha", "beta"):
+                for k, c in enumerate(a[key]):
+                    v.append(c); steps.append([0.1, 0.01, 0.0005, 2e-5][k])
+            for iv in a["on"]:
+                for e in iv:
+                    if round(e, 9) not in self.joints:
+                        v.append(e); steps.append(0.01)
+        for q in self.kicks:
+            v += [q["t"]] + list(q["dv"]); steps += [0.01, 0.01, 0.01, 0.01]
+        return np.array(v, float), np.array(steps, float)
+
+    def with_vector(self, v):
+        arcs, kicks, i = [], [], 0
+        for a in self.arcs:
+            n = len(a["mag"]); mag = list(v[i:i + n]); i += n
+            na = len(a["alpha"]); al = list(v[i:i + na]); i += na
+            nb = len(a["beta"]); be = list(v[i:i + nb]); i += nb
+            on = []
+            for iv in a["on"]:
+                pair = []
+                for e in iv:
+                    if round(e, 9) in self.joints:
+                        pair.append(e)
+                    else:
+                        pair.append(v[i]); i += 1
+                on.append(pair)
+            arcs.append({"tRef": a["tRef"], "on": on, "mag": mag, "alpha": al, "beta": be})
+        for q in self.kicks:
+            kicks.append({"t": v[i], "dv": list(v[i + 1:i + 4]), "kind": q.get("kind")}); i += 4
+        out = Model(arcs, kicks)
+        out.joints, out.window = self.joints, self.window
+        return out.tidy()
+
+    def tidy(self):
+        """Keep every on-interval at least a minute long and the intervals in order."""
+        lo, hi = self.window or (-1e18, 1e18)
+        for q in self.kicks:
+            q["t"] = min(max(q["t"], lo), hi)
+        prev = lo
+        ivs = sorted([iv for a in self.arcs for iv in a["on"]], key=lambda iv: iv[0])
+        for iv in ivs:
+            iv[0] = max(iv[0], prev)
+            iv[1] = min(max(iv[1], iv[0] + EDGE_MIN), hi)
+            iv[0] = min(iv[0], iv[1] - EDGE_MIN)
+            prev = iv[1]
+        return self
+
+    def engine(self):
+        """nbody particle thrust (force form, system time = JD - J2000)."""
+        spans = []
+        for a in self.arcs:
+            law = {"tRef": a["tRef"] - af.J2000_JD, "forceN": [c / 1000 for c in a["mag"]],
+                   "alpha": [math.radians(c) for c in a["alpha"]], "beta": [math.radians(c) for c in a["beta"]]}
+            for t0, t1 in a["on"]:
+                spans.append({"t0": t0 - af.J2000_JD, "t1": t1 - af.J2000_JD, "law": law})
+        spans.sort(key=lambda s: s["t0"])
+        kicks = [{"t": q["t"] - af.J2000_JD, "dv": [x / 1000 / KMS for x in q["dv"]]} for q in sorted(self.kicks, key=lambda q: q["t"])]
+        return {"spans": spans, "kicks": kicks}
+
+    def numbers(self):
+        return len(self.vector()[0])
+
+
+def poly_val(c, x):
+    return sum(q * x ** k for k, q in enumerate(c))
+
+
+# ------------------------------------------------------------------ first guess from the detector
+def first_guess(days, jd_of, level_tol=0.97, split_deg=1.5):
+    """days: the detector's rows of one span (dicts with jd, F mN, alpha, beta,
+    kind). Returns arcs (on-intervals, magnitude and steering polynomials)."""
+    F = np.array([d["F"] for d in days])
+    full = F >= level_tol * np.percentile(F, 90)
+    # the level and its drift from the full days
+    t = np.array([d["jd"] for d in days]) + 0.5
+    if full.sum() >= 2:
+        c = np.polyfit(t[full] - t[0], F[full], 1 if full.sum() >= 5 else 0)[::-1]
+        for _ in range(3):          # days within 3% of the drifting level are full
+            lvl = np.array([poly_val(c, x) for x in t - t[0]])
+            full = F >= level_tol * lvl
+            if full.sum() >= 2:
+                c = np.polyfit(t[full] - t[0], F[full], 1 if full.sum() >= 5 else 0)[::-1]
+    else:
+        c = [F.max()]
+    lvl = np.array([poly_val(c, x) for x in t - t[0]])
+    frac = np.clip(F / lvl, 0, 1)
+    # on-blocks per day, placed by the neighbours (a pause sits between full days)
+    blocks = []
+    n = len(days)
+    for i, d in enumerate(days):
+        f = 1.0 if full[i] else frac[i]
+        if f < 0.02:
+            continue
+        a = d["jd"]
+        prev = full[i - 1] if i else False
+        nxt = full[i + 1] if i + 1 < n else False
+        if f >= 0.999 or full[i]:
+            blocks.append([a, a + 1.0])
+        elif prev and nxt:          # a pause in the middle of the day
+            blocks += [[a, a + f / 2], [a + 1 - f / 2, a + 1]]
+        elif prev:
+            blocks.append([a, a + f])
+        elif nxt:
+            blocks.append([a + 1 - f, a + 1])
+        else:
+            blocks.append([a + 0.5 - f / 2, a + 0.5 + f / 2])
+    on = []
+    for b in blocks:
+        if on and b[0] - on[-1][1] < 1e-6:
+            on[-1][1] = b[1]
+        else:
+            on.append(list(b))
+    # steering: split where one polynomial can't follow (at a pause)
+    al = np.unwrap(np.radians([d["alpha"] for d in days])); al = np.degrees(al)
+    be = np.array([d["beta"] for d in days])
+    w = np.maximum(frac, 0.05)
+
+    def deg_for(m):
+        return 2 if m >= 10 else 1 if m >= 4 else 0
+
+    def fit(idx):
+        dg = deg_for(len(idx))
+        x = t[idx] - t[idx[0]]
+        ca = np.polyfit(x, al[idx], dg, w=w[idx])[::-1] if len(idx) > dg else np.array([al[idx].mean()])
+        cb = np.polyfit(x, be[idx], dg, w=w[idx])[::-1] if len(idx) > dg else np.array([be[idx].mean()])
+        res = np.abs(al[idx] - [poly_val(ca, q) for q in x]) * (frac[idx] > 0.5)
+        res = np.maximum(res, np.abs(be[idx] - [poly_val(cb, q) for q in x]) * (frac[idx] > 0.5))
+        return ca, cb, res
+
+    def split(idx):
+        ca, cb, res = fit(idx)
+        if len(idx) < 4 or res.max() <= split_deg:
+            return [(idx, ca, cb)]
+        # the day boundary that best separates the steering (a pause wins a near tie: the attitude
+        # is usually changed while the engines are off)
+        best, cut = None, None
+        for k in range(2, len(idx) - 1):
+            ra, rb = fit(idx[:k])[2], fit(idx[k:])[2]
+            score = float((ra ** 2).sum() + (rb ** 2).sum()) * (0.8 if not full[idx[k - 1]] or not full[idx[k]] else 1.0)
+            if best is None or score < best:
+                best, cut = score, k
+        if cut is None:
+            return [(idx, ca, cb)]
+        return split(idx[:cut]) + split(idx[cut:])
+
+    arcs = []
+    for idx, ca, cb in split(np.arange(n)):
+        a, b = days[idx[0]]["jd"], days[idx[-1]]["jd"] + 1.0
+        ivs = [[max(p, a), min(q, b)] for p, q in on if q > a and p < b]
+        ivs = [iv for iv in ivs if iv[1] - iv[0] > EDGE_MIN]
+        if not ivs:
+            continue
+        tref = t[idx[0]]
+        # magnitude around this arc: the span's drift, re-centred on its tRef
+        m0 = poly_val(c, tref - t[0])
+        mag = [m0] + ([c[1]] if len(c) > 1 and len(idx) >= 5 else [])
+        arcs.append({"tRef": float(tref), "on": ivs, "mag": mag, "alpha": [float(q) for q in ca], "beta": [float(q) for q in cb]})
+    return arcs
+
+
+# ------------------------------------------------------------------ fitting
+class Fitter:
+    def __init__(self, eng, model, jd, pos, vel, hpos, beta_of, isp, isp_kick, rel, floor):
+        self.eng, self.model, self.jd, self.pos, self.vel, self.hpos = eng, model, jd, pos, vel, hpos
+        self.beta_of, self.isp, self.isp_kick, self.rel, self.floor = beta_of, isp, isp_kick, rel, floor
+
+    def run(self, i0, i1, models, mass):
+        """Positions and velocities [nt, nmodels, 3] at samples i0+1..i1 from the state at i0."""
+        arg = {"scene": self.model.scene(self.jd[i0]), "pos": list(map(float, self.pos[i0])), "vel": list(map(float, self.vel[i0])),
+               "beta": self.beta_of(mass), "mass": float(mass), "isp": self.isp, "ispKick": self.isp_kick,
+               "times": [j - af.J2000_JD for j in self.jd[i0 + 1:i1 + 1]], "tol": 1e-12,
+               "parts": [m.engine() for m in models]}
+        self.eng.calls += 1
+        out = self.eng.page.evaluate(RUN_JS, arg)
+        return np.array(out["P"]), np.array(out["V"])
+
+    def residual(self, i0, i1, P, V):
+        dp = (P - self.pos[i0 + 1:i1 + 1][:, None, :]) * AU_KM              # km
+        dv = (V - self.vel[i0 + 1:i1 + 1][:, None, :]) * KMS * 1e6          # mm/s
+        return np.concatenate([dp, dv], axis=2)                              # [nt, nm, 6]
+
+    def fit(self, i0, i1, m, mass, iters=None):
+        iters = iters or self.iters
+        m.window = (float(self.jd[i0]), float(self.jd[i1]))
+        m.tidy()
+        v, steps = m.vector()
+        lam = 1e-2
+        P, V = self.run(i0, i1, [m], mass)
+        r = self.residual(i0, i1, P, V)[:, 0, :].ravel()
+        cost = float(r @ r)
+        for it in range(iters):
+            trial = [m.with_vector(v + steps * np.eye(len(v))[k]) for k in range(len(v))]
+            P, V = self.run(i0, i1, [m] + trial, mass)
+            R = self.residual(i0, i1, P, V)
+            r0 = R[:, 0, :].ravel()
+            J = np.stack([(R[:, 1 + k, :].ravel() - r0) for k in range(len(v))], axis=1)   # per unit step
+            H = J.T @ J; g = J.T @ r0
+            improved = False
+            for _ in range(16):
+                try:
+                    d = -np.linalg.solve(H + lam * np.diag(np.diag(H) + 1e-9), g)
+                except np.linalg.LinAlgError:
+                    lam *= 10; continue
+                vt = v + steps * d
+                mt = m.with_vector(vt)
+                Pt, Vt = self.run(i0, i1, [mt], mass)
+                rt = self.residual(i0, i1, Pt, Vt)[:, 0, :].ravel()
+                ct = float(rt @ rt)
+                if ct < cost:
+                    v, m, cost, lam = mt.vector()[0], mt, ct, max(lam / 5, 1e-9)
+                    improved = True
+                    break
+                lam *= 10
+            if self.verbose:
+                print(f"    iter {it}: cost {cost:.4g}, lambda {lam:.1e}, {len(v)} parameters", file=sys.stderr)
+            if not improved or np.max(np.abs(d)) < 1e-3:
+                break
+        return m, cost
+
+    def check(self, i0, i1, m, mass):
+        P, V = self.run(i0, i1, [m], mass)
+        miss = np.linalg.norm(P[:, 0, :] - self.pos[i0 + 1:i1 + 1], axis=1) * AU_KM
+        bound = np.maximum(self.floor, self.rel * np.linalg.norm(self.hpos[i0 + 1:i1 + 1], axis=1) * AU_KM)
+        k = int(np.argmax(miss / bound))
+        # where the error starts to grow: the first day past half the worst ratio
+        ratio = miss / bound
+        k_start = int(np.argmax(ratio > 0.5 * ratio.max()))
+        dvmiss = float(np.linalg.norm(V[-1, 0, :] - self.vel[i1]) * KMS * 1e6)
+        return {"maxKm": round(float(miss.max()), 1), "maxOfBound": round(float((miss / bound).max()), 3),
+                "worst": tf.day(self.jd[i0 + 1 + k]), "worstJd": float(self.jd[i0 + 1 + k]),
+                "growsFromJd": float(self.jd[i0 + 1 + k_start]), "endVelMissMmS": round(dvmiss, 1)}
+
+
+def split_worst(m, t):
+    """Split the arc whose on-time holds (or is nearest) t at the middle of its on-time: a new
+    steering knot, both halves starting from the old law."""
+    def dist(a):
+        return min(0 if p <= t <= q else min(abs(t - p), abs(t - q)) for p, q in a["on"])
+    if not m.arcs:
+        return None
+    a = min(m.arcs, key=dist)
+    on = sum(q - p for p, q in a["on"])
+    if on < 2.0:
+        return None
+    half, acc, cut = on / 2, 0.0, None
+    for p, q in a["on"]:
+        if acc + (q - p) >= half:
+            cut = p + (half - acc); break
+        acc += q - p
+    cut = round(cut * 2) / 2 + 0.0     # on a half-day
+    left = [[p, min(q, cut)] for p, q in a["on"] if p < cut]
+    right = [[max(p, cut), q] for p, q in a["on"] if q > cut]
+    if not left or not right:
+        return None
+    def shifted(c, d):                   # the same polynomial about a new origin d days later
+        out = np.zeros(len(c))
+        for k, ck in enumerate(c):
+            for j in range(k + 1):
+                out[j] += ck * math.comb(k, j) * d ** (k - j)
+        return list(out)
+    d = cut - a["tRef"]
+    A = dict(a, on=left)
+    B = {"tRef": cut, "on": right, "mag": shifted(a["mag"], d), "alpha": shifted(a["alpha"], d), "beta": shifted(a["beta"], d)}
+    arcs = [x for x in m.arcs if x is not a] + [A, B]
+    arcs.sort(key=lambda x: x["on"][0][0])
+    out = Model(arcs, m.kicks)
+    out.window = m.window
+    return out
+
+
+def burned(m, isp, isp_kick):
+    """Propellant used by a model (kg per kg of start mass is not linear; this is |F| dt / ve in kg)."""
+    kg = 0.0
+    for a in m.arcs:
+        for t0, t1 in a["on"]:
+            xs = np.linspace(t0, t1, 33)
+            Fv = np.array([poly_val(a["mag"], x - a["tRef"]) for x in xs]) / 1000
+            kg += np.trapezoid(Fv, xs) * DAY / (isp * G0)
+    return kg
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("flight")
+    ap.add_argument("--detector", required=True, help="tools/thrust_fit.py JSON (the per-day pushes and kinds)")
+    ap.add_argument("--start", default=None, help="Horizons request start (default: the detector's)")
+    ap.add_argument("--stop", default=None, help="Horizons request stop (default: the detector's)")
+    ap.add_argument("--kick-max-days", type=int, default=2, help="spans this short are also tried as kicks")
+    ap.add_argument("--isp-chem", type=float, help="chemical Isp, s (default: kicks take no mass)")
+    ap.add_argument("--rel", type=float, default=1e-5)
+    ap.add_argument("--floor-km", type=float, default=10.0)
+    ap.add_argument("--refine", type=int, default=4, help="steering knots added at most per span while it misses")
+    ap.add_argument("--refine-above", type=float, default=0.5, help="refine a span whose worst miss is over this fraction of the bound")
+    ap.add_argument("--iters", type=int, default=30, help="Levenberg-Marquardt iterations at most")
+    ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--only", help="comma list of span start dates to fit (for trials)")
+    ap.add_argument("--json")
+    ap.add_argument("--physical", metavar="FILE", help="write physical.thrust (arcs, kicks) and mass points here")
+    args = ap.parse_args()
+    log = lambda *a: print(*a, file=sys.stderr, flush=True)  # noqa: E731
+    commit = tf.git_head()
+    det = json.load(open(args.detector))
+    cmd = det["command"].split()
+    start = args.start or cmd[cmd.index("--start") + 1]
+    stop = args.stop or cmd[cmd.index("--stop") + 1]
+    M = det["model"]
+    isp = M["isp"]
+    cr, area = (M["srp"]["cr"], M["srp"]["areaM2"]) if M.get("srp") else (None, None)
+
+    def beta_of(m):
+        return af.srp_beta(cr, area, m) if cr else 0.0
+
+    target = af.IDS[args.flight]["id"]
+    jd, hpos, hvel = af.vectors(target, start, stop, centre="500@10")
+    model = af.Model(af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])
+    sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd]); sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
+    pos, vel = hpos + sun, hvel + sunv
+    idx = {tf.day(j): k for k, j in enumerate(jd)}
+
+    # the detector's days -> spans of pushes (ion, small, impulse) with F (mN) and angles
+    rows = []
+    for r in det["days"]:
+        k = idx[r["day"]]
+        dv = np.array(r["dvRtnMs"]); n = float(np.linalg.norm(dv))
+        rows.append({"k": k, "jd": jd[k], "kind": r["kind"], "mass": r["massKg"], "dvn": n, "dv": dv,
+                     "F": n / DAY * r["massKg"] * 1000, "alpha": math.degrees(math.atan2(dv[0], dv[1])) if n else 0.0,
+                     "beta": math.degrees(math.asin(dv[2] / n)) if n else 0.0})
+    pushes = [r for r in rows if r["kind"] in ("ion", "small", "impulse")]
+    spans, cur = [], []
+    for r in pushes:
+        if cur and (r["k"] - cur[-1]["k"] > 2 or r["kind"] == "impulse" or cur[-1]["kind"] == "impulse"
+                    or (r["kind"] == "small") != (cur[-1]["kind"] == "small")):
+            spans.append(cur); cur = []
+        cur.append(r)
+    if cur:
+        spans.append(cur)
+    if args.only:
+        keep = set(args.only.split(","))
+        spans = [s for s in spans if tf.day(s[0]["jd"]) in keep]
+    log(f"{args.flight}: {len(spans)} spans of pushes from {args.detector}")
+
+    results, all_arcs, all_kicks = [], [], []
+    with af.Engine() as eng:
+        F = Fitter(eng, model, jd, pos, vel, hpos, beta_of, isp, args.isp_chem, args.rel, args.floor_km)
+        F.iters, F.verbose = args.iters, args.verbose
+        for sp in spans:
+            k0, k1 = sp[0]["k"], sp[-1]["k"]
+            i0, i1 = k0, k1 + 1                                     # samples bracketing the span
+            # fill the span's days (quiet days inside too) for the first guess
+            days = [r for r in rows if k0 <= r["k"] <= k1]
+            mass = float(sp[0]["mass"])
+            label = f"{tf.day(jd[k0])} .. {tf.day(jd[k1 + 1])}"
+            cands = []
+            if all(r["kind"] != "impulse" for r in sp):
+                arc_days = [dict(r, F=(r["F"] if r["kind"] in ("ion", "small") else 0.0)) for r in days]
+                arcs = first_guess(arc_days, jd)
+                if arcs:
+                    m, cost = F.fit(i0, i1, Model(arcs, []), mass)
+                    for _ in range(args.refine):        # add a steering knot where the fit still misses
+                        chk = F.check(i0, i1, m, mass)
+                        if chk["maxOfBound"] <= args.refine_above:
+                            break
+                        m2 = split_worst(m, chk["worstJd"])
+                        if m2 is None:
+                            break
+                        m2, c2 = F.fit(i0, i1, m2, mass)
+                        if c2 >= cost:
+                            break
+                        m, cost = m2, c2
+                    cands.append(("arc", m, cost))
+            if len(days) <= args.kick_max_days or any(r["kind"] == "impulse" for r in sp):
+                # an impulse day (over what the engines give) is a chemical burn; a short push fitted
+                # better as a kick stays "short" (its engine is not known)
+                kicks = [{"t": r["jd"] + 0.5, "dv": list(r["dv"]), "kind": "chemical" if r["kind"] == "impulse" else "short"} for r in sp]
+                m, cost = F.fit(i0, i1, Model([], kicks), mass)
+                cands.append(("kick", m, cost))
+            if not cands:
+                continue
+            # the better fit; kicks on a near tie (fewer numbers)
+            cands.sort(key=lambda c: c[2] * (0.9 if c[0] == "kick" else 1.0))
+            kind, m, cost = cands[0]
+            chk = F.check(i0, i1, m, mass)
+            nums = m.numbers()
+            row = {"from": tf.day(jd[k0]), "to": tf.day(jd[k1 + 1]), "model": kind, "numbers": nums,
+                   "perDayNumbers": 3 * len([r for r in days if r["dvn"] > 0]), "check": chk,
+                   "alternatives": {c[0]: round(c[2], 1) for c in cands}}
+            if kind == "arc":
+                row["arcs"] = [{"tRef": af.jd_iso(a["tRef"]), "on": [[af.jd_iso(p), af.jd_iso(q)] for p, q in a["on"]],
+                                "onDays": round(sum(q - p for p, q in a["on"]), 3),
+                                "thrustMn": [round(c, 4) for c in a["mag"]], "alphaDeg": [round(c, 5) for c in a["alpha"]],
+                                "betaDeg": [round(c, 5) for c in a["beta"]]} for a in m.arcs]
+                row["xenonKg"] = round(burned(m, isp, None), 2)
+                row["dvMs"] = round(sum(r["dvn"] for r in days), 1)
+                all_arcs += m.arcs
+            else:
+                row["kicks"] = [{"t": af.jd_iso(q["t"]), "kind": q["kind"], "dvMs": [round(x, 4) for x in q["dv"]],
+                                 "size": round(float(np.linalg.norm(q["dv"])), 3)} for q in m.kicks]
+                all_kicks += m.kicks
+            results.append(row)
+            desc = (", ".join(f"{len(a['on'])} on, {a['mag'][0]:.0f} mN" for a in m.arcs) if kind == "arc"
+                    else ", ".join(f"{af.jd_iso(q['t'])} {np.linalg.norm(q['dv']):.2f} m/s" for q in m.kicks))
+            log(f"  {label}: {kind} ({nums} numbers vs {row['perDayNumbers']} per-day): max {chk['maxKm']:,.0f} km "
+                f"({chk['maxOfBound']:.2f} of bound); {desc}")
+
+    tot_n = sum(r["numbers"] for r in results); tot_d = sum(r["perDayNumbers"] for r in results)
+    worst = max((r["check"]["maxOfBound"] for r in results), default=0)
+    over = [r for r in results if r["check"]["maxOfBound"] > 1]
+    log(f"{len(results)} spans: {sum(1 for r in results if r['model'] == 'arc')} arcs, {sum(1 for r in results if r['model'] == 'kick')} kick spans; "
+        f"{tot_n} numbers (per-day table: {tot_d}); worst {worst:.2f} of bound; over the bound: {len(over)}")
+    doc = {"flight": args.flight, "tool": "tools/thrust_model.py", "commit": commit,
+           "engine": open(os.path.join(ROOT, "engine", "VERSION")).read().strip(),
+           "run": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "command": "tools/.venv/bin/python tools/thrust_model.py " + " ".join(sys.argv[1:]),
+           "detector": {"file": args.detector, "commit": det.get("commit")},
+           "model": {"isp": isp, "ispChem": args.isp_chem, "srp": M.get("srp"), "rel": args.rel, "floorKm": args.floor_km,
+                     "weights": "positions 1 km, velocities 1 mm/s"},
+           "summary": {"spans": len(results), "numbers": tot_n, "perDayNumbers": tot_d, "worstOfBound": worst, "overBound": len(over)},
+           "spans": results}
+    if args.json:
+        json.dump(doc, open(args.json, "w"), indent=1)
+        log(f"wrote {args.json}")
+    if args.physical:
+        arcs = [{"tRef": tf.utc_iso(a["tRef"]), "on": [[tf.utc_iso(p), tf.utc_iso(q)] for p, q in a["on"]],
+                 "thrustMn": [round(c, 4) for c in a["mag"]], "alphaDeg": [round(c, 6) for c in a["alpha"]],
+                 "betaDeg": [round(c, 6) for c in a["beta"]]} for a in sorted(all_arcs, key=lambda a: a["on"][0][0])]
+        kicks = [{"t": tf.utc_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]], "kind": q["kind"]}
+                 for q in sorted(all_kicks, key=lambda q: q["t"])]
+        json.dump({"thrust": {"frame": "rtn", "arcs": arcs, "kicks": kicks, "isp": isp, "ispChem": args.isp_chem,
+                              "source": "derived", "tool": "tools/thrust_model.py", "commit": commit, "command": doc["command"],
+                              "how": "engine arcs (on-intervals, thrust level and drift, steering polynomials) and kicks fitted to "
+                                     "Horizons positions and velocities per span; thrust_fit.py's per-day pushes as the first guess"}},
+                  open(args.physical, "w"), indent=1)
+        log(f"wrote {args.physical}: {len(arcs)} arcs, {len(kicks)} kicks")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

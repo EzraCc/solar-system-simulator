@@ -4,6 +4,25 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-21
+
+- **Engine 0.19.0: ion engines in the physics (no app or data change yet).**
+  The engine can now push a craft with an engine: thrust in spans, steered
+  along the craft's radial, along-track and normal directions, with the
+  mass falling as the propellant is used (the rocket equation from the
+  engine's specific impulse). A new tool, `tools/thrust_fit.py`, recovers a
+  craft's thrust day by day from JPL Horizons states, works out the xenon
+  used and checks the result by flying each thrust span with it. First
+  target: BepiColombo, whose path is today held on course by 358 extra
+  Horizons fixes during its thrust arcs.
+- **Thrust as physics, not tables.** Thrust can now be written as a
+  law: when the engine fires, how strong it is and how that drifts, and
+  where it points, as a few numbers per arc; chemical burns are
+  instantaneous kicks. A new tool, `tools/thrust_model.py`, fits these
+  to Horizons. For BepiColombo, 37 engine arcs and 32 kicks reproduce
+  the path within a tenth of the allowed error, with a third of the
+  numbers the day-by-day table needed.
+
 ## 2026-12-20
 
 - **Engine 0.18.0: coasts drawn by physics.** A flight leg can now be a

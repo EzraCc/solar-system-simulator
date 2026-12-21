@@ -1,18 +1,21 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-20 (evening). **Four PRs open for review: #78 checklist, #79 tools, #80 engine coast legs, #81 v1 freeze.** Merge in that order; #79 and #80 both edit `tools/build_v2_data.py` (small, keep both). Next after merge: **ion engines** (user will start it in a fresh session). Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21. **#78-#81 merged** (2026-12-21). **Ion engines in progress: PR on `engine/ion-thrust`** (engine 0.19.0 thrust term with laws and kicks, coast legs read `physical.thrust`, `tools/thrust_fit.py` detector and `tools/thrust_model.py` physics fit; report `docs/fit-reports/ion-thrust.md`). Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
 |---|---|
-| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/** |
-| `docs/checklist-wording` | PR #78: launch time to the minute, source tiers, citations fixed in the audit |
-| `tools/first-batch` | PR #79: first-batch tools (STEREO-A, Parker, BepiColombo), times shown in UTC (TDB kept for physics), this NOW and TODO |
-| `engine/coast-legs` | PR #80: engine 0.18.0, physics coast legs (n-body + SRP, optional thermal), mass/area history |
-| `v1/freeze-data` | PR #81: v1 reads a frozen snapshot in `v1/data/` (flights, body fixes); `data/` free for v2 |
+| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#81 merged 2026-12-21 |
+| `engine/ion-thrust` | PR #82: engine 0.19.0 (particle thrust: spans, laws, kicks; mass from Isp), coast legs fly `physical.thrust` arcs/kicks/rows, `tools/thrust_fit.py`, `tools/thrust_model.py`, fit report |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
+
+## Ion engines, first results (2026-12-21; `docs/fit-reports/ion-thrust.md`)
+- BepiColombo: 776 ion days in 39 spans, 3,100 m/s, 289 kg xenon at Isp 4,300 s (245-301 kg over the Isp range); thrust tops out at ESA's 250 mN on 2021-2024 arcs and falls after the April 2024 power fault, unprompted. Every span flown with the derived thrust stays within 0.26 of the bound.
+- Greedy fix placement (tools' model): 68 fixes with thrust (45 on flyby/impulse days, 2 placed by the bound) against 320 without and 446 staged. Must be redone against the app's coast legs before a data PR (analytic planets: the staged-leg demo had 8 of 18 long legs over the bound).
+- **Thrust as physics** (user, 2026-12-21: "The goal is physics, not data tables"): `tools/thrust_model.py` fits each span as an arc (on/off times, thrust level and drift, steering polynomials) or kicks; 37 arcs and 32 kicks, 813 numbers against the table's 2,433, every span within 0.10 of the bound; 64 fixes when flying the model.
+- Burns checked: 2023-05-19 = two chemical burns (3.4 m/s each, sourced to ESA); 2024-07-31 = a 31 m/s instantaneous kick in one minute, position continuous, no file join (consistent with a real burn, no source names it).
 
 ## Decisions 2026-12-20 (evening)
 - **Predicted paths dotted:** solid = tracked, dashed = calculated, dotted = predicted (mission plan past Horizons' fit-to-tracking date), with a small key and words in hover/info. TODO §0; after #80.
@@ -24,9 +27,9 @@ Updated 2026-12-20 (evening). **Four PRs open for review: #78 checklist, #79 too
 - **Mass changes at events per craft** (separations, landers). TODO §0.
 - **v1 frozen** on a data snapshot (#81).
 
-## Next (after the merges)
-1. Ion engines: thrust and mass loss (Opus design; BepiColombo first).
-2. Follow-ups to #80 (Sonnet): provisional-fix flag and `check_provisional_fixes.py`; `pull_horizons.py` against coast legs; per-craft mass at events; sub-craft orbit phases.
+## Next
+1. Ion engines, continued: fix placement against the app's coast legs flying the model's arcs and kicks (`pull_horizons.py` item, TODO §0), sub-daily samples at flybys, SRP re-fit with the derived mass, then other low-thrust craft (Dawn, Deep Space 1, Hayabusa 1-2, Psyche).
+2. Follow-ups to #80 (Sonnet): provisional-fix flag and `check_provisional_fixes.py`; per-craft mass at events; sub-craft orbit phases.
 3. v2 dotted predicted paths.
 4. Rerun the three audits from committed tools, then one data PR per mission.
 - **After the batch:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters, Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B after the active ones.
