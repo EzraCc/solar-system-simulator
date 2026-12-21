@@ -53,6 +53,14 @@ AU_KM, DAY = af.AU_KM, af.DAY
 KMS = AU_KM / DAY                      # AU/day -> km/s
 G0 = 9.80665
 EDGE_MIN = 1.0 / 1440                  # an on-interval lasts at least a minute
+POWER = None   # --power: {fmax, f1, n} (mN, mN at 1 AU, exponent); arcs' magnitudes are then throttles
+R_OF = None    # TDB JD -> the craft's distance from the Sun (AU), from Horizons
+SHORT_ISP = None   # --short-kick-isp: short kicks take mass at this Isp (a craft with no chemical engine)
+
+
+def power_cap(r):
+    """The most a power-limited engine gives at r AU, mN."""
+    return min(POWER["fmax"], POWER["f1"] * r ** -POWER["n"])
 
 RUN_JS = r"""
 async (a) => {
@@ -63,7 +71,7 @@ async (a) => {
     bodies: sc.bodies.map((b) => ({name: b.name, gm: b.gm, pos: b.pos, vel: b.vel, ...(b.zonal ? {zonal: b.zonal} : {})})),
     particles: a.parts.map((p, k) => ({name: 'p' + k, pos: a.pos, vel: a.vel, ...(a.beta ? {srp: {beta: a.beta}} : {}),
                                        ...(p.spans.length || p.kicks.length ? {thrust: {frame: 'rtn', spans: p.spans, kicks: p.kicks,
-                                           massKg: a.mass, massAt: sc.t0, isp: a.isp}} : {})})),
+                                           massKg: a.mass, massAt: sc.t0, isp: a.isp, ...(a.r ? {r: a.r} : {})}} : {})})),
     epoch: sc.t0, frame: 'barycentric'});
   let s = sys;
   const nM = s.nMassive, P = [], V = [];
@@ -96,7 +104,7 @@ class Model:
         v, steps = [], []
         for a in self.arcs:
             for k, c in enumerate(a["mag"]):
-                v.append(c); steps.append([1.0, 0.1, 0.005][k])
+                v.append(c); steps.append(([0.004, 0.0004, 2e-5] if POWER else [1.0, 0.1, 0.005])[k])
             for key in ("alpha", "beta"):
                 for k, c in enumerate(a[key]):
                     v.append(c); steps.append([0.1, 0.01, 0.0005, 2e-5][k])
@@ -135,13 +143,20 @@ class Model:
         lo, hi = self.window or (-1e18, 1e18)
         for q in self.kicks:
             q["t"] = min(max(q["t"], lo), hi)
-        prev = lo
+        if POWER:                           # an engine gives no more than its power allows
+            for a in self.arcs:
+                a["mag"][0] = min(a["mag"][0], 1.0)
         ivs = sorted([iv for a in self.arcs for iv in a["on"]], key=lambda iv: iv[0])
-        for iv in ivs:
+        prev = lo
+        for iv in ivs:                      # forward: in order, each at least a minute
             iv[0] = max(iv[0], prev)
-            iv[1] = min(max(iv[1], iv[0] + EDGE_MIN), hi)
-            iv[0] = min(iv[0], iv[1] - EDGE_MIN)
+            iv[1] = max(iv[1], iv[0] + EDGE_MIN)
             prev = iv[1]
+        nxt = hi
+        for iv in reversed(ivs):            # back: inside the window, never past the next one's start
+            iv[1] = min(iv[1], nxt)
+            iv[0] = min(iv[0], iv[1] - EDGE_MIN)
+            nxt = iv[0]
         return self
 
     def engine(self, isp_chem=None):
@@ -149,13 +164,16 @@ class Model:
         at isp_chem (the rocket equation); a short kick (engine unknown) takes none."""
         spans = []
         for a in self.arcs:
-            law = {"tRef": a["tRef"] - af.J2000_JD, "forceN": [c / 1000 for c in a["mag"]],
+            mag = ({"powerN": {"f1": POWER["f1"] / 1000, "fmax": POWER["fmax"] / 1000, "n": POWER["n"], "rRef": 1}, "throttle": list(a["mag"])}
+                   if POWER else {"forceN": [c / 1000 for c in a["mag"]]})
+            law = {"tRef": a["tRef"] - af.J2000_JD, **mag,
                    "alpha": [math.radians(c) for c in a["alpha"]], "beta": [math.radians(c) for c in a["beta"]]}
             for t0, t1 in a["on"]:
                 spans.append({"t0": t0 - af.J2000_JD, "t1": t1 - af.J2000_JD, "law": law})
         spans.sort(key=lambda s: s["t0"])
         kicks = [{"t": q["t"] - af.J2000_JD, "dv": [x / 1000 / KMS for x in q["dv"]],
-                  **({"isp": isp_chem} if isp_chem and q.get("kind") == "chemical" else {})}
+                  **({"isp": isp_chem} if isp_chem and q.get("kind") == "chemical" else
+                     {"isp": SHORT_ISP} if SHORT_ISP and q.get("kind") == "short" else {})}
                  for q in sorted(self.kicks, key=lambda q: q["t"])]
         return {"spans": spans, "kicks": kicks}
 
@@ -271,6 +289,7 @@ class Fitter:
         arg = {"scene": self.model.scene(self.jd[i0]), "pos": list(map(float, self.pos[i0])), "vel": list(map(float, self.vel[i0])),
                "beta": self.beta_of(mass), "mass": float(mass), "isp": self.isp,
                "times": [j - af.J2000_JD for j in self.jd[i0 + 1:i1 + 1]], "tol": 1e-12,
+               "r": ([[j - af.J2000_JD, R_OF(j)] for j in self.jd[max(i0 - 1, 0):min(i1 + 2, len(self.jd))]] if POWER else None),
                "parts": [m.engine(self.isp_kick) for m in models]}
         self.eng.calls += 1
         out = self.eng.page.evaluate(RUN_JS, arg)
@@ -379,7 +398,13 @@ def mass_events(m):
     ev = []
     for a in m.arcs:
         for t0, t1 in a["on"]:
-            ev.append(("arc", t0, t1, poly_integral(a["mag"], t0 - a["tRef"], t1 - a["tRef"]) / 1000))
+            if POWER:     # throttle x cap(r(t)), Simpson at most 0.05 d
+                n = max(8, 2 * math.ceil((t1 - t0) / 0.1)); ts = np.linspace(t0, t1, n + 1)
+                f = np.array([abs(poly_val(a["mag"], t - a["tRef"])) * power_cap(R_OF(t)) for t in ts])
+                w = np.ones(n + 1); w[1:-1:2] = 4; w[2:-1:2] = 2
+                ev.append(("arc", t0, t1, float((w * f).sum() * (t1 - t0) / n / 3) / 1000))
+            else:
+                ev.append(("arc", t0, t1, poly_integral(a["mag"], t0 - a["tRef"], t1 - a["tRef"]) / 1000))
     for q in m.kicks:
         ev.append(("kick", q["t"], q["t"], float(np.linalg.norm(q["dv"])), q.get("kind")))
     return sorted(ev, key=lambda e: e[1])
@@ -397,6 +422,10 @@ def advance_mass(m, mass, isp, isp_chem):
         elif e[4] == "chemical" and isp_chem:
             dm = mass * (1 - math.exp(-e[3] / (isp_chem * G0)))
             points.append((e[1], mass)); mass -= dm; used["chemical"] += dm
+            points.append((e[1], mass))
+        elif e[4] == "short" and SHORT_ISP:     # a short engine burn (the craft has no chemical engine)
+            dm = mass * (1 - math.exp(-e[3] / (SHORT_ISP * G0)))
+            points.append((e[1], mass)); mass -= dm; used["xenon"] += dm
             points.append((e[1], mass))
     return mass, points, used
 
@@ -425,6 +454,11 @@ def main():
     ap.add_argument("--isp-chem-source", help="where the chemical Isp comes from (written with the mass points)")
     ap.add_argument("--rel", type=float, default=1e-5)
     ap.add_argument("--floor-km", type=float, default=10.0)
+    ap.add_argument("--short-kick-isp", type=float, help="short kicks take mass at this Isp, s (a craft whose only thrusters "
+                    "that can give them are its electric ones; default: none)")
+    ap.add_argument("--throttle-const", action="store_true", help="with --power: one throttle per arc (no drift term)")
+    ap.add_argument("--power", metavar="FMAX,F1,N", help="power-limited engine: thrust = throttle x min(FMAX, F1 r^-N) mN, r in AU "
+                    "(arcs fit a throttle); from the craft's arcs' levels against distance")
     ap.add_argument("--refine", type=int, default=4, help="steering knots added at most per span while it misses")
     ap.add_argument("--refine-above", type=float, default=0.5, help="refine a span whose worst miss is over this fraction of the bound")
     ap.add_argument("--iters", type=int, default=30, help="Levenberg-Marquardt iterations at most")
@@ -454,6 +488,13 @@ def main():
     model = af.Model(af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd]); sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
     pos, vel = hpos + sun, hvel + sunv
+    global POWER, R_OF, SHORT_ISP
+    SHORT_ISP = args.short_kick_isp
+    rr = np.linalg.norm(hpos, axis=1)
+    R_OF = lambda j: float(np.interp(j, jd, rr))  # noqa: E731
+    if args.power:
+        fmax, f1, n = (float(x) for x in args.power.split(","))
+        POWER = {"fmax": fmax, "f1": f1, "n": n}
     idx = {tf.day(j): k for k, j in enumerate(jd)}
 
     # the detector's days -> spans of pushes (ion, small, impulse) with F (mN) and angles
@@ -496,6 +537,12 @@ def main():
             if all(r["kind"] != "impulse" for r in sp):
                 arc_days = [dict(r, F=(r["F"] if r["kind"] in ("ion", "small") else 0.0)) for r in days]
                 arcs = first_guess(arc_days, jd)
+                if POWER:          # the level in mN becomes a throttle of the power cap at tRef
+                    for a in arcs:
+                        cap = power_cap(R_OF(a["tRef"]))
+                        a["mag"] = [min(c / cap, 1.0) if k == 0 else c / cap for k, c in enumerate(a["mag"])]
+                        if args.throttle_const:   # the hypothesis: distance explains the drift, the throttle holds
+                            a["mag"] = a["mag"][:1]
                 if arcs:
                     m, cost = F.fit(i0, i1, Model(arcs, []), mass)
                     for _ in range(args.refine):        # add a steering knot where the fit still misses
@@ -534,7 +581,10 @@ def main():
             if kind == "arc":
                 row["arcs"] = [{"tRef": af.jd_iso(a["tRef"]), "on": [[af.jd_iso(p), af.jd_iso(q)] for p, q in a["on"]],
                                 "onDays": round(sum(q - p for p, q in a["on"]), 3),
-                                "thrustMn": [round(c, 4) for c in a["mag"]], "alphaDeg": [round(c, 5) for c in a["alpha"]],
+                                **({"throttle": [round(c, 6) for c in a["mag"]], "rAu": round(R_OF(a["tRef"]), 4),
+                                    "thrustMnAtTRef": round(a["mag"][0] * power_cap(R_OF(a["tRef"])), 2)} if POWER
+                                   else {"thrustMn": [round(c, 4) for c in a["mag"]]}),
+                                "alphaDeg": [round(c, 5) for c in a["alpha"]],
                                 "betaDeg": [round(c, 5) for c in a["beta"]]} for a in m.arcs]
                 row["dvMs"] = round(sum(r["dvn"] for r in days), 1)
                 all_arcs += m.arcs
@@ -543,7 +593,8 @@ def main():
                                  "size": round(float(np.linalg.norm(q["dv"])), 3)} for q in m.kicks]
                 all_kicks += m.kicks
             results.append(row)
-            desc = (", ".join(f"{len(a['on'])} on, {a['mag'][0]:.0f} mN" for a in m.arcs) if kind == "arc"
+            desc = (", ".join(f"{len(a['on'])} on, " + (f"throttle {a['mag'][0]:.3f} ({a['mag'][0] * power_cap(R_OF(a['tRef'])):.0f} mN at {R_OF(a['tRef']):.2f} AU)"
+                                                          if POWER else f"{a['mag'][0]:.0f} mN") for a in m.arcs) if kind == "arc"
                     else ", ".join(f"{af.jd_iso(q['t'])} {np.linalg.norm(q['dv']):.2f} m/s" for q in m.kicks))
             log(f"  {label}: {kind} ({nums} numbers vs {row['perDayNumbers']} per-day): max {chk['maxKm']:,.0f} km "
                 f"({chk['maxOfBound']:.2f} of bound); {desc}")
@@ -570,7 +621,8 @@ def main():
     log(f"mass: {M['mass0']:.0f} kg at {M['massAt']} -> {end:.1f} kg; xenon {tot['xenon']:.1f} kg (Isp {lo_x:.0f}-{hi_x:.0f} s: "
         f"{mass_summary['xenonRangeKg'][0]}-{mass_summary['xenonRangeKg'][1]}), chemical {tot['chemical']:.1f} kg "
         f"(Isp {lo_c:.0f}-{hi_c:.0f} s: {mass_summary['chemicalRangeKg'][0]}-{mass_summary['chemicalRangeKg'][1]}); "
-        f"short kicks {tot['shortKickMs']:.1f} m/s take none ({mass_summary['shortKicksKgIfIon']} kg if ion, {mass_summary['shortKicksKgIfChemical']} kg if chemical)")
+        (f"short kicks {tot['shortKickMs']:.1f} m/s at {SHORT_ISP:.0f} s, in the xenon" if SHORT_ISP else
+         f"short kicks {tot['shortKickMs']:.1f} m/s take none ({mass_summary['shortKicksKgIfIon']} kg if ion, {mass_summary['shortKicksKgIfChemical']} kg if chemical)"))
     tot_n = sum(r["numbers"] for r in results); tot_d = sum(r["perDayNumbers"] for r in results)
     worst = max((r["check"]["maxOfBound"] for r in results), default=0)
     over = [r for r in results if r["check"]["maxOfBound"] > 1]
@@ -581,7 +633,7 @@ def main():
            "run": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "command": "tools/.venv/bin/python tools/thrust_model.py " + " ".join(sys.argv[1:]),
            "detector": {"file": args.detector, "commit": det.get("commit")},
-           "model": {"isp": isp, "ispChem": args.isp_chem, "srp": M.get("srp"), "rel": args.rel, "floorKm": args.floor_km,
+           "model": {"isp": isp, "ispChem": args.isp_chem, "power": POWER, "srp": M.get("srp"), "rel": args.rel, "floorKm": args.floor_km,
                      "weights": "positions 1 km, velocities 1 mm/s"},
            "summary": {"spans": len(results), "numbers": tot_n, "perDayNumbers": tot_d, "worstOfBound": worst, "overBound": len(over)},
            "mass": mass_summary,
@@ -591,18 +643,20 @@ def main():
         log(f"wrote {args.json}")
     if args.physical:
         arcs = [{"tRef": tf.utc_iso(a["tRef"]), "on": [[tf.utc_iso(p), tf.utc_iso(q)] for p, q in a["on"]],
-                 "thrustMn": [round(c, 4) for c in a["mag"]], "alphaDeg": [round(c, 6) for c in a["alpha"]],
+                 **({"throttle": [round(c, 7) for c in a["mag"]]} if POWER else {"thrustMn": [round(c, 4) for c in a["mag"]]}),
+                 "alphaDeg": [round(c, 6) for c in a["alpha"]],
                  "betaDeg": [round(c, 6) for c in a["beta"]]} for a in sorted(all_arcs, key=lambda a: a["on"][0][0])]
         kicks = [{"t": tf.utc_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]], "kind": q["kind"]}
                  for q in sorted(all_kicks, key=lambda q: q["t"])]
         how = (f"from {M['mass0']:.0f} kg at {M['massAt']}: xenon |F| dt / (Isp g0) per arc at {isp:.0f} s"
                + (f", chemical kicks by the rocket equation at {args.isp_chem:.0f} s ({args.isp_chem_source})" if args.isp_chem else "")
-               + "; short kicks (engine unknown) take none")
+               + (f"; short kicks at {SHORT_ISP:.0f} s (electric)" if SHORT_ISP else "; short kicks (engine unknown) take none"))
         pts = [mass_points[0]] + [p for k, p in enumerate(mass_points[1:], 1) if abs(p[1] - mass_points[k - 1][1]) > 0.005 or k == len(mass_points) - 1]
         mass_doc = [{"t": tf.utc_iso(pts[0][0]), "kg": round(pts[0][1], 2), "kind": "known", "source": M.get("massSource") or "launch mass (thrust_fit.py --mass-source)"}]
         mass_doc += [{"t": tf.utc_iso(t), "kg": round(kg, 2), "kind": "calculated", "how": how} for t, kg in pts[1:]]
         json.dump({"mass": mass_doc, "massSummary": mass_summary,
-                   "thrust": {"frame": "rtn", "arcs": arcs, "kicks": kicks, "isp": isp, "ispChem": args.isp_chem,
+                   "thrust": {"frame": "rtn", **({"power": {"fmaxMn": POWER["fmax"], "f1Mn": POWER["f1"], "n": POWER["n"]}} if POWER else {}),
+                              "arcs": arcs, "kicks": kicks, "isp": isp, "ispChem": args.isp_chem,
                               "source": "derived", "tool": "tools/thrust_model.py", "commit": commit, "command": doc["command"],
                               "how": "engine arcs (on-intervals, thrust level and drift, steering polynomials) and kicks fitted to "
                                      "Horizons positions and velocities per span; thrust_fit.py's per-day pushes as the first guess"}},

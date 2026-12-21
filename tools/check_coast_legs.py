@@ -37,6 +37,10 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      degrees as polynomials, on-intervals with a pause) and a kick give
      the same path as nbody.js with the law spans and kick; arcs without
      a mass, arcs with rows, and a malformed kick are refused.
+ 10. Power-limited arcs: physical.thrust.power {f1Mn, fmaxMn, n} with
+     arcs giving a throttle equal nbody.js's powerN law (the craft's own
+     distance from the Sun); a throttle without power, and an arc with both
+     thrustMn and throttle, are refused.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
@@ -247,6 +251,31 @@ JS = r"""async () => {
     check('thrust arcs and kicks: physical.thrust laws (mN, degrees, pauses) and a kick equal nbody.js; refusals',
           dd < 0.01 && effect > 1e4 && r1 && r2 && r3,
           `vs nbody.js ${dd.toFixed(4)} km (thrust moves it ${effect.toFixed(0)} km); refused no mass/both/bad kick ${r1}/${r2}/${r3}`);
+  }
+  // 10. power-limited arcs
+  {
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
+    const T = (d) => tt(E.daysSinceJ2000(new Date(iso(d))));
+    const power = { f1Mn: 330, fmaxMn: 250, n: 1.9 };
+    const arcs = [{ tRef: iso(d0 + 10), on: [[iso(d0 + 10), iso(d0 + 70)], [iso(d0 + 72), iso(d0 + 150)]], throttle: [0.95, -0.001], alphaDeg: [5, 0.1], betaDeg: [1] }];
+    const mass = [{ t: iso(d0), kg: 2500, kind: 'known' }, { t: iso(d1), kg: 2500, kind: 'known' }];
+    const fl = flight([], { physical: { mass, thrust: { frame: 'rtn', power, arcs } } });
+    const leg = coast({ forces: { planets: false, relativity: false, srp: false }, join: 'forward' });
+    const got = E.nbodyLegState(E.solveCoast(leg, E.coastForces(fl, leg), { tol: 1e-13 }), d1).pos;
+    const D = Math.PI / 180;
+    const law = { tRef: T(d0 + 10), powerN: { f1: 0.33, fmax: 0.25, n: 1.9, rRef: 1 }, throttle: [0.95, -0.001], alpha: [5 * D, 0.1 * D], beta: [1 * D] };
+    const sys = E.makeSystem({ star: { name: 'Sun', gm: K }, particles: [{ name: 'c', pos: s0.pos, vel: s0.vel, thrust: { frame: 'rtn', massKg: 2500,
+      spans: [{ t0: T(d0 + 10), t1: T(d0 + 70), law }, { t0: T(d0 + 72), t1: T(d0 + 150), law }] } }], epoch: tt(d0) });
+    const direct = E.integrate(sys, tt(d1), { tol: 1e-13 });
+    const dd = dist(got, [direct.x[3] - direct.x[0], direct.x[4] - direct.x[1], direct.x[5] - direct.x[2]]) * AU;
+    const none = E.nbodyLegState(E.solveCoast(leg, E.coastForces(flight([]), coast({ forces: { planets: false, relativity: false, srp: false }, join: 'forward' }))), d1).pos;
+    const effect = dist(got, none) * AU;
+    const refuse = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+    const r1 = refuse(() => E.coastForces(flight([], { physical: { mass, thrust: { arcs } } }), leg));
+    const r2 = refuse(() => E.coastForces(flight([], { physical: { mass, thrust: { power, arcs: [{ ...arcs[0], thrustMn: [200] }] } } }), leg));
+    check('power-limited arcs: physical.thrust.power with throttle arcs equal nbody.js powerN; refusals',
+          dd < 0.01 && effect > 1e4 && r1 && r2,
+          `vs nbody.js ${dd.toFixed(4)} km (thrust moves it ${effect.toFixed(0)} km); refused throttle without power/both ${r1}/${r2}`);
   }
   return out;
 }"""

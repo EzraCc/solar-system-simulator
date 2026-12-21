@@ -53,7 +53,10 @@
 // arc's thrust in mN (a polynomial in days from tRef: a level and its
 // drift) and steering (alpha from T toward R, beta toward N, degrees,
 // polynomials likewise), on over its `on` intervals (the gaps are pauses),
-// with a = F / m from physical.mass; kicks are instantaneous delta-v (a
+// with a = F / m from physical.mass. With physical.thrust.power {f1Mn,
+// fmaxMn, n} (a power-limited engine on solar arrays: the most it gives at
+// r AU is min(fmaxMn, f1Mn r^-n)) an arc gives `throttle` (a polynomial
+// fraction of that) in place of thrustMn. kicks are instantaneous delta-v (a
 // chemical burn as the trajectory files carry it), in the RTN frame just
 // before. Or rows (tools/thrust_fit.py's per-day pushes): rows of a constant
 // push, each the delta-v in m/s that it gives over its own time (from
@@ -197,10 +200,15 @@ export function thrustSpec(th, mass = null) {
   if (th.arcs) {
     // laws: thrust in mN as a polynomial in days from tRef, steering angles in degrees likewise; a = F / m(t)
     if (!mass) throw new Error('coast legs: thrust arcs need the craft mass (physical.mass)');
-    const D = Math.PI / 180, spans = [];
+    const D = Math.PI / 180, spans = [], P = th.power;
+    if (P && !(P.f1Mn > 0 && P.fmaxMn > 0 && Number.isFinite(P.n))) throw new Error('coast legs: physical.thrust.power is {f1Mn, fmaxMn, n} (mN at 1 AU, cap, exponent)');
     for (const arc of th.arcs) {
       const tRef = toTT(utcDays(arc.tRef));
-      const law = { tRef, forceN: arc.thrustMn.map((c) => c / 1000), alpha: (arc.alphaDeg || [0]).map((c) => c * D), beta: (arc.betaDeg || [0]).map((c) => c * D) };
+      if (!!arc.throttle === !!arc.thrustMn) throw new Error('coast legs: a thrust arc has thrustMn, or throttle with physical.thrust.power: ' + arc.tRef);
+      if (arc.throttle && !P) throw new Error('coast legs: a throttle arc needs physical.thrust.power: ' + arc.tRef);
+      const steer = { alpha: (arc.alphaDeg || [0]).map((c) => c * D), beta: (arc.betaDeg || [0]).map((c) => c * D) };
+      const law = arc.throttle ? { tRef, powerN: { f1: P.f1Mn / 1000, fmax: P.fmaxMn / 1000, n: P.n, rRef: 1 }, throttle: arc.throttle, ...steer }
+                               : { tRef, forceN: arc.thrustMn.map((c) => c / 1000), ...steer };
       for (const [from, to] of arc.on) {
         const t0 = toTT(utcDays(from)), t1 = toTT(utcDays(to));
         if (!(t1 > t0)) throw new Error('coast legs: a thrust arc is on for no time: ' + from);

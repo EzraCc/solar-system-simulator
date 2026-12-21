@@ -29,8 +29,9 @@ calculated), checks:
     fixedPos, fixedVel (equal to the fix's vel) and a fix; join is blend
     or forward; no thrust list on a leg; physical.mass points have t, kg > 0;
     physical.thrust rows [from, to, dv1, dv2, dv3] in order, or arcs (laws:
-    tRef, on intervals not overlapping, thrustMn/alphaDeg/betaDeg
-    polynomials) and kicks (t, dvMs), derived ones
+    tRef, on intervals not overlapping, thrustMn (or throttle with
+    power {f1Mn, fmaxMn, n})/alphaDeg/betaDeg polynomials) and kicks (t,
+    dvMs), derived ones
     with tool and commit
     and kind known | calculated.
 
@@ -185,12 +186,21 @@ def check(key, raw):
             if th.get("arcs") is not None and not phys.get("mass"):
                 errs.append("physical.thrust: arcs need physical.mass (a = F / m)")
             ivs = []
+            pw = th.get("power")
+            if pw is not None and not (isinstance(pw, dict) and all(isinstance(pw.get(k), (int, float)) for k in ("f1Mn", "fmaxMn", "n"))
+                                       and pw["f1Mn"] > 0 and pw["fmaxMn"] > 0):
+                errs.append("physical.thrust.power: {f1Mn > 0, fmaxMn > 0, n}")
             for a in th.get("arcs", []):
-                polys = [a.get(k) for k in ("thrustMn", "alphaDeg", "betaDeg")]
+                if (a.get("throttle") is None) == (a.get("thrustMn") is None):
+                    errs.append(f"physical.thrust arc {a.get('tRef')}: thrustMn, or throttle with physical.thrust.power")
+                    continue
+                if a.get("throttle") is not None and pw is None:
+                    errs.append(f"physical.thrust arc {a.get('tRef')}: a throttle needs physical.thrust.power")
+                polys = [a.get("thrustMn", a.get("throttle")), a.get("alphaDeg"), a.get("betaDeg")]
                 if not (isinstance(a.get("tRef"), str) and isinstance(a.get("on"), list) and a["on"]
                         and all(isinstance(c, list) and c and all(isinstance(q, (int, float)) for q in c) for c in polys[:1])
                         and all(c is None or (isinstance(c, list) and all(isinstance(q, (int, float)) for q in c)) for c in polys[1:])):
-                    errs.append(f"physical.thrust arc {a.get('tRef')}: tRef, on [[from, to], ...], thrustMn [...], alphaDeg, betaDeg")
+                    errs.append(f"physical.thrust arc {a.get('tRef')}: tRef, on [[from, to], ...], thrustMn or throttle [...], alphaDeg, betaDeg")
                     continue
                 for iv in a["on"]:
                     if not (isinstance(iv, list) and len(iv) == 2 and all(isinstance(q, str) for q in iv) and iv[0] < iv[1]):
