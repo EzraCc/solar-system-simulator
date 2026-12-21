@@ -24,6 +24,8 @@ Identity (§1), launch (§2), bodies (§3), chapters (§6) and provenance (§8) 
 - Source values are never overwritten; replaced values go to history (data/README.md, schema 2).
 - Engine and tool changes are committed before the data they produce, in separate commits and PRs.
 - **Citations are structured data**, so any citation style can be rendered later: authors, year, title, venue, DOI / ADS bibcode, URL, accessed date, as separate fields. No rendering work now (F14 rendering stays on hold). Every value has a citation, in the flight file and in docs/CREDITS.md.
+- **Source tiers** settle conflicts without asking: navigation (Horizons and SPICE kernels, mission navigation papers) > primary (agency and team documents, peer-reviewed papers) > secondary (press kits' rounded figures, news, encyclopedias). A specific value from a higher tier beats an "about" figure from a lower one; note the conflict in the record.
+- **Fix every citation in the audit itself**, so no audit needs a later audit: correct wrong ones, fill unverified ones, and document what can't be verified (and why) in the audit record.
 - Borrowed material keeps its owner's terms. Images are small previews with credit and a link; a text-only link where reuse isn't permitted.
 - Findings are reported as findings of their time (what was learned then, and when).
 - **Staging:** audit output goes to `staging/<flight>/` (git-ignored) and is moved into `data/` once the maintainer accepts it. Nothing is a report only: what is staged is what will ship, so nothing is redone.
@@ -48,7 +50,7 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 - [ ] **Status** (operating / ended / lost) with a dated source (`tools/mission_status_data.py`). As of 2026-12-18 only 9 craft are listed as operating, and 66 of 118 flight files have neither a last contact nor an operating date (Juno, Lucy, Psyche and Voyager 1 among them, but also Venera 4 and Viking 1). Fix each one as it's audited.
 
 ## 2. Launch
-- [ ] Launch date and **time UTC to the second** (NSSDCA; Siddiqi cross-check). The pre-audit file uses an inferred time; flag it until replaced (plan D4).
+- [ ] Launch date and **time UTC to the minute** (NSSDCA; Siddiqi cross-check). Minute precision is enough: the first waypoint corrects the path, so don't chase or flag the launch second (user, 2026-12-20). The pre-audit file uses an inferred time; flag it until replaced (plan D4).
 - [ ] **Launch site and pad** (`data/catalog/launch_sites.json`; site case given, not assumed).
 - [ ] Rocket: family, variant and upper stage, normalized (planned rockets catalog, phase 7); launch provider.
 - [ ] Mass at launch (wet / dry), with propellant if published.
