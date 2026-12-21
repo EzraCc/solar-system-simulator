@@ -221,6 +221,13 @@ PLANS = {
             # or more perihelia drift along-track past the bound (69 km at 0.046 AU) with the fitted light
             # law (staging/psp/pull-coast1.log, 2026-12-21); one-orbit coasts pass.
             "perihelia": {"maxAU": 0.3},
+            # Executed manoeuvres, navigation team's table (Vaquero et al. 2023, SpaceOps-2023 ID 147,
+            # Table 5, through 2022; staging/psp/audit-record.md). Later steps come from the detector.
+            "burnsAt": [{"t": f"{d}T12:00:00Z", "name": n, "src": "vaquero-2023"} for d, n in [
+                ("2018-08-19", "TCM-01"), ("2018-08-31", "TCM-02"), ("2018-09-29", "TCM-04c"), ("2018-12-09", "TCM-06"),
+                ("2019-12-08", "TCM-09a/b"), ("2020-01-10", "TCM-11"), ("2020-06-22", "TCM-13"), ("2020-07-19", "TCM-15"),
+                ("2020-12-28", "TCM-16"), ("2021-02-15", "TCM-18"), ("2021-05-15", "TCM-20"), ("2021-09-29", "TCM-22"),
+                ("2022-03-12", "TCM-25")]],
             # tools/event_points.py psp: seven Venus assists (SOI and 1% sphere edges) and the
             # distant pass of 2026-02-02 (1.51 million km: inside the 1% sphere, outside the SOI;
             # not an assist, so no gravity_assist marker, but event points) and the 2032 pass of the
@@ -540,6 +547,28 @@ def cruise(args, plan, flight):
             anchors[k] = "burn"
         speed_on[i0:i1 + 1] = False
         burn_fix.append((i0, i1, b))
+    # Coast mode: a coast cannot absorb a burn it does not model, so every burn is an
+    # event. Detected impulsive steps over the detector's threshold (no finer refetch
+    # below --burn-anchor-ms), and published manoeuvre dates (plan "burnsAt": [{t, src,
+    # name}]) bracketed by the detected step of any kind within a day, or +-6 h.
+    if getattr(args, "coast", False):
+        spans = [(b["jd0"], b["jd1"], b) for b in burns if b["kind"] == "impulsive" and thr_ms <= b["dv_ms"] < args.burn_anchor_ms]
+        for m in c.get("burnsAt", []):
+            j = hf.jd_utc(hf.utc(m["t"]))
+            near = [b for b in burns if b["kind"] != "seam" and b["jd0"] - 1 <= j <= b["jd1"] + 1]
+            j0, j1 = (min(b["jd0"] for b in near), max(b["jd1"] for b in near)) if near else (j - 0.25, j + 0.25)
+            spans.append((j0, j1, {"kind": "published", **m, "jd0": j0, "jd1": j1,
+                                   "dv_ms": float(sum(b["dv_ms"] for b in near)), "detected": len(near)}))
+        for j0, j1, b in spans:
+            i0 = max(0, int(np.searchsorted(jd, j0 - 1e-9)) - (0 if b["kind"] == "impulsive" else 1))
+            i1 = min(tr.n - 1, int(np.searchsorted(jd, j1 - 1e-9)) + (0 if b["kind"] == "impulsive" else 1))
+            if any(a0 <= i0 and i1 <= a1 for a0, a1, _ in burn_fix):
+                continue
+            for k in (i0, i1):
+                anchors[k] = "burn"
+            speed_on[i0:i1 + 1] = False
+            burn_fix.append((i0, i1, b))
+        log(f"coast mode: {len(spans)} more burns bracketed ({len(c.get('burnsAt', []))} published dates)")
     log(f"cruise: {tr.n} samples, {len(zones)} zones, {len(big)} burns >= {args.burn_anchor_ms} m/s, {len(seams)} seams")
     pts, hz = hf.place_fixes(tr, anchors.keys(), bounds, speed_on, log=log)
 
