@@ -6,7 +6,7 @@ Updated 2026-12-21. **#78-#83 merged** (2026-12-21; #82 engine 0.19.0 ion thrust
 | Branch | State |
 |---|---|
 | `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#83 merged 2026-12-21 |
-| `engine/hall-thrust` | PR: power-limited thrust law (engine `powerN`, coast-leg power arcs, `thrust_model.py --power`); Psyche and Dawn fitted; report `docs/fit-reports/electric-thrust-psyche-dawn.md` |
+| `engine/hall-thrust` | PR #84: engine 0.20.0 power-limited thrust law (engine `powerN`, coast-leg power arcs, `thrust_model.py --power`); Psyche and Dawn fitted; report `docs/fit-reports/electric-thrust-psyche-dawn.md` |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
