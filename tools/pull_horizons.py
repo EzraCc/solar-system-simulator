@@ -465,7 +465,7 @@ def tour_start(flight, plan):
 # ------------------------------------------------------------------ cruise
 def cruise(args, plan, flight):
     c = plan["cruise"]
-    bounds = hf.Bounds(rel_vel=args.rel_vel)
+    bounds = make_bounds(args)
     pull, zones, t_h = cruise_truth(c, plan["target"])
     PULL_ROWS["cruise"] = pull
     ds, jd, pos, vel = pull.arrays(until=t_h)
@@ -504,6 +504,15 @@ def cruise(args, plan, flight):
 
     idx_of = {d: i for i, d in enumerate(ds)}
     speed_on = ~(zone_mask | launch_win)
+    if bounds.mode == "event":       # distance to the zone's body at each zone sample (inf elsewhere)
+        enc = np.full(tr.n, np.inf)
+        for z in zones:
+            pds, _, ppos, _ = z["planetPull"].arrays()
+            pt = np.array([hf.engine_days(d) for d in pds])
+            for i in np.nonzero([z["d0"] <= d <= z["d1"] for d in ds])[0]:
+                q = np.array([np.interp(tr.t[i], pt, ppos[:, j]) for j in range(3)]) * hf.AU_KM
+                enc[i] = min(enc[i], float(np.linalg.norm(tr.p[i] - q)))
+        tr.enc_km = enc
     anchors = {0: "launch", tr.n - 1: "end"}
     why = {}
     for s in seams:
@@ -588,6 +597,10 @@ def cruise(args, plan, flight):
         seam_cut[i0 + 1:i1 + 1] = True
     coast = set()
     provisional = {}
+    predicted_miss = []
+    fit_thru = (pull.header or {}).get("fitThrough")
+    # Bound mode "event": a planning prediction gets event fixes only; its coast misses are reported.
+    fit_end = hf.utc(fit_thru) + dt.timedelta(days=1) if (fit_thru and bounds.mode == "event") else None
     if getattr(args, "coast", False):
         def free(a, b):        # the open stretch a..b touches no zone, launch window, burn or seam jump
             return not blocked[a + 1:b].any() and not (blocked[a] and blocked[b]) and not seam_cut[a + 1:b + 1].any()
@@ -615,7 +628,8 @@ def cruise(args, plan, flight):
     for it in range(args.max_engine_iter):
         cand = build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, cas=cas, coast=coast)
         res = engine_errors(args.flight, cand, tr, bounds, speed_on, pts)
-        over = [lg for lg in res["legs"] if lg["ratio"] > 1 and lg["kind"] != "launch"]
+        over = [lg for lg in res["legs"] if lg["ratio"] > 1 and lg["kind"] != "launch"
+                and not any(m["from"] == lg["from"] for m in predicted_miss)]
         log(f"engine pass {it + 1}: {len(pts)} fixes ({len(coast)} coast legs), {len(over)} legs over a bound")
         if not over:
             break
@@ -625,6 +639,12 @@ def cruise(args, plan, flight):
                 continue
             pts.append(k)
             hz[k] = tr.horizon(k, bounds, speed_on)[1]
+            if lg["kind"] == "coast" and fit_end is not None and ds[k] >= fit_end:
+                predicted_miss.append({"from": lg["from"], "to": lg["to"], "maxKm": round(lg["maxKm"], 1),
+                                       "timingS": round(lg["timingS"], 1), "ofBound": round(lg["ratioPosTiming"], 3)})
+                log(f"  predicted coast {lg['from']} .. {lg['to']} misses by {lg['maxKm']:,.1f} km "
+                    f"({lg['ratioPosTiming']:.2f} of the bound, timing {lg['timingS']:+.1f} s): kept, no fix (planning prediction)")
+                continue
             if lg["kind"] == "coast":
                 a, b = lg["pair"]
                 coast.discard((a, b))
@@ -642,7 +662,8 @@ def cruise(args, plan, flight):
         why[i] = w
     return {"pull": pull, "track": tr, "pts": pts, "horizons": hz, "why": why, "zones": zones, "cas": cas, "tH": t_h,
             "burns": burns, "bigBurns": burn_fix, "floorMs": floor_ms, "thrMs": thr_ms, "engine": res,
-            "candidate": cand, "bounds": bounds, "speedOn": speed_on, "ds": ds, "coast": coast, "provisional": provisional}
+            "candidate": cand, "bounds": bounds, "speedOn": speed_on, "ds": ds, "coast": coast, "provisional": provisional,
+            "predictedMiss": predicted_miss}
 
 
 def fix_id(prefix, n):
@@ -712,6 +733,12 @@ def raw_vel(pull, d):
     return list(pull.rows[round((d - hf.EPOCH).total_seconds() * 1000)][3])
 
 
+def make_bounds(args):
+    if getattr(args, "bound", "rel") == "event":
+        return hf.Bounds(rel_vel=args.rel_vel, mode="event", shape_km=args.shape_km)
+    return hf.Bounds(rel_vel=args.rel_vel)
+
+
 def engine_errors(key, cand, tr, bounds, speed_on, pts):
     """Run the engine on a candidate flight; per-leg errors (km) over the
     lambert legs that cover the truth samples."""
@@ -731,8 +758,9 @@ def engine_errors(key, cand, tr, bounds, speed_on, pts):
     speed_on = speed_on.copy()
     speed_on[list(pts)] = False
     e = hf.errors(tr.p[idx], tr.v[idx], mp[idx], mv[idx])
-    rr = hf.ratio(e, tr.r[idx], bounds, speed_on[idx])
-    rr_nov = hf.ratio(e, tr.r[idx], bounds, np.zeros(len(idx), bool))
+    enc = None if tr.enc_km is None else tr.enc_km[idx]
+    rr = hf.ratio(e, tr.r[idx], bounds, speed_on[idx], enc)
+    rr_nov = hf.ratio(e, tr.r[idx], bounds, np.zeros(len(idx), bool), enc)
     legs = []
     for li in [i for i, lg in enumerate(cand["legs"]) if lg["type"] == "lambert"]:
         m = leg_of[idx] == li
@@ -1070,6 +1098,10 @@ def main():
     ap.add_argument("--coast", action="store_true",
                     help="place fixes against the engine's n-body coast legs: fixes at events only, coasts between, "
                          "a midway fix (flagged provisional) only where a coast misses the bound")
+    ap.add_argument("--bound", choices=["rel", "event"], default="rel",
+                    help="rel: position 1e-5 r + timing 60 s; event (trial): timing 60 s, shape --shape-km, "
+                         "encounters 2%% of the body distance (>= 10 km), predictions get event fixes only")
+    ap.add_argument("--shape-km", type=float, default=1000.0)
     ap.add_argument("--physical", metavar="FILE",
                     help="the flight's craft properties for coast legs: a JSON `physical` block (srp law, mass, thrust; "
                          "or a file with a top-level `physical`), written into the flight")
@@ -1158,7 +1190,10 @@ def main():
                  "missKm": v["missKm"], "alongKm": v["alongKm"], "crossKm": v["crossKm"], "timingS": v["timingS"],
                  "ofBound": v["ratio"], "engine": ev, "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"}
                 for k, v in sorted(R["provisional"].items())]
-            report["coast"] = {"legs": len(R["coast"]), "provisional": len(R["provisional"]), "fixes": len(pts)}
+            if R["predictedMiss"]:
+                calc["predictedCoastMisses"] = R["predictedMiss"]
+            report["coast"] = {"legs": len(R["coast"]), "provisional": len(R["provisional"]), "fixes": len(pts),
+                               "predictedMisses": len(R["predictedMiss"]), "bound": make_bounds(args).as_json()}
         if A is None:
             out["legs"] = cand["legs"]
             calc["legColumns"] = ["leg", "maxKm", "timingS", "ratio"]
@@ -1308,14 +1343,14 @@ def main():
             "generated": hf.iso(now),
             "forceModel": ("two-body between fixes; n-body coast legs (planets, 1PN, physical.srp/thrust/mass) "
                            "between event fixes" if "provisional" in calc else "two-body"),
-            "tolerances": hf.Bounds(rel_vel=args.rel_vel).as_json() |
+            "tolerances": make_bounds(args).as_json() |
             {"speedRelaxedIn": plan.get("speedRelaxedIn", "planet zones, burn windows, first 3 days after launch")},
             "note": "Summary only. Per-leg radial/along/cross/speed errors, cumulative distance and implied "
                     "speed changes are regenerated by re-running the tool (--part ... --json, no --write).",
             "fixColumns": ["id", "why", "horizonDays"],
             "fixes": [[fid, c["why"], c["horizonDays"]] for fid, c in calc_fixes.items()],
             "burns": calc_burns,
-            **{k: calc[k] for k in ("legColumns", "legs", "provisional") if k in calc}}
+            **{k: calc[k] for k in ("legColumns", "legs", "provisional", "predictedCoastMisses") if k in calc}}
         # Sub-craft paths go on their craft[] entry (created minimal if absent;
         # names, agencies, events and the landed state are curated there).
         for ck, path_legs in sub_paths.items():
@@ -1363,7 +1398,8 @@ def print_report(R):
             print(f"coast legs: {len(cl)}, max {max(lg['maxKm'] for lg in cl):,.1f} km, max pos/timing ratio "
                   f"{max(lg['ratioPosTiming'] for lg in cl):.2f}")
     if "coast" in R:
-        print(f"coast placement: {R['coast']['fixes']} fixes, {R['coast']['legs']} coast legs, {R['coast']['provisional']} provisional midway fixes")
+        print(f"coast placement: {R['coast']['fixes']} fixes, {R['coast']['legs']} coast legs, {R['coast']['provisional']} provisional midway fixes, "
+              f"{R['coast']['predictedMisses']} predicted coasts over the bound (kept); bound {R['coast']['bound']}")
     if "approach" in R:
         a = R["approach"]
         print(f"\n## Approach (Saturn-centred) from {a['handover']}: {a['samples']} samples, {a['fixes']} fixes")
