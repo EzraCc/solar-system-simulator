@@ -637,14 +637,15 @@ def cruise(args, plan, flight):
             k = lg["worstIdx"]
             if k in pts:
                 continue
-            pts.append(k)
-            hz[k] = tr.horizon(k, bounds, speed_on)[1]
+            # a planning prediction keeps its event fixes only: the miss is reported, no fix added
             if lg["kind"] == "coast" and fit_end is not None and ds[k] >= fit_end:
                 predicted_miss.append({"from": lg["from"], "to": lg["to"], "maxKm": round(lg["maxKm"], 1),
                                        "timingS": round(lg["timingS"], 1), "ofBound": round(lg["ratioPosTiming"], 3)})
                 log(f"  predicted coast {lg['from']} .. {lg['to']} misses by {lg['maxKm']:,.1f} km "
                     f"({lg['ratioPosTiming']:.2f} of the bound, timing {lg['timingS']:+.1f} s): kept, no fix (planning prediction)")
                 continue
+            pts.append(k)
+            hz[k] = tr.horizon(k, bounds, speed_on)[1]
             if lg["kind"] == "coast":
                 a, b = lg["pair"]
                 coast.discard((a, b))
