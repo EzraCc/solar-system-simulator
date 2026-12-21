@@ -52,7 +52,7 @@ Each fitted arc's thrust level against the craft's distance from the Sun (`stagi
 
 The engine now has this law. A thrust span's law may carry `powerN: {f1, fmax, n, rRef}` with a `throttle` polynomial, and the thrust is throttle x min(fmax, f1 (r/rRef)^-n), with r the craft's own distance from the star at each step. With a specific impulse, the mass schedule takes the craft's distance as a schedule. Coast legs read `physical.thrust.power {f1Mn, fmaxMn, n}` with arcs giving a `throttle`. Checks: engine 30 (an independent force across the knee, mass exact), coast legs 10.
 
-## Physics model (`tools/thrust_model.py`, commit c785222)
+## Physics model (`tools/thrust_model.py`, commit 26ae11a, engine 0.20.0)
 
 ```
 tools/.venv/bin/python tools/thrust_model.py dawn --detector staging/dawn/thrust-fit.json --power 92,345,1.90 --throttle-const \
