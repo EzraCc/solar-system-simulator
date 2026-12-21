@@ -41,6 +41,10 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      arcs giving a throttle equal nbody.js's powerN law (the craft's own
      distance from the Sun); a throttle without power, and an arc with both
      thrustMn and throttle, are refused.
+ 11. Radiation pressure on real craft (engine 0.21.0): physical.srp with an
+     area by distance ({byR}) and flat plates (one tilted by a time series
+     in degrees, one mirrored pair) gives the same path as nbody.js with the
+     equivalent particle srp; plates without a mass are refused.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
@@ -276,6 +280,36 @@ JS = r"""async () => {
     check('power-limited arcs: physical.thrust.power with throttle arcs equal nbody.js powerN; refusals',
           dd < 0.01 && effect > 1e4 && r1 && r2,
           `vs nbody.js ${dd.toFixed(4)} km (thrust moves it ${effect.toFixed(0)} km); refused throttle without power/both ${r1}/${r2}`);
+  }
+  // 11. radiation pressure on real craft: {byR} area and plates
+  {
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
+    const T = (d) => tt(E.daysSinceJ2000(new Date(iso(d))));
+    const byR = [[0.2, 3], [0.7, 6], [1.3, 7]];
+    const mass = [{ t: iso(d0), kg: 600, kind: 'known' }, { t: iso(d1), kg: 590, kind: 'calculated', how: 'test' }];
+    const tilt = [{ t: iso(d0), deg: 10 }, { t: iso(d0 + 90), deg: 55 }, { t: iso(d1), deg: -20 }];
+    const plates = [{ areaM2: 4, specular: 0.2, diffuse: 0.3, tiltDeg: tilt }, { areaM2: { byR: [[0.3, 1], [1, 3]] }, diffuse: 0.1, tiltDeg: 30, axis: 'T', mirror: true }];
+    const fl = flight([], { physical: { mass, srp: { cr: 1.5, areaM2: { byR }, plates } } });
+    const leg = coast({ forces: { planets: false, relativity: false }, join: 'forward' });
+    const got = E.nbodyLegState(E.solveCoast(leg, E.coastForces(fl, leg), { tol: 1e-13 }), d1).pos;
+    const srp = { cr: 1.5, areaM2: { byR }, massKg: [[T(d0), 600], [T(d1), 590]],
+      plates: [{ ...plates[0], tiltDeg: [[T(d0), 10], [T(d0 + 90), 55], [T(d1), -20]] }, plates[1]] };
+    const sys = E.makeSystem({ star: { name: 'Sun', gm: K }, particles: [{ name: 'c', pos: s0.pos, vel: s0.vel, srp }], epoch: tt(d0) });
+    // nbody.js alone: stop at the schedule points as the coast leg does
+    let st = sys;
+    for (const te of [T(d0 + 90), tt(d1)]) st = E.integrate(st, te, { tol: 1e-13 });
+    let fine = sys;
+    for (const te of [T(d0 + 90), tt(d1)]) fine = E.integrate(fine, te, { tol: 1e-15 });
+    const dd = dist(got, [st.x[3] - st.x[0], st.x[4] - st.x[1], st.x[5] - st.x[2]]) * AU;
+    const noise = dist([st.x[3] - st.x[0], st.x[4] - st.x[1], st.x[5] - st.x[2]], [fine.x[3] - fine.x[0], fine.x[4] - fine.x[1], fine.x[5] - fine.x[2]]) * AU;
+    const ddFine = dist(got, [fine.x[3] - fine.x[0], fine.x[4] - fine.x[1], fine.x[5] - fine.x[2]]) * AU;
+    const none = E.nbodyLegState(E.solveCoast(leg, E.coastForces(flight([]), leg)), d1).pos;
+    const effect = dist(got, none) * AU;
+    const refuse = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+    const r1 = refuse(() => E.solveCoast(leg, E.coastForces(flight([], { physical: { srp: { plates } } }), leg)));
+    check('srp on real craft: physical.srp {byR} area and plates (time-series tilt, a mirrored pair) equal nbody.js; refusals',
+          dd < 0.01 && effect > 1e3 && r1,
+          `vs nbody.js ${dd.toFixed(4)} km, vs nbody.js at tol 1e-15 ${ddFine.toFixed(4)} km (nbody.js tol 1e-13 vs 1e-15: ${noise.toFixed(4)} km; light moves it ${effect.toFixed(0)} km); refused plates without mass ${r1}`);
   }
   return out;
 }"""

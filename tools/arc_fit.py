@@ -65,6 +65,11 @@ quality tier of the samples.
   in the engine's own form (particle `srp: {cr, areaM2, massKg}`, beta =
   cr A / m x L / (4 pi c GM_sun)); beta is **not fitted**. A published
   specification then fixes the coefficient and the fit shows what is left.
+- `--srp-model FILE` (engine 0.21.0): solar pressure fixed from a law, in
+  the engine's newer forms: a `physical.srp` block (cr with an area by
+  distance `{byR}`/`{rPoly}`, flat plates) or a `tools/srp_fit.py` output
+  (its `physicalSrp`). Mass from `--mass-history` or the block's `massKg`
+  (or the fit's `mass`). Not fitted: the arcs show how long the law holds.
 - `--mass-history FILE`: the mass (and facing area) as a step table: points
   that are `known` (published masses and areas) or `calculated` (a burn's
   propellant from its delta-v and a sourced specific impulse, rocket
@@ -186,7 +191,7 @@ async (a) => {
     bodies: a.bodies.map((b) => ({name: b.name, gm: b.gm, pos: b.pos, vel: b.vel,
       ...(b.zonal ? {zonal: b.zonal} : {})})),
     particles: a.parts.map((p, k) => ({name: 'p' + k, pos: p.pos, vel: p.vel,
-      ...(p.beta ? {srp: {beta: p.beta}} : {})})),
+      ...(p.srp ? {srp: p.srp} : p.beta ? {srp: {beta: p.beta}} : {})})),
     epoch: a.t0, frame: 'barycentric'});
   const nM = sys.nMassive;
   const pos = [], vel0 = [];
@@ -275,13 +280,16 @@ class Model:
 DPOS_KM, DVEL_MMS, DBETA = 1.0, 0.1, 1e-7   # finite-difference steps
 BETA_AT = lambda jd: 0.0   # noqa: E731  beta of an arc starting at jd (--srp-spec / --mass-history; 0 = none)
 KICKS = []                 # known impulses [(jd_tdb, [dvx, dvy, dvz] AU/day)], sorted (--impulses)
+SRP_MODEL = None           # engine srp block without massKg (--srp-model; engine 0.21.0 forms), or None
+MASS_AT = None             # jd -> kg for SRP_MODEL (the mass history, or the model's massKg)
 
 
 def propagate(eng, model, jd0, state, beta, times_jd, jac=True, srp=False):
     """Positions (AU) of the arc and, with jac, of its central-difference
     perturbations: array [nt, np, 3]; vel of the nominal [nt, 3]."""
     r0, v0 = np.array(state[:3]), np.array(state[3:])
-    parts = [{"pos": r0.tolist(), "vel": v0.tolist(), "beta": beta}]
+    model_srp = {**SRP_MODEL, "massKg": MASS_AT(jd0)} if SRP_MODEL else None
+    parts = [{"pos": r0.tolist(), "vel": v0.tolist(), "beta": beta, "srp": model_srp}]
     if jac:
         for i in range(6 + (1 if srp else 0)):
             for sgn in (1, -1):
@@ -292,7 +300,7 @@ def propagate(eng, model, jd0, state, beta, times_jd, jac=True, srp=False):
                     v[i - 3] += sgn * DVEL_MMS * 1e-6 * KMS_TO_AUD
                 else:
                     b += sgn * DBETA
-                parts.append({"pos": r.tolist(), "vel": v.tolist(), "beta": b})
+                parts.append({"pos": r.tolist(), "vel": v.tolist(), "beta": b, "srp": model_srp})
     arg = dict(model.scene(jd0), parts=parts, times=[t - J2000_JD for t in times_jd], tol=1e-12)
     if KICKS:
         tmax = max(times_jd)
@@ -710,7 +718,7 @@ def list_srp(folder):
 
 
 def main():
-    global VEL, BETA_AT, KICKS
+    global VEL, BETA_AT, KICKS, SRP_MODEL, MASS_AT
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("flight", nargs="?")
     ap.add_argument("--start", help="first sample, YYYY-MM-DD (UTC date; samples sit on Horizons' daily TDB grid, 69 s before UTC midnight)")
@@ -723,6 +731,10 @@ def main():
     ap.add_argument("--srp", action="store_true", help="fit a cannonball SRP coefficient per arc (engine srp term)")
     ap.add_argument("--srp-spec", metavar="CR,AREA,MASS",
                     help="fixed solar pressure from the specification (cr, area m^2, mass kg), not fitted")
+    ap.add_argument("--srp-model", metavar="FILE",
+                    help="fixed radiation pressure in the engine's 0.21.0 forms: a JSON physical.srp block (cr, areaM2 as a"
+                         " number, {byR} or {rPoly}, plates) or a tools/srp_fit.py output (its physicalSrp); mass from"
+                         " --mass-history or the block's massKg; not fitted")
     ap.add_argument("--mass-history", metavar="FILE",
                     help="JSON mass/area step table (known and calculated points); beta per arc from the mass at its start")
     ap.add_argument("--thrust-spans", action="store_true", help="report the spans where no long coasting arc fits")
@@ -745,13 +757,31 @@ def main():
         ap.error("flight, --start and --stop are required")
 
     log = lambda *a: print(*a, file=sys.stderr, flush=True)  # noqa: E731
-    if args.srp and (args.srp_spec or args.mass_history):
-        ap.error("--srp fits beta; --srp-spec and --mass-history fix it: choose one")
+    if args.srp and (args.srp_spec or args.mass_history or args.srp_model):
+        ap.error("--srp fits beta; --srp-spec, --srp-model and --mass-history fix it: choose one")
+    if args.srp_model and args.srp_spec:
+        ap.error("--srp-model and --srp-spec: choose one")
+    srp_model_doc = None
+    if args.srp_model:
+        srp_model_doc = json.load(open(args.srp_model))
+        block = srp_model_doc.get("physicalSrp", srp_model_doc)
+        SRP_MODEL = {k: v for k, v in block.items() if k != "massKg"}
+        if args.mass_history:
+            mh_doc = json.load(open(args.mass_history))
+            mh_doc.setdefault("cr", SRP_MODEL.get("cr", 1.0)); mh_doc.setdefault("areaM2", 1.0)
+            _mh = MassHistory(None, mh_doc)
+            MASS_AT = lambda jd: _mh.at(jd)[0]  # noqa: E731
+        elif block.get("massKg") or srp_model_doc.get("mass"):
+            _m = float(block.get("massKg") or srp_model_doc.get("mass"))
+            MASS_AT = lambda jd: _m  # noqa: E731
+        else:
+            ap.error("--srp-model needs a mass: massKg in the block, mass in the srp_fit output, or --mass-history")
+        log(f"radiation pressure model (fixed): {json.dumps(SRP_MODEL)}, mass {MASS_AT(2451545.0):.1f} kg at J2000 lookup")
     spec = tuple(float(x) for x in args.srp_spec.split(",")) if args.srp_spec else None
     if spec and len(spec) != 3:
         ap.error("--srp-spec takes CR,AREA,MASS")
     mass_hist = None
-    if args.mass_history or spec:
+    if (args.mass_history or spec) and not args.srp_model:
         doc = json.load(open(args.mass_history)) if args.mass_history else {}
         mass_hist = MassHistory(spec, doc)
         BETA_AT = mass_hist.beta
@@ -854,6 +884,10 @@ def main():
             if mass_hist.points:
                 out["massHistory"] = mass_hist.table()
             out["model"] += "; SRP fixed from the specification (beta not fitted)"
+        if SRP_MODEL:
+            out["srpModel"] = {"block": SRP_MODEL, "file": args.srp_model, "massHistory": args.mass_history,
+                               "fittedBy": srp_model_doc.get("tool"), "fitCommit": srp_model_doc.get("commit"), "fitted": False}
+            out["model"] += "; SRP fixed from a law (engine 0.21.0 srp forms; not fitted per arc)"
         if spans is not None:
             out["thrustSpans"] = {"coastMinDays": args.coast_min_days, "spans": spans}
         if args.cadence:
