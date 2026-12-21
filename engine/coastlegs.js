@@ -37,15 +37,25 @@
 //              {"t": "2026-06-15T13:24:00Z", "kg": 3684, "kind": "calculated", "how": "..."}, ...],
 //     "srp": {"cr": 1.3, "areaM2": 30.2},            // or areaM2: [{"t", "m2"}, ...]
 //     "thermal": {"absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0]},
-//     "thrust": {"frame": "rtn", "rows": [["2025-01-19T00:00:00Z", "2025-01-20T00:00:00Z", dvR, dvT, dvN], ...],
-//                "source": "derived", "tool": "tools/thrust_fit.py", "commit": "...", "isp": 4300}
+//     "thrust": {"frame": "rtn",
+//                "arcs": [{"tRef": "...Z", "on": [["...Z", "...Z"], ...], "thrustMn": [c0, c1, ...],
+//                          "alphaDeg": [...], "betaDeg": [...]}, ...],          // laws (the physics)
+//                "kicks": [{"t": "...Z", "dvMs": [dR, dT, dN], "kind": "chemical"}, ...],
+//                "rows": [[from, to, dvR, dvT, dvN], ...],                      // or per-row pushes (the detector's)
+//                "source": "derived", "tool": "tools/thrust_model.py", "commit": "...", "isp": 4300}
 //   }
 // Mass and area are linear between points and held beyond the ends; two
 // points at the same time are a step (a module jettisoned). `kind` is
 // `known` (published) or `calculated` (ours: from burns and an Isp).
 // srp is the cannonball area form, beta = cr A(t) / m(t) x L / (4 pi c
 // GM_sun); thermal is nbody.js's plate and RTN form, off unless a leg
-// turns it on. thrust (engine 0.19.0; ion engines): rows of a constant
+// turns it on. thrust (engine 0.19.0): arcs are laws, each an engine
+// arc's thrust in mN (a polynomial in days from tRef: a level and its
+// drift) and steering (alpha from T toward R, beta toward N, degrees,
+// polynomials likewise), on over its `on` intervals (the gaps are pauses),
+// with a = F / m from physical.mass; kicks are instantaneous delta-v (a
+// chemical burn as the trajectory files carry it), in the RTN frame just
+// before. Or rows (tools/thrust_fit.py's per-day pushes): rows of a constant
 // push, each the delta-v in m/s that it gives over its own time (from
 // tools/thrust_fit.py: one row per day), along R (from the Sun), T (N x
 // R) and N (r x v), or the ecliptic axes with "frame": "inertial"; rows
@@ -168,7 +178,7 @@ export function coastForces(raw, leg) {
   let thrust = null;
   if (f.thrust) {
     if (!phys.thrust) throw new Error('coast legs: thrust is on but the flight has no physical.thrust');
-    thrust = thrustSpec(phys.thrust);
+    thrust = thrustSpec(phys.thrust, mass);
   }
   return { planets: !!f.planets, relativity: !!f.relativity, srp, thermal, thrust };
 }
@@ -176,10 +186,31 @@ export function coastForces(raw, leg) {
 // physical.thrust -> an nbody particle `thrust` (acceleration form, TT days,
 // AU/day^2): each row's delta-v spread evenly over its own time.
 const MS_TO_AU_DAY = 86400 / (AU_KM * 1000);
-export function thrustSpec(th) {
+export function thrustSpec(th, mass = null) {
   const frame = th.frame || 'rtn';
-  if (!Array.isArray(th.rows)) throw new Error('coast legs: physical.thrust needs rows [[from, to, dv1, dv2, dv3], ...]');
-  const spans = th.rows.map((r) => {
+  const kicks = (th.kicks || []).map((q) => {
+    if (typeof q.t !== 'string' || !Array.isArray(q.dvMs) || q.dvMs.length !== 3 || q.dvMs.some((x) => !Number.isFinite(x)))
+      throw new Error('coast legs: a physical.thrust kick is {t, dvMs: [3 numbers]}');
+    return { t: toTT(utcDays(q.t)), dv: q.dvMs.map((x) => x * MS_TO_AU_DAY) };
+  });
+  if (th.arcs && th.rows) throw new Error('coast legs: physical.thrust takes arcs (laws) or rows, not both');
+  if (th.arcs) {
+    // laws: thrust in mN as a polynomial in days from tRef, steering angles in degrees likewise; a = F / m(t)
+    if (!mass) throw new Error('coast legs: thrust arcs need the craft mass (physical.mass)');
+    const D = Math.PI / 180, spans = [];
+    for (const arc of th.arcs) {
+      const tRef = toTT(utcDays(arc.tRef));
+      const law = { tRef, forceN: arc.thrustMn.map((c) => c / 1000), alpha: (arc.alphaDeg || [0]).map((c) => c * D), beta: (arc.betaDeg || [0]).map((c) => c * D) };
+      for (const [from, to] of arc.on) {
+        const t0 = toTT(utcDays(from)), t1 = toTT(utcDays(to));
+        if (!(t1 > t0)) throw new Error('coast legs: a thrust arc is on for no time: ' + from);
+        spans.push({ t0, t1, law });
+      }
+    }
+    spans.sort((p, q) => p.t0 - q.t0);
+    return { frame, spans, kicks, massKg: mass };
+  }
+  const spans = (th.rows || []).map((r) => {
     if (!Array.isArray(r) || r.length !== 5 || typeof r[0] !== 'string' || typeof r[1] !== 'string' || r.slice(2).some((q) => !Number.isFinite(q)))
       throw new Error('coast legs: a physical.thrust row is [from, to, dv1, dv2, dv3] (UTC times, m/s)');
     const t0 = toTT(utcDays(r[0])), t1 = toTT(utcDays(r[1]));
@@ -187,7 +218,8 @@ export function thrustSpec(th) {
     const k = MS_TO_AU_DAY / (t1 - t0);
     return { t0, t1, acc: [r[2] * k, r[3] * k, r[4] * k] };
   });
-  return { frame, spans };   // nbody.js checks the order and overlaps
+  if (!th.rows && !kicks.length) throw new Error('coast legs: physical.thrust needs arcs, rows or kicks');
+  return { frame, spans, kicks };   // nbody.js checks the order and overlaps
 }
 
 // The planets' positions every PLANET_TABLE_DAYS over [ta, tb] (TT days)
@@ -232,7 +264,8 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
   if (thrust) {   // only the rows that touch this integration (the engine stops at every edge it carries)
     const lo = Math.min(t0, t1), hi = Math.max(t0, t1);
     const spans = thrust.spans.filter((q) => q.t1 > lo && q.t0 < hi);
-    if (spans.length) part.thrust = { ...thrust, spans };
+    const kicks = (thrust.kicks || []).filter((q) => q.t >= lo && q.t <= hi);
+    if (spans.length || kicks.length) part.thrust = { ...thrust, spans, kicks };
   }
   const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [part], epoch: t0 });
   const tab = planets ? table || planetTable(t0, t1) : null;

@@ -72,6 +72,16 @@
      equation's ve ln(m0/m1) and the mass falls by |F| t / ve; massAt
      inside the spans anchors the mass both ways; the acceleration form's
      mass follows the rocket equation; a = F / m in system units.
+ 28. Thrust laws: a law with a constant magnitude and angles equals the
+     constant span it describes; a law with a drifting magnitude and
+     turning angles equals an independent force evaluating the same
+     formula (RTN, on an orbit); the force law's mass is the exact
+     integral |F| dt / ve.
+ 29. Kicks: an RTN kick equals adding the same delta-v by hand in that
+     frame; forward then back returns the start state; a kick at the end
+     of a run is in the state there and one at the start of a forward run
+     is not (chained runs equal one run); with an isp the mass steps by
+     the rocket equation.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -706,6 +716,67 @@ JS = r"""async () => {
     check('thrust (force, isp): dv = ve ln(m0/m1); mass falls |F| t / ve; massAt anchors both ways; acc form follows the rocket equation; a = F/m',
           Math.abs(dv / dvWant - 1) < 1e-10 && Math.abs(N.scheduleAt(sched, 200) - m1) < 1e-9 && midOk && accOk && Math.abs(aAt / (F / 4000) - 1) < 1e-12,
           `dv ${dv.toFixed(4)} m/s vs ${dvWant.toFixed(4)} (${(m0 - m1).toFixed(2)} kg of propellant at Isp ${isp} s), massAt ${midOk}, acc form ${accOk}`);
+  }
+  // 28. thrust laws
+  {
+    const st = N.elementsToState(K, { a: 0.6, e: 0.2, i: 0.1, Om: 0.3, w: 0.8, M: 0.2 });
+    const mk = (thrust) => N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel, ...(thrust ? { thrust } : {}) }] });
+    const run = (sys, opts = {}) => N.bodyState(N.integrate(sys, 120, { tol: 1e-13, ...opts }), 'c').pos;
+    const m = 3e-7, al = 0.4, be = -0.2;
+    const cst = run(mk({ spans: [{ t0: 10, t1: 90, acc: [m * Math.cos(be) * Math.sin(al), m * Math.cos(be) * Math.cos(al), m * Math.sin(be)] }] }));
+    const law = run(mk({ spans: [{ t0: 10, t1: 90, law: { acc: [m], alpha: [al], beta: [be] } }] }));
+    // drifting magnitude, turning angles, a pause (two spans, one law)
+    const L = { tRef: 10, acc: [3e-7, -1e-9], alpha: [0.2, 0.01, -5e-5], beta: [0.1, -0.002] };
+    const pv = (c, x) => c.reduce((y, q, k) => y + q * x ** k, 0);
+    const ref = (t, x, v, out) => {
+      const xx = t - 10, mg = pv(L.acc, xx), a = pv(L.alpha, xx), b = pv(L.beta, xx);
+      const r = [x[3] - x[0], x[4] - x[1], x[5] - x[2]], u = [v[3] - v[0], v[4] - v[1], v[5] - v[2]];
+      const rn = Math.hypot(...r), R = r.map((q) => q / rn);
+      const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h), Nn = h.map((q) => q / hn);
+      const T = [Nn[1] * R[2] - Nn[2] * R[1], Nn[2] * R[0] - Nn[0] * R[2], Nn[0] * R[1] - Nn[1] * R[0]];
+      const c = [mg * Math.cos(b) * Math.sin(a), mg * Math.cos(b) * Math.cos(a), mg * Math.sin(b)];
+      for (let j = 0; j < 3; j++) out[3 + j] += c[0] * R[j] + c[1] * T[j] + c[2] * Nn[j];
+    };
+    const lawRun = run(mk({ spans: [{ t0: 10, t1: 40, law: L }, { t0: 45, t1: 90, law: L }] }));
+    const pieces = (sys) => [10, 40, 45, 90, 120].reduce((q, t, k) => N.integrate(q, t, { tol: 1e-13, ...(k === 1 || k === 3 ? { forces: [ref] } : {}) }), sys);
+    const indep = N.bodyState(pieces(mk(null)), 'c').pos;
+    const moved = dist(lawRun, run(mk(null)));
+    // force law mass: exact integral
+    const FL = { tRef: 0, forceN: [0.25, -0.0005], alpha: [0], beta: [0] };
+    const ms = N.thrustMassSchedule({ spans: [{ t0: 0, t1: 100, law: FL }], massKg: 4000, isp: 4300 });
+    const want = 4000 - (0.25 * 100 - 0.0005 * 100 * 100 / 2) * 86400 / (4300 * N.G0_SI);
+    check('thrust laws: constant law equals the constant span; drifting, turning law with a pause equals an independent force; force law mass exact',
+          dist(cst, law) < 1e-14 && dist(lawRun, indep) < 1e-12 && moved > 1e-5 && Math.abs(N.scheduleAt(ms, 100) - want) < 1e-9,
+          `constant ${dist(cst, law).toExponential(1)}, vs independent ${dist(lawRun, indep).toExponential(1)} AU (moves it ${(moved * 1.496e8).toFixed(0)} km), mass ${N.scheduleAt(ms, 100).toFixed(3)} vs ${want.toFixed(3)} kg`);
+  }
+  // 29. kicks
+  {
+    const st = N.elementsToState(K, { a: 0.8, e: 0.3, i: 0.2, Om: 0.5, w: 0.4, M: 1.0 });
+    const dvK = [2e-5, 5e-5, -1e-5];
+    const mk = (kicks, extra = {}) => N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel, thrust: { kicks, ...extra } }] });
+    const kicked = N.integrate(mk([{ t: 30, dv: dvK }]), 80, { tol: 1e-13 });
+    // by hand: to 30, add dv in the RTN frame there, on to 80
+    const plain = (p, v, t0) => N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: p, vel: v }], epoch: t0 });
+    const s30 = N.bodyState(N.integrate(plain(st.pos, st.vel, 0), 30, { tol: 1e-13 }), 'c');
+    const r = s30.pos, u = s30.vel, rn = Math.hypot(...r), R = r.map((q) => q / rn);
+    const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h), Nn = h.map((q) => q / hn);
+    const T = [Nn[1] * R[2] - Nn[2] * R[1], Nn[2] * R[0] - Nn[0] * R[2], Nn[0] * R[1] - Nn[1] * R[0]];
+    const v2 = [0, 1, 2].map((j) => u[j] + dvK[0] * R[j] + dvK[1] * T[j] + dvK[2] * Nn[j]);
+    const hand = N.bodyState(N.integrate(plain(r, v2, 30), 80, { tol: 1e-13 }), 'c').pos;
+    const errHand = dist(N.bodyState(kicked, 'c').pos, hand);
+    const back = N.bodyState(N.integrate(kicked, 0, { tol: 1e-13 }), 'c');
+    const errBack = Math.max(dist(back.pos, st.pos), dist(back.vel, st.vel) * 100);
+    // chained at the kick: 0 -> 30 (kick in), 30 -> 80 (not again) equals one run
+    const chain = N.bodyState(N.integrate(N.integrate(mk([{ t: 30, dv: dvK }]), 30, { tol: 1e-13 }), 80, { tol: 1e-13 }), 'c').pos;
+    const errChain = dist(chain, N.bodyState(kicked, 'c').pos);
+    const offRun = dist(N.bodyState(N.integrate(mk([{ t: 30, dv: dvK }]), 80, { tol: 1e-13, off: ['thrust'] }), 'c').pos,
+                        N.bodyState(N.integrate(plain(st.pos, st.vel, 0), 80, { tol: 1e-13 }), 'c').pos);
+    const toSI = 149597870700 / 86400 ** 2 * 86400, dvMs = Math.hypot(...dvK) * toSI;
+    const ms = N.thrustMassSchedule({ kicks: [{ t: 30, dv: dvK, isp: 300 }], massKg: 4000, massAt: 0 });
+    const stepOk = N.scheduleAt(ms, 29.99) === 4000 && Math.abs(N.scheduleAt(ms, 30.01) / (4000 * Math.exp(-dvMs / (300 * N.G0_SI))) - 1) < 1e-12;
+    check('kicks: RTN kick equals the same dv by hand; back returns the start; chained runs equal one; off; mass steps by the rocket equation',
+          errHand < 1e-12 && errBack < 1e-11 && errChain < 1e-12 && offRun < 1e-16 && stepOk,
+          `vs hand ${errHand.toExponential(1)} AU, back ${errBack.toExponential(1)}, chained ${errChain.toExponential(1)}, off ${offRun}, ${dvMs.toFixed(1)} m/s at Isp 300 s: ${(4000 - N.scheduleAt(ms, 31)).toFixed(1)} kg`);
   }
   return out;
 }"""
