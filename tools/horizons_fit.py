@@ -428,7 +428,10 @@ class Bounds:
 
     def as_json(self):
         if self.mode == "event":
-            return {"mode": "event", "timingS": self.timing_s, "shapeKm": self.shape_km,
+            return {"mode": "event", "status": "beta",
+                    "review": "adopted as a beta 2026-12-21 (docs/fit-reports/audit-bounds.md §4): reconsider if paths "
+                              "drift too far out of position with it",
+                    "timingS": self.timing_s, "shapeKm": self.shape_km,
                     "encounter": {"fracOfBodyDistance": self.enc_frac, "floorKm": self.enc_floor_km},
                     "relVel": self.rel_vel, "floor": "source"}
         return {"relPos": self.rel_pos, "timingS": self.timing_s, "relVel": self.rel_vel,

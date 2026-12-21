@@ -734,7 +734,7 @@ def raw_vel(pull, d):
 
 
 def make_bounds(args):
-    if getattr(args, "bound", "rel") == "event":
+    if getattr(args, "bound", "event") == "event":
         return hf.Bounds(rel_vel=args.rel_vel, mode="event", shape_km=args.shape_km)
     return hf.Bounds(rel_vel=args.rel_vel)
 
@@ -1098,9 +1098,10 @@ def main():
     ap.add_argument("--coast", action="store_true",
                     help="place fixes against the engine's n-body coast legs: fixes at events only, coasts between, "
                          "a midway fix (flagged provisional) only where a coast misses the bound")
-    ap.add_argument("--bound", choices=["rel", "event"], default="rel",
-                    help="rel: position 1e-5 r + timing 60 s; event (trial): timing 60 s, shape --shape-km, "
-                         "encounters 2%% of the body distance (>= 10 km), predictions get event fixes only")
+    ap.add_argument("--bound", choices=["rel", "event"], default="event",
+                    help="event (default, beta since 2026-12-21): timing 60 s, shape --shape-km, encounters 2%% of "
+                         "the body distance (>= 10 km), predictions get event fixes only; rel: the earlier "
+                         "position 1e-5 r + timing 60 s")
     ap.add_argument("--shape-km", type=float, default=1000.0)
     ap.add_argument("--physical", metavar="FILE",
                     help="the flight's craft properties for coast legs: a JSON `physical` block (srp law, mass, thrust; "
