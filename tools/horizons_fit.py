@@ -415,11 +415,25 @@ class Bounds:
     """§7.1 bounds. Lengths in km, speeds in km/s. `floor_km` is the source
     accuracy floor (no bound tighter than this)."""
 
-    def __init__(self, rel_pos=1e-5, timing_s=60.0, rel_vel=1e-3, floor_km=1.0, floor_kms=1e-6):
+    def __init__(self, rel_pos=1e-5, timing_s=60.0, rel_vel=1e-3, floor_km=1.0, floor_kms=1e-6,
+                 mode="rel", shape_km=1000.0, enc_frac=0.02, enc_floor_km=10.0):
+        """mode "rel": position within rel_pos * r (distance from the centre), timing within
+        timing_s. mode "event" (2026-12-21 trial): timing (along the path) within timing_s;
+        shape (radial and out-of-plane, the part where the paths differ) within shape_km;
+        inside an encounter (sample with a body distance) the whole error within
+        max(enc_frac * distance to the body, enc_floor_km)."""
         self.rel_pos, self.timing_s, self.rel_vel = rel_pos, timing_s, rel_vel
         self.floor_km, self.floor_kms = floor_km, floor_kms
+        self.mode, self.shape_km, self.enc_frac, self.enc_floor_km = mode, shape_km, enc_frac, enc_floor_km
 
     def as_json(self):
+        if self.mode == "event":
+            return {"mode": "event", "status": "beta",
+                    "review": "adopted as a beta 2026-12-21 (docs/fit-reports/audit-bounds.md §4): reconsider if paths "
+                              "drift too far out of position with it",
+                    "timingS": self.timing_s, "shapeKm": self.shape_km,
+                    "encounter": {"fracOfBodyDistance": self.enc_frac, "floorKm": self.enc_floor_km},
+                    "relVel": self.rel_vel, "floor": "source"}
         return {"relPos": self.rel_pos, "timingS": self.timing_s, "relVel": self.rel_vel,
                 "floorKm": self.floor_km, "floor": "source"}
 
@@ -440,10 +454,21 @@ def errors(tp, tv, mp, mv):
             "dspeed": np.linalg.norm(mv, axis=1) - vn, "dv": np.linalg.norm(mv - tv, axis=1), "speed": vn}
 
 
-def ratio(err, r_km, bounds, speed_on):
+def ratio(err, r_km, bounds, speed_on, enc_km=None):
     """Worst-bound ratio per sample (<= 1 means within every bound).
     speed_on: bool array, False where the speed bound is relaxed (flyby
-    zones, burn windows)."""
+    zones, burn windows). enc_km: distance to the encounter body per sample
+    (inf outside encounters), for mode "event"."""
+    if getattr(bounds, "mode", "rel") == "event":
+        rt = np.abs(err["timing"]) / bounds.timing_s
+        rs = np.hypot(err["radial"], err["cross"]) / bounds.shape_km
+        rp = np.maximum(rt, rs)
+        if enc_km is not None:
+            inside = np.isfinite(enc_km)
+            re = err["tot"] / np.maximum(bounds.enc_frac * np.where(inside, enc_km, 1.0), bounds.enc_floor_km)
+            rp = np.where(inside, np.maximum(rp, re), rp)
+        rv = err["dv"] / np.maximum(bounds.rel_vel * err["speed"], bounds.floor_kms)
+        return np.maximum(rp, np.where(speed_on, rv, 0.0))
     rp = err["tot"] / np.maximum(bounds.rel_pos * r_km, bounds.floor_km)
     rt = np.abs(err["timing"]) / np.maximum(bounds.timing_s, bounds.floor_km / err["speed"])
     rv = err["dv"] / np.maximum(bounds.rel_vel * err["speed"], bounds.floor_kms)
@@ -458,6 +483,7 @@ class Track:
         """branch: 'engine' picks the Lambert branch the engine draws (legs);
         'truth' follows the true motion (fixes-only tracks, any inclination)."""
         self.branch = branch
+        self.enc_km = None        # distance to the encounter body per sample (inf outside), bound mode "event"
         self.ds = list(ds)
         self.t = np.array([engine_days(d) for d in ds])          # days
         self.ts = self.t * SEC_PER_DAY                             # seconds
@@ -494,7 +520,7 @@ class Track:
             return math.inf, (i + j) // 2, None
         sl = slice(i + 1, j)
         e = errors(self.p[sl], self.v[sl], mp, mv)
-        rr = ratio(e, self.r[sl], bounds, speed_on[sl])
+        rr = ratio(e, self.r[sl], bounds, speed_on[sl], None if self.enc_km is None else self.enc_km[sl])
         if not np.all(np.isfinite(rr)):
             return math.inf, (i + j) // 2, e
         k = int(np.argmax(rr))
@@ -517,7 +543,7 @@ class Track:
                 return i + 1, 0.0
             sl = slice(i + 1, j1)
             e = errors(self.p[sl], self.v[sl], mp, mv)
-            rr = ratio(e, self.r[sl], bounds, speed_on[sl])
+            rr = ratio(e, self.r[sl], bounds, speed_on[sl], None if self.enc_km is None else self.enc_km[sl])
         bad = np.nonzero(~(rr <= 1.0))[0]
         if len(bad) == 0:
             return j1 - 1, float(self.t[j1 - 1] - self.t[i]) if j1 - 1 > i else max_days

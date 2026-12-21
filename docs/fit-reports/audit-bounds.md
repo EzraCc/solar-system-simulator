@@ -88,3 +88,23 @@ Built: from each window's outer fixes the engine integrates the body with the Su
 | Horizons planet fixes | 4 d | Donaldjohanson 380 km | 0.13 (others 0.02-0.04) | 430 ms |
 
 The analytic planets set the error (Jupiter's position, through its pull); the 16-day samples add ~5 km. Chosen: analytic, 16 days. **Shown interval** (`show`): the flight's previous event to its next, checked daily against Horizons by `fit_small_body_fixes.py` and cut where it would pass 1e-5 r. On Lucy's actual intervals (0.7-2.7 years per body) the worst is 0.11 of 1e-5 r (Donaldjohanson, 429 km); none needed a cut. All seven bodies' spans integrate in 50 ms.
+
+## 4. Drawn-path bound, v2: "event" (beta, adopted 2026-12-21)
+
+**Why change.** The §7.1 position bound, 1e-5 of the distance from the Sun, is about 2 arcseconds seen from the Sun. It's 69 km at Parker's perihelion (0.046 AU), where a coast's error is mostly timing, and 600,000 km at 40 AU, where it allows far too much.
+
+**The rule** (`tools/horizons_fit.py` `Bounds(mode="event")`, the default in `pull_horizons.py --bound event`):
+- **Timing**, the error along the path: within 60 s. That's the app's finest clock (real-time play, permalinks to the minute) and the precision event times are published to.
+- **Shape**, the error radial and out of the plane, where the paths really differ: within a fixed 1,000 km (`--shape-km`), not a share of r. It isn't divided by speed.
+- **Encounters**, inside a flyby zone: the whole error within 2% of the distance to the body, at least 10 km (the small-body rule of §3).
+- **Planning predictions**, after Horizons' fit-to-tracking date: event fixes only, with no provisional fixes. Coast misses are listed in `calculated.predictedCoastMisses`. The plan itself moves by up to a million km between revisions (Parker, 2026-11).
+- The speed bound (1e-3 v outside zones and burns) is unchanged.
+
+**Trial, audited craft only** (coast placement, `staging/psp/pull-event.log`, `staging/stereo_a/pull-{rel,event}.log`):
+
+| Craft | 1e-5 r + 60 s | event |
+|---|---|---|
+| Parker | 204 fixes, 4 provisional (all in the 2027-2030 prediction) | 216 fixes, 0 provisional; encounter rule +12 at Venus; 14 predicted coasts at ~1.09 (steady ~1,090 km off the path, -38 s) |
+| STEREO-A | 499 fixes, 20 provisional | 505 fixes, the same 20 provisional (Earth-Moon loops, Oct 2006 - Feb 2007; the plan has no Earth zone) |
+
+**Status: beta** (user, 2026-12-21: "use the new bound for now but mark it as a beta - if things get too far out of position with it, we'll reconsider things"). Every file written under it carries `calculated.tolerances.status: "beta"`. The 1,000 km shape figure is untested beyond about 3 AU: none of the audited craft (STEREO-A, Parker, BepiColombo, Dawn, Psyche) goes farther, so revisit it when an outer craft is audited. **Watch for:** paths visibly off in the app, closest-approach distances or times off against Horizons or the sources, and predicted-span misses growing across revisions.

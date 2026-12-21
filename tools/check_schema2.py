@@ -227,6 +227,12 @@ def check(key, raw):
         for r in calc.get("fixes") or []:
             if r[0] not in fix_by:
                 errs.append(f"calculated.fixes row {r[0]} names no fix")
+        # Every fix has its reason (a writer once recorded only the last fix: ba05200).
+        if calc.get("fixes") is not None:
+            have = {r[0] for r in calc["fixes"]}
+            missing = [fid for fid in fix_by if fid not in have]
+            if missing:
+                errs.append(f"calculated.fixes: no row for {len(missing)} of {len(fix_by)} fixes (first {missing[0]})")
         legs_all = raw.get("legs", [])
         if calc.get("legs") and calc.get("legColumns") != ["leg", "maxKm", "timingS", "ratio"]:
             errs.append(f"calculated.legColumns {calc.get('legColumns')}")
@@ -238,6 +244,20 @@ def check(key, raw):
             for fid in b.get("fixes", []):
                 if fid not in fix_by:
                     errs.append(f"calculated.burns {b.get('from')}: fix {fid} not found")
+        # Provisional midway fixes (pull_horizons.py --coast): each listed entry names a
+        # fix whose why is "provisional", with its miss and the engine that needed it;
+        # every provisional fix is listed (tools/check_provisional_fixes.py retests them).
+        prov = calc.get("provisional") or []
+        why_of = {r[0]: r[1] for r in calc.get("fixes") or []}
+        for q in prov:
+            if q.get("fix") not in fix_by or why_of.get(q.get("fix")) != "provisional":
+                errs.append(f"calculated.provisional {q.get('fix')}: not a fix with why 'provisional'")
+            if not (isinstance(q.get("missKm"), (int, float)) and q.get("engine") and q.get("reason")):
+                errs.append(f"calculated.provisional {q.get('fix')}: needs reason, missKm and engine")
+        listed = {q.get("fix") for q in prov}
+        for fid, w in why_of.items():
+            if w == "provisional" and fid not in listed:
+                errs.append(f"calculated.fixes {fid}: why 'provisional' but not in calculated.provisional")
         for w in calc.get("waypoints", []):
             if not w.get("generator"):
                 errs.append(f"calculated.waypoints[{w.get('id')}]: no generator")

@@ -1,14 +1,22 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-21. **#78-#84 merged** (2026-12-21; #82 engine 0.19.0 ion thrust, #83 mass history, #84 engine 0.20.0 power-limited thrust with Psyche and Dawn fitted). **Open: engine 0.21.0, radiation pressure on real craft** (branch `engine/srp-plates`; done first at the user's request so the audits aren't redone). **Then: the audit batch, Psyche and Dawn first** (thrust physics done; the rest of each audit queued, see Next). **BepiColombo is not complete:** its audit is staged (`staging/bepicolombo/`), with no data PR yet. Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21 (late). **#78-#86 merged** (#86 engine 0.21.0, radiation pressure on real craft). **New order (user, 2026-12-21): lock down Parker, BepiColombo and STEREO-A first, then full Dawn and Psyche audits** (Vesta and Ceres positions and gravity, shadow there). **Open: `tools/coast-placement`** (fix placement against the engine's coast legs, provisional midway fixes and their checker). Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
 |---|---|
-| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#84 merged 2026-12-21 |
+| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#86 merged 2026-12-21 |
+| `tools/coast-placement` | open: `pull_horizons.py --coast --physical`, `check_provisional_fixes.py`, schema checks |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
+
+## Coast placement (2026-12-21; branch `tools/coast-placement`)
+- `pull_horizons.py --coast --physical FILE`: fixes at events (launch, ends, seams on both sides of a jump, flyby zones, closest approaches, event points, every detected burn over ~0.1 m/s, published manoeuvres `burnsAt`, perihelia where a plan asks), engine n-body coasts between them with the light law and mass. A coast over the bound gets a midway fix, `why: provisional`, listed in `calculated.provisional`; `check_provisional_fixes.py` retests each with the current engine (reproduces the pull's misses to 0.1 km).
+- Parker trial (`staging/coast/psp.json`, not a data PR yet): 204 fixes = 55 perihelia, 54 burn brackets (13 manoeuvres from Vaquero et al. 2023 plus detected steps), 63 in Venus zones, 11 seams, 16 zone/launch chain, 4 provisional (1.00-1.13 of the bound, all 2027-2030 planning prediction); 114 coast legs, every leg inside the bound. Coasts over one orbit pass; over two or more perihelia they drift along-track past the 69 km bound.
+- Fixed on the way: per-fix reasons were written for the last fix only since ba05200 (schema check added); the engine diagnostic took coast-leg velocity from two-body elements (7 km/s for 188 at perihelion).
+- **Bound "event" adopted as a beta (user, 2026-12-21):** timing 60 s, shape 1,000 km, encounters 2% of the body distance (>= 10 km), predictions get event fixes only; reconsider if paths drift too far out of position (`docs/fit-reports/audit-bounds.md` §4). Parker: 0 provisional (was 4). STEREO-A: same 20 provisional, all in the 2006 Earth-Moon loops (needs an Earth zone). Test only on audited craft (user).
+- Next: Earth zone for STEREO-A's 2006 loops; burns and unloads as kicks (2 fixes each now; STEREO-A has 408), STEREO-A unloads as kicks, BepiColombo (thrust model, separations, sub-craft phases), then the three data PRs.
 
 ## Ion engines (2026-12-21; `docs/fit-reports/ion-thrust.md`)
 - BepiColombo: 776 ion days in 39 spans, 3,100 m/s, 289 kg xenon at Isp 4,300 s (245-301 kg over the Isp range); thrust tops out at ESA's 250 mN on 2021-2024 arcs and falls after the April 2024 power fault, unprompted. Every span flown with the derived thrust stays within 0.26 of the bound.
@@ -39,11 +47,9 @@ Updated 2026-12-21. **#78-#84 merged** (2026-12-21; #82 engine 0.19.0 ion thrust
 - **v1 frozen** on a data snapshot (#81).
 
 ## Next
-1. Ion engines, continued: fix placement against the app's coast legs flying the model's arcs and kicks (`pull_horizons.py` item, TODO §0), sub-daily samples at flybys, then other low-thrust craft (SRP re-fit with the derived mass: done in 0.21.0's report). Parker's momentum dumps as kicks.
-2. Follow-ups to #80 (Sonnet): provisional-fix flag and `check_provisional_fixes.py`; per-craft mass at events; sub-craft orbit phases.
+1. **Lock down Parker, BepiColombo and STEREO-A** (user, 2026-12-21): coast placement (open branch) -> burns and momentum dumps as kicks (Parker's automatic dumps from residuals, STEREO-A's unloads from `staging/stereo_a/unloads.json`) -> BepiColombo per-craft mass at separations, sub-craft orbit phases, Mio's track, thrust model flown in coasts -> rerun each audit from committed tools (each records its light law: Parker rPoly, BepiColombo stack rPoly with the derived mass, STEREO-A sphere) -> one data PR per mission.
+2. **Then full Dawn and Psyche audits** (thrust physics done in #84: `staging/psyche/`, `staging/dawn/`): Vesta and Ceres positions and gravity, shadow at both, Dawn's Vesta and Ceres orbits, Psyche's Mars flyby; §1 identity, §2 launch, §5 narrative, §6 chapters, §8 provenance, §9 checks. Then Deep Space 1 and Hayabusa2 as further ion tests. The active-first rule is suspended for the audit (CLAUDE.md, Source archives).
 3. v2 dotted predicted paths.
-4. Rerun the three audits from committed tools, then one data PR per mission.
-- **Next audit batch: Psyche and Dawn first (user, 2026-12-21).** Their thrust physics is done (PR #84: `staging/psyche/`, `staging/dawn/`, report `docs/fit-reports/electric-thrust-psyche-dawn.md`); the rest of each audit is queued, not started: §1 identity, §2 launch, §5 narrative (database and story versions), §6 chapters, §8 provenance, §9 checks, and the §3 parts other than thrust (event points, Mars flybys, Dawn's Vesta and Ceres orbits, fix placement against the app's coast legs). Then Deep Space 1 and Hayabusa2 as further ion tests. The active-first rule is suspended for the audit (CLAUDE.md, Source archives).
 - **After the batch:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters, Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B after the active ones. (Order is a guide while the active-first rule is suspended: physics-test craft can go earlier.)
 - Earlier decisions for the batch (Parker to 2033, BepiColombo MPO/Mio split, STEREO-A unload list, citations) are in TODO §0 and each `staging/<key>/audit-record.md`.
 
