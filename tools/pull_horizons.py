@@ -1031,7 +1031,7 @@ def engine_errors(key, cand, tr, bounds, speed_on, pts):
     """Run the engine on a candidate flight; per-leg errors (km) over the
     lambert legs that cover the truth samples."""
     os.makedirs(CAND_DIR, exist_ok=True)
-    path = os.path.join(CAND_DIR, key + ".json")
+    path = os.path.join(CAND_DIR, f"{key}-{os.getpid()}.json")   # per process: runs of one flight in parallel
     hf.write_json(path, cand)
     rel = "/" + os.path.relpath(path, ROOT).replace(os.sep, "/")
     eng = h1.run_engine(key, tr.t, [], flight_url=rel)
@@ -1144,7 +1144,7 @@ def engine_planeto_errors(key, cand, tr, bounds, speed_on, pts):
     speed_on = speed_on.copy()
     speed_on[list(pts)] = False
     os.makedirs(CAND_DIR, exist_ok=True)
-    path = os.path.join(CAND_DIR, key + ".json")
+    path = os.path.join(CAND_DIR, f"{key}-{os.getpid()}.json")   # per process: runs of one flight in parallel
     hf.write_json(path, cand)
     rel = "/" + os.path.relpath(path, ROOT).replace(os.sep, "/")
     res = run_tour_js(key, rel, tr.t)
