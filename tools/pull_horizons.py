@@ -1305,7 +1305,9 @@ def main():
             out["fixExtras"] = extras
         out["calculated"] = {
             "engine": hf.engine_version(), "tool": f"pull_horizons.py@{head}",
-            "generated": hf.iso(now), "forceModel": "two-body",
+            "generated": hf.iso(now),
+            "forceModel": ("two-body between fixes; n-body coast legs (planets, 1PN, physical.srp/thrust/mass) "
+                           "between event fixes" if "provisional" in calc else "two-body"),
             "tolerances": hf.Bounds(rel_vel=args.rel_vel).as_json() |
             {"speedRelaxedIn": plan.get("speedRelaxedIn", "planet zones, burn windows, first 3 days after launch")},
             "note": "Summary only. Per-leg radial/along/cross/speed errors, cumulative distance and implied "
@@ -1313,7 +1315,7 @@ def main():
             "fixColumns": ["id", "why", "horizonDays"],
             "fixes": [[fid, c["why"], c["horizonDays"]] for fid, c in calc_fixes.items()],
             "burns": calc_burns,
-            **{k: calc[k] for k in ("legColumns", "legs") if k in calc}}
+            **{k: calc[k] for k in ("legColumns", "legs", "provisional") if k in calc}}
         # Sub-craft paths go on their craft[] entry (created minimal if absent;
         # names, agencies, events and the landed state are curated there).
         for ck, path_legs in sub_paths.items():
