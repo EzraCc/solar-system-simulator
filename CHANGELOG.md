@@ -6,6 +6,14 @@ published package), so entries are dated instead.
 
 ## 2026-12-20
 
+- **Engine 0.18.0: coasts drawn by physics.** A flight leg can now be a
+  coast integrated with the engine's n-body physics (the Sun with its
+  relativistic term, the planets, sunlight pressure from the craft's own
+  area and mass history, and optionally its thermal re-radiation) between
+  event fixes, instead of many dense JPL Horizons fixes. Nothing in the
+  data uses it yet; every flight draws as before. Tried on staged
+  BepiColombo and Parker Solar Probe data (not live).
+
 - **Tools (no app or data change).** `tools/` can now pull, fit and check STEREO-A,
   Parker Solar Probe and BepiColombo: Horizons plans and event points (with the
   Moon and Mercury), `arc_fit.py` with a fixed solar-pressure specification, a

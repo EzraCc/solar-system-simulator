@@ -19,7 +19,7 @@ import {
   isEarthSystemLeg, splitBySilence, coastAfterPath, computeFlightPosition, computeSmallBodyState,
   computeStateVector, solveKepler, solveKeplerHyperbolic, refPoleBasis, getLagrangePositions,
   PLANET_ELEMENTS, PLANET_META, BODY_ROTATION, GALACTIC_MOTION_DIR_ECLIPTIC,
-  GM_SUN_AU3_DAY2, HELIO_CUTOFF_AU, DAYS_PER_CENTURY, D2R, AU_KM,
+  GM_SUN_AU3_DAY2, HELIO_CUTOFF_AU, DAYS_PER_CENTURY, D2R, AU_KM, getNbodyLeg, nbodyLegState,
 } from '../../../engine/index.js';
 import { legSamples, sliceSamples, slidingGrids } from './pathcache.js'; // v2
 
@@ -230,6 +230,13 @@ function drawSegmentByTime(seg, a, b) {
     for (let k = 0; k <= N; k++) { const tk = seg.tStart + (k / N) * (seg.tEnd - seg.tStart); t.push(tk); p.push(at(tk)); }
     return { t, p };
   });
+  return strokeWorld(sliceSamples(s, a, b, at));
+}
+// engine 0.18.0: a coast leg (model 'nbody') is integrated once by the
+// engine, which keeps samples at every step; a window is a slice of them.
+function drawNbodyLeg(solved, a, b) {
+  const at = (t) => nbodyLegState(solved, t).pos;
+  const s = legSamples(solved, 'nbody', () => ({ t: solved.ts, p: solved.P }));
   return strokeWorld(sliceSamples(s, a, b, at));
 }
 const _coastGrid = slidingGrids(); // v2: per flight, the coast's last lap
@@ -568,7 +575,16 @@ export function drawMultiLegArcs(flightKey, opts) {
     let legStart, legEnd, drawFn;
     const prevLeg = raw.legs[i - 1];
     const followsGA = !!(prevLeg && prevLeg.type === 'gravity_assist');
-    if (hasGA) {
+    if (leg.model === 'nbody') {
+      // engine 0.18.0: a coast drawn by physics. Integrated the first time
+      // it is drawn (getNbodyLeg keeps it); only legs in the window get here.
+      const bd = getLegBoundaries(flightKey).find((q) => q.index === i);
+      if (windowStart !== undefined && bd && (bd.aDays < windowStart || bd.dDays > windowEnd)) return;
+      const solved = getNbodyLeg(flightKey, i);
+      legStart = solved.tStart; legEnd = solved.tEnd;
+      drawFn = (t0, t1) => drawNbodyLeg(solved, t0, t1);
+    }
+    if (!drawFn && hasGA) {
       const segs = getGAChain(flightKey);
       const seg  = segs.find(s => s.legIndex === i);
       if (seg && seg.isPatched) {

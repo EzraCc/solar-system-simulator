@@ -24,7 +24,11 @@ calculated), checks:
   - a gravity_assist leg (a flyby marker) followed by a fix leg names the
     fix the legs meet at, and its source resolves;
   - any `src`/`source` id named in events (milestones[].source,
-    craft[].events[].source, timeline[].source) resolves.
+    craft[].events[].source, timeline[].source) resolves;
+  - coast legs (engine 0.18.0, `model: "nbody"`): both ends carry
+    fixedPos, fixedVel (equal to the fix's vel) and a fix; join is blend
+    or forward; no thrust spans yet; physical.mass points have t, kg > 0
+    and kind known | calculated.
 
     tools/.venv/bin/python tools/check_schema2.py            # every flight
     tools/.venv/bin/python tools/check_schema2.py cassini psp
@@ -127,12 +131,35 @@ def check(key, raw):
                 errs.append(f"{i} {end}: fix {fid} is {frame_of(f)}-centred, leg wants {want_frame}")
             if ep[pkey] != f["pos"]:
                 errs.append(f"{i} {end}: {pkey} != fixes[{fid}].pos")
+            if "fixedVel" in ep and ep["fixedVel"] != f.get("vel"):
+                errs.append(f"{i} {end}: fixedVel != fixes[{fid}].vel")
             try:
                 if hf.utc(leg[dkey]) != hf.utc(f["t"]):
                     errs.append(f"{i} {end}: {dkey} {leg[dkey]} != fix {fid} t {f['t']}")
             except (KeyError, ValueError) as e:
                 errs.append(f"{i} {end}: bad date ({e})")
 
+    # coast legs (engine 0.18.0): integrated from a fix with its velocity
+    for i, leg in all_legs:
+        if leg.get("model") is None:
+            continue
+        if leg.get("model") != "nbody":
+            errs.append(f"{i}: model {leg.get('model')!r} (only 'nbody' is known)")
+            continue
+        for end in ("fromBody", "toBody"):
+            ep = leg.get(end)
+            if not (isinstance(ep, dict) and "fixedPos" in ep and is_vec(ep.get("fixedVel")) and ep.get("fix")):
+                errs.append(f"{i} {end}: an nbody leg needs fixedPos, fixedVel and a fix")
+        if leg.get("join", "blend") not in ("blend", "forward"):
+            errs.append(f"{i}: join must be blend or forward")
+        if leg.get("thrust"):
+            errs.append(f"{i}: thrust spans are not supported yet")
+    phys = raw.get("physical")
+    if phys is not None:
+        for p in phys.get("mass", []):
+            if not (isinstance(p.get("kg"), (int, float)) and p["kg"] > 0 and isinstance(p.get("t"), str)
+                    and p.get("kind") in ("known", "calculated")):
+                errs.append(f"physical.mass: {p} needs t, kg > 0 and kind known | calculated")
     calc = raw.get("calculated")
     if calc is not None:
         for k in ("engine", "tool", "forceModel", "tolerances", "generated"):

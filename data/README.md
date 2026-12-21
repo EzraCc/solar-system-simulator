@@ -146,7 +146,40 @@ Many flights have no Horizons trajectory: most launched before about 1990, Sovie
   - **Fixes as restart points** for the gravity-assist chain. Today `getGAChain` runs from launch, so a jump in time reaches back only to the nearest fix.
   - **`calculated.fixes` checkpoints** (`cumKm`, `cumDvKms`) for odometer and delta-v readouts.
 - **A leg's `model`** (later, with the E1–E3 physics upgrades) names a force model other than two-body Lambert (e.g. `"integrated:planets+srp"`). Absent means two-body Lambert, which is what v1 draws. Legs with another model are excluded from v1/v2 parity, since v1 can't draw them.
+- **Coast legs (engine 0.18.0):** a leg with `"model": "nbody"` is drawn by the engine's n-body physics instead of a two-body Lambert arc (below). v1 draws its Lambert fallback; v1/v2 parity leaves such legs out.
 - **The v2 data build** puts `sources`, `fixes` and `calculated` into a lazy per-flight **provenance** file (`prov/`), loaded only for power users or when the engine needs a fix velocity. They never go in the startup index.
+
+### Coast legs and craft properties (engine 0.18.0)
+
+A coast between event fixes (launch, burns, gravity-sphere crossings, the end) is drawn by physics instead of dense "drift" fixes. The leg stays a schema-1 `lambert` leg, so everything that reads leg types, dates and end points works unchanged:
+
+```jsonc
+{ "type": "lambert", "model": "nbody",
+  "fromBody": { "fixedPos": [], "fixedVel": [], "fix": "f041" },   // fixedVel == fixes[f041].vel (checked)
+  "toBody":   { "fixedPos": [], "fixedVel": [], "fix": "f060" },
+  "departDate": "…Z", "arrivalDate": "…Z",
+  "forces": { "planets": true, "relativity": true, "srp": true, "thermal": false },  // absent keys: these defaults
+  "join": "blend",          // blend (default): exact at both fixes | forward: from the start fix only
+  "thrust": [] }            // reserved: thrust spans (ion engines), not supported yet
+```
+
+- The engine integrates the craft from the start fix with the Sun (1PN), the eight planets and the terms switched on, and (with `blend`) back from the end fix, blending the two. `srp: true` uses the flight's `physical.srp`; an object overrides it for the leg (`{"beta": …}` from a fit, or `{"cr", "areaM2", "massKg"}`). `thermal: true` uses `physical.thermal`; it is off unless a leg turns it on.
+- Coasts stop at a flyby's gravity sphere (the 1% sphere) and at thrust spans: inside them the flight keeps its fixes (the planets are analytic in the integration, and their ephemeris error is amplified at a flyby).
+- **Craft properties**, flight level:
+
+```jsonc
+"physical": {
+  "mass": [ { "t": "2018-10-20T01:45:28Z", "kg": 4074, "kind": "known", "source": "airbus-fact-2018" },
+            { "t": "2026-06-15T13:24:00Z", "kg": 3684, "kind": "calculated", "how": "xenon from thrust-span delta-v, Isp 4,300 s" },
+            { "t": "2026-09-03T12:00:00Z", "kg": 3684, "kind": "calculated" },
+            { "t": "2026-09-03T12:00:00Z", "kg": 2238, "kind": "known" } ],      // two points at one time: a step
+  "srp": { "cr": 1.3, "areaM2": 30.2 },          // or "areaM2": [ { "t", "m2" }, … ]
+  "thermal": { "absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0] }   // optional
+}
+```
+
+  Mass and area are linear between points and held beyond the ends. `kind` is `known` (published; cite `source`) or `calculated` (ours; say `how`). SRP is the cannonball area form, beta = cr A(t) / m(t) x 7.65e-4 kg/m^2. `thermal` is a Sun-facing plate re-emitting what it absorbs (`absorptance`, front and back emissivities) and/or `k`, accelerations along the radial, transverse and normal axes as fractions of the Sun's pull (engine/nbody.js).
+- Checked by `tools/check_schema2.py` (fixedVel equals the fix, both ends on fixes, `join`, no thrust yet, mass points) and `tools/check_coast_legs.py`.
 
 ## Planet fixes (`bodies/planet_fixes.json`; PL1, engine 0.7.0; barycentres since PL1c, engine 0.8.0)
 **Close, not definitive.** Every value here is within a stated bound of JPL Horizons, which is the definitive source: use Horizons (https://ssd.jpl.nasa.gov/horizons/) where exact values matter. Accuracy: each system barycentre within 1e-5 of its distance from the Sun (`bodies.<Name>.bound`; Mercury ≤ 545 km … Pluto ≤ 38,000 km); planet centres add their moons' offset, ≤ 28.5 km (Earth) and ≤ 3 km elsewhere off Horizons' centres. Horizons targets 1–9 (system barycentres; 1 and 2 are Mercury's and Venus's centres, 3 the Earth–Moon barycentre), centre 500@10 (the Sun), ephemeris DE441 (per `sources[].ephemeris`).
