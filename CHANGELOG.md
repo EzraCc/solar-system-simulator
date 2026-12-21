@@ -15,6 +15,14 @@ published package), so entries are dated instead.
   used and checks the result by flying each thrust span with it. First
   target: BepiColombo, whose path is today held on course by 358 extra
   Horizons fixes during its thrust arcs.
+- **Solar-powered engines: thrust set by sunlight.** Electric engines
+  (ion and Hall thrusters) run on solar power, which fades as a craft
+  moves away from the Sun. The engine can now model that: an engine
+  gives at most what its arrays allow at the craft's distance, and the
+  operators' throttle sits below that. Fitted to two more craft from JPL
+  Horizons: Dawn's thrust follows its arrays' power to within 0.6 mN,
+  and Psyche's xenon use matches NASA's "about one third" of its supply
+  by October 2026.
 - **Thrust as physics, not tables.** Thrust can now be written as a
   law: when the engine fires, how strong it is and how that drifts, and
   where it points, as a few numbers per arc; chemical burns are

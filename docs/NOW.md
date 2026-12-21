@@ -6,7 +6,7 @@ Updated 2026-12-21. **#78-#83 merged** (2026-12-21; #82 engine 0.19.0 ion thrust
 | Branch | State |
 |---|---|
 | `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#83 merged 2026-12-21 |
-| `engine/hall-thrust` | in progress: Psyche (Hall thrusters) and Dawn (ion) through `thrust_fit.py` and `thrust_model.py` |
+| `engine/hall-thrust` | PR: power-limited thrust law (engine `powerN`, coast-leg power arcs, `thrust_model.py --power`); Psyche and Dawn fitted; report `docs/fit-reports/electric-thrust-psyche-dawn.md` |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
@@ -17,6 +17,12 @@ Updated 2026-12-21. **#78-#83 merged** (2026-12-21; #82 engine 0.19.0 ion thrust
 - **Thrust as physics** (user, 2026-12-21: "The goal is physics, not data tables"): `tools/thrust_model.py` fits each span as an arc (on/off times, thrust level and drift, steering polynomials) or kicks; 37 arcs and 32 kicks, 813 numbers against the table's 2,433, every span within 0.10 of the bound; 64 fixes when flying the model.
 - Mass history from the model (user: "do what we can on the mass loss"): 4,074 kg at launch to 3,726 kg at the last burn; xenon 285.5 kg (of 581 loaded), chemical 62.5 kg at 300 s (derived from Jehn 2011). No burn needs a waypoint: all 32 are modelled within the bound.
 - Burns checked: 2023-05-19 = two chemical burns (3.4 m/s each, sourced to ESA); 2024-07-31 = a 31 m/s instantaneous kick in one minute, position continuous, no file join (consistent with a real burn, no source names it).
+
+## Psyche and Dawn (2026-12-21; `docs/fit-reports/electric-thrust-psyche-dawn.md`)
+- Thrust is set by solar power: Dawn follows min(91 mN, 338 mN r^-1.90) to 0.6 mN, throttle 0.97-1.00 on every arc; Psyche's operators throttled below its ceiling (0.79-0.96 in 2024 to early 2025, about 1.0 from June 2025). Engine law `powerN`: thrust = throttle x min(fmax, f1 r^-n) from the craft's own distance.
+- Fits: Psyche 594 numbers (table 1,419), worst 0.09 of the bound; Dawn to its Vesta approach 751 (table 3,009), worst 0.07. Psyche xenon to 2026-10-22: 360 kg at a derived 1,630 s, against JPL's "about one third" (362 kg).
+- Psyche 2026-02-24: a 14-hour Hall burn (3.2 m/s) beside a 2.6 km trajectory seam.
+- Next for these two: Dawn's Vesta and Ceres orbits (needs those bodies' gravity); fix placement against the app's coast legs; data PRs.
 
 ## Decisions 2026-12-20 (evening)
 - **Predicted paths dotted:** solid = tracked, dashed = calculated, dotted = predicted (mission plan past Horizons' fit-to-tracking date), with a small key and words in hover/info. TODO §0; after #80.
