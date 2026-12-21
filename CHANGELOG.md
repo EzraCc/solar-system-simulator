@@ -15,6 +15,13 @@ published package), so entries are dated instead.
   used and checks the result by flying each thrust span with it. First
   target: BepiColombo, whose path is today held on course by 358 extra
   Horizons fixes during its thrust arcs.
+- **Thrust as physics, not tables.** Thrust can now be written as a
+  law: when the engine fires, how strong it is and how that drifts, and
+  where it points, as a few numbers per arc; chemical burns are
+  instantaneous kicks. A new tool, `tools/thrust_model.py`, fits these
+  to Horizons. For BepiColombo, 37 engine arcs and 32 kicks reproduce
+  the path within a tenth of the allowed error, with a third of the
+  numbers the day-by-day table needed.
 
 ## 2026-12-20
 

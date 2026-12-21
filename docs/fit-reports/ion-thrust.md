@@ -26,7 +26,7 @@ tools/.venv/bin/python tools/thrust_fit.py bepicolombo --start 2018-10-21 --stop
 | Ion delta-v | 3,100 m/s (design for the original 2014-launch trajectory: 3,717 m/s, Jehn 2011) |
 | Xenon | 289 kg at 4,300 s; 301 kg at 4,120 s; 245 kg at 5,100 s (581 kg loaded) |
 | Mass at the end of thrust | 3,785 kg (the staged SRP history assumed 3,494 kg) |
-| Thrust | median 178 mN; maximum 252 mN on every long arc of 2021-2024; one day at 312 mN (2023-05-19, see below) |
+| Thrust | median 178 mN; maximum 252 mN on every long arc of 2021-2024; one day read as 312 mN (2023-05-19: chemical burns, see below) |
 | Impulses | 3 days over what the engines give: 2024-07-31 (31.0 m/s), 2026-07-24 (5.8), 2026-08-12 (4.0) |
 | Small pushes | 23 short pushes (at most 3 days, under the T6's 75 mN), 14.2 m/s in all: thruster tests in late 2018, a recurring 0.35 m/s / 16 mN push (2019-08-09, 2020-02-26, 2021-01-27, 2021-04-07), others. They stay in the thrust table but take no xenon. |
 
@@ -49,9 +49,46 @@ Caveats:
 - **The thrust table is data too.** 803 rows of 3 numbers each, against 6 numbers per fix: 68 fixes plus the table hold about as many numbers as the 446 fixes. What changes is what the numbers mean. The path between fixes is a physical one (mass, xenon, thrust in mN, steering), and those are numbers others can use. Merging days with nearly the same push would shrink the table; not done.
 - The 45 flyby-day fixes come from one fix per day inside each sphere. Sub-daily samples near the flybys (as `arc_fit.py --fine-events`) should replace most of them.
 
+## Thrust as a physics model (`tools/thrust_model.py`)
+
+User, 2026-12-21: "Try to model the thrust by time - start, duration, average thrust, or some other appropriate math model. The goal is physics, not data tables." The per-day table above is the detector. This section turns it into a few numbers per manoeuvre.
+
+**Is ion thrust steady?** Within an arc, yes: it sits on a plateau set by the throttle and the power the arrays give. The xenon feed is pressure-regulated, so the tank pressure falling as xenon is used does not change the thrust. The level drifts slowly instead: 233 to 202 mN through early 2019 as BepiColombo moved sunward (power and thermal limits), and 175 to 167 mN in late 2025 after the April 2024 power fault. The engines pause regularly, about every 7 days for roughly 15 hours in early 2019. Steering changes smoothly, apart from occasional re-points during a pause (a flip on 2024-02-01).
+
+**Model (engine 0.19.0 laws and kicks):**
+- **Arc** (ion engines): on over intervals (start and end to the minute; the gaps are pauses), thrust in mN as a polynomial in days (the level and its drift), steering as two angles (alpha from the along-track axis toward the Sun-outward axis, beta out of the orbit plane), also polynomials. Mass flow |F| / (Isp g0). Where one steering law can't follow, the arc splits at the day boundary that best separates the steering (a pause wins a near tie). The engine stays on across a split, so the join is a fixed knot, not two free edges.
+- **Kick** (chemical burns, and short pushes fitted better as an impulse): a time and a delta-v along R, T and N, instantaneous, as ESA's trajectory file carries burns.
+- **Fit:** per span, Levenberg-Marquardt on every daily Horizons position (1 km) and velocity (1 mm/s), each span flown from the Horizons state before it with the n-body and radiation-pressure model above. The detector's days give the first guess. Spans of at most 2 days are tried both as arcs and as kicks, and the better fit is kept, with kicks favoured on a near tie because they use fewer numbers. On/off edges and kicks stay inside the fit window, since thrust past the last sample is unobservable.
+
+```
+tools/.venv/bin/python tools/thrust_model.py bepicolombo --detector staging/bepicolombo/thrust-fit.json \
+    --json staging/bepicolombo/thrust-model.json --physical staging/bepicolombo/thrust-model-physical.json
+```
+
+| | Model | Per-day table |
+|---|---|---|
+| Numbers | **813** | 2,433 |
+| Spans | 65: 37 arcs (65 steering laws, 147 on-intervals, 709.5 days firing) and 28 kick spans (32 kicks, 72.5 m/s) | 803 rows |
+| Ion delta-v / xenon | 3,083 m/s / 287 kg at 4,300 s | 3,100 m/s / 289 kg |
+| Worst miss | 0.095 of the bound (80 km, 2023-11-23 to 11-27) | 0.255 |
+
+The fitted levels match the hardware unprompted: 249-252 mN on every arc from 2020 to early 2024 (ESA's "250 mN guaranteed"), 220-223 mN from May 2024, 191-204 mN in early 2025, 172-178 mN in late 2025, and 120-174 mN in 2026.
+
+**Fixes needed** (same greedy placement, flying the model; kicks are now physics, so impulse days no longer end a leg): **64 fixes** (42 in flyby spheres, 4 placed by the bound, 21 physics legs), against 68 with the per-day table and 320 without thrust. The same caveat applies: this counts against the tools' model, not the app's coast legs.
+
+## The two burns the user asked about
+
+**2023-05-19 (6.8 m/s): a real chemical manoeuvre.** BepiColombo's transfer module carries 24 bipropellant thrusters (10 N) besides its ion engines ([ESA, 2017](https://www.esa.int/ESA_Multimedia/Images/2017/07/Mercury_Transfer_Module_thruster_detail), accessed 2026-12-21). ESA called the 19 May 2023 burn "the largest chemical propulsion manoeuvre the mission has seen". It corrected the errors left by thruster outages in the preceding electric arc; without it BepiColombo would have been "24 000 km too far from Mercury and on the wrong side of the planet" at the third flyby ([ESA, 14 June 2023](https://www.esa.int/Science_Exploration/Space_Science/BepiColombo/BepiColombo_braces_for_third_Mercury_flyby), accessed 2026-12-21). Horizons at one-minute steps shows two kicks, 3.39 m/s at 02:12 and 3.40 m/s at 05:31 UTC, with the ion engines off. So the "312 mN" day was never ion thrust: it was chemical burns averaged over a day, which is why the excess over the engines' maximum looked like only 22 mN. Daily samples can't separate the two burns, so the model fits them as one 6.79 m/s kick at 03:52, inside the bound.
+
+**2024-07-31 (31.0 m/s): consistent with a real manoeuvre.** The whole velocity change lands within one minute (21:47 UTC), the position stays continuous, and the ion engines are off for two days either side. A data gap after the power fault would show as a jump in position, or a join between trajectory files; Horizons uses one merged ESA file (`bc_mpo_fcp_00253_20181020_20270411_v02`), with no join there. The power fault began on 26 April 2024 and about 90% of the thrust was back by 7 May ([ESA, 15 May 2024](https://www.esa.int/Enabling_Support/Operations/Glitch_on_BepiColombo_work_ongoing_to_restore_spacecraft_to_full_thrust), accessed 2026-12-21), well before this date. With 10 N thrusters, 31 m/s on about 4,000 kg takes about 25-50 minutes, which the file stores as one instantaneous kick. No source naming this burn has been found.
+
+(2025-07-31 has no thrust; the ion engines resume on 2025-08-02 at 06:44.)
+
 ## Open questions
 
-- 2023-05-19: one day at 312 mN (6.8 m/s), over the 290 mN that the module can give. Probably a small chemical trim on the same day as an ion arc. Not separable at daily sampling.
-- 2024-07-31: 31 m/s in one day, mostly along the motion. A chemical manoeuvre in the replanning after the April 2024 fault? No source found yet.
+- 2024-07-31: no published source names the manoeuvre yet.
+- The chemical Isp is unsourced, so kicks take no mass for now (`--isp-chem` adds it once a value is found).
+- Short pushes fitted as kicks (`kind: "short"`, e.g. 0.35 m/s on 2019-08-09, 2020-02-26, 2021-01-27 and 2021-04-07; 1.7-3.6 m/s in June-July 2021): their engine is not known.
 - Steering: in-plane angles near 0 deg (accelerating) or about 180 deg (braking), as expected for a spiral toward Mercury, with out-of-plane components on some arcs (2023-08 +47 deg, 2023-11 +72 deg). These are untested against any published thrust-arc schedule, which has not been found (plan §4).
 - SRP: the mass is now derived. Re-fitting the coasting arcs' effective area with it moves A_eff by about 8% (to be done).
+- Placement against the app's own coast legs (analytic planets) before any data PR.
