@@ -90,6 +90,7 @@ class Model:
         edges = [(iv[0], iv[1]) for a in arcs for iv in a["on"]]
         starts, ends = {round(p, 9) for p, _ in edges}, {round(q, 9) for _, q in edges}
         self.joints = starts & ends
+        self.window = None                      # (a, b) JD: the fit's samples; thrust outside them is unobservable
 
     def vector(self):
         v, steps = [], []
@@ -126,16 +127,20 @@ class Model:
         for q in self.kicks:
             kicks.append({"t": v[i], "dv": list(v[i + 1:i + 4])}); i += 4
         out = Model(arcs, kicks)
-        out.joints = self.joints
+        out.joints, out.window = self.joints, self.window
         return out.tidy()
 
     def tidy(self):
         """Keep every on-interval at least a minute long and the intervals in order."""
-        prev = -1e18
+        lo, hi = self.window or (-1e18, 1e18)
+        for q in self.kicks:
+            q["t"] = min(max(q["t"], lo), hi)
+        prev = lo
         ivs = sorted([iv for a in self.arcs for iv in a["on"]], key=lambda iv: iv[0])
         for iv in ivs:
             iv[0] = max(iv[0], prev)
-            iv[1] = max(iv[1], iv[0] + EDGE_MIN)
+            iv[1] = min(max(iv[1], iv[0] + EDGE_MIN), hi)
+            iv[0] = min(iv[0], iv[1] - EDGE_MIN)
             prev = iv[1]
         return self
 
@@ -275,6 +280,8 @@ class Fitter:
 
     def fit(self, i0, i1, m, mass, iters=None):
         iters = iters or self.iters
+        m.window = (float(self.jd[i0]), float(self.jd[i1]))
+        m.tidy()
         v, steps = m.vector()
         lam = 1e-2
         P, V = self.run(i0, i1, [m], mass)
@@ -355,7 +362,9 @@ def split_worst(m, t):
     B = {"tRef": cut, "on": right, "mag": shifted(a["mag"], d), "alpha": shifted(a["alpha"], d), "beta": shifted(a["beta"], d)}
     arcs = [x for x in m.arcs if x is not a] + [A, B]
     arcs.sort(key=lambda x: x["on"][0][0])
-    return Model(arcs, m.kicks)
+    out = Model(arcs, m.kicks)
+    out.window = m.window
+    return out
 
 
 def burned(m, isp, isp_kick):
