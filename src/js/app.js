@@ -202,7 +202,7 @@
   const BODY_INFO = {};
 
   async function loadBodyInfo() {
-    const res = await fetch(`data/bodies/info.json?v=${BUILD_VERSION}`);
+    const res = await fetch(`v1/data/bodies/info.json?v=${BUILD_VERSION}`);
     if (!res.ok) throw new Error("Failed to load data/bodies/info.json: " + res.status);
     Object.assign(BODY_INFO, await res.json());
   }
@@ -231,7 +231,7 @@
   }
 
   async function loadFlightsRaw() {
-    const manifestRes = await fetch(`data/flights/manifest.json?v=${BUILD_VERSION}`);
+    const manifestRes = await fetch(`v1/data/flights/manifest.json?v=${BUILD_VERSION}`);
     if (!manifestRes.ok) throw new Error("Failed to load data/flights/manifest.json: " + manifestRes.status);
     const manifest = await manifestRes.json();
     FLIGHTS_ORDER = manifest.order;
@@ -242,7 +242,7 @@
     // no reason, since these are independent requests.
     const entries = await Promise.all(
       FLIGHTS_ORDER.map(async (key) => {
-        const res = await fetch(`data/flights/${key}.json?v=${BUILD_VERSION}`);
+        const res = await fetch(`v1/data/flights/${key}.json?v=${BUILD_VERSION}`);
         if (!res.ok) throw new Error(`Failed to load data/flights/${key}.json: ${res.status}`);
         const raw = await res.json();
         return [key, raw];
@@ -1459,7 +1459,7 @@
     };
   }
   async function loadPlanetFixes() {
-    const res = await fetch(`data/bodies/planet_fixes.json?v=${BUILD_VERSION}`);
+    const res = await fetch(`v1/data/bodies/planet_fixes.json?v=${BUILD_VERSION}`);
     if (!res.ok) throw new Error("Failed to load data/bodies/planet_fixes.json: " + res.status);
     const data = await res.json();
     for (const [name, b] of Object.entries(data.bodies || {})) installPlanetFixes(name, b);
@@ -1699,7 +1699,7 @@
     return best;
   }
   async function loadSmallBodyFixes() {
-    const res = await fetch(`data/bodies/small_body_fixes.json?v=${BUILD_VERSION}`);
+    const res = await fetch(`v1/data/bodies/small_body_fixes.json?v=${BUILD_VERSION}`);
     if (!res.ok) throw new Error("Failed to load data/bodies/small_body_fixes.json: " + res.status);
     const data = await res.json();
     for (const [key, b] of Object.entries(data.bodies || {})) installSmallBodyFixes(key, b);

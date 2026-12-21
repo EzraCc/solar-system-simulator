@@ -1,0 +1,1904 @@
+{
+  "category": "near-earth",
+  "lastContact": "2020-01-30T22:30Z",
+  "lastContactSource": "NASA/JPL release 2020-022, 'NASA's Spitzer Space Telescope Ends Mission of Astronomical Discovery' (https://www.jpl.nasa.gov/news/nasas-spitzer-space-telescope-ends-mission-of-astronomical-discovery/): placed in safe mode, ending the mission, on 30 January 2020 at 2:30 p.m. PST (22:30 UTC, JPL Horizons -79)",
+  "key": "spitzer",
+  "name": "Spitzer Space Telescope",
+  "rocket": "Delta II 7920H",
+  "payload": "Spitzer Space Telescope (SIRTF, 950 kg): 85 cm infrared telescope; IRAC camera, IRS spectrograph, MIPS photometer",
+  "status": "Success",
+  "destinationLabel": "Earth-trailing solar orbit",
+  "significance": "Spitzer was the last of NASA's four Great Observatories, after Hubble, Compton and Chandra, and the infrared space telescope among them: it saw the heat that Earth's atmosphere blocks, from dust-shrouded star nurseries and the crowded centre of the Milky Way to galaxies near the edge of the observable universe. It was the first observatory sent into an Earth-trailing solar orbit instead of around Earth, so that Earth's own infrared glow would not swamp its view and the telescope could cool itself in deep space, stretching its liquid helium to nearly six years. In 2005 it captured light directly from planets around other stars for the first time; it went on to map the weather on an exoplanet, find an enormous faint ring around Saturn fed by the moon Phoebe, and in 2017 reveal seven Earth-size planets around the star TRAPPIST-1, the most rocky planets known around a single star. After the helium ran out in 2009, its \"warm mission\" kept two infrared camera channels working for more than ten years, until it had fallen so far behind Earth that NASA ended the mission in January 2020.",
+  "statusNote": "NASA mission managed by JPL (NASA / JPL / Caltech, Siddiqi), science operations at the Spitzer Science Center, Caltech. Launched as the Space Infrared Telescope Facility (SIRTF) on 2003-08-25 05:35:39 UT (1:35:39 a.m. EDT, NASA KSC) on a Delta II 7920H (\"Delta II Heavy\") from Cape Canaveral SLC-17B; renamed for Lyman Spitzer on 18 December 2003 (Siddiqi). By 3 September it was in an Earth-trailing solar orbit of 0.996 x 1.019 AU (Siddiqi). Its liquid helium ran out at 22:11 UT on 15 May 2009; the warm mission went on with IRAC's 3.6 and 4.5 micron channels (Siddiqi; Horizons). The final science observations began on 28 January 2020; on 30 January 2020 at 22:30 UTC (2:30 p.m. PST) the observatory was put in safe mode and the mission declared over (NASA/JPL release 2020-022; Horizons), so the path ends there. TRAJECTORY: JPL Horizons -79, fit to two-way Doppler tracking until that final safe mode (a nominal prediction after, not used). Built 2026-12-11 with tools/extend_path.py: a Lambert leg from Earth at launch to Horizons' position on 2003-08-26, then Lambert legs between Horizons positions about every 60 degrees of travel around the Sun, all solid (the last waypoint is 2020-01-30 18:00, 4.5 hours before the end). check_horizons.py: every leg within 0.0025 AU of Horizons. Horizons expects it to drift back to Earth's vicinity around 2051.",
+  "dataSources": [
+    {
+      "title": "JPL Horizons, spacecraft -79 (Spitzer Space Telescope)",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-79%27",
+      "note": "trajectory record; the path's waypoints are built from and checked against this ephemeris"
+    },
+    {
+      "title": "NASA/JPL release 2020-022, \"NASA's Spitzer Space Telescope Ends Mission of Astronomical Discovery\" (2020-01-30)",
+      "url": "https://www.jpl.nasa.gov/news/nasas-spitzer-space-telescope-ends-mission-of-astronomical-discovery/",
+      "note": "end of mission (safe mode) on 30 January 2020; discoveries"
+    },
+    {"title": "NASA NSSDCA Master Catalog: Spitzer Space Telescope (2003-038A)", "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=2003-038A", "note": "launch date, vehicle and mission events checked against this record"},
+    {"title": "A. A. Siddiqi, Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016 (NASA SP-2018-4041), entry “SIRTF / Spitzer Space Telescope”", "url": "https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=247", "note": "launch date and mission events checked against this entry (NSSDCA's catalog record is unavailable)"}
+  ],
+  "assets": {
+    "spacecraft": {
+      "title": "SIRTF (later Spitzer) in the service tower on Launch Pad 17-B before encapsulation (August 2003)",
+      "infoUrl": "https://en.wikipedia.org/wiki/Spitzer_Space_Telescope",
+      "localImage": "images/missions/spitzer/spacecraft.jpg"
+    },
+    "rocket": {
+      "title": "Delta II 7920H launching SIRTF from Cape Canaveral, 25 August 2003 (1:35 a.m. EDT)",
+      "infoUrl": "https://en.wikipedia.org/wiki/Delta_II",
+      "localImage": "images/missions/spitzer/rocket.jpg"
+    },
+    "galleryLinks": [
+      {
+        "title": "NASA Image Library: Spitzer Space Telescope",
+        "url": "https://images.nasa.gov/search?q=Spitzer"
+      }
+    ]
+  },
+  "legs": [
+    {
+      "type": "lambert",
+      "fromBody": "Earth",
+      "toBody": {
+        "fixedPos": [
+          0.895521795,
+          -0.470147687,
+          0.000999669
+        ]
+      },
+      "departDate": "2003-08-25T05:35:39Z",
+      "arrivalDate": "2003-08-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.895521795,
+          -0.470147687,
+          0.000999669
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.854429936,
+          0.540404908,
+          0.019148046
+        ]
+      },
+      "departDate": "2003-08-26",
+      "arrivalDate": "2003-10-27T12:00:00Z",
+      "_comment": "Added by tools/extend_path.py (2026-12-11): 2003-08-26 to 2020-01-30T18:00:00Z from JPL Horizons (spacecraft -79). Calculated legs are estimate (dashed)."
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.854429936,
+          0.540404908,
+          0.019148046
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.042025534,
+          0.99961322,
+          0.013984275
+        ]
+      },
+      "departDate": "2003-10-27T12:00:00Z",
+      "arrivalDate": "2003-12-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.042025534,
+          0.99961322,
+          0.013984275
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.884153704,
+          0.459028833,
+          -0.00524234
+        ]
+      },
+      "departDate": "2003-12-28",
+      "arrivalDate": "2004-02-26T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.884153704,
+          0.459028833,
+          -0.00524234
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.843606424,
+          -0.543755576,
+          -0.019262162
+        ]
+      },
+      "departDate": "2004-02-26T12:00:00Z",
+      "arrivalDate": "2004-04-27T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.843606424,
+          -0.543755576,
+          -0.019262162
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.052286566,
+          -1.015606084,
+          -0.013934196
+        ]
+      },
+      "departDate": "2004-04-27T06:00:00Z",
+      "arrivalDate": "2004-06-28T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.052286566,
+          -1.015606084,
+          -0.013934196
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.912314066,
+          -0.464212699,
+          0.005759628
+        ]
+      },
+      "departDate": "2004-06-28T06:00:00Z",
+      "arrivalDate": "2004-08-30T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.912314066,
+          -0.464212699,
+          0.005759628
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.852574117,
+          0.555940056,
+          0.019632174
+        ]
+      },
+      "departDate": "2004-08-30T12:00:00Z",
+      "arrivalDate": "2004-11-01T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.852574117,
+          0.555940056,
+          0.019632174
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.058952056,
+          1.00492525,
+          0.013625242
+        ]
+      },
+      "departDate": "2004-11-01T18:00:00Z",
+      "arrivalDate": "2005-01-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.058952056,
+          1.00492525,
+          0.013625242
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.896008629,
+          0.44750321,
+          -0.005826073
+        ]
+      },
+      "departDate": "2005-01-03",
+      "arrivalDate": "2005-03-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.896008629,
+          0.44750321,
+          -0.005826073
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.839939057,
+          -0.556365829,
+          -0.019471624
+        ]
+      },
+      "departDate": "2005-03-05",
+      "arrivalDate": "2005-05-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.839939057,
+          -0.556365829,
+          -0.019471624
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.06480584,
+          -1.017212675,
+          -0.013708956
+        ]
+      },
+      "departDate": "2005-05-05",
+      "arrivalDate": "2005-07-06T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.06480584,
+          -1.017212675,
+          -0.013708956
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.919890617,
+          -0.452180267,
+          0.006098873
+        ]
+      },
+      "departDate": "2005-07-06T06:00:00Z",
+      "arrivalDate": "2005-09-07T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.919890617,
+          -0.452180267,
+          0.006098873
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.844158735,
+          0.57034894,
+          0.019731023
+        ]
+      },
+      "departDate": "2005-09-07T18:00:00Z",
+      "arrivalDate": "2005-11-10T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.844158735,
+          0.57034894,
+          0.019731023
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.07414308,
+          1.004789104,
+          0.013393636
+        ]
+      },
+      "departDate": "2005-11-10T06:00:00Z",
+      "arrivalDate": "2006-01-11T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.07414308,
+          1.004789104,
+          0.013393636
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.902847697,
+          0.435561226,
+          -0.006111779
+        ]
+      },
+      "departDate": "2006-01-11T12:00:00Z",
+      "arrivalDate": "2006-03-13T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.902847697,
+          0.435561226,
+          -0.006111779
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.831306771,
+          -0.570705287,
+          -0.019560935
+        ]
+      },
+      "departDate": "2006-03-13T12:00:00Z",
+      "arrivalDate": "2006-05-13T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.831306771,
+          -0.570705287,
+          -0.019560935
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.080409006,
+          -1.016803325,
+          -0.013477021
+        ]
+      },
+      "departDate": "2006-05-13T18:00:00Z",
+      "arrivalDate": "2006-07-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.080409006,
+          -1.016803325,
+          -0.013477021
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.926708449,
+          -0.439111476,
+          0.006390562
+        ]
+      },
+      "departDate": "2006-07-15",
+      "arrivalDate": "2006-09-16T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.926708449,
+          -0.439111476,
+          0.006390562
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.836373946,
+          0.582148192,
+          0.019794279
+        ]
+      },
+      "departDate": "2006-09-16T12:00:00Z",
+      "arrivalDate": "2006-11-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.836373946,
+          0.582148192,
+          0.019794279
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.08783221,
+          1.003899987,
+          0.013187328
+        ]
+      },
+      "departDate": "2006-11-19",
+      "arrivalDate": "2007-01-20T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.08783221,
+          1.003899987,
+          0.013187328
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.908828495,
+          0.42371588,
+          -0.006368525
+        ]
+      },
+      "departDate": "2007-01-20T06:00:00Z",
+      "arrivalDate": "2007-03-22T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.908828495,
+          0.42371588,
+          -0.006368525
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.824405411,
+          -0.58135743,
+          -0.019618867
+        ]
+      },
+      "departDate": "2007-03-22T06:00:00Z",
+      "arrivalDate": "2007-05-22T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.824405411,
+          -0.58135743,
+          -0.019618867
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.092531724,
+          -1.016120612,
+          -0.01329622
+        ]
+      },
+      "departDate": "2007-05-22T12:00:00Z",
+      "arrivalDate": "2007-07-23T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.092531724,
+          -1.016120612,
+          -0.01329622
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.931851484,
+          -0.428506898,
+          0.006616934
+        ]
+      },
+      "departDate": "2007-07-23T18:00:00Z",
+      "arrivalDate": "2007-09-25T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.931851484,
+          -0.428506898,
+          0.006616934
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.829740695,
+          0.591660662,
+          0.019839186
+        ]
+      },
+      "departDate": "2007-09-25T06:00:00Z",
+      "arrivalDate": "2007-11-27T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.829740695,
+          0.591660662,
+          0.019839186
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.09924274,
+          1.002905125,
+          0.013012909
+        ]
+      },
+      "departDate": "2007-11-27T18:00:00Z",
+      "arrivalDate": "2008-01-29"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.09924274,
+          1.002905125,
+          0.013012909
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.913678914,
+          0.413587551,
+          -0.006583961
+        ]
+      },
+      "departDate": "2008-01-29",
+      "arrivalDate": "2008-03-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.913678914,
+          0.413587551,
+          -0.006583961
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.81830434,
+          -0.590366689,
+          -0.019665084
+        ]
+      },
+      "departDate": "2008-03-30",
+      "arrivalDate": "2008-05-30T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.81830434,
+          -0.590366689,
+          -0.019665084
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.10726653,
+          -1.014926954,
+          -0.013076025
+        ]
+      },
+      "departDate": "2008-05-30T06:00:00Z",
+      "arrivalDate": "2008-07-31T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.10726653,
+          -1.014926954,
+          -0.013076025
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.937924006,
+          -0.415280717,
+          0.006891063
+        ]
+      },
+      "departDate": "2008-07-31T18:00:00Z",
+      "arrivalDate": "2008-10-03T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.937924006,
+          -0.415280717,
+          0.006891063
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.821248793,
+          0.603359331,
+          0.019891253
+        ]
+      },
+      "departDate": "2008-10-03T06:00:00Z",
+      "arrivalDate": "2008-12-05T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.821248793,
+          0.603359331,
+          0.019891253
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.113569359,
+          1.001353834,
+          0.012793673
+        ]
+      },
+      "departDate": "2008-12-05T18:00:00Z",
+      "arrivalDate": "2009-02-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.113569359,
+          1.001353834,
+          0.012793673
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.919564626,
+          0.400459245,
+          -0.006854161
+        ]
+      },
+      "departDate": "2009-02-06",
+      "arrivalDate": "2009-04-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.919564626,
+          0.400459245,
+          -0.006854161
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.810015762,
+          -0.60199541,
+          -0.019718913
+        ]
+      },
+      "departDate": "2009-04-08",
+      "arrivalDate": "2009-06-08T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.810015762,
+          -0.60199541,
+          -0.019718913
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.12122766,
+          -1.013568058,
+          -0.012864251
+        ]
+      },
+      "departDate": "2009-06-08T06:00:00Z",
+      "arrivalDate": "2009-08-09T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.12122766,
+          -1.013568058,
+          -0.012864251
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.943495371,
+          -0.402650388,
+          0.007149012
+        ]
+      },
+      "departDate": "2009-08-09T18:00:00Z",
+      "arrivalDate": "2009-10-12T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.943495371,
+          -0.402650388,
+          0.007149012
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.812990662,
+          0.614343736,
+          0.019935043
+        ]
+      },
+      "departDate": "2009-10-12T06:00:00Z",
+      "arrivalDate": "2009-12-14T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.812990662,
+          0.614343736,
+          0.019935043
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.127226049,
+          0.999643168,
+          0.01258148
+        ]
+      },
+      "departDate": "2009-12-14T18:00:00Z",
+      "arrivalDate": "2010-02-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.127226049,
+          0.999643168,
+          0.01258148
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.925007602,
+          0.38782115,
+          -0.007109947
+        ]
+      },
+      "departDate": "2010-02-15",
+      "arrivalDate": "2010-04-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.925007602,
+          0.38782115,
+          -0.007109947
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.801924853,
+          -0.61299938,
+          -0.019765155
+        ]
+      },
+      "departDate": "2010-04-17",
+      "arrivalDate": "2010-06-17T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.801924853,
+          -0.61299938,
+          -0.019765155
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.134593167,
+          -1.012055002,
+          -0.012658444
+        ]
+      },
+      "departDate": "2010-06-17T06:00:00Z",
+      "arrivalDate": "2010-08-18T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.134593167,
+          -1.012055002,
+          -0.012658444
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.948649906,
+          -0.390359987,
+          0.007396316
+        ]
+      },
+      "departDate": "2010-08-18T18:00:00Z",
+      "arrivalDate": "2010-10-21T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.948649906,
+          -0.390359987,
+          0.007396316
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.804712462,
+          0.624928403,
+          0.019971897
+        ]
+      },
+      "departDate": "2010-10-21T06:00:00Z",
+      "arrivalDate": "2010-12-23T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.804712462,
+          0.624928403,
+          0.019971897
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.140654423,
+          0.997766107,
+          0.012368047
+        ]
+      },
+      "departDate": "2010-12-23T18:00:00Z",
+      "arrivalDate": "2011-02-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.140654423,
+          0.997766107,
+          0.012368047
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.930208385,
+          0.375356719,
+          -0.007360899
+        ]
+      },
+      "departDate": "2011-02-24",
+      "arrivalDate": "2011-04-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.930208385,
+          0.375356719,
+          -0.007360899
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.793864337,
+          -0.623638857,
+          -0.01980521
+        ]
+      },
+      "departDate": "2011-04-26",
+      "arrivalDate": "2011-06-26T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.793864337,
+          -0.623638857,
+          -0.01980521
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.147701986,
+          -1.010333427,
+          -0.0124515
+        ]
+      },
+      "departDate": "2011-06-26T06:00:00Z",
+      "arrivalDate": "2011-08-27T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.147701986,
+          -1.010333427,
+          -0.0124515
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.953574539,
+          -0.378151369,
+          0.007640016
+        ]
+      },
+      "departDate": "2011-08-27T18:00:00Z",
+      "arrivalDate": "2011-10-30T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.953574539,
+          -0.378151369,
+          0.007640016
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.79643294,
+          0.635242898,
+          0.020004522
+        ]
+      },
+      "departDate": "2011-10-30T06:00:00Z",
+      "arrivalDate": "2012-01-01T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.79643294,
+          0.635242898,
+          0.020004522
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.153856221,
+          0.995708067,
+          0.012155053
+        ]
+      },
+      "departDate": "2012-01-01T18:00:00Z",
+      "arrivalDate": "2012-03-04"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.153856221,
+          0.995708067,
+          0.012155053
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.935154776,
+          0.362892397,
+          -0.007608769
+        ]
+      },
+      "departDate": "2012-03-04",
+      "arrivalDate": "2012-05-04"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.935154776,
+          0.362892397,
+          -0.007608769
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.785633651,
+          -0.634155812,
+          -0.019842001
+        ]
+      },
+      "departDate": "2012-05-04",
+      "arrivalDate": "2012-07-04T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.785633651,
+          -0.634155812,
+          -0.019842001
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.160825086,
+          -1.008435589,
+          -0.012240762
+        ]
+      },
+      "departDate": "2012-07-04T06:00:00Z",
+      "arrivalDate": "2012-09-04T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.160825086,
+          -1.008435589,
+          -0.012240762
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.958359134,
+          -0.365859865,
+          0.007885485
+        ]
+      },
+      "departDate": "2012-09-04T18:00:00Z",
+      "arrivalDate": "2012-11-07T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.958359134,
+          -0.365859865,
+          0.007885485
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.788032456,
+          0.645438558,
+          0.020036931
+        ]
+      },
+      "departDate": "2012-11-07T06:00:00Z",
+      "arrivalDate": "2013-01-09T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.788032456,
+          0.645438558,
+          0.020036931
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.167036333,
+          0.993433317,
+          0.011939842
+        ]
+      },
+      "departDate": "2013-01-09T18:00:00Z",
+      "arrivalDate": "2013-03-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.167036333,
+          0.993433317,
+          0.011939842
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.939953656,
+          0.350297749,
+          -0.007857613
+        ]
+      },
+      "departDate": "2013-03-13",
+      "arrivalDate": "2013-05-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.939953656,
+          0.350297749,
+          -0.007857613
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.777285506,
+          -0.644597296,
+          -0.019878272
+        ]
+      },
+      "departDate": "2013-05-13",
+      "arrivalDate": "2013-07-13T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.777285506,
+          -0.644597296,
+          -0.019878272
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.173863953,
+          -1.006384282,
+          -0.01203132
+        ]
+      },
+      "departDate": "2013-07-13T06:00:00Z",
+      "arrivalDate": "2013-09-13T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.173863953,
+          -1.006384282,
+          -0.01203132
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.962927063,
+          -0.353467314,
+          0.00812729
+        ]
+      },
+      "departDate": "2013-09-13T18:00:00Z",
+      "arrivalDate": "2013-11-16T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.962927063,
+          -0.353467314,
+          0.00812729
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.779340536,
+          0.655632639,
+          0.020064043
+        ]
+      },
+      "departDate": "2013-11-16T06:00:00Z",
+      "arrivalDate": "2014-01-18T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.779340536,
+          0.655632639,
+          0.020064043
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.180398059,
+          0.990955506,
+          0.011720368
+        ]
+      },
+      "departDate": "2014-01-18T18:00:00Z",
+      "arrivalDate": "2014-03-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.180398059,
+          0.990955506,
+          0.011720368
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.944654944,
+          0.337473014,
+          -0.008106594
+        ]
+      },
+      "departDate": "2014-03-22",
+      "arrivalDate": "2014-05-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.944654944,
+          0.337473014,
+          -0.008106594
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.768693382,
+          -0.655050972,
+          -0.01991005
+        ]
+      },
+      "departDate": "2014-05-22",
+      "arrivalDate": "2014-07-22T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.768693382,
+          -0.655050972,
+          -0.01991005
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.187039818,
+          -1.004119174,
+          -0.011817602
+        ]
+      },
+      "departDate": "2014-07-22T06:00:00Z",
+      "arrivalDate": "2014-09-22T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.187039818,
+          -1.004119174,
+          -0.011817602
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.96739631,
+          -0.340863733,
+          0.008369329
+        ]
+      },
+      "departDate": "2014-09-22T18:00:00Z",
+      "arrivalDate": "2014-11-25T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.96739631,
+          -0.340863733,
+          0.008369329
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.773257066,
+          0.66262463,
+          0.020080329
+        ]
+      },
+      "departDate": "2014-11-25T06:00:00Z",
+      "arrivalDate": "2015-01-27T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.773257066,
+          0.66262463,
+          0.020080329
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.185372024,
+          0.989985839,
+          0.011637353
+        ]
+      },
+      "departDate": "2015-01-27T12:00:00Z",
+      "arrivalDate": "2015-03-30T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.185372024,
+          0.989985839,
+          0.011637353
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.946330956,
+          0.332612525,
+          -0.008198631
+        ]
+      },
+      "departDate": "2015-03-30T12:00:00Z",
+      "arrivalDate": "2015-05-30T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.946330956,
+          0.332612525,
+          -0.008198631
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.765295573,
+          -0.659021689,
+          -0.019918099
+        ]
+      },
+      "departDate": "2015-05-30T12:00:00Z",
+      "arrivalDate": "2015-07-30T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.765295573,
+          -0.659021689,
+          -0.019918099
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.191967762,
+          -1.003234139,
+          -0.011738103
+        ]
+      },
+      "departDate": "2015-07-30T18:00:00Z",
+      "arrivalDate": "2015-10-01T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.191967762,
+          -1.003234139,
+          -0.011738103
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.969040273,
+          -0.33619619,
+          0.008456754
+        ]
+      },
+      "departDate": "2015-10-01T06:00:00Z",
+      "arrivalDate": "2015-12-03T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.969040273,
+          -0.33619619,
+          0.008456754
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.769987105,
+          0.666342704,
+          0.020087021
+        ]
+      },
+      "departDate": "2015-12-03T18:00:00Z",
+      "arrivalDate": "2016-02-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.769987105,
+          0.666342704,
+          0.020087021
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.190292019,
+          0.988986012,
+          0.011556202
+        ]
+      },
+      "departDate": "2016-02-05",
+      "arrivalDate": "2016-04-07"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.190292019,
+          0.988986012,
+          0.011556202
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.947985576,
+          0.327808477,
+          -0.008287697
+        ]
+      },
+      "departDate": "2016-04-07",
+      "arrivalDate": "2016-06-07"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.947985576,
+          0.327808477,
+          -0.008287697
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.761989911,
+          -0.662899141,
+          -0.01992606
+        ]
+      },
+      "departDate": "2016-06-07",
+      "arrivalDate": "2016-08-07T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.761989911,
+          -0.662899141,
+          -0.01992606
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.197134167,
+          -1.002275967,
+          -0.011651184
+        ]
+      },
+      "departDate": "2016-08-07T06:00:00Z",
+      "arrivalDate": "2016-10-08T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.197134167,
+          -1.002275967,
+          -0.011651184
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.970703307,
+          -0.331213423,
+          0.008549767
+        ]
+      },
+      "departDate": "2016-10-08T18:00:00Z",
+      "arrivalDate": "2016-12-11T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.970703307,
+          -0.331213423,
+          0.008549767
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.766353423,
+          0.670337466,
+          0.020092469
+        ]
+      },
+      "departDate": "2016-12-11T06:00:00Z",
+      "arrivalDate": "2017-02-12T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.766353423,
+          0.670337466,
+          0.020092469
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.195734602,
+          0.987842737,
+          0.011461882
+        ]
+      },
+      "departDate": "2017-02-12T12:00:00Z",
+      "arrivalDate": "2017-04-15T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.195734602,
+          0.987842737,
+          0.011461882
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.949806331,
+          0.322527061,
+          -0.008390136
+        ]
+      },
+      "departDate": "2017-04-15T12:00:00Z",
+      "arrivalDate": "2017-06-15T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.949806331,
+          0.322527061,
+          -0.008390136
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.758383956,
+          -0.66709011,
+          -0.019937615
+        ]
+      },
+      "departDate": "2017-06-15T12:00:00Z",
+      "arrivalDate": "2017-08-15T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.758383956,
+          -0.66709011,
+          -0.019937615
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.202535252,
+          -1.001209085,
+          -0.011558466
+        ]
+      },
+      "departDate": "2017-08-15T18:00:00Z",
+      "arrivalDate": "2017-10-17T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.202535252,
+          -1.001209085,
+          -0.011558466
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.972436312,
+          -0.325946233,
+          0.008655936
+        ]
+      },
+      "departDate": "2017-10-17T06:00:00Z",
+      "arrivalDate": "2017-12-19T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.972436312,
+          -0.325946233,
+          0.008655936
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.762558535,
+          0.674506155,
+          0.020101918
+        ]
+      },
+      "departDate": "2017-12-19T18:00:00Z",
+      "arrivalDate": "2018-02-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.762558535,
+          0.674506155,
+          0.020101918
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.201359677,
+          0.9866263,
+          0.011365934
+        ]
+      },
+      "departDate": "2018-02-21",
+      "arrivalDate": "2018-04-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.201359677,
+          0.9866263,
+          0.011365934
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.95163654,
+          0.316979133,
+          -0.008488422
+        ]
+      },
+      "departDate": "2018-04-24",
+      "arrivalDate": "2018-06-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.95163654,
+          0.316979133,
+          -0.008488422
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.754480029,
+          -0.671510561,
+          -0.019940588
+        ]
+      },
+      "departDate": "2018-06-24",
+      "arrivalDate": "2018-08-24T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.754480029,
+          -0.671510561,
+          -0.019940588
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.208351582,
+          -1.000024891,
+          -0.011454767
+        ]
+      },
+      "departDate": "2018-08-24T06:00:00Z",
+      "arrivalDate": "2018-10-25T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.208351582,
+          -1.000024891,
+          -0.011454767
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.974291594,
+          -0.320335122,
+          0.008753158
+        ]
+      },
+      "departDate": "2018-10-25T18:00:00Z",
+      "arrivalDate": "2018-12-28T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.974291594,
+          -0.320335122,
+          0.008753158
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.758589442,
+          0.67886588,
+          0.02009177
+        ]
+      },
+      "departDate": "2018-12-28T06:00:00Z",
+      "arrivalDate": "2019-03-01T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.758589442,
+          0.67886588,
+          0.02009177
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.207213113,
+          0.985319089,
+          0.011259811
+        ]
+      },
+      "departDate": "2019-03-01T12:00:00Z",
+      "arrivalDate": "2019-05-02T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.207213113,
+          0.985319089,
+          0.011259811
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.953518962,
+          0.311167493,
+          -0.00858758
+        ]
+      },
+      "departDate": "2019-05-02T12:00:00Z",
+      "arrivalDate": "2019-07-02T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.953518962,
+          0.311167493,
+          -0.00858758
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.750440892,
+          -0.676087858,
+          -0.019938173
+        ]
+      },
+      "departDate": "2019-07-02T12:00:00Z",
+      "arrivalDate": "2019-09-01T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.750440892,
+          -0.676087858,
+          -0.019938173
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.214279312,
+          -0.998820081,
+          -0.011357144
+        ]
+      },
+      "departDate": "2019-09-01T18:00:00Z",
+      "arrivalDate": "2019-11-03T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.214279312,
+          -0.998820081,
+          -0.011357144
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.976136613,
+          -0.314555353,
+          0.008851963
+        ]
+      },
+      "departDate": "2019-11-03T06:00:00Z",
+      "arrivalDate": "2020-01-05T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.976136613,
+          -0.314555353,
+          0.008851963
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.018528632,
+          0.10278192,
+          0.015401538
+        ]
+      },
+      "departDate": "2020-01-05T18:00:00Z",
+      "arrivalDate": "2020-01-30T18:00:00Z"
+    }
+  ]
+}
