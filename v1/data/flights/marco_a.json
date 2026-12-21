@@ -1,0 +1,183 @@
+{
+  "lastContact": "2019-01-04",
+  "lastContactSource": "NASA Science, MarCO mission page (https://science.nasa.gov/mission/marco/): last contact 4 January 2019; NASA/JPL, 'The MarCO Mission Comes to an End' (https://www.jpl.nasa.gov/news/the-marco-mission-comes-to-an-end/): EVE last heard from on Jan. 4",
+  "key": "marco_a",
+  "name": "MarCO-A",
+  "rocket": "Atlas V 401",
+  "payload": "MarCO-A (Mars Cube One A, \"EVE\"), 6U CubeSat (13.5 kg)",
+  "status": "Success",
+  "destinationLabel": "Mars (flyby), then solar orbit",
+  "significance": "MarCO-A and its twin MarCO-B (Mars Cube One) were the first CubeSats to fly into deep space and the first to fly past another planet. The briefcase-size smallsats (6U, 13.5 kg each), built at NASA's Jet Propulsion Laboratory as a technology demonstration, rode on the rocket that launched the InSight lander and then flew to Mars on their own, testing miniature interplanetary radios, a flat fold-out high-gain antenna, cold-gas thrusters and deep-space navigation. On 26 November 2018 they swept past Mars as InSight landed and relayed its entry, descent and landing telemetry to Earth as it happened, about eight minutes' light time later instead of hours. InSight did not depend on them, but the Mars flyby showed that small, cheap spacecraft can carry their own communications relay to another planet, a model for the interplanetary CubeSats that followed.",
+  "statusNote": "NASA JPL technology demonstration; nicknamed EVE (JPL pairs EVE with the 4 January last contact; Horizons' header calls MarCO-A \"Wall-E\"). Launched 2018-05-05 11:05 UTC with InSight on an Atlas V 401 from Vandenberg Air Force Base, the first interplanetary launch from the US west coast (Horizons). The pair made small trajectory corrections on the way (five, per Wikipedia). Mars flyby on 2018-11-26: closest approach at 19:43:51 UTC, 5,024 km from Mars' centre (about 1,630 km above the surface), computed from JPL Horizons; Wikipedia's figure of about 3,500 km comes from a 2015 pre-launch article. During the pass it relayed InSight's landing to Earth. Last contact 4 January 2019, almost 3.2 million km past Mars (NASA Science MarCO page; NASA/JPL, 2019-02-05). TRAJECTORY: JPL Horizons -65, JPL navigation solutions fit to tracking data through 2019-01-06, so the whole path to last contact is solid. Horizons covers MarCO-A from 2018-05-05 12:40 TDB, 1.5 hours after launch, so no back-propagated (dashed) bridge was needed for its first month: a Lambert leg runs from Earth at launch to Horizons' position on 2018-05-06. Built 2026-12-11 with tools/extend_path.py: Lambert legs between Horizons positions every 60 degrees of travel or 120 days, plus waypoints 5 days either side of the Mars pass and, at closest approach, Mars itself (the craft was 5,024 km from its centre, invisible at this scale), so the flyby's bend is kept and Mars is listed as a destination. check_horizons.py: every leg within 0.0007 AU of Horizons.",
+  "dataSources": [
+    {
+      "title": "JPL Horizons, spacecraft -65 (MarCO-A)",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-65%27",
+      "note": "trajectory record; the path's waypoints are built from and checked against this ephemeris"
+    },
+    {
+      "title": "NASA Science, Mars Cube One (MarCO) mission page",
+      "url": "https://science.nasa.gov/mission/marco/",
+      "note": "last contacts: MarCO-B 29 December 2018, MarCO-A 4 January 2019"
+    },
+    {
+      "title": "NASA/JPL, \"The MarCO Mission Comes to an End\" (2019-02-05)",
+      "url": "https://www.jpl.nasa.gov/news/the-marco-mission-comes-to-an-end/",
+      "note": "WALL-E last heard 29 December, EVE 4 January; distances past Mars"
+    },
+    {
+      "title": "Wikipedia, Mars Cube One",
+      "url": "https://en.wikipedia.org/wiki/Mars_Cube_One",
+      "note": "launch, trajectory corrections, flyby; its ~3,500 km flyby distance is a pre-launch figure"
+    },
+    {
+      "title": "NASA NSSDCA Master Catalog: MARCO-A (2018-042B)",
+      "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=2018-042B",
+      "note": "launch date, vehicle and mission events checked against this record"
+    }
+  ],
+  "assets": {
+    "spacecraft": {
+      "title": "The twin MarCO CubeSats cruising to Mars (artist's concept)",
+      "infoUrl": "https://en.wikipedia.org/wiki/Mars_Cube_One",
+      "localImage": "images/missions/marco/spacecraft.jpg"
+    },
+    "rocket": {
+      "title": "Atlas V 401 launching InSight and the MarCOs from Vandenberg, 5 May 2018 (4:05 a.m. PDT)",
+      "infoUrl": "https://en.wikipedia.org/wiki/Atlas_V",
+      "localImage": "images/missions/marco/rocket.jpg"
+    },
+    "galleryLinks": [
+      {
+        "title": "NASA Image Library: MarCO",
+        "url": "https://images.nasa.gov/search?q=MarCO"
+      }
+    ]
+  },
+  "legs": [
+    {
+      "type": "lambert",
+      "fromBody": "Earth",
+      "toBody": {
+        "fixedPos": [
+          -0.710222644,
+          -0.716295095,
+          -0.000356908
+        ]
+      },
+      "departDate": "2018-05-05T11:05:00Z",
+      "arrivalDate": "2018-05-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.710222644,
+          -0.716295095,
+          -0.000356908
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.291201046,
+          -1.064697799,
+          -0.037758699
+        ]
+      },
+      "departDate": "2018-05-06",
+      "arrivalDate": "2018-07-06",
+      "_comment": "Added by tools/extend_path.py (2026-12-11): 2018-05-06 to 2019-01-04 from JPL Horizons (spacecraft -65). Calculated legs are estimate (dashed)."
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.291201046,
+          -1.064697799,
+          -0.037758699
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.273722732,
+          -0.332345257,
+          -0.043975553
+        ]
+      },
+      "departDate": "2018-07-06",
+      "arrivalDate": "2018-09-25T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.273722732,
+          -0.332345257,
+          -0.043975553
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.342146652,
+          0.435392037,
+          -0.024317782
+        ]
+      },
+      "departDate": "2018-09-25T18:00:00Z",
+      "arrivalDate": "2018-11-21T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.342146652,
+          0.435392037,
+          -0.024317782
+        ]
+      },
+      "toBody": "Mars",
+      "departDate": "2018-11-21T18:00:00Z",
+      "arrivalDate": "2018-11-26T19:43:51Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": "Mars",
+      "toBody": {
+        "fixedPos": [
+          1.309607178,
+          0.56812631,
+          -0.0208814
+        ]
+      },
+      "departDate": "2018-11-26T19:43:51Z",
+      "arrivalDate": "2018-12-01T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.309607178,
+          0.56812631,
+          -0.0208814
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.129006263,
+          0.984576762,
+          -0.011977143
+        ]
+      },
+      "departDate": "2018-12-01T18:00:00Z",
+      "arrivalDate": "2019-01-04"
+    }
+  ],
+  "timeline": [
+    {
+      "body": "Mars",
+      "kind": "flyby",
+      "start": "2018-11-26T19:43:51Z",
+      "label": "With MarCO-B, the first CubeSats past another planet: 5,024 km from Mars' centre (~1,630 km up, JPL Horizons); relayed InSight's landing"
+    }
+  ]
+}

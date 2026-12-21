@@ -1,0 +1,1487 @@
+{
+  "key": "bepicolombo",
+  "name": "BepiColombo",
+  "rocket": "Ariane 5 ECA",
+  "milestones": [
+    {
+      "date": "2026-12-09T22:47:00Z",
+      "label": "MPO and Mio separate",
+      "color": "#ffe08a",
+      "text": "At 22:47 UTC, 8,847 km above Mercury, BepiColombo split into its two orbiters: ESA's Mercury Planetary Orbiter (MPO) and JAXA's Mercury Magnetospheric Orbiter, Mio. An autonomous sequence cut the power and data links between them, then a spring pushed Mio away. Mio, now powered by its own solar cells, keeps this 590 x 11,640 km orbit to study Mercury's magnetic field and its interaction with the solar wind; it is the first spin-stabilised spacecraft to orbit Mercury. MPO will lower itself to a 480 x 1,500 km orbit to map the surface and interior. ESA declared the separation a success the next morning."
+    }
+  ],
+  "payload": "Mercury Planetary Orbiter + Mercury Magnetospheric Orbiter (4,100 kg combined)",
+  "status": "Success",
+  "significance": "BepiColombo was launched to build on NASA's MESSENGER mission with a more comprehensive, dual-spacecraft investigation of Mercury's interior, surface, thin exosphere, and magnetosphere, and to test Einstein's general relativity with higher precision using the planet closest to the Sun's deep gravity well. It is the first mission to send two orbiters simultaneously to Mercury, ESA's Mercury Planetary Orbiter and JAXA's Mercury Magnetospheric Orbiter (Mio), allowing coordinated surface and space-environment measurements that no single spacecraft could obtain, using instruments with higher spatial and spectral resolution than MESSENGER's across visible, infrared, ultraviolet, X-ray, neutron, and gamma-ray wavelengths. After nine flybys and a one-year delay caused by a thruster anomaly, it entered orbit around Mercury on 21 November 2026; the two orbiters, ESA's Mercury Planetary Orbiter (MPO) and JAXA's Mio, separated on 9 December 2026, with science operations starting in April 2027. It is expected to clarify open questions MESSENGER could not fully resolve, including the exact composition and origin of Mercury's polar ice deposits, the structure of its oversized iron core, and the source of its unusually offset magnetic field.",
+  "statusNote": "ESA/JAXA joint mission. 9 gravity assists: 1 Earth, 2 Venus, 6 Mercury. Mercury orbit insertion 2026-11-21 (burn started 18:24 UTC). A software fault cut the burn short at about 77% of the planned velocity change, leaving a ~75-hour capture orbit instead of the planned ~58 hours; ESA says the rest of the insertion sequence has been adapted to the new trajectory with no extra burns. ESA operates the Mercury Planetary Orbiter (MPO) and JAXA the Mercury Magnetospheric Orbiter, Mio. The stack was lowered to Mio's 590 x 11,640 km polar orbit, and the two separated at 22:47 UTC on 2026-12-09, 8,847 km above Mercury; ESA confirmed success the next morning (Mio's first signal 23:37 UTC at JAXA's Usuda station, MPO's 00:36 UTC at New Norcia). Mio stays in that orbit and, spinning, deploys its booms and antennas over the next months; MPO ejects Mio's sunshield (MOSIF) on 2026-12-16 (planned) and steers itself down to its 480 x 1,500 km science orbit, expected March 2027. Science operations for both from April 2027. The Mercury-orbit model follows JPL Horizons' MPO trajectory (bc_mpo_fcp_00250, revised 2026-12-08, data fit through 2026-12-07): the as-flown ~75-hour capture orbit, then ESA's prediction for MPO after separation. Mio has no Horizons trajectory, so its own orbit isn't drawn yet. Tier 1 visualization uses chained Lambert arcs between flyby bodies.",
+  "legs": [
+    {
+      "_comment": "Real BepiColombo trajectory stays within ~0.88-1.19 AU this whole leg (JPL Horizons ephemeris, target -121, checked 2026-07) -- a plain 2-point Lambert solve between the Oct-2018 and Apr-2020 Earth encounters produces an unconstrained a=1.46 AU / e=0.58 orbit (apoapsis 2.30 AU, past Mars), since it has no way to know the spacecraft used continuous ion thrust rather than coasting. Split into two legs through a real recorded waypoint (2019-07-08, near this leg's actual max heliocentric distance) so each half is anchored to an actual position instead of extrapolating freely.",
+      "type": "lambert",
+      "fromBody": "Earth",
+      "toBody": {
+        "fixedPos": [
+          0.3554334282809242,
+          -1.140526855379426,
+          -0.01589126223750011
+        ]
+      },
+      "departDate": "2018-10-20",
+      "arrivalDate": "2019-07-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3554334282809242,
+          -1.140526855379426,
+          -0.01589126223750011
+        ]
+      },
+      "toBody": "Earth",
+      "departDate": "2019-07-08",
+      "arrivalDate": "2020-04-10"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Earth",
+      "date": "2020-04-10",
+      "periapsisKm": 12677
+    },
+    {
+      "type": "lambert",
+      "fromBody": "Earth",
+      "toBody": "Venus",
+      "departDate": "2020-04-10",
+      "arrivalDate": "2020-10-15"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Venus",
+      "date": "2020-10-15",
+      "periapsisKm": 10720
+    },
+    {
+      "type": "lambert",
+      "fromBody": "Venus",
+      "toBody": "Venus",
+      "departDate": "2020-10-15",
+      "arrivalDate": "2021-08-11"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Venus",
+      "date": "2021-08-11",
+      "periapsisKm": 552
+    },
+    {
+      "type": "lambert",
+      "fromBody": "Venus",
+      "toBody": "Mercury",
+      "departDate": "2021-08-11",
+      "arrivalDate": "2021-10-01"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Mercury",
+      "date": "2021-10-01",
+      "periapsisKm": 198
+    },
+    {
+      "_comment": "Split through 7 real JPL Horizons waypoint(s) (target -121, fetched 2026-11-17 by tools/split_leg_horizons.py, max 90 deg / 150 d per piece): the original single 2021-10-01 -> 2022-06-23 leg's real path sweeps ~725 deg around the Sun, and its rendered shape strayed far from Horizons (tools/check_horizons.py). Each piece stays well under 180 deg so the app's zero-revolution Lambert solver can't pick the wrong orbit.",
+      "type": "lambert",
+      "fromBody": "Mercury",
+      "toBody": {
+        "fixedPos": [
+          0.129494408920946,
+          0.2998445146303522,
+          0.008576859539578085
+        ]
+      },
+      "departDate": "2021-10-01",
+      "arrivalDate": "2021-10-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.129494408920946,
+          0.2998445146303522,
+          0.008576859539578085
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.462366309625673,
+          0.1975026306924479,
+          0.05819565503359637
+        ]
+      },
+      "departDate": "2021-10-17",
+      "arrivalDate": "2021-11-07T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.462366309625673,
+          0.1975026306924479,
+          0.05819565503359637
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2631079931141733,
+          -0.6145172429425498,
+          -0.01756024352134529
+        ]
+      },
+      "departDate": "2021-11-07T18:00:00Z",
+      "arrivalDate": "2022-01-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2631079931141733,
+          -0.6145172429425498,
+          -0.01756024352134529
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3562685729093701,
+          -0.1434808409668981,
+          -0.04404560949611434
+        ]
+      },
+      "departDate": "2022-01-03",
+      "arrivalDate": "2022-02-10T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3562685729093701,
+          -0.1434808409668981,
+          -0.04404560949611434
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.1180031178690737,
+          0.30714119369168,
+          0.0100436364911586
+        ]
+      },
+      "departDate": "2022-02-10T18:00:00Z",
+      "arrivalDate": "2022-02-26T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1180031178690737,
+          0.30714119369168,
+          0.0100436364911586
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4798697387155522,
+          0.1774319392184405,
+          0.05815465255407638
+        ]
+      },
+      "departDate": "2022-02-26T18:00:00Z",
+      "arrivalDate": "2022-03-21T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4798697387155522,
+          0.1774319392184405,
+          0.05815465255407638
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2296712395622876,
+          -0.617198321783086,
+          -0.0210044688229029
+        ]
+      },
+      "departDate": "2022-03-21T06:00:00Z",
+      "arrivalDate": "2022-05-16T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2296712395622876,
+          -0.617198321783086,
+          -0.0210044688229029
+        ]
+      },
+      "toBody": "Mercury",
+      "departDate": "2022-05-16T18:00:00Z",
+      "arrivalDate": "2022-06-23"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Mercury",
+      "date": "2022-06-23",
+      "periapsisKm": 236
+    },
+    {
+      "_comment": "Split through 12 real JPL Horizons waypoint(s) (target -121, fetched 2026-11-17 by tools/split_leg_horizons.py, max 90 deg / 150 d per piece): the original single 2022-06-23 -> 2023-06-19 leg's real path sweeps ~1124 deg around the Sun, and its rendered shape strayed far from Horizons (tools/check_horizons.py). Each piece stays well under 180 deg so the app's zero-revolution Lambert solver can't pick the wrong orbit.",
+      "type": "lambert",
+      "fromBody": "Mercury",
+      "toBody": {
+        "fixedPos": [
+          0.1006120596997031,
+          0.2882215309286791,
+          0.01405312028690655
+        ]
+      },
+      "departDate": "2022-06-23",
+      "arrivalDate": "2022-07-08T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1006120596997031,
+          0.2882215309286791,
+          0.01405312028690655
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4176879219611507,
+          0.1432718708913814,
+          0.05001480238579224
+        ]
+      },
+      "departDate": "2022-07-08T06:00:00Z",
+      "arrivalDate": "2022-07-26T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4176879219611507,
+          0.1432718708913814,
+          0.05001480238579224
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2039076548639734,
+          -0.5878776921432208,
+          -0.02873424257853012
+        ]
+      },
+      "departDate": "2022-07-26T12:00:00Z",
+      "arrivalDate": "2022-09-10T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2039076548639734,
+          -0.5878776921432208,
+          -0.02873424257853012
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3591888820916522,
+          -0.1192831210554794,
+          -0.04263800634980597
+        ]
+      },
+      "departDate": "2022-09-10T18:00:00Z",
+      "arrivalDate": "2022-10-18"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3591888820916522,
+          -0.1192831210554794,
+          -0.04263800634980597
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.09697257567687868,
+          0.2910212829795347,
+          0.01458930876264296
+        ]
+      },
+      "departDate": "2022-10-18",
+      "arrivalDate": "2022-11-02T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.09697257567687868,
+          0.2910212829795347,
+          0.01458930876264296
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4232267576150174,
+          0.1374972771353539,
+          0.04999323409461939
+        ]
+      },
+      "departDate": "2022-11-02T06:00:00Z",
+      "arrivalDate": "2022-11-20T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4232267576150174,
+          0.1374972771353539,
+          0.04999323409461939
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.1937464492693928,
+          -0.5907542964790407,
+          -0.02985877848936332
+        ]
+      },
+      "departDate": "2022-11-20T18:00:00Z",
+      "arrivalDate": "2023-01-06T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.1937464492693928,
+          -0.5907542964790407,
+          -0.02985877848936332
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3639047541646456,
+          -0.110728597343711,
+          -0.04215623679808923
+        ]
+      },
+      "departDate": "2023-01-06T06:00:00Z",
+      "arrivalDate": "2023-02-12T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3639047541646456,
+          -0.110728597343711,
+          -0.04215623679808923
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.09111102877137149,
+          0.2981341970211179,
+          0.01568377099690479
+        ]
+      },
+      "departDate": "2023-02-12T12:00:00Z",
+      "arrivalDate": "2023-02-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.09111102877137149,
+          0.2981341970211179,
+          0.01568377099690479
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4364758939357979,
+          0.1253095913120335,
+          0.04995816155512061
+        ]
+      },
+      "departDate": "2023-02-28",
+      "arrivalDate": "2023-03-19T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4364758939357979,
+          0.1253095913120335,
+          0.04995816155512061
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.1734050641521102,
+          -0.5965406528310473,
+          -0.03236621834113706
+        ]
+      },
+      "departDate": "2023-03-19T06:00:00Z",
+      "arrivalDate": "2023-05-05T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.1734050641521102,
+          -0.5965406528310473,
+          -0.03236621834113706
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.370368753981366,
+          -0.1000612114728014,
+          -0.0418352307006524
+        ]
+      },
+      "departDate": "2023-05-05T06:00:00Z",
+      "arrivalDate": "2023-06-11T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.370368753981366,
+          -0.1000612114728014,
+          -0.0418352307006524
+        ]
+      },
+      "toBody": "Mercury",
+      "departDate": "2023-06-11T06:00:00Z",
+      "arrivalDate": "2023-06-19"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Mercury",
+      "date": "2023-06-19",
+      "periapsisKm": 236
+    },
+    {
+      "_comment": "Split through 15 real JPL Horizons waypoint(s) (target -121, fetched 2026-11-17 by tools/split_leg_horizons.py, max 90 deg / 150 d per piece): the original single 2023-06-19 -> 2024-09-04 leg's real path sweeps ~1458 deg around the Sun, and its rendered shape strayed far from Horizons (tools/check_horizons.py). Each piece stays well under 180 deg so the app's zero-revolution Lambert solver can't pick the wrong orbit.",
+      "type": "lambert",
+      "fromBody": "Mercury",
+      "toBody": {
+        "fixedPos": [
+          -0.1364810119914777,
+          0.2970486521055185,
+          0.0310600055893982
+        ]
+      },
+      "departDate": "2023-06-19",
+      "arrivalDate": "2023-07-03T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.1364810119914777,
+          0.2970486521055185,
+          0.0310600055893982
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4702460014243482,
+          -0.222638221871338,
+          0.02431263758898641
+        ]
+      },
+      "departDate": "2023-07-03T06:00:00Z",
+      "arrivalDate": "2023-07-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4702460014243482,
+          -0.222638221871338,
+          0.02431263758898641
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2255806719971699,
+          -0.4715659339414169,
+          -0.04885764087116905
+        ]
+      },
+      "departDate": "2023-07-28",
+      "arrivalDate": "2023-09-12T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2255806719971699,
+          -0.4715659339414169,
+          -0.04885764087116905
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2990217297612258,
+          0.1469207414566433,
+          -0.0137267988299429
+        ]
+      },
+      "departDate": "2023-09-12T18:00:00Z",
+      "arrivalDate": "2023-10-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2990217297612258,
+          0.1469207414566433,
+          -0.0137267988299429
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.146479722189971,
+          0.298685614500838,
+          0.03125163431021476
+        ]
+      },
+      "departDate": "2023-10-08",
+      "arrivalDate": "2023-10-22T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.146479722189971,
+          0.298685614500838,
+          0.03125163431021476
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4697353647632003,
+          -0.2383762845698115,
+          0.02106215283333896
+        ]
+      },
+      "departDate": "2023-10-22T12:00:00Z",
+      "arrivalDate": "2023-11-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4697353647632003,
+          -0.2383762845698115,
+          0.02106215283333896
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2373847546795471,
+          -0.46082719787645,
+          -0.04895324577250549
+        ]
+      },
+      "departDate": "2023-11-17",
+      "arrivalDate": "2024-01-02T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2373847546795471,
+          -0.46082719787645,
+          -0.04895324577250549
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2895681172254468,
+          0.1591808853271589,
+          -0.01162554839323639
+        ]
+      },
+      "departDate": "2024-01-02T18:00:00Z",
+      "arrivalDate": "2024-01-27T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2895681172254468,
+          0.1591808853271589,
+          -0.01162554839323639
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.1614928640170657,
+          0.2926546161993637,
+          0.03220599604895072
+        ]
+      },
+      "departDate": "2024-01-27T18:00:00Z",
+      "arrivalDate": "2024-02-11T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.1614928640170657,
+          0.2926546161993637,
+          0.03220599604895072
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4596000222399582,
+          -0.2584700890194278,
+          0.01772388056194524
+        ]
+      },
+      "departDate": "2024-02-11T06:00:00Z",
+      "arrivalDate": "2024-03-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4596000222399582,
+          -0.2584700890194278,
+          0.01772388056194524
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2505101529822246,
+          -0.4429143376453257,
+          -0.04922985470724288
+        ]
+      },
+      "departDate": "2024-03-08",
+      "arrivalDate": "2024-04-22T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2505101529822246,
+          -0.4429143376453257,
+          -0.04922985470724288
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2823173791953707,
+          0.1674346168997176,
+          -0.01029216770252982
+        ]
+      },
+      "departDate": "2024-04-22T18:00:00Z",
+      "arrivalDate": "2024-05-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2823173791953707,
+          0.1674346168997176,
+          -0.01029216770252982
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.1716514462169625,
+          0.2880980299935411,
+          0.03268365960777067
+        ]
+      },
+      "departDate": "2024-05-17",
+      "arrivalDate": "2024-05-31T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.1716514462169625,
+          0.2880980299935411,
+          0.03268365960777067
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.4498819870426374,
+          -0.2734131191961083,
+          0.01586017737465547
+        ]
+      },
+      "departDate": "2024-05-31T12:00:00Z",
+      "arrivalDate": "2024-06-26T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.4498819870426374,
+          -0.2734131191961083,
+          0.01586017737465547
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2579215790193428,
+          -0.4242754405388366,
+          -0.04838934587854121
+        ]
+      },
+      "departDate": "2024-06-26T12:00:00Z",
+      "arrivalDate": "2024-08-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2579215790193428,
+          -0.4242754405388366,
+          -0.04838934587854121
+        ]
+      },
+      "toBody": "Mercury",
+      "departDate": "2024-08-10",
+      "arrivalDate": "2024-09-04"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Mercury",
+      "date": "2024-09-04",
+      "periapsisKm": 165
+    },
+    {
+      "type": "lambert",
+      "fromBody": "Mercury",
+      "toBody": "Mercury",
+      "departDate": "2024-09-04",
+      "arrivalDate": "2024-12-01"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Mercury",
+      "date": "2024-12-01",
+      "periapsisKm": 295
+    },
+    {
+      "type": "lambert",
+      "fromBody": "Mercury",
+      "toBody": "Mercury",
+      "departDate": "2024-12-01",
+      "arrivalDate": "2025-01-08"
+    },
+    {
+      "type": "gravity_assist",
+      "body": "Mercury",
+      "date": "2025-01-08",
+      "periapsisKm": 295
+    },
+    {
+      "_comment": "Split through 30 real JPL Horizons waypoint(s) (target -121, fetched 2026-11-17 by tools/split_leg_horizons.py, max 90 deg / 150 d per piece): the original single 2025-01-08 -> 2026-11-21 leg's real path sweeps ~2796 deg around the Sun, and its rendered shape strayed far from Horizons (tools/check_horizons.py). Each piece stays well under 180 deg so the app's zero-revolution Lambert solver can't pick the wrong orbit.",
+      "type": "lambert",
+      "fromBody": "Mercury",
+      "toBody": {
+        "fixedPos": [
+          0.279059998936977,
+          -0.2759448741250275,
+          -0.0479296758403216
+        ]
+      },
+      "departDate": "2025-01-08",
+      "arrivalDate": "2025-02-06T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.279059998936977,
+          -0.2759448741250275,
+          -0.0479296758403216
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2113274780895907,
+          0.225866657253431,
+          -0.0009652231963835058
+        ]
+      },
+      "departDate": "2025-02-06T06:00:00Z",
+      "arrivalDate": "2025-02-24T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2113274780895907,
+          0.225866657253431,
+          -0.0009652231963835058
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2527709421505417,
+          0.2285095297750507,
+          0.04167085818817518
+        ]
+      },
+      "departDate": "2025-02-24T12:00:00Z",
+      "arrivalDate": "2025-03-11T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2527709421505417,
+          0.2285095297750507,
+          0.04167085818817518
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2999756043404306,
+          -0.3359042960482294,
+          0.0001284079189515903
+        ]
+      },
+      "departDate": "2025-03-11T18:00:00Z",
+      "arrivalDate": "2025-04-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2999756043404306,
+          -0.3359042960482294,
+          0.0001284079189515903
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2947247247936906,
+          -0.2570567091767491,
+          -0.04782435054275982
+        ]
+      },
+      "departDate": "2025-04-05",
+      "arrivalDate": "2025-05-04T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2947247247936906,
+          -0.2570567091767491,
+          -0.04782435054275982
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.2002404260373617,
+          0.2355334594373234,
+          0.0008203129254812507
+        ]
+      },
+      "departDate": "2025-05-04T06:00:00Z",
+      "arrivalDate": "2025-05-22T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.2002404260373617,
+          0.2355334594373234,
+          0.0008203129254812507
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2636192797145799,
+          0.216882265764386,
+          0.0417135233328998
+        ]
+      },
+      "departDate": "2025-05-22T06:00:00Z",
+      "arrivalDate": "2025-06-06T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2636192797145799,
+          0.216882265764386,
+          0.0417135233328998
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2858851363767221,
+          -0.3479422766857873,
+          -0.002119881790925993
+        ]
+      },
+      "departDate": "2025-06-06T12:00:00Z",
+      "arrivalDate": "2025-06-30T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2858851363767221,
+          -0.3479422766857873,
+          -0.002119881790925993
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3030061200625189,
+          -0.2478573578778617,
+          -0.04782716181859442
+        ]
+      },
+      "departDate": "2025-06-30T18:00:00Z",
+      "arrivalDate": "2025-07-29T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3030061200625189,
+          -0.2478573578778617,
+          -0.04782716181859442
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.1969155254583657,
+          0.2418818230794163,
+          0.00164402028853248
+        ]
+      },
+      "departDate": "2025-07-29T18:00:00Z",
+      "arrivalDate": "2025-08-16T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1969155254583657,
+          0.2418818230794163,
+          0.00164402028853248
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2711724808685864,
+          0.2140653539926682,
+          0.04217231451516505
+        ]
+      },
+      "departDate": "2025-08-16T18:00:00Z",
+      "arrivalDate": "2025-09-01T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2711724808685864,
+          0.2140653539926682,
+          0.04217231451516505
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2811318473370094,
+          -0.3583224315941581,
+          -0.003409103724231555
+        ]
+      },
+      "departDate": "2025-09-01T06:00:00Z",
+      "arrivalDate": "2025-09-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2811318473370094,
+          -0.3583224315941581,
+          -0.003409103724231555
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3123963155944314,
+          -0.2413312409178464,
+          -0.04816242600116916
+        ]
+      },
+      "departDate": "2025-09-26",
+      "arrivalDate": "2025-10-25T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3123963155944314,
+          -0.2413312409178464,
+          -0.04816242600116916
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.1915004561873835,
+          0.250003384955987,
+          0.002803028918334004
+        ]
+      },
+      "departDate": "2025-10-25T12:00:00Z",
+      "arrivalDate": "2025-11-12T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1915004561873835,
+          0.250003384955987,
+          0.002803028918334004
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2803310090025873,
+          0.2081201742264037,
+          0.04253224321567779
+        ]
+      },
+      "departDate": "2025-11-12T18:00:00Z",
+      "arrivalDate": "2025-11-28T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2803310090025873,
+          0.2081201742264037,
+          0.04253224321567779
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2701062227333122,
+          -0.371496738598304,
+          -0.005493720105182232
+        ]
+      },
+      "departDate": "2025-11-28T12:00:00Z",
+      "arrivalDate": "2025-12-23T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2701062227333122,
+          -0.371496738598304,
+          -0.005493720105182232
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3224256034456242,
+          -0.2305761493743641,
+          -0.04821088857642367
+        ]
+      },
+      "departDate": "2025-12-23T18:00:00Z",
+      "arrivalDate": "2026-01-22T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3224256034456242,
+          -0.2305761493743641,
+          -0.04821088857642367
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.1788612053066513,
+          0.2609904780545265,
+          0.004859239996953247
+        ]
+      },
+      "departDate": "2026-01-22T12:00:00Z",
+      "arrivalDate": "2026-02-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1788612053066513,
+          0.2609904780545265,
+          0.004859239996953247
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2954283600325612,
+          0.195318446844706,
+          0.04288406431324911
+        ]
+      },
+      "departDate": "2026-02-10",
+      "arrivalDate": "2026-02-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2954283600325612,
+          0.195318446844706,
+          0.04288406431324911
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2563822787278974,
+          -0.3880467124862758,
+          -0.008113979443548192
+        ]
+      },
+      "departDate": "2026-02-26",
+      "arrivalDate": "2026-03-23T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2563822787278974,
+          -0.3880467124862758,
+          -0.008113979443548192
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3328606840115608,
+          -0.2188894135038343,
+          -0.04829728779549017
+        ]
+      },
+      "departDate": "2026-03-23T18:00:00Z",
+      "arrivalDate": "2026-04-22T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3328606840115608,
+          -0.2188894135038343,
+          -0.04829728779549017
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.1719950180898443,
+          0.2671478197438258,
+          0.005998942410934112
+        ]
+      },
+      "departDate": "2026-04-22T18:00:00Z",
+      "arrivalDate": "2026-05-11T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1719950180898443,
+          0.2671478197438258,
+          0.005998942410934112
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.300207527387883,
+          0.1889152120710084,
+          0.04286825309340805
+        ]
+      },
+      "departDate": "2026-05-11T06:00:00Z",
+      "arrivalDate": "2026-05-27T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.300207527387883,
+          0.1889152120710084,
+          0.04286825309340805
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2481803086664273,
+          -0.3938368749223866,
+          -0.009298219843092119
+        ]
+      },
+      "departDate": "2026-05-27T06:00:00Z",
+      "arrivalDate": "2026-06-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2481803086664273,
+          -0.3938368749223866,
+          -0.009298219843092119
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3397609402381929,
+          -0.207424938662755,
+          -0.04794595102150587
+        ]
+      },
+      "departDate": "2026-06-22",
+      "arrivalDate": "2026-07-22T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3397609402381929,
+          -0.207424938662755,
+          -0.04794595102150587
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.1626197795764251,
+          0.2735995009199435,
+          0.007384139032856181
+        ]
+      },
+      "departDate": "2026-07-22T06:00:00Z",
+      "arrivalDate": "2026-08-09T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1626197795764251,
+          0.2735995009199435,
+          0.007384139032856181
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.3113592196446313,
+          0.1763033276363046,
+          0.04283909746081214
+        ]
+      },
+      "departDate": "2026-08-09T18:00:00Z",
+      "arrivalDate": "2026-08-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.3113592196446313,
+          0.1763033276363046,
+          0.04283909746081214
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.2280720603400189,
+          -0.4074584363840417,
+          -0.01228311406866469
+        ]
+      },
+      "departDate": "2026-08-26",
+      "arrivalDate": "2026-09-21T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.2280720603400189,
+          -0.4074584363840417,
+          -0.01228311406866469
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.3424731494288225,
+          -0.1898474110223353,
+          -0.04693468316297789
+        ]
+      },
+      "departDate": "2026-09-21T06:00:00Z",
+      "arrivalDate": "2026-10-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.3424731494288225,
+          -0.1898474110223353,
+          -0.04693468316297789
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.142971463483662,
+          0.2727973679664786,
+          0.009413423149889901
+        ]
+      },
+      "departDate": "2026-10-21",
+      "arrivalDate": "2026-11-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.142971463483662,
+          0.2727973679664786,
+          0.009413423149889901
+        ]
+      },
+      "toBody": "Mercury",
+      "departDate": "2026-11-08",
+      "arrivalDate": "2026-11-21"
+    }
+  ],
+  "dataSources": [
+    {
+      "title": "JPL Horizons, spacecraft -121 (BepiColombo)",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-121%27",
+      "note": "trajectory record; legs, tours and fitted orbits are built from and checked against this ephemeris"
+    }
+  ],
+  "assets": {
+    "spacecraft": {
+      "title": "BepiColombo",
+      "infoUrl": "https://www.esa.int/Science_Exploration/Space_Science/BepiColombo",
+      "localImage": "images/missions/bepicolombo/spacecraft.jpg"
+    },
+    "rocket": {
+      "title": "Ariane 5",
+      "infoUrl": "https://en.wikipedia.org/wiki/Ariane_5",
+      "localImage": "images/rockets/ariane_5.jpg"
+    }
+  },
+  "planetOrbit": {
+    "primaryBody": "Mercury",
+    "timeScale": "UTC",
+    "_comment": "Orbit phases fitted 2026-12-10 by tools/build_orbit_phases.py to JPL Horizons (target -121, center 199): mean elements per window, worst position error 1,005 km. Horizons trajectory bc_mpo_fcp_00250 (revised 2026-12-08, data fit through 2026-12-07) is the as-flown capture orbit (~75 h after the short insertion burn), lowered to Mio's 590 x 11,640 km orbit by the 2026-12-09 separation; after that it is MPO only, ESA's prediction of its descent to the 480 x 1,500 km science orbit.",
+    "phases": [
+      {"start": "2026-11-14T23:57:40Z", "end": "2026-11-18T17:57:40Z", "epochDays": 9814.49838907, "elements": {"aKm": 101358.09, "e": 0.846989, "iDeg": 37.5622, "OmDeg0": 83.5458, "wDeg0": 358.3441, "M0Deg": 207.2106, "periodSiderealDays": 17.53113994, "nodalPeriodDays": 77.1892, "apsidalPeriodDays": -476.192}},
+      {"start": "2026-11-18T17:57:40Z", "end": "2026-11-20T14:57:40Z", "epochDays": 9818.24838907, "elements": {"aKm": 89243.91, "e": 0.966081, "iDeg": 89.2274, "OmDeg0": 77.7307, "wDeg0": 1.6358, "M0Deg": 276.363, "periodSiderealDays": 13.05415112, "nodalPeriodDays": 296.631, "apsidalPeriodDays": 100223.0}},
+      {"start": "2026-11-20T14:57:40Z", "end": "2026-11-21T13:27:40Z", "epochDays": 9820.12338907, "elements": {"aKm": 89495.05, "e": 0.965827, "iDeg": 97.1549, "OmDeg0": 77.8991, "wDeg0": 1.6768, "M0Deg": 328.214, "periodSiderealDays": 13.0916141, "nodalPeriodDays": 1462.18, "apsidalPeriodDays": 28278.3}},
+      {"start": "2026-11-21T13:27:40Z", "end": "2026-11-21T19:27:40Z", "epochDays": 9821.06088907, "elements": {"aKm": 99691.23, "e": 0.969456, "iDeg": 97.4271, "OmDeg0": 77.8541, "wDeg0": 1.424, "M0Deg": 354.9245, "periodSiderealDays": 15.53276881, "nodalPeriodDays": 10735.2, "apsidalPeriodDays": 176.737}},
+      {"start": "2026-11-21T19:27:40Z", "end": "2026-11-25T13:27:40Z", "epochDays": 9821.31088907, "elements": {"aKm": 34211.47, "e": 0.909661, "iDeg": 95.4663, "OmDeg0": 78.4111, "wDeg0": 1.8754, "M0Deg": 3.6154, "periodSiderealDays": 3.09030904, "nodalPeriodDays": 1982.3, "apsidalPeriodDays": -3145.91}},
+      {"start": "2026-11-25T13:27:40Z", "end": "2026-11-27T10:27:40Z", "epochDays": 9825.06088907, "elements": {"aKm": 34196.18, "e": 0.910712, "iDeg": 94.8065, "OmDeg0": 77.9477, "wDeg0": 1.3783, "M0Deg": 80.3919, "periodSiderealDays": 3.084587913, "nodalPeriodDays": -46118.8, "apsidalPeriodDays": -55819.3}},
+      {"start": "2026-11-27T10:27:40Z", "end": "2026-11-27T21:42:40Z", "epochDays": 9826.93588907, "elements": {"aKm": 34301.58, "e": 0.910342, "iDeg": 94.8249, "OmDeg0": 77.971, "wDeg0": 1.253, "M0Deg": 299.5164, "periodSiderealDays": 3.111205272, "nodalPeriodDays": -32071.1, "apsidalPeriodDays": -263830.0}},
+      {"start": "2026-11-27T21:42:40Z", "end": "2026-11-28T03:42:40Z", "epochDays": 9827.40463907, "elements": {"aKm": 17517.68, "e": 0.817633, "iDeg": 94.7919, "OmDeg0": 77.9073, "wDeg0": 2.5707, "M0Deg": 342.1734, "periodSiderealDays": 1.099395721, "nodalPeriodDays": -23429.4, "apsidalPeriodDays": -24.6616}},
+      {"start": "2026-11-28T03:42:40Z", "end": "2026-11-30T00:42:40Z", "epochDays": 9827.65463907, "elements": {"aKm": 18162.75, "e": 0.832074, "iDeg": 94.8739, "OmDeg0": 77.9061, "wDeg0": 359.6659, "M0Deg": 58.9781, "periodSiderealDays": 1.198663132, "nodalPeriodDays": -995648.0, "apsidalPeriodDays": -7978.21}},
+      {"start": "2026-11-30T00:42:40Z", "end": "2026-11-30T23:12:40Z", "epochDays": 9829.52963907, "elements": {"aKm": 18164.27, "e": 0.832157, "iDeg": 95.0387, "OmDeg0": 77.926, "wDeg0": 359.5842, "M0Deg": 262.1117, "periodSiderealDays": 1.199144387, "nodalPeriodDays": 17943.3, "apsidalPeriodDays": -12849.4}},
+      {"start": "2026-11-30T23:12:40Z", "end": "2026-12-01T10:27:40Z", "epochDays": 9830.46713907, "elements": {"aKm": 18162.83, "e": 0.832275, "iDeg": 95.2468, "OmDeg0": 77.9039, "wDeg0": 359.5522, "M0Deg": 183.6097, "periodSiderealDays": 1.199001733, "nodalPeriodDays": -4440.31, "apsidalPeriodDays": 28066.8}},
+      {"start": "2026-12-01T10:27:40Z", "end": "2026-12-01T16:27:40Z", "epochDays": 9830.93588907, "elements": {"aKm": 14627.61, "e": 0.790054, "iDeg": 95.2387, "OmDeg0": 77.9472, "wDeg0": 2.7116, "M0Deg": 309.3458, "periodSiderealDays": 0.8539665063, "nodalPeriodDays": 2250.66, "apsidalPeriodDays": -49.3258}},
+      {"start": "2026-12-01T16:27:40Z", "end": "2026-12-03T13:27:40Z", "epochDays": 9831.18588907, "elements": {"aKm": 13530.47, "e": 0.775135, "iDeg": 95.3679, "OmDeg0": 77.8703, "wDeg0": 359.6851, "M0Deg": 61.28, "periodSiderealDays": 0.7710300424, "nodalPeriodDays": -45265.4, "apsidalPeriodDays": -31471.8}},
+      {"start": "2026-12-03T13:27:40Z", "end": "2026-12-04T11:57:40Z", "epochDays": 9833.06088907, "elements": {"aKm": 13530.74, "e": 0.775134, "iDeg": 95.5089, "OmDeg0": 77.8919, "wDeg0": 359.6656, "M0Deg": 216.7275, "periodSiderealDays": 0.7710800541, "nodalPeriodDays": 13494.0, "apsidalPeriodDays": -62358.7}},
+      {"start": "2026-12-04T11:57:40Z", "end": "2026-12-04T17:57:40Z", "epochDays": 9833.99838907, "elements": {"aKm": 13754.17, "e": 0.788627, "iDeg": 95.6061, "OmDeg0": 77.9015, "wDeg0": 358.4652, "M0Deg": 298.8002, "periodSiderealDays": 0.8361810223, "nodalPeriodDays": -1318.84, "apsidalPeriodDays": 10.9024}},
+      {"start": "2026-12-04T17:57:40Z", "end": "2026-12-06T14:57:40Z", "epochDays": 9834.24838907, "elements": {"aKm": 10631.36, "e": 0.714882, "iDeg": 95.6899, "OmDeg0": 77.9424, "wDeg0": 1.1091, "M0Deg": 73.2209, "periodSiderealDays": 0.5370577035, "nodalPeriodDays": -125330.0, "apsidalPeriodDays": 91520.5}},
+      {"start": "2026-12-06T14:57:40Z", "end": "2026-12-07T02:12:40Z", "epochDays": 9836.12338907, "elements": {"aKm": 10631.35, "e": 0.714876, "iDeg": 95.7616, "OmDeg0": 77.9536, "wDeg0": 1.1191, "M0Deg": 250.0634, "periodSiderealDays": 0.5370577186, "nodalPeriodDays": 28788.5, "apsidalPeriodDays": 101748.0}},
+      {"start": "2026-12-07T02:12:40Z", "end": "2026-12-07T08:12:40Z", "epochDays": 9836.59213907, "elements": {"aKm": 10631.5, "e": 0.716119, "iDeg": 95.7932, "OmDeg0": 77.9537, "wDeg0": 1.0272, "M0Deg": 204.6567, "periodSiderealDays": 0.5385909082, "nodalPeriodDays": 8493.39, "apsidalPeriodDays": 283.819}},
+      {"start": "2026-12-07T08:12:40Z", "end": "2026-12-11T02:12:40Z", "epochDays": 9836.84213907, "elements": {"aKm": 8553.8, "e": 0.645819, "iDeg": 96.0979, "OmDeg0": 77.8898, "wDeg0": 1.5641, "M0Deg": 16.4261, "periodSiderealDays": 0.3876014704, "nodalPeriodDays": -129497.0, "apsidalPeriodDays": 25815.7}},
+      {"start": "2026-12-11T02:12:40Z", "end": "2026-12-12T23:12:40Z", "epochDays": 9840.59213907, "elements": {"aKm": 8553.85, "e": 0.64578, "iDeg": 96.1877, "OmDeg0": 77.9012, "wDeg0": 1.6206, "M0Deg": 259.3716, "periodSiderealDays": 0.3876128376, "nodalPeriodDays": -168990.0, "apsidalPeriodDays": 14650.4}},
+      {"start": "2026-12-12T23:12:40Z", "end": "2026-12-13T10:27:40Z", "epochDays": 9842.46713907, "elements": {"aKm": 8553.87, "e": 0.645758, "iDeg": 96.2191, "OmDeg0": 77.9064, "wDeg0": 1.6677, "M0Deg": 200.7969, "periodSiderealDays": 0.3876134946, "nodalPeriodDays": 61124.7, "apsidalPeriodDays": 15098.2}},
+      {"start": "2026-12-13T10:27:40Z", "end": "2026-12-13T16:27:40Z", "epochDays": 9842.93588907, "elements": {"aKm": 7944.78, "e": 0.613642, "iDeg": 96.2243, "OmDeg0": 77.904, "wDeg0": 4.8099, "M0Deg": 263.2209, "periodSiderealDays": 0.3384229503, "nodalPeriodDays": -77441.2, "apsidalPeriodDays": -24.8372}},
+      {"start": "2026-12-13T16:27:40Z", "end": "2026-12-28T16:27:40Z", "epochDays": 9843.18588907, "elements": {"aKm": 7946.53, "e": 0.619189, "iDeg": 96.278, "OmDeg0": 77.9047, "wDeg0": 2.482, "M0Deg": 165.6696, "periodSiderealDays": 0.3470756964, "nodalPeriodDays": -622026.0, "apsidalPeriodDays": 25723.7}},
+      {"start": "2026-12-28T16:27:40Z", "end": "2027-01-05T04:27:40Z", "epochDays": 9858.18588907, "elements": {"aKm": 7946.5, "e": 0.619154, "iDeg": 96.2558, "OmDeg0": 77.9131, "wDeg0": 2.6819, "M0Deg": 244.1615, "periodSiderealDays": 0.3470733227, "nodalPeriodDays": 3069800.0, "apsidalPeriodDays": 17915.3}},
+      {"start": "2027-01-05T04:27:40Z", "end": "2027-01-08T22:27:40Z", "epochDays": 9865.68588907, "elements": {"aKm": 7946.38, "e": 0.619146, "iDeg": 96.1606, "OmDeg0": 77.9079, "wDeg0": 2.8365, "M0Deg": 103.5118, "periodSiderealDays": 0.3470629724, "nodalPeriodDays": 814127.0, "apsidalPeriodDays": 19079.9}},
+      {"start": "2027-01-08T22:27:40Z", "end": "2027-01-09T04:27:40Z", "epochDays": 9869.43588907, "elements": {"aKm": 7946.37, "e": 0.619134, "iDeg": 96.1136, "OmDeg0": 77.8971, "wDeg0": 2.9048, "M0Deg": 33.3027, "periodSiderealDays": 0.3470606836, "nodalPeriodDays": -8354.8, "apsidalPeriodDays": 20783.7}},
+      {"start": "2027-01-09T04:27:40Z", "end": "2027-01-09T10:27:40Z", "epochDays": 9869.68588907, "elements": {"aKm": 7146.65, "e": 0.567499, "iDeg": 96.101, "OmDeg0": 77.8993, "wDeg0": 6.1409, "M0Deg": 277.9146, "periodSiderealDays": 0.2882257455, "nodalPeriodDays": -12429.3, "apsidalPeriodDays": -19.7858}},
+      {"start": "2027-01-09T10:27:40Z", "end": "2027-01-11T07:27:40Z", "epochDays": 9869.93588907, "elements": {"aKm": 7106.42, "e": 0.574514, "iDeg": 96.071, "OmDeg0": 77.9022, "wDeg0": 3.2024, "M0Deg": 226.8828, "periodSiderealDays": 0.2935104089, "nodalPeriodDays": 657465.0, "apsidalPeriodDays": 52931.1}},
+      {"start": "2027-01-11T07:27:40Z", "end": "2027-01-12T05:57:40Z", "epochDays": 9871.81088907, "elements": {"aKm": 7106.44, "e": 0.574519, "iDeg": 96.0304, "OmDeg0": 77.899, "wDeg0": 3.2137, "M0Deg": 6.6319, "periodSiderealDays": 0.2935087034, "nodalPeriodDays": 81864.2, "apsidalPeriodDays": -180837.0}},
+      {"start": "2027-01-12T05:57:40Z", "end": "2027-01-12T11:57:40Z", "epochDays": 9872.74838907, "elements": {"aKm": 7095.12, "e": 0.576349, "iDeg": 96.0107, "OmDeg0": 77.8968, "wDeg0": 2.9331, "M0Deg": 76.746, "periodSiderealDays": 0.2939235783, "nodalPeriodDays": 18954.0, "apsidalPeriodDays": 120.883}},
+      {"start": "2027-01-12T11:57:40Z", "end": "2027-01-14T08:57:40Z", "epochDays": 9872.99838907, "elements": {"aKm": 6330.87, "e": 0.523522, "iDeg": 95.9703, "OmDeg0": 77.9051, "wDeg0": 4.3023, "M0Deg": 27.176, "periodSiderealDays": 0.2467924079, "nodalPeriodDays": 143697.0, "apsidalPeriodDays": -19138.7}},
+      {"start": "2027-01-14T08:57:40Z", "end": "2027-01-15T07:27:40Z", "epochDays": 9874.87338907, "elements": {"aKm": 6330.88, "e": 0.523547, "iDeg": 95.9342, "OmDeg0": 77.8995, "wDeg0": 4.2652, "M0Deg": 242.2688, "periodSiderealDays": 0.2467916134, "nodalPeriodDays": 179625.0, "apsidalPeriodDays": -12274.1}},
+      {"start": "2027-01-15T07:27:40Z", "end": "2027-01-15T13:27:40Z", "epochDays": 9875.81088907, "elements": {"aKm": 6330.88, "e": 0.523557, "iDeg": 95.9198, "OmDeg0": 77.8975, "wDeg0": 4.2376, "M0Deg": 169.8194, "periodSiderealDays": 0.246791146, "nodalPeriodDays": 244111.0, "apsidalPeriodDays": -10515.5}},
+      {"start": "2027-01-15T13:27:40Z", "end": "2027-01-15T19:27:40Z", "epochDays": 9876.06088907, "elements": {"aKm": 6018.15, "e": 0.510523, "iDeg": 95.9082, "OmDeg0": 77.8925, "wDeg0": 6.2168, "M0Deg": 163.6625, "periodSiderealDays": 0.2371761053, "nodalPeriodDays": -5616.33, "apsidalPeriodDays": 10.6706}},
+      {"start": "2027-01-15T19:27:40Z", "end": "2027-01-17T16:27:40Z", "epochDays": 9876.31088907, "elements": {"aKm": 5674.67, "e": 0.470362, "iDeg": 95.8766, "OmDeg0": 77.9067, "wDeg0": 5.8876, "M0Deg": 210.5131, "periodSiderealDays": 0.2094324171, "nodalPeriodDays": 461282.0, "apsidalPeriodDays": -8604.93}},
+      {"start": "2027-01-17T16:27:40Z", "end": "2027-01-18T14:57:40Z", "epochDays": 9878.18588907, "elements": {"aKm": 5674.66, "e": 0.47039, "iDeg": 95.8541, "OmDeg0": 77.9033, "wDeg0": 5.8091, "M0Deg": 193.5101, "periodSiderealDays": 0.2094323092, "nodalPeriodDays": -671265.0, "apsidalPeriodDays": -8493.51}},
+      {"start": "2027-01-18T14:57:40Z", "end": "2027-01-18T20:57:40Z", "epochDays": 9879.12338907, "elements": {"aKm": 5623.53, "e": 0.479028, "iDeg": 95.8427, "OmDeg0": 77.9069, "wDeg0": 3.2363, "M0Deg": 5.9113, "periodSiderealDays": 0.2107909603, "nodalPeriodDays": 7942.46, "apsidalPeriodDays": 13.6711}},
+      {"start": "2027-01-18T20:57:40Z", "end": "2027-02-02T20:57:40Z", "epochDays": 9879.37338907, "elements": {"aKm": 5151.83, "e": 0.419022, "iDeg": 95.8974, "OmDeg0": 77.906, "wDeg0": 7.4988, "M0Deg": 85.6557, "periodSiderealDays": 0.1811675053, "nodalPeriodDays": 415467.0, "apsidalPeriodDays": -10013.5}},
+      {"start": "2027-02-02T20:57:40Z", "end": "2027-02-10T08:57:40Z", "epochDays": 9894.37338907, "elements": {"aKm": 5151.81, "e": 0.419769, "iDeg": 96.1238, "OmDeg0": 77.9153, "wDeg0": 7.1158, "M0Deg": 12.2188, "periodSiderealDays": 0.1811746558, "nodalPeriodDays": -83691.0, "apsidalPeriodDays": 6371.19}},
+      {"start": "2027-02-10T08:57:40Z", "end": "2027-02-14T02:57:40Z", "epochDays": 9901.87338907, "elements": {"aKm": 5151.84, "e": 0.420091, "iDeg": 96.0181, "OmDeg0": 77.9363, "wDeg0": 7.5611, "M0Deg": 154.9605, "periodSiderealDays": 0.1811711463, "nodalPeriodDays": 476005.0, "apsidalPeriodDays": 32916.5}},
+      {"start": "2027-02-14T02:57:40Z", "end": "2027-02-15T23:57:40Z", "epochDays": 9905.62338907, "elements": {"aKm": 5151.9, "e": 0.420248, "iDeg": 95.9163, "OmDeg0": 77.9259, "wDeg0": 7.5862, "M0Deg": 46.4883, "periodSiderealDays": 0.1811685831, "nodalPeriodDays": 132003.0, "apsidalPeriodDays": -11564.0}},
+      {"start": "2027-02-15T23:57:40Z", "end": "2027-02-16T11:12:40Z", "epochDays": 9907.49838907, "elements": {"aKm": 5151.9, "e": 0.420319, "iDeg": 95.878, "OmDeg0": 77.9187, "wDeg0": 7.5245, "M0Deg": 172.3017, "periodSiderealDays": 0.181167965, "nodalPeriodDays": -48252.5, "apsidalPeriodDays": -8185.79}},
+      {"start": "2027-02-16T11:12:40Z", "end": "2027-02-16T17:12:40Z", "epochDays": 9907.96713907, "elements": {"aKm": 5026.63, "e": 0.426003, "iDeg": 95.8766, "OmDeg0": 77.9104, "wDeg0": 1.9766, "M0Deg": 28.0262, "periodSiderealDays": 0.18555506, "nodalPeriodDays": -2598.57, "apsidalPeriodDays": 5.36736}},
+      {"start": "2027-02-16T17:12:40Z", "end": "2027-02-18T14:12:40Z", "epochDays": 9908.21713907, "elements": {"aKm": 4666.07, "e": 0.362006, "iDeg": 95.8677, "OmDeg0": 77.9368, "wDeg0": 6.226, "M0Deg": 186.8909, "periodSiderealDays": 0.1561540592, "nodalPeriodDays": -151971.0, "apsidalPeriodDays": -5262.54}},
+      {"start": "2027-02-18T14:12:40Z", "end": "2027-02-19T12:42:40Z", "epochDays": 9910.09213907, "elements": {"aKm": 4666.09, "e": 0.362085, "iDeg": 95.8366, "OmDeg0": 77.9399, "wDeg0": 6.0955, "M0Deg": 189.5454, "periodSiderealDays": 0.1561537797, "nodalPeriodDays": -99568.5, "apsidalPeriodDays": -4168.31}},
+      {"start": "2027-02-19T12:42:40Z", "end": "2027-02-19T18:42:40Z", "epochDays": 9911.02963907, "elements": {"aKm": 4660.31, "e": 0.362788, "iDeg": 95.8258, "OmDeg0": 77.941, "wDeg0": 5.8967, "M0Deg": 190.9974, "periodSiderealDays": 0.156269363, "nodalPeriodDays": -15563.8, "apsidalPeriodDays": 212.004}},
+      {"start": "2027-02-19T18:42:40Z", "end": "2027-02-21T15:42:40Z", "epochDays": 9911.27963907, "elements": {"aKm": 4302.76, "e": 0.310455, "iDeg": 95.8027, "OmDeg0": 77.947, "wDeg0": 7.9072, "M0Deg": 52.2606, "periodSiderealDays": 0.1382740694, "nodalPeriodDays": -81560.3, "apsidalPeriodDays": -2959.06}},
+      {"start": "2027-02-21T15:42:40Z", "end": "2027-02-22T14:12:40Z", "epochDays": 9913.15463907, "elements": {"aKm": 4302.75, "e": 0.310508, "iDeg": 95.8052, "OmDeg0": 77.9551, "wDeg0": 7.6779, "M0Deg": 253.8703, "periodSiderealDays": 0.1382740831, "nodalPeriodDays": -83868.6, "apsidalPeriodDays": -3068.36}},
+      {"start": "2027-02-22T14:12:40Z", "end": "2027-02-22T20:12:40Z", "epochDays": 9914.09213907, "elements": {"aKm": 4279.23, "e": 0.313546, "iDeg": 95.8114, "OmDeg0": 77.9593, "wDeg0": 6.5276, "M0Deg": 175.3944, "periodSiderealDays": 0.1388454033, "nodalPeriodDays": 2059170.0, "apsidalPeriodDays": 22.9192}},
+      {"start": "2027-02-22T20:12:40Z", "end": "2027-02-24T17:12:40Z", "epochDays": 9914.34213907, "elements": {"aKm": 4036.09, "e": 0.266711, "iDeg": 95.8312, "OmDeg0": 77.962, "wDeg0": 9.4307, "M0Deg": 115.0112, "periodSiderealDays": 0.1256220569, "nodalPeriodDays": -172850.0, "apsidalPeriodDays": -3206.68}},
+      {"start": "2027-02-24T17:12:40Z", "end": "2027-02-25T15:42:40Z", "epochDays": 9916.21713907, "elements": {"aKm": 4036.07, "e": 0.26677, "iDeg": 95.8709, "OmDeg0": 77.9673, "wDeg0": 9.2265, "M0Deg": 88.2699, "periodSiderealDays": 0.1256220633, "nodalPeriodDays": -1249860.0, "apsidalPeriodDays": -4393.94}},
+      {"start": "2027-02-25T15:42:40Z", "end": "2027-02-25T21:42:40Z", "epochDays": 9917.15463907, "elements": {"aKm": 3940.7, "e": 0.256756, "iDeg": 95.8791, "OmDeg0": 77.9611, "wDeg0": 357.12, "M0Deg": 262.56, "periodSiderealDays": 0.1296164984, "nodalPeriodDays": -4461.42, "apsidalPeriodDays": 2.57684}},
+      {"start": "2027-02-25T21:42:40Z", "end": "2027-02-27T18:42:40Z", "epochDays": 9917.40463907, "elements": {"aKm": 3817.94, "e": 0.227917, "iDeg": 95.8937, "OmDeg0": 77.9759, "wDeg0": 12.5712, "M0Deg": 270.8707, "periodSiderealDays": 0.1155777459, "nodalPeriodDays": -409055.0, "apsidalPeriodDays": -4930.74}},
+      {"start": "2027-02-27T18:42:40Z", "end": "2027-02-28T17:12:40Z", "epochDays": 9919.27963907, "elements": {"aKm": 3817.92, "e": 0.228013, "iDeg": 95.9454, "OmDeg0": 77.9799, "wDeg0": 12.4356, "M0Deg": 351.0987, "periodSiderealDays": 0.1155771317, "nodalPeriodDays": 551667.0, "apsidalPeriodDays": -5791.72}},
+      {"start": "2027-02-28T17:12:40Z", "end": "2027-02-28T23:12:40Z", "epochDays": 9920.21713907, "elements": {"aKm": 3801.64, "e": 0.231313, "iDeg": 95.9644, "OmDeg0": 77.9808, "wDeg0": 11.2644, "M0Deg": 31.9586, "periodSiderealDays": 0.1159144833, "nodalPeriodDays": 195837.0, "apsidalPeriodDays": 26.9251}},
+      {"start": "2027-02-28T23:12:40Z", "end": "2027-03-02T20:12:40Z", "epochDays": 9920.46713907, "elements": {"aKm": 3628.8, "e": 0.19304, "iDeg": 95.986, "OmDeg0": 77.9853, "wDeg0": 17.8679, "M0Deg": 93.1173, "periodSiderealDays": 0.1070972351, "nodalPeriodDays": 120023.0, "apsidalPeriodDays": -8552.02}},
+      {"start": "2027-03-02T20:12:40Z", "end": "2027-03-03T18:42:40Z", "epochDays": 9922.34213907, "elements": {"aKm": 3628.78, "e": 0.193155, "iDeg": 96.0388, "OmDeg0": 77.9812, "wDeg0": 17.7929, "M0Deg": 275.8024, "periodSiderealDays": 0.1070972119, "nodalPeriodDays": 118160.0, "apsidalPeriodDays": -26654.6}},
+      {"start": "2027-03-03T18:42:40Z", "end": "2027-03-04T00:42:40Z", "epochDays": 9923.27963907, "elements": {"aKm": 3628.77, "e": 0.193209, "iDeg": 96.0584, "OmDeg0": 77.9788, "wDeg0": 17.781, "M0Deg": 187.1455, "periodSiderealDays": 0.1070971461, "nodalPeriodDays": 30691.9, "apsidalPeriodDays": -31512.9}},
+      {"start": "2027-03-04T00:42:40Z", "end": "2027-03-04T06:42:40Z", "epochDays": 9923.52963907, "elements": {"aKm": 3431.64, "e": 0.148048, "iDeg": 96.0723, "OmDeg0": 77.9753, "wDeg0": 19.8933, "M0Deg": 301.0783, "periodSiderealDays": 0.09833875883, "nodalPeriodDays": -57422.4, "apsidalPeriodDays": -135.204}},
+      {"start": "2027-03-04T06:42:40Z", "end": "2027-03-19T06:42:40Z", "epochDays": 9923.77963907, "elements": {"aKm": 3429.94, "e": 0.149041, "iDeg": 95.9973, "OmDeg0": 77.9562, "wDeg0": 19.7867, "M0Deg": 136.0547, "periodSiderealDays": 0.09841610477, "nodalPeriodDays": 33828.0, "apsidalPeriodDays": -3772.42}},
+      {"start": "2027-03-19T06:42:40Z", "end": "2027-03-30T03:20:10Z", "epochDays": 9938.77963907, "elements": {"aKm": 3430.01, "e": 0.151177, "iDeg": 95.7933, "OmDeg0": 77.7856, "wDeg0": 18.0729, "M0Deg": 284.7949, "periodSiderealDays": 0.09841942532, "nodalPeriodDays": 54378.2, "apsidalPeriodDays": -3100.83}},
+      {"start": "2027-03-30T03:20:10Z", "end": "2027-04-09T23:57:40Z", "epochDays": 9949.63901407, "elements": {"aKm": 3429.9, "e": 0.15272, "iDeg": 96.0945, "OmDeg0": 77.717, "wDeg0": 16.9998, "M0Deg": 46.372, "periodSiderealDays": 0.09841486758, "nodalPeriodDays": -23790.4, "apsidalPeriodDays": -8049.08}}
+    ]
+  },
+  "timeline": [
+    {
+      "body": "Mercury",
+      "kind": "orbit",
+      "start": "2026-11-21",
+      "end": "2026-12-09",
+      "label": "Orbit, MPO and Mio together (~75-hour capture orbit, lowered to 590 x 11,640 km)"
+    },
+    {
+      "body": "Mercury",
+      "kind": "orbit",
+      "start": "2026-12-09",
+      "ongoing": true,
+      "label": "Orbit: MPO (ESA) and Mio (JAXA), separated 9 December"
+    }
+  ]
+}

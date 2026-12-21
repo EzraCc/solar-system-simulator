@@ -1,0 +1,49 @@
+{
+  "lastContact": "1964-11-06T04:05:00Z",
+  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041): launched 19:22:05 UT on 5 November 1964; battery power dropped to zero at T+8 h 43 min, so it fell silent hours after launch",
+  "destinationLabel": "Solar orbit (silent within hours of launch)",
+  "key": "mariner_3",
+  "name": "Mariner 3",
+  "rocket": "Atlas-Agena D",
+  "payload": "Mars flyby spacecraft (Mariner C, 260.8 kg)",
+  "status": "Failure (shroud did not separate)",
+  "significance": "Mariner 3 was the first of NASA's two 1964 Mars probes. The protective shroud over the spacecraft failed to come off during launch, so its solar panels never opened and its battery ran down within about nine hours. The extra weight also left it short of the speed it needed for Mars, and it went into an orbit around the Sun instead. Engineers traced the fault to the shroud's fiberglass layers coming apart, built an all-metal shroud, and launched its twin, Mariner 4, three weeks later.",
+  "statusNote": "Launched 1964-11-05 19:22:05 UT on an Atlas-Agena D from Cape Kennedy (Siddiqi, Beyond Earth; NASA NSSDCA). The payload shroud did not separate; battery power dropped to zero at T+8 h 43 min and the solar panels apparently never deployed. It ended in a heliocentric orbit of 0.983 x 1.311 AU (Siddiqi; NASA). Path calculated (estimate, drawn dashed): no trajectory data survives, only published orbit figures. Built with tools/build_solar_orbit.py: an orbit of the published size, starting at Earth's position at launch (JPL Horizons) and propagated two-body. Its size and shape follow the published figures; its orientation is an assumption (the launch point is taken as the ascending node). The orbit's inclination isn't published, so it is drawn in the plane of Earth's orbit; only the first hours of that orbit are drawn, up to the battery failure. PATH ENDS AT LAST CONTACT (1964-11-06T04:05:00Z): after that the craft is off the map (maintainer's rule, 2026-11-27).",
+  "assets": {
+    "rocket": {
+      "title": "Atlas-Agena D with Mariner 3 on the launch pad",
+      "infoUrl": "https://en.wikipedia.org/wiki/Mariner_3",
+      "localImage": "images/missions/mariner_3/rocket.jpg"
+    },
+    "spacecraft": {
+      "title": "Mariner C spacecraft (Mariner 3 and 4 were identical)",
+      "infoUrl": "https://en.wikipedia.org/wiki/Mariner_3",
+      "localImage": "images/missions/mariner_4/spacecraft.jpg"
+    }
+  },
+  "dataSources": [
+    {
+      "title": "NASA Science: Mariner 3",
+      "url": "https://science.nasa.gov/mission/mariner-3/",
+      "note": "heliocentric orbit 0.983 x 1.311 AU"
+    },
+    {"title": "NASA NSSDCA Master Catalog: Mariner 3 (1964-073A)", "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1964-073A", "note": "launch date, vehicle and mission events checked against this record"}
+  ],
+  "legs": [
+    {
+      "type": "lambert",
+      "fromBody": "Earth",
+      "toBody": {
+        "fixedPos": [
+          0.7095658,
+          0.6924749,
+          6.27e-05
+        ]
+      },
+      "departDate": "1964-11-05T19:22:05Z",
+      "arrivalDate": "1964-11-06T04:05:00Z",
+      "estimate": true,
+      "_comment": "Ends at last contact (1964-11-06T04:05:00Z); the craft is off the map after that."
+    }
+  ]
+}

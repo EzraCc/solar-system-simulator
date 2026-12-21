@@ -1,0 +1,5509 @@
+{
+  "silentPeriods": [{"from": "2023-07-21", "to": "2023-08-04", "planned": false, "note": "commands sent on 21 July turned the antenna 2 degrees away from Earth; a high-power command from the Deep Space Network in Australia turned it back, full communications restored 4 August", "source": "NASA, Voyager 2 communications pause mission update (https://science.nasa.gov/blogs/the-sun-spot/2023/07/28/mission-update-voyager-2-communications-pause); NPR, 2023-08-02 (https://www.npr.org/2023/08/02/1191341035/nasa-voyager-2-spacecraft-contact)"}],
+  "key": "voyager_2",
+  "name": "Voyager 2",
+  "rocket": "Titan IIIE-Centaur",
+  "payload": "Voyager 2 (721.9 kg), 11 instruments",
+  "status": "Success",
+  "destinationLabel": "Continues in the heliosphere view",
+  "significance": "Voyager 2 is the only spacecraft ever to visit Uranus and Neptune, and with them it completed a 'Grand Tour' of all four giant planets that a rare lining-up of the planets made possible once every 175 years. Launched first, two weeks before its twin, it reached Jupiter in July 1979 and saw Io's volcanoes still erupting four months after Voyager 1 discovered them, along with a much closer view of Europa's strangely smooth, cracked ice. At Saturn in 1981 it mapped the rings in finer detail. At Uranus in January 1986 it found ten new moons, a magnetic field tilted far off the planet's spin axis and off its centre, and Miranda, a small moon with a jumbled patchwork of terrains unlike anything seen before. At Neptune in August 1989 it found a Great Dark Spot, the fastest winds measured on any planet at the time, and on the moon Triton, the coldest surface yet measured, plumes of nitrogen erupting from the ice. It is still sending data from interstellar space.",
+  "statusNote": "Launched 1977-08-20 14:29:44 UT on a Titan IIIE-Centaur from Cape Canaveral (Siddiqi, Beyond Earth; NSSDCA 1977-076A agrees on the date). Closest approaches (NSSDC Voyager table, UTC at the spacecraft): Jupiter 1979-07-09 22:29:51 at 10.11 Jupiter radii (about 722,000 km from the centre); Saturn 1981-08-26 03:24:57 at 2.67 Saturn radii (about 161,000 km); Uranus 1986-01-24 17:59:47 at 4.19 Uranus radii (about 107,000 km; 81,500 km above the cloud tops, Siddiqi); Neptune 1989-08-25 03:56:36 at 1.18 Neptune radii (about 29,200 km; 4,800 km above the cloud tops, Siddiqi). Moon flybys: Europa 205,720 km and Miranda 28,260 km (Siddiqi); Triton about 39,700 km from its centre (Horizons). Siddiqi gives Saturn's closest approach as 01:21 UT; NSSDC's table and Horizons both give 03:24 UT, which is used. Contact continues: Voyager 2 crossed the termination shock on 2007-08-30 (NASA; Siddiqi) and the heliopause into interstellar space on 2018-11-05 (NASA). TRAJECTORY: JPL Horizons target -32. Horizons' header describes 1977-08-20 to 1989-08-29 as \"a patched conic mission-design type trajectory in which the conics were constructed to approximately match specific events (such satellite encounters), providing a rough accuracy\", and the trajectory after that as a 2022 refit of the 1989-1992 tracking data by R. Jacobson (former Voyager navigation). Horizons is the primary source here, and its planet encounters agree with NSSDC's published closest approaches within about 0.3% (Jupiter, Saturn, Uranus, Neptune), so the path is drawn solid. The heliocentric path is Lambert legs between Horizons positions, with planet-centred tours at Jupiter and Saturn (tools/build_voyager.py, tools/build_planet_tour.py); Uranus and Neptune tours too, with the Miranda (1986-01-24 17:02, 28,000 km altitude) and Triton (1989-08-25 09:10, 38,400 km altitude) flybys, within 200 km of Horizons. The path stops where Voyager 2 passes 54.514 AU from the Sun, 1.1 times Pluto's farthest distance (its aphelion, 49.558 AU), on 1998-04-09: past that it is out of the Solar System view until a heliosphere layer is added (docs/outer-missions-plan.md section 1). BEYOND THE SOLAR SYSTEM VIEW: the heliosphere layer (zoom out past the Solar System view, or 'Open heliosphere view') draws the path on from the cutoff to 2050, from JPL Horizons (heliospherePath): solid to 2026-11-27, while the craft is still in contact, and dashed after, as a projection. Horizons describes this part of its trajectory as a \"Refit of tracking data spanning 1989-1992 (from Neptune encounter to the end of two-way coherent transponder data). Produced in 2022 by R. Jacobson (former Voyager navigation) using DE440 to generate a new solution and long-term prediction.\" No two-way tracking has been possible since 1992, so the positions since then are that solution's prediction; they're drawn solid because Horizons is the primary source and the craft is still in contact. On 2026-11-27 it is about 144.6 AU from the Sun.",
+  "legs": [
+    {
+      "type": "lambert",
+      "fromBody": "Earth",
+      "toBody": {
+        "fixedPos": [
+          0.8598401,
+          -0.5318805,
+          0.0006874
+        ]
+      },
+      "departDate": "1977-08-20T14:29:44Z",
+      "arrivalDate": "1977-08-21",
+      "_comment": "Heliocentric path built 2026-11-27 by tools/build_voyager.py from JPL Horizons (target -32): Lambert legs between real positions; planet tours spliced in; ends where the craft passes 54.514 AU (1.1 x Pluto's aphelion), the edge of the Solar System view for now."
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.8598401,
+          -0.5318805,
+          0.0006874
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.9247273,
+          -0.3889197,
+          0.0138386
+        ]
+      },
+      "departDate": "1977-08-21",
+      "arrivalDate": "1977-08-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.9247273,
+          -0.3889197,
+          0.0138386
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.9763715,
+          -0.240454,
+          0.0267721
+        ]
+      },
+      "departDate": "1977-08-28",
+      "arrivalDate": "1977-09-04"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.9763715,
+          -0.240454,
+          0.0267721
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.014158,
+          -0.0885739,
+          0.0393239
+        ]
+      },
+      "departDate": "1977-09-04",
+      "arrivalDate": "1977-09-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.014158,
+          -0.0885739,
+          0.0393239
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.0380852,
+          0.0645322,
+          0.0513387
+        ]
+      },
+      "departDate": "1977-09-11",
+      "arrivalDate": "1977-09-18"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.0380852,
+          0.0645322,
+          0.0513387
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.0487191,
+          0.2168354,
+          0.0626973
+        ]
+      },
+      "departDate": "1977-09-18",
+      "arrivalDate": "1977-09-25"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.0487191,
+          0.2168354,
+          0.0626973
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.0458863,
+          0.3877352,
+          0.0747779
+        ]
+      },
+      "departDate": "1977-09-25",
+      "arrivalDate": "1977-10-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.0458863,
+          0.3877352,
+          0.0747779
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.0258692,
+          0.573711,
+          0.0871615
+        ]
+      },
+      "departDate": "1977-10-03",
+      "arrivalDate": "1977-10-12"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.0258692,
+          0.573711,
+          0.0871615
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.9861436,
+          0.7705875,
+          0.099451
+        ]
+      },
+      "departDate": "1977-10-12",
+      "arrivalDate": "1977-10-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.9861436,
+          0.7705875,
+          0.099451
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.9254926,
+          0.9739125,
+          0.1112602
+        ]
+      },
+      "departDate": "1977-10-22",
+      "arrivalDate": "1977-11-02"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.9254926,
+          0.9739125,
+          0.1112602
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.8365657,
+          1.1959634,
+          0.1231361
+        ]
+      },
+      "departDate": "1977-11-02",
+      "arrivalDate": "1977-11-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.8365657,
+          1.1959634,
+          0.1231361
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.7175403,
+          1.4286774,
+          0.1344203
+        ]
+      },
+      "departDate": "1977-11-15",
+      "arrivalDate": "1977-11-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.7175403,
+          1.4286774,
+          0.1344203
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.5596309,
+          1.6777784,
+          0.1451265
+        ]
+      },
+      "departDate": "1977-11-30",
+      "arrivalDate": "1977-12-18"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.5596309,
+          1.6777784,
+          0.1451265
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.353799,
+          1.9435206,
+          0.1548659
+        ]
+      },
+      "departDate": "1977-12-18",
+      "arrivalDate": "1978-01-09"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.353799,
+          1.9435206,
+          0.1548659
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.0826927,
+          2.2306501,
+          0.1631963
+        ]
+      },
+      "departDate": "1978-01-09",
+      "arrivalDate": "1978-02-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.0826927,
+          2.2306501,
+          0.1631963
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.268166,
+          2.5329455,
+          0.169019
+        ]
+      },
+      "departDate": "1978-02-06",
+      "arrivalDate": "1978-03-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.268166,
+          2.5329455,
+          0.169019
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.6980645,
+          2.8296566,
+          0.1708772
+        ]
+      },
+      "departDate": "1978-03-14",
+      "arrivalDate": "1978-04-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.6980645,
+          2.8296566,
+          0.1708772
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -1.1115405,
+          3.0576633,
+          0.1685488
+        ]
+      },
+      "departDate": "1978-04-28",
+      "arrivalDate": "1978-06-12"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -1.1115405,
+          3.0576633,
+          0.1685488
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -1.5059194,
+          3.2324162,
+          0.1632526
+        ]
+      },
+      "departDate": "1978-06-12",
+      "arrivalDate": "1978-07-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -1.5059194,
+          3.2324162,
+          0.1632526
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -1.8805458,
+          3.3645259,
+          0.1557688
+        ]
+      },
+      "departDate": "1978-07-27",
+      "arrivalDate": "1978-09-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -1.8805458,
+          3.3645259,
+          0.1557688
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -2.2355981,
+          3.4616067,
+          0.1466222
+        ]
+      },
+      "departDate": "1978-09-10",
+      "arrivalDate": "1978-10-25"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -2.2355981,
+          3.4616067,
+          0.1466222
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -2.5715903,
+          3.5293519,
+          0.1361792
+        ]
+      },
+      "departDate": "1978-10-25",
+      "arrivalDate": "1978-12-09"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -2.5715903,
+          3.5293519,
+          0.1361792
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -2.8891569,
+          3.5722061,
+          0.1246983
+        ]
+      },
+      "departDate": "1978-12-09",
+      "arrivalDate": "1979-01-23"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -2.8891569,
+          3.5722061,
+          0.1246983
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.188966,
+          3.593857,
+          0.1123551
+        ]
+      },
+      "departDate": "1979-01-23",
+      "arrivalDate": "1979-03-09"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.188966,
+          3.593857,
+          0.1123551
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.4717116,
+          3.5977825,
+          0.0992347
+        ]
+      },
+      "departDate": "1979-03-09",
+      "arrivalDate": "1979-04-23"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.4717116,
+          3.5977825,
+          0.0992347
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.7382935,
+          3.5889605,
+          0.0851981
+        ]
+      },
+      "departDate": "1979-04-23",
+      "arrivalDate": "1979-06-07"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.7382935,
+          3.5889605,
+          0.0851981
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.8126223,
+          3.5859949,
+          0.0808286
+        ]
+      },
+      "departDate": "1979-06-07",
+      "arrivalDate": "1979-06-20"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.8126223,
+          3.5859949,
+          0.0808286
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.858015,
+          3.5853181,
+          0.0779618
+        ]
+      },
+      "departDate": "1979-06-20",
+      "arrivalDate": "1979-06-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.858015,
+          3.5853181,
+          0.0779618
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.8807884,
+          3.5859552,
+          0.0764222
+        ]
+      },
+      "departDate": "1979-06-28",
+      "arrivalDate": "1979-07-02"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.8807884,
+          3.5859552,
+          0.0764222
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.8922963,
+          3.5868042,
+          0.0756027
+        ]
+      },
+      "departDate": "1979-07-02",
+      "arrivalDate": "1979-07-04"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.8922963,
+          3.5868042,
+          0.0756027
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.8981212,
+          3.5874525,
+          0.0751738
+        ]
+      },
+      "departDate": "1979-07-04",
+      "arrivalDate": "1979-07-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.8981212,
+          3.5874525,
+          0.0751738
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.901063,
+          3.5878544,
+          0.0749529
+        ]
+      },
+      "departDate": "1979-07-05",
+      "arrivalDate": "1979-07-05T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.901063,
+          3.5878544,
+          0.0749529
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.9025436,
+          3.5880789,
+          0.0748407
+        ]
+      },
+      "departDate": "1979-07-05T12:00:00Z",
+      "arrivalDate": "1979-07-05T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.9025436,
+          3.5880789,
+          0.0748407
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.9040321,
+          3.5883211,
+          0.0747271
+        ]
+      },
+      "departDate": "1979-07-05T18:00:00Z",
+      "arrivalDate": "1979-07-06"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "relPos": [
+          1814392.5,
+          -3805789.4,
+          278091.2
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          1686771.6,
+          -2849623.9,
+          187060.0
+        ]
+      },
+      "departDate": "1979-07-06",
+      "arrivalDate": "1979-07-07T00:00:00Z",
+      "_comment": "Jupiter tour built 2026-11-27 by tools/build_planet_tour.py from JPL Horizons (target -32, 1979-07-06 -> 1979-07-13): one planetocentric Lambert arc per piece between real periapses, moon flybys (pinned to the moon's modeled position) and filler waypoints keeping each piece under 60 deg / 1 d."
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "relPos": [
+          1686771.6,
+          -2849623.9,
+          187060.0
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          1512185.7,
+          -1817203.9,
+          91133.6
+        ]
+      },
+      "departDate": "1979-07-07T00:00:00Z",
+      "arrivalDate": "1979-07-08T00:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "relPos": [
+          1512185.7,
+          -1817203.9,
+          91133.6
+        ]
+      },
+      "toBody": {
+        "moon": "Callisto",
+        "offsetKm": [
+          -138398.1,
+          -154471.7,
+          56747.7
+        ]
+      },
+      "departDate": "1979-07-08T00:00:00Z",
+      "arrivalDate": "1979-07-08T12:21:26Z",
+      "flybyAltKm": 212615
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "moon": "Callisto",
+        "offsetKm": [
+          -138398.1,
+          -154471.7,
+          56747.7
+        ]
+      },
+      "toBody": {
+        "moon": "Ganymede",
+        "offsetKm": [
+          24823.4,
+          36909.1,
+          -43151.0
+        ]
+      },
+      "departDate": "1979-07-08T12:21:26Z",
+      "arrivalDate": "1979-07-09T07:14:23Z",
+      "flybyAltKm": 59338
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "moon": "Ganymede",
+        "offsetKm": [
+          24823.4,
+          36909.1,
+          -43151.0
+        ]
+      },
+      "toBody": {
+        "moon": "Europa",
+        "offsetKm": [
+          35336.0,
+          181983.6,
+          -88723.6
+        ]
+      },
+      "departDate": "1979-07-09T07:14:23Z",
+      "arrivalDate": "1979-07-09T17:50:59Z",
+      "flybyAltKm": 203959
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "moon": "Europa",
+        "offsetKm": [
+          35336.0,
+          181983.6,
+          -88723.6
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          438057.7,
+          566597.9,
+          -86346.2
+        ]
+      },
+      "departDate": "1979-07-09T17:50:59Z",
+      "arrivalDate": "1979-07-09T22:30:00Z",
+      "periapsisAltKm": 651465
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "relPos": [
+          438057.7,
+          566597.9,
+          -86346.2
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -405825.3,
+          935324.8,
+          -69882.1
+        ]
+      },
+      "departDate": "1979-07-09T22:30:00Z",
+      "arrivalDate": "1979-07-10T12:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "relPos": [
+          -405825.3,
+          935324.8,
+          -69882.1
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -1711924.9,
+          1025148.5,
+          4958.8
+        ]
+      },
+      "departDate": "1979-07-10T12:00:00Z",
+      "arrivalDate": "1979-07-11T12:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "relPos": [
+          -1711924.9,
+          1025148.5,
+          4958.8
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -2801704.6,
+          954888.8,
+          82315.5
+        ]
+      },
+      "departDate": "1979-07-11T12:00:00Z",
+      "arrivalDate": "1979-07-12T12:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Jupiter",
+      "fromBody": {
+        "relPos": [
+          -2801704.6,
+          954888.8,
+          82315.5
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -3303028.8,
+          902756.1,
+          119930.3
+        ]
+      },
+      "departDate": "1979-07-12T12:00:00Z",
+      "arrivalDate": "1979-07-13T00:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.9745329,
+          3.5832117,
+          0.0746333
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.9774465,
+          3.5817101,
+          0.0747915
+        ]
+      },
+      "departDate": "1979-07-13",
+      "arrivalDate": "1979-07-13T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.9774465,
+          3.5817101,
+          0.0747915
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.9803307,
+          3.5802009,
+          0.0749486
+        ]
+      },
+      "departDate": "1979-07-13T06:00:00Z",
+      "arrivalDate": "1979-07-13T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.9803307,
+          3.5802009,
+          0.0749486
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.9860236,
+          3.577165,
+          0.0752596
+        ]
+      },
+      "departDate": "1979-07-13T12:00:00Z",
+      "arrivalDate": "1979-07-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.9860236,
+          3.577165,
+          0.0752596
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.9971678,
+          3.5710464,
+          0.0758707
+        ]
+      },
+      "departDate": "1979-07-14",
+      "arrivalDate": "1979-07-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.9971678,
+          3.5710464,
+          0.0758707
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.0187888,
+          3.5587113,
+          0.0770588
+        ]
+      },
+      "departDate": "1979-07-15",
+      "arrivalDate": "1979-07-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.0187888,
+          3.5587113,
+          0.0770588
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.0604797,
+          3.5338838,
+          0.0793472
+        ]
+      },
+      "departDate": "1979-07-17",
+      "arrivalDate": "1979-07-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.0604797,
+          3.5338838,
+          0.0793472
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.1407803,
+          3.4839545,
+          0.0837373
+        ]
+      },
+      "departDate": "1979-07-21",
+      "arrivalDate": "1979-07-29"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.1407803,
+          3.4839545,
+          0.0837373
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.5662637,
+          3.1972086,
+          0.1069888
+        ]
+      },
+      "departDate": "1979-07-29",
+      "arrivalDate": "1979-09-12"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.5662637,
+          3.1972086,
+          0.1069888
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.9686808,
+          2.9003804,
+          0.129299
+        ]
+      },
+      "departDate": "1979-09-12",
+      "arrivalDate": "1979-10-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.9686808,
+          2.9003804,
+          0.129299
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.3532513,
+          2.5947621,
+          0.1510232
+        ]
+      },
+      "departDate": "1979-10-27",
+      "arrivalDate": "1979-12-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.3532513,
+          2.5947621,
+          0.1510232
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.7214968,
+          2.2819156,
+          0.172229
+        ]
+      },
+      "departDate": "1979-12-11",
+      "arrivalDate": "1980-01-25"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.7214968,
+          2.2819156,
+          0.172229
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.0744272,
+          1.9632996,
+          0.192941
+        ]
+      },
+      "departDate": "1980-01-25",
+      "arrivalDate": "1980-03-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.0744272,
+          1.9632996,
+          0.192941
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.4129401,
+          1.640205,
+          0.2131744
+        ]
+      },
+      "departDate": "1980-03-10",
+      "arrivalDate": "1980-04-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.4129401,
+          1.640205,
+          0.2131744
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.7379056,
+          1.3137477,
+          0.2329439
+        ]
+      },
+      "departDate": "1980-04-24",
+      "arrivalDate": "1980-06-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.7379056,
+          1.3137477,
+          0.2329439
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.0501783,
+          0.9848726,
+          0.2522654
+        ]
+      },
+      "departDate": "1980-06-08",
+      "arrivalDate": "1980-07-23"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.0501783,
+          0.9848726,
+          0.2522654
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.3505904,
+          0.6543674,
+          0.2711562
+        ]
+      },
+      "departDate": "1980-07-23",
+      "arrivalDate": "1980-09-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.3505904,
+          0.6543674,
+          0.2711562
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.639938,
+          0.3228818,
+          0.2896343
+        ]
+      },
+      "departDate": "1980-09-06",
+      "arrivalDate": "1980-10-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.639938,
+          0.3228818,
+          0.2896343
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.9189778,
+          -0.0090492,
+          0.3077186
+        ]
+      },
+      "departDate": "1980-10-21",
+      "arrivalDate": "1980-12-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.9189778,
+          -0.0090492,
+          0.3077186
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.1884269,
+          -0.3409873,
+          0.3254284
+        ]
+      },
+      "departDate": "1980-12-05",
+      "arrivalDate": "1981-01-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.1884269,
+          -0.3409873,
+          0.3254284
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.4489719,
+          -0.6725792,
+          0.3427835
+        ]
+      },
+      "departDate": "1981-01-19",
+      "arrivalDate": "1981-03-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.4489719,
+          -0.6725792,
+          0.3427835
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.7012785,
+          -1.0035507,
+          0.3598045
+        ]
+      },
+      "departDate": "1981-03-05",
+      "arrivalDate": "1981-04-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.7012785,
+          -1.0035507,
+          0.3598045
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.9460362,
+          -1.3337085,
+          0.3765149
+        ]
+      },
+      "departDate": "1981-04-19",
+      "arrivalDate": "1981-06-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.9460362,
+          -1.3337085,
+          0.3765149
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.1841818,
+          -1.6629967,
+          0.3929515
+        ]
+      },
+      "departDate": "1981-06-03",
+      "arrivalDate": "1981-07-18"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.1841818,
+          -1.6629967,
+          0.3929515
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.2833314,
+          -1.8018789,
+          0.3998361
+        ]
+      },
+      "departDate": "1981-07-18",
+      "arrivalDate": "1981-08-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.2833314,
+          -1.8018789,
+          0.3998361
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3251494,
+          -1.8604255,
+          0.4027404
+        ]
+      },
+      "departDate": "1981-08-06",
+      "arrivalDate": "1981-08-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3251494,
+          -1.8604255,
+          0.4027404
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3462421,
+          -1.8897712,
+          0.4042019
+        ]
+      },
+      "departDate": "1981-08-14",
+      "arrivalDate": "1981-08-18"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3462421,
+          -1.8897712,
+          0.4042019
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3569082,
+          -1.9044888,
+          0.4049385
+        ]
+      },
+      "departDate": "1981-08-18",
+      "arrivalDate": "1981-08-20"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3569082,
+          -1.9044888,
+          0.4049385
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.362296,
+          -1.9118682,
+          0.4053094
+        ]
+      },
+      "departDate": "1981-08-20",
+      "arrivalDate": "1981-08-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.362296,
+          -1.9118682,
+          0.4053094
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3650097,
+          -1.9155655,
+          0.4054958
+        ]
+      },
+      "departDate": "1981-08-21",
+      "arrivalDate": "1981-08-21T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3650097,
+          -1.9155655,
+          0.4054958
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3663727,
+          -1.9174166,
+          0.4055893
+        ]
+      },
+      "departDate": "1981-08-21T12:00:00Z",
+      "arrivalDate": "1981-08-21T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3663727,
+          -1.9174166,
+          0.4055893
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3677404,
+          -1.9192695,
+          0.405683
+        ]
+      },
+      "departDate": "1981-08-21T18:00:00Z",
+      "arrivalDate": "1981-08-22"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          4187650.2,
+          1638498.8,
+          -195474.3
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          3236520.9,
+          1346333.5,
+          -148405.9
+        ]
+      },
+      "departDate": "1981-08-22",
+      "arrivalDate": "1981-08-23T00:00:00Z",
+      "_comment": "Saturn tour built 2026-11-27 by tools/build_planet_tour.py from JPL Horizons (target -32, 1981-08-22 -> 1981-08-29): one planetocentric Lambert arc per piece between real periapses, moon flybys (pinned to the moon's modeled position) and filler waypoints keeping each piece under 60 deg / 1 d."
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          3236520.9,
+          1346333.5,
+          -148405.9
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          2263237.5,
+          1044888.2,
+          -100341.6
+        ]
+      },
+      "departDate": "1981-08-23T00:00:00Z",
+      "arrivalDate": "1981-08-24T00:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          2263237.5,
+          1044888.2,
+          -100341.6
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          1244778.1,
+          721882.2,
+          -50303.6
+        ]
+      },
+      "departDate": "1981-08-24T00:00:00Z",
+      "arrivalDate": "1981-08-25T00:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          1244778.1,
+          721882.2,
+          -50303.6
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          59578.6,
+          266119.5,
+          5271.1
+        ]
+      },
+      "departDate": "1981-08-25T00:00:00Z",
+      "arrivalDate": "1981-08-26T00:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          59578.6,
+          266119.5,
+          5271.1
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -137697.0,
+          82107.7,
+          10934.7
+        ]
+      },
+      "departDate": "1981-08-26T00:00:00Z",
+      "arrivalDate": "1981-08-26T03:24:00Z",
+      "periapsisAltKm": 102459
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          -137697.0,
+          82107.7,
+          10934.7
+        ]
+      },
+      "toBody": {
+        "moon": "Enceladus",
+        "offsetKm": [
+          59036.6,
+          -47254.6,
+          44002.5
+        ]
+      },
+      "departDate": "1981-08-26T03:24:00Z",
+      "arrivalDate": "1981-08-26T03:45:17Z",
+      "flybyAltKm": 87238
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "moon": "Enceladus",
+        "offsetKm": [
+          59036.6,
+          -47254.6,
+          44002.5
+        ]
+      },
+      "toBody": {
+        "moon": "Tethys",
+        "offsetKm": [
+          40382.7,
+          3376.0,
+          -83613.5
+        ]
+      },
+      "departDate": "1981-08-26T03:45:17Z",
+      "arrivalDate": "1981-08-26T06:12:45Z",
+      "flybyAltKm": 92380
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "moon": "Tethys",
+        "offsetKm": [
+          40382.7,
+          3376.0,
+          -83613.5
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -39394.5,
+          -1447550.9,
+          -45637.2
+        ]
+      },
+      "departDate": "1981-08-26T06:12:45Z",
+      "arrivalDate": "1981-08-27T07:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          -39394.5,
+          -1447550.9,
+          -45637.2
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          162145.2,
+          -2496384.2,
+          -92407.2
+        ]
+      },
+      "departDate": "1981-08-27T07:00:00Z",
+      "arrivalDate": "1981-08-28T07:00:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Saturn",
+      "fromBody": {
+        "relPos": [
+          162145.2,
+          -2496384.2,
+          -92407.2
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          303346.7,
+          -3207317.0,
+          -124371.5
+        ]
+      },
+      "departDate": "1981-08-28T07:00:00Z",
+      "arrivalDate": "1981-08-29T00:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3878406,
+          -1.9900286,
+          0.4065965
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3872971,
+          -1.9930511,
+          0.4065375
+        ]
+      },
+      "departDate": "1981-08-29",
+      "arrivalDate": "1981-08-29T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3872971,
+          -1.9930511,
+          0.4065375
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3867544,
+          -1.9960639,
+          0.4064789
+        ]
+      },
+      "departDate": "1981-08-29T06:00:00Z",
+      "arrivalDate": "1981-08-29T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3867544,
+          -1.9960639,
+          0.4064789
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3856711,
+          -2.0020648,
+          0.4063626
+        ]
+      },
+      "departDate": "1981-08-29T12:00:00Z",
+      "arrivalDate": "1981-08-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3856711,
+          -2.0020648,
+          0.4063626
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3835112,
+          -2.0139918,
+          0.4061328
+        ]
+      },
+      "departDate": "1981-08-30",
+      "arrivalDate": "1981-08-31"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3835112,
+          -2.0139918,
+          0.4061328
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3792079,
+          -2.0376532,
+          0.4056808
+        ]
+      },
+      "departDate": "1981-08-31",
+      "arrivalDate": "1981-09-02"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3792079,
+          -2.0376532,
+          0.4056808
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3706248,
+          -2.0845701,
+          0.4047918
+        ]
+      },
+      "departDate": "1981-09-02",
+      "arrivalDate": "1981-09-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3706248,
+          -2.0845701,
+          0.4047918
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.3534223,
+          -2.177699,
+          0.4030365
+        ]
+      },
+      "departDate": "1981-09-06",
+      "arrivalDate": "1981-09-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.3534223,
+          -2.177699,
+          0.4030365
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.2534693,
+          -2.6971718,
+          0.393189
+        ]
+      },
+      "departDate": "1981-09-14",
+      "arrivalDate": "1981-10-29"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.2534693,
+          -2.6971718,
+          0.393189
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.1474905,
+          -3.2135537,
+          0.3831527
+        ]
+      },
+      "departDate": "1981-10-29",
+      "arrivalDate": "1981-12-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.1474905,
+          -3.2135537,
+          0.3831527
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -9.0355467,
+          -3.7274247,
+          0.372881
+        ]
+      },
+      "departDate": "1981-12-13",
+      "arrivalDate": "1982-01-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -9.0355467,
+          -3.7274247,
+          0.372881
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.9178087,
+          -4.2387082,
+          0.3623772
+        ]
+      },
+      "departDate": "1982-01-27",
+      "arrivalDate": "1982-03-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.9178087,
+          -4.2387082,
+          0.3623772
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.794507,
+          -4.747229,
+          0.3516516
+        ]
+      },
+      "departDate": "1982-03-13",
+      "arrivalDate": "1982-04-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.794507,
+          -4.747229,
+          0.3516516
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.6659089,
+          -5.2528097,
+          0.3407172
+        ]
+      },
+      "departDate": "1982-04-27",
+      "arrivalDate": "1982-06-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.6659089,
+          -5.2528097,
+          0.3407172
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.5323035,
+          -5.7552962,
+          0.3295882
+        ]
+      },
+      "departDate": "1982-06-11",
+      "arrivalDate": "1982-07-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.5323035,
+          -5.7552962,
+          0.3295882
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.3939893,
+          -6.2545645,
+          0.318279
+        ]
+      },
+      "departDate": "1982-07-26",
+      "arrivalDate": "1982-09-09"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.3939893,
+          -6.2545645,
+          0.318279
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.2512686,
+          -6.7505186,
+          0.306804
+        ]
+      },
+      "departDate": "1982-09-09",
+      "arrivalDate": "1982-10-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.2512686,
+          -6.7505186,
+          0.306804
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -8.1044448,
+          -7.2430911,
+          0.2951776
+        ]
+      },
+      "departDate": "1982-10-24",
+      "arrivalDate": "1982-12-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -8.1044448,
+          -7.2430911,
+          0.2951776
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.9538192,
+          -7.7322429,
+          0.2834138
+        ]
+      },
+      "departDate": "1982-12-08",
+      "arrivalDate": "1983-01-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.9538192,
+          -7.7322429,
+          0.2834138
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.7996831,
+          -8.2179636,
+          0.2715258
+        ]
+      },
+      "departDate": "1983-01-22",
+      "arrivalDate": "1983-03-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.7996831,
+          -8.2179636,
+          0.2715258
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.6423144,
+          -8.7002649,
+          0.2595263
+        ]
+      },
+      "departDate": "1983-03-08",
+      "arrivalDate": "1983-04-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.6423144,
+          -8.7002649,
+          0.2595263
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.4819758,
+          -9.1791752,
+          0.2474266
+        ]
+      },
+      "departDate": "1983-04-22",
+      "arrivalDate": "1983-06-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.4819758,
+          -9.1791752,
+          0.2474266
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.3189188,
+          -9.6547367,
+          0.2352377
+        ]
+      },
+      "departDate": "1983-06-06",
+      "arrivalDate": "1983-07-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.3189188,
+          -9.6547367,
+          0.2352377
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -7.1533819,
+          -10.1270078,
+          0.2229697
+        ]
+      },
+      "departDate": "1983-07-21",
+      "arrivalDate": "1983-09-04"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -7.1533819,
+          -10.1270078,
+          0.2229697
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.9855871,
+          -10.5960611,
+          0.2106318
+        ]
+      },
+      "departDate": "1983-09-04",
+      "arrivalDate": "1983-10-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.9855871,
+          -10.5960611,
+          0.2106318
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.815736,
+          -11.0619793,
+          0.1982325
+        ]
+      },
+      "departDate": "1983-10-19",
+      "arrivalDate": "1983-12-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.815736,
+          -11.0619793,
+          0.1982325
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.6440124,
+          -11.5248473,
+          0.185779
+        ]
+      },
+      "departDate": "1983-12-03",
+      "arrivalDate": "1984-01-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.6440124,
+          -11.5248473,
+          0.185779
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.4705864,
+          -11.9847512,
+          0.1732784
+        ]
+      },
+      "departDate": "1984-01-17",
+      "arrivalDate": "1984-03-02"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.4705864,
+          -11.9847512,
+          0.1732784
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.2956185,
+          -12.4417801,
+          0.1607369
+        ]
+      },
+      "departDate": "1984-03-02",
+      "arrivalDate": "1984-04-16"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.2956185,
+          -12.4417801,
+          0.1607369
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -6.1192551,
+          -12.8960278,
+          0.1481602
+        ]
+      },
+      "departDate": "1984-04-16",
+      "arrivalDate": "1984-05-31"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -6.1192551,
+          -12.8960278,
+          0.1481602
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.9416293,
+          -13.3475895,
+          0.1355534
+        ]
+      },
+      "departDate": "1984-05-31",
+      "arrivalDate": "1984-07-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.9416293,
+          -13.3475895,
+          0.1355534
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.7628596,
+          -13.7965581,
+          0.1229207
+        ]
+      },
+      "departDate": "1984-07-15",
+      "arrivalDate": "1984-08-29"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.7628596,
+          -13.7965581,
+          0.1229207
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.5830572,
+          -14.2430237,
+          0.1102662
+        ]
+      },
+      "departDate": "1984-08-29",
+      "arrivalDate": "1984-10-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.5830572,
+          -14.2430237,
+          0.1102662
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.4023242,
+          -14.6870876,
+          0.0975933
+        ]
+      },
+      "departDate": "1984-10-13",
+      "arrivalDate": "1984-11-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.4023242,
+          -14.6870876,
+          0.0975933
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.2207532,
+          -15.1288566,
+          0.084905
+        ]
+      },
+      "departDate": "1984-11-27",
+      "arrivalDate": "1985-01-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.2207532,
+          -15.1288566,
+          0.084905
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -5.0384252,
+          -15.5683934,
+          0.0722048
+        ]
+      },
+      "departDate": "1985-01-11",
+      "arrivalDate": "1985-02-25"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -5.0384252,
+          -15.5683934,
+          0.0722048
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.8554125,
+          -16.0057809,
+          0.0594949
+        ]
+      },
+      "departDate": "1985-02-25",
+      "arrivalDate": "1985-04-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.8554125,
+          -16.0057809,
+          0.0594949
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.6717828,
+          -16.4410962,
+          0.0467777
+        ]
+      },
+      "departDate": "1985-04-11",
+      "arrivalDate": "1985-05-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.6717828,
+          -16.4410962,
+          0.0467777
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.4876025,
+          -16.8744168,
+          0.0340553
+        ]
+      },
+      "departDate": "1985-05-26",
+      "arrivalDate": "1985-07-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.4876025,
+          -16.8744168,
+          0.0340553
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.3029314,
+          -17.3058221,
+          0.0213296
+        ]
+      },
+      "departDate": "1985-07-10",
+      "arrivalDate": "1985-08-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.3029314,
+          -17.3058221,
+          0.0213296
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -4.1178213,
+          -17.7353944,
+          0.0086018
+        ]
+      },
+      "departDate": "1985-08-24",
+      "arrivalDate": "1985-10-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -4.1178213,
+          -17.7353944,
+          0.0086018
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.9323155,
+          -18.1632209,
+          -0.0041272
+        ]
+      },
+      "departDate": "1985-10-08",
+      "arrivalDate": "1985-11-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.9323155,
+          -18.1632209,
+          -0.0041272
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.7505866,
+          -18.5799973,
+          -0.0165755
+        ]
+      },
+      "departDate": "1985-11-22",
+      "arrivalDate": "1986-01-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.7505866,
+          -18.5799973,
+          -0.0165755
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.7175096,
+          -18.6556573,
+          -0.0188401
+        ]
+      },
+      "departDate": "1986-01-05",
+      "arrivalDate": "1986-01-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.7175096,
+          -18.6556573,
+          -0.0188401
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.7009662,
+          -18.6934953,
+          -0.019973
+        ]
+      },
+      "departDate": "1986-01-13",
+      "arrivalDate": "1986-01-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.7009662,
+          -18.6934953,
+          -0.019973
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6926928,
+          -18.7124252,
+          -0.0205399
+        ]
+      },
+      "departDate": "1986-01-17",
+      "arrivalDate": "1986-01-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6926928,
+          -18.7124252,
+          -0.0205399
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6885556,
+          -18.7218963,
+          -0.0208235
+        ]
+      },
+      "departDate": "1986-01-19",
+      "arrivalDate": "1986-01-20"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6885556,
+          -18.7218963,
+          -0.0208235
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6864867,
+          -18.7266342,
+          -0.0209653
+        ]
+      },
+      "departDate": "1986-01-20",
+      "arrivalDate": "1986-01-20T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6864867,
+          -18.7266342,
+          -0.0209653
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6854522,
+          -18.7290039,
+          -0.0210363
+        ]
+      },
+      "departDate": "1986-01-20T12:00:00Z",
+      "arrivalDate": "1986-01-20T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6854522,
+          -18.7290039,
+          -0.0210363
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6844177,
+          -18.7313743,
+          -0.0211072
+        ]
+      },
+      "departDate": "1986-01-20T18:00:00Z",
+      "arrivalDate": "1986-01-21"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Uranus",
+      "fromBody": {
+        "relPos": [
+          -299982.0,
+          4851517.6,
+          105695.6
+        ]
+      },
+      "toBody": {
+        "moon": "Miranda",
+        "offsetKm": [
+          13738.3,
+          9655.4,
+          -22699.9
+        ]
+      },
+      "departDate": "1986-01-21",
+      "arrivalDate": "1986-01-24T17:02:51Z",
+      "flybyAltKm": 28000,
+      "_comment": "Uranus tour built 2026-11-27 by tools/build_planet_tour.py from JPL Horizons (target -32, 1986-01-21 -> 1986-01-28): one planetocentric Lambert arc per piece between real periapses, moon flybys (pinned to the moon's modeled position) and filler waypoints keeping each piece under 60 deg / 8 d."
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Uranus",
+      "fromBody": {
+        "moon": "Miranda",
+        "offsetKm": [
+          13738.3,
+          9655.4,
+          -22699.9
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -102427.6,
+          -23545.4,
+          -20903.2
+        ]
+      },
+      "departDate": "1986-01-24T17:02:51Z",
+      "arrivalDate": "1986-01-24T17:58:00Z",
+      "periapsisAltKm": 81796
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Uranus",
+      "fromBody": {
+        "relPos": [
+          -102427.6,
+          -23545.4,
+          -20903.2
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -51622.7,
+          -174286.2,
+          -16044.8
+        ]
+      },
+      "departDate": "1986-01-24T17:58:00Z",
+      "arrivalDate": "1986-01-24T20:30:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Uranus",
+      "fromBody": {
+        "relPos": [
+          -51622.7,
+          -174286.2,
+          -16044.8
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          1639448.6,
+          -3888334.1,
+          189827.5
+        ]
+      },
+      "departDate": "1986-01-24T20:30:00Z",
+      "arrivalDate": "1986-01-28T00:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6446027,
+          -18.7963295,
+          -0.0209185
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6427538,
+          -18.7985054,
+          -0.0208232
+        ]
+      },
+      "departDate": "1986-01-28",
+      "arrivalDate": "1986-01-28T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6427538,
+          -18.7985054,
+          -0.0208232
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6409054,
+          -18.8006805,
+          -0.0207279
+        ]
+      },
+      "departDate": "1986-01-28T06:00:00Z",
+      "arrivalDate": "1986-01-28T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6409054,
+          -18.8006805,
+          -0.0207279
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6372093,
+          -18.8050284,
+          -0.0205374
+        ]
+      },
+      "departDate": "1986-01-28T12:00:00Z",
+      "arrivalDate": "1986-01-29"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6372093,
+          -18.8050284,
+          -0.0205374
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6298196,
+          -18.8137175,
+          -0.0201567
+        ]
+      },
+      "departDate": "1986-01-29",
+      "arrivalDate": "1986-01-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6298196,
+          -18.8137175,
+          -0.0201567
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.6150468,
+          -18.8310774,
+          -0.0193961
+        ]
+      },
+      "departDate": "1986-01-30",
+      "arrivalDate": "1986-02-01"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.6150468,
+          -18.8310774,
+          -0.0193961
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.585514,
+          -18.8657548,
+          -0.0178767
+        ]
+      },
+      "departDate": "1986-02-01",
+      "arrivalDate": "1986-02-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.585514,
+          -18.8657548,
+          -0.0178767
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.526466,
+          -18.9350167,
+          -0.0148407
+        ]
+      },
+      "departDate": "1986-02-05",
+      "arrivalDate": "1986-02-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.526466,
+          -18.9350167,
+          -0.0148407
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -3.194323,
+          -19.3239296,
+          0.0022253
+        ]
+      },
+      "departDate": "1986-02-13",
+      "arrivalDate": "1986-03-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -3.194323,
+          -19.3239296,
+          0.0022253
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -2.8619939,
+          -19.711201,
+          0.0192861
+        ]
+      },
+      "departDate": "1986-03-30",
+      "arrivalDate": "1986-05-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -2.8619939,
+          -19.711201,
+          0.0192861
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -2.5294788,
+          -20.0969352,
+          0.0363445
+        ]
+      },
+      "departDate": "1986-05-14",
+      "arrivalDate": "1986-06-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -2.5294788,
+          -20.0969352,
+          0.0363445
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -2.1968059,
+          -20.4811918,
+          0.0534002
+        ]
+      },
+      "departDate": "1986-06-28",
+      "arrivalDate": "1986-08-12"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -2.1968059,
+          -20.4811918,
+          0.0534002
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -1.8640085,
+          -20.8640223,
+          0.0704526
+        ]
+      },
+      "departDate": "1986-08-12",
+      "arrivalDate": "1986-09-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -1.8640085,
+          -20.8640223,
+          0.0704526
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -1.5311174,
+          -21.2454779,
+          0.0875011
+        ]
+      },
+      "departDate": "1986-09-26",
+      "arrivalDate": "1986-11-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -1.5311174,
+          -21.2454779,
+          0.0875011
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -1.1981578,
+          -21.6256091,
+          0.1045447
+        ]
+      },
+      "departDate": "1986-11-10",
+      "arrivalDate": "1986-12-25"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -1.1981578,
+          -21.6256091,
+          0.1045447
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.8651494,
+          -22.004461,
+          0.1215828
+        ]
+      },
+      "departDate": "1986-12-25",
+      "arrivalDate": "1987-02-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.8651494,
+          -22.004461,
+          0.1215828
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.5320838,
+          -22.3821291,
+          0.1386168
+        ]
+      },
+      "departDate": "1987-02-08",
+      "arrivalDate": "1987-03-25"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.5320838,
+          -22.3821291,
+          0.1386168
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          -0.1989291,
+          -22.7587559,
+          0.1556506
+        ]
+      },
+      "departDate": "1987-03-25",
+      "arrivalDate": "1987-05-09"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          -0.1989291,
+          -22.7587559,
+          0.1556506
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.1342118,
+          -23.1342234,
+          0.1726774
+        ]
+      },
+      "departDate": "1987-05-09",
+      "arrivalDate": "1987-06-23"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.1342118,
+          -23.1342234,
+          0.1726774
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.4673227,
+          -23.5085727,
+          0.1896967
+        ]
+      },
+      "departDate": "1987-06-23",
+      "arrivalDate": "1987-08-07"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.4673227,
+          -23.5085727,
+          0.1896967
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          0.8003904,
+          -23.8818428,
+          0.2067078
+        ]
+      },
+      "departDate": "1987-08-07",
+      "arrivalDate": "1987-09-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          0.8003904,
+          -23.8818428,
+          0.2067078
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.1334028,
+          -24.2540681,
+          0.2237106
+        ]
+      },
+      "departDate": "1987-09-21",
+      "arrivalDate": "1987-11-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.1334028,
+          -24.2540681,
+          0.2237106
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.4663461,
+          -24.6252841,
+          0.2407047
+        ]
+      },
+      "departDate": "1987-11-05",
+      "arrivalDate": "1987-12-20"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.4663461,
+          -24.6252841,
+          0.2407047
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          1.7992094,
+          -24.9955265,
+          0.2576902
+        ]
+      },
+      "departDate": "1987-12-20",
+      "arrivalDate": "1988-02-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          1.7992094,
+          -24.9955265,
+          0.2576902
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          2.1319853,
+          -25.3648308,
+          0.2746667
+        ]
+      },
+      "departDate": "1988-02-03",
+      "arrivalDate": "1988-03-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          2.1319853,
+          -25.3648308,
+          0.2746667
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          2.4646695,
+          -25.7332272,
+          0.2916339
+        ]
+      },
+      "departDate": "1988-03-19",
+      "arrivalDate": "1988-05-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          2.4646695,
+          -25.7332272,
+          0.2916339
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          2.7972556,
+          -26.1007428,
+          0.3085916
+        ]
+      },
+      "departDate": "1988-05-03",
+      "arrivalDate": "1988-06-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          2.7972556,
+          -26.1007428,
+          0.3085916
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          3.1297342,
+          -26.4674042,
+          0.3255399
+        ]
+      },
+      "departDate": "1988-06-17",
+      "arrivalDate": "1988-08-01"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          3.1297342,
+          -26.4674042,
+          0.3255399
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          3.462097,
+          -26.8332424,
+          0.3424788
+        ]
+      },
+      "departDate": "1988-08-01",
+      "arrivalDate": "1988-09-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          3.462097,
+          -26.8332424,
+          0.3424788
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          3.7943398,
+          -27.1982881,
+          0.3594082
+        ]
+      },
+      "departDate": "1988-09-15",
+      "arrivalDate": "1988-10-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          3.7943398,
+          -27.1982881,
+          0.3594082
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          4.1264627,
+          -27.56257,
+          0.3763278
+        ]
+      },
+      "departDate": "1988-10-30",
+      "arrivalDate": "1988-12-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          4.1264627,
+          -27.56257,
+          0.3763278
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          4.4584622,
+          -27.9261109,
+          0.3932325
+        ]
+      },
+      "departDate": "1988-12-14",
+      "arrivalDate": "1989-01-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          4.4584622,
+          -27.9261109,
+          0.3932325
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          4.7903393,
+          -28.2889358,
+          0.4101277
+        ]
+      },
+      "departDate": "1989-01-28",
+      "arrivalDate": "1989-03-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          4.7903393,
+          -28.2889358,
+          0.4101277
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.1220923,
+          -28.6510718,
+          0.4270137
+        ]
+      },
+      "departDate": "1989-03-14",
+      "arrivalDate": "1989-04-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.1220923,
+          -28.6510718,
+          0.4270137
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.4537261,
+          -29.0125538,
+          0.4438911
+        ]
+      },
+      "departDate": "1989-04-28",
+      "arrivalDate": "1989-06-12"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.4537261,
+          -29.0125538,
+          0.4438911
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.7852631,
+          -29.3734457,
+          0.460762
+        ]
+      },
+      "departDate": "1989-06-12",
+      "arrivalDate": "1989-07-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.7852631,
+          -29.3734457,
+          0.460762
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.8589387,
+          -29.4535939,
+          0.4645115
+        ]
+      },
+      "departDate": "1989-07-27",
+      "arrivalDate": "1989-08-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.8589387,
+          -29.4535939,
+          0.4645115
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.9178908,
+          -29.5177228,
+          0.4675123
+        ]
+      },
+      "departDate": "1989-08-06",
+      "arrivalDate": "1989-08-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.9178908,
+          -29.5177228,
+          0.4675123
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.9473777,
+          -29.5498047,
+          0.4690138
+        ]
+      },
+      "departDate": "1989-08-14",
+      "arrivalDate": "1989-08-18"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.9473777,
+          -29.5498047,
+          0.4690138
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.9621282,
+          -29.5658588,
+          0.4697653
+        ]
+      },
+      "departDate": "1989-08-18",
+      "arrivalDate": "1989-08-20"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.9621282,
+          -29.5658588,
+          0.4697653
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.969507,
+          -29.5738927,
+          0.4701414
+        ]
+      },
+      "departDate": "1989-08-20",
+      "arrivalDate": "1989-08-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.969507,
+          -29.5738927,
+          0.4701414
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.9731977,
+          -29.5779124,
+          0.4703295
+        ]
+      },
+      "departDate": "1989-08-21",
+      "arrivalDate": "1989-08-21T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.9731977,
+          -29.5779124,
+          0.4703295
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.9750436,
+          -29.5799231,
+          0.4704237
+        ]
+      },
+      "departDate": "1989-08-21T12:00:00Z",
+      "arrivalDate": "1989-08-21T18:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          5.9750436,
+          -29.5799231,
+          0.4704237
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          5.9768898,
+          -29.5819346,
+          0.4705178
+        ]
+      },
+      "departDate": "1989-08-21T18:00:00Z",
+      "arrivalDate": "1989-08-22"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Neptune",
+      "fromBody": {
+        "relPos": [
+          -2068469.1,
+          4192934.6,
+          -178716.9
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          15764.3,
+          -6269.6,
+          23814.4
+        ]
+      },
+      "departDate": "1989-08-22",
+      "arrivalDate": "1989-08-25T03:56:00Z",
+      "periapsisAltKm": 4618,
+      "_comment": "Neptune tour built 2026-11-27 by tools/build_planet_tour.py from JPL Horizons (target -32, 1989-08-22 -> 1989-08-29): one planetocentric Lambert arc per piece between real periapses, moon flybys (pinned to the moon's modeled position) and filler waypoints keeping each piece under 60 deg / 8 d."
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Neptune",
+      "fromBody": {
+        "relPos": [
+          15764.3,
+          -6269.6,
+          23814.4
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          20825.5,
+          -40533.1,
+          3213.7
+        ]
+      },
+      "departDate": "1989-08-25T03:56:00Z",
+      "arrivalDate": "1989-08-25T04:22:00Z"
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Neptune",
+      "fromBody": {
+        "relPos": [
+          20825.5,
+          -40533.1,
+          3213.7
+        ]
+      },
+      "toBody": {
+        "moon": "Triton",
+        "offsetKm": [
+          3621.3,
+          -29895.1,
+          25922.7
+        ]
+      },
+      "departDate": "1989-08-25T04:22:00Z",
+      "arrivalDate": "1989-08-25T09:10:07Z",
+      "flybyAltKm": 38381
+    },
+    {
+      "type": "planetocentric",
+      "primaryBody": "Neptune",
+      "fromBody": {
+        "moon": "Triton",
+        "offsetKm": [
+          3621.3,
+          -29895.1,
+          25922.7
+        ]
+      },
+      "toBody": {
+        "relPos": [
+          -194452.7,
+          -4066032.3,
+          -3927000.2
+        ]
+      },
+      "departDate": "1989-08-25T09:10:07Z",
+      "arrivalDate": "1989-08-29T00:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.010773,
+          -29.6326476,
+          0.4448776
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.0114404,
+          -29.63422,
+          0.4431596
+        ]
+      },
+      "departDate": "1989-08-29",
+      "arrivalDate": "1989-08-29T06:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.0114404,
+          -29.63422,
+          0.4431596
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.0120449,
+          -29.6358552,
+          0.441446
+        ]
+      },
+      "departDate": "1989-08-29T06:00:00Z",
+      "arrivalDate": "1989-08-29T12:00:00Z"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.0120449,
+          -29.6358552,
+          0.441446
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.0133796,
+          -29.6389975,
+          0.4380121
+        ]
+      },
+      "departDate": "1989-08-29T12:00:00Z",
+      "arrivalDate": "1989-08-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.0133796,
+          -29.6389975,
+          0.4380121
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.0160492,
+          -29.6452786,
+          0.4311478
+        ]
+      },
+      "departDate": "1989-08-30",
+      "arrivalDate": "1989-08-31"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.0160492,
+          -29.6452786,
+          0.4311478
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.0213886,
+          -29.6578306,
+          0.417428
+        ]
+      },
+      "departDate": "1989-08-31",
+      "arrivalDate": "1989-09-02"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.0213886,
+          -29.6578306,
+          0.417428
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.0320676,
+          -29.6829105,
+          0.3900081
+        ]
+      },
+      "departDate": "1989-09-02",
+      "arrivalDate": "1989-09-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.0320676,
+          -29.6829105,
+          0.3900081
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.0534246,
+          -29.7330202,
+          0.3352027
+        ]
+      },
+      "departDate": "1989-09-06",
+      "arrivalDate": "1989-09-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.0534246,
+          -29.7330202,
+          0.3352027
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.1734905,
+          -30.0143244,
+          0.0271138
+        ]
+      },
+      "departDate": "1989-09-14",
+      "arrivalDate": "1989-10-29"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.1734905,
+          -30.0143244,
+          0.0271138
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.2934286,
+          -30.2949467,
+          -0.2809007
+        ]
+      },
+      "departDate": "1989-10-29",
+      "arrivalDate": "1989-12-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.2934286,
+          -30.2949467,
+          -0.2809007
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.4132402,
+          -30.5749573,
+          -0.5888882
+        ]
+      },
+      "departDate": "1989-12-13",
+      "arrivalDate": "1990-01-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.4132402,
+          -30.5749573,
+          -0.5888882
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.5329321,
+          -30.8543786,
+          -0.896854
+        ]
+      },
+      "departDate": "1990-01-27",
+      "arrivalDate": "1990-03-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.5329321,
+          -30.8543786,
+          -0.896854
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.6525074,
+          -31.1332223,
+          -1.2047964
+        ]
+      },
+      "departDate": "1990-03-13",
+      "arrivalDate": "1990-04-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.6525074,
+          -31.1332223,
+          -1.2047964
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.7719664,
+          -31.4114992,
+          -1.5127123
+        ]
+      },
+      "departDate": "1990-04-27",
+      "arrivalDate": "1990-06-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.7719664,
+          -31.4114992,
+          -1.5127123
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          6.8913078,
+          -31.6892227,
+          -1.8205978
+        ]
+      },
+      "departDate": "1990-06-11",
+      "arrivalDate": "1990-07-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          6.8913078,
+          -31.6892227,
+          -1.8205978
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.0105345,
+          -31.9664071,
+          -2.1284491
+        ]
+      },
+      "departDate": "1990-07-26",
+      "arrivalDate": "1990-09-09"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.0105345,
+          -31.9664071,
+          -2.1284491
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.1296506,
+          -32.2430642,
+          -2.4362626
+        ]
+      },
+      "departDate": "1990-09-09",
+      "arrivalDate": "1990-10-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.1296506,
+          -32.2430642,
+          -2.4362626
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.2486599,
+          -32.5192028,
+          -2.7440345
+        ]
+      },
+      "departDate": "1990-10-24",
+      "arrivalDate": "1990-12-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.2486599,
+          -32.5192028,
+          -2.7440345
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.3675629,
+          -32.7948325,
+          -3.0517613
+        ]
+      },
+      "departDate": "1990-12-08",
+      "arrivalDate": "1991-01-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.3675629,
+          -32.7948325,
+          -3.0517613
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.4863616,
+          -33.0699647,
+          -3.3594393
+        ]
+      },
+      "departDate": "1991-01-22",
+      "arrivalDate": "1991-03-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.4863616,
+          -33.0699647,
+          -3.3594393
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.6050599,
+          -33.3446104,
+          -3.6670655
+        ]
+      },
+      "departDate": "1991-03-08",
+      "arrivalDate": "1991-04-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.6050599,
+          -33.3446104,
+          -3.6670655
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.7236631,
+          -33.6187771,
+          -3.9746371
+        ]
+      },
+      "departDate": "1991-04-22",
+      "arrivalDate": "1991-06-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.7236631,
+          -33.6187771,
+          -3.9746371
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.8421724,
+          -33.8924703,
+          -4.2821513
+        ]
+      },
+      "departDate": "1991-06-06",
+      "arrivalDate": "1991-07-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.8421724,
+          -33.8924703,
+          -4.2821513
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          7.9605867,
+          -34.1656972,
+          -4.5896054
+        ]
+      },
+      "departDate": "1991-07-21",
+      "arrivalDate": "1991-09-04"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          7.9605867,
+          -34.1656972,
+          -4.5896054
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.0789047,
+          -34.4384692,
+          -4.8969967
+        ]
+      },
+      "departDate": "1991-09-04",
+      "arrivalDate": "1991-10-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.0789047,
+          -34.4384692,
+          -4.8969967
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.1971298,
+          -34.7107981,
+          -5.2043231
+        ]
+      },
+      "departDate": "1991-10-19",
+      "arrivalDate": "1991-12-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.1971298,
+          -34.7107981,
+          -5.2043231
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.3152675,
+          -34.9826927,
+          -5.5115826
+        ]
+      },
+      "departDate": "1991-12-03",
+      "arrivalDate": "1992-01-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.3152675,
+          -34.9826927,
+          -5.5115826
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.4333218,
+          -35.2541574,
+          -5.8187733
+        ]
+      },
+      "departDate": "1992-01-17",
+      "arrivalDate": "1992-03-02"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.4333218,
+          -35.2541574,
+          -5.8187733
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.5512924,
+          -35.5251975,
+          -6.1258931
+        ]
+      },
+      "departDate": "1992-03-02",
+      "arrivalDate": "1992-04-16"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.5512924,
+          -35.5251975,
+          -6.1258931
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.6691788,
+          -35.7958207,
+          -6.4329404
+        ]
+      },
+      "departDate": "1992-04-16",
+      "arrivalDate": "1992-05-31"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.6691788,
+          -35.7958207,
+          -6.4329404
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.7869829,
+          -36.0660365,
+          -6.7399137
+        ]
+      },
+      "departDate": "1992-05-31",
+      "arrivalDate": "1992-07-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.7869829,
+          -36.0660365,
+          -6.7399137
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          8.9047079,
+          -36.3358508,
+          -7.0468117
+        ]
+      },
+      "departDate": "1992-07-15",
+      "arrivalDate": "1992-08-29"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          8.9047079,
+          -36.3358508,
+          -7.0468117
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.0223546,
+          -36.6052691,
+          -7.3536331
+        ]
+      },
+      "departDate": "1992-08-29",
+      "arrivalDate": "1992-10-13"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.0223546,
+          -36.6052691,
+          -7.3536331
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.1399214,
+          -36.8742975,
+          -7.6603762
+        ]
+      },
+      "departDate": "1992-10-13",
+      "arrivalDate": "1992-11-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.1399214,
+          -36.8742975,
+          -7.6603762
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.2574083,
+          -37.1429455,
+          -7.9670406
+        ]
+      },
+      "departDate": "1992-11-27",
+      "arrivalDate": "1993-01-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.2574083,
+          -37.1429455,
+          -7.9670406
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.3748194,
+          -37.4112214,
+          -8.2736253
+        ]
+      },
+      "departDate": "1993-01-11",
+      "arrivalDate": "1993-02-25"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.3748194,
+          -37.4112214,
+          -8.2736253
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.4921597,
+          -37.6791305,
+          -8.5801299
+        ]
+      },
+      "departDate": "1993-02-25",
+      "arrivalDate": "1993-04-11"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.4921597,
+          -37.6791305,
+          -8.5801299
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.6094307,
+          -37.9466739,
+          -8.8865532
+        ]
+      },
+      "departDate": "1993-04-11",
+      "arrivalDate": "1993-05-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.6094307,
+          -37.9466739,
+          -8.8865532
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.72663,
+          -38.2138556,
+          -9.1928947
+        ]
+      },
+      "departDate": "1993-05-26",
+      "arrivalDate": "1993-07-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.72663,
+          -38.2138556,
+          -9.1928947
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.8437551,
+          -38.4806825,
+          -9.4991534
+        ]
+      },
+      "departDate": "1993-07-10",
+      "arrivalDate": "1993-08-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.8437551,
+          -38.4806825,
+          -9.4991534
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          9.9608071,
+          -38.7471638,
+          -9.8053289
+        ]
+      },
+      "departDate": "1993-08-24",
+      "arrivalDate": "1993-10-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          9.9608071,
+          -38.7471638,
+          -9.8053289
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.0777895,
+          -39.0133053,
+          -10.1114207
+        ]
+      },
+      "departDate": "1993-10-08",
+      "arrivalDate": "1993-11-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.0777895,
+          -39.0133053,
+          -10.1114207
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.1947041,
+          -39.2791107,
+          -10.4174286
+        ]
+      },
+      "departDate": "1993-11-22",
+      "arrivalDate": "1994-01-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.1947041,
+          -39.2791107,
+          -10.4174286
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.3115502,
+          -39.5445835,
+          -10.7233519
+        ]
+      },
+      "departDate": "1994-01-06",
+      "arrivalDate": "1994-02-20"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.3115502,
+          -39.5445835,
+          -10.7233519
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.4283276,
+          -39.8097302,
+          -11.0291902
+        ]
+      },
+      "departDate": "1994-02-20",
+      "arrivalDate": "1994-04-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.4283276,
+          -39.8097302,
+          -11.0291902
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.5450377,
+          -40.0745567,
+          -11.3349434
+        ]
+      },
+      "departDate": "1994-04-06",
+      "arrivalDate": "1994-05-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.5450377,
+          -40.0745567,
+          -11.3349434
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.6616835,
+          -40.3390665,
+          -11.6406114
+        ]
+      },
+      "departDate": "1994-05-21",
+      "arrivalDate": "1994-07-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.6616835,
+          -40.3390665,
+          -11.6406114
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.7782639,
+          -40.603261,
+          -11.946194
+        ]
+      },
+      "departDate": "1994-07-05",
+      "arrivalDate": "1994-08-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.7782639,
+          -40.603261,
+          -11.946194
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          10.894776,
+          -40.8671443,
+          -12.251691
+        ]
+      },
+      "departDate": "1994-08-19",
+      "arrivalDate": "1994-10-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          10.894776,
+          -40.8671443,
+          -12.251691
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.0112174,
+          -41.1307241,
+          -12.5571021
+        ]
+      },
+      "departDate": "1994-10-03",
+      "arrivalDate": "1994-11-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.0112174,
+          -41.1307241,
+          -12.5571021
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.1275906,
+          -41.3940085,
+          -12.8624275
+        ]
+      },
+      "departDate": "1994-11-17",
+      "arrivalDate": "1995-01-01"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.1275906,
+          -41.3940085,
+          -12.8624275
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.2438995,
+          -41.6570017,
+          -13.1676672
+        ]
+      },
+      "departDate": "1995-01-01",
+      "arrivalDate": "1995-02-15"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.2438995,
+          -41.6570017,
+          -13.1676672
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.360146,
+          -41.9197043,
+          -13.4728214
+        ]
+      },
+      "departDate": "1995-02-15",
+      "arrivalDate": "1995-04-01"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.360146,
+          -41.9197043,
+          -13.4728214
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.4763273,
+          -42.1821177,
+          -13.7778899
+        ]
+      },
+      "departDate": "1995-04-01",
+      "arrivalDate": "1995-05-16"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.4763273,
+          -42.1821177,
+          -13.7778899
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.592441,
+          -42.4442473,
+          -14.0828727
+        ]
+      },
+      "departDate": "1995-05-16",
+      "arrivalDate": "1995-06-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.592441,
+          -42.4442473,
+          -14.0828727
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.7084865,
+          -42.7060992,
+          -14.3877701
+        ]
+      },
+      "departDate": "1995-06-30",
+      "arrivalDate": "1995-08-14"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.7084865,
+          -42.7060992,
+          -14.3877701
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.8244659,
+          -42.9676776,
+          -14.6925823
+        ]
+      },
+      "departDate": "1995-08-14",
+      "arrivalDate": "1995-09-28"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.8244659,
+          -42.9676776,
+          -14.6925823
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          11.9403783,
+          -43.2289849,
+          -14.9973096
+        ]
+      },
+      "departDate": "1995-09-28",
+      "arrivalDate": "1995-11-12"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          11.9403783,
+          -43.2289849,
+          -14.9973096
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.0562218,
+          -43.4900249,
+          -15.301952
+        ]
+      },
+      "departDate": "1995-11-12",
+      "arrivalDate": "1995-12-27"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.0562218,
+          -43.4900249,
+          -15.301952
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.1719948,
+          -43.7508043,
+          -15.6065096
+        ]
+      },
+      "departDate": "1995-12-27",
+      "arrivalDate": "1996-02-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.1719948,
+          -43.7508043,
+          -15.6065096
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.2876998,
+          -44.0113288,
+          -15.9109827
+        ]
+      },
+      "departDate": "1996-02-10",
+      "arrivalDate": "1996-03-26"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.2876998,
+          -44.0113288,
+          -15.9109827
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.4033391,
+          -44.2716007,
+          -16.2153718
+        ]
+      },
+      "departDate": "1996-03-26",
+      "arrivalDate": "1996-05-10"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.4033391,
+          -44.2716007,
+          -16.2153718
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.5189126,
+          -44.5316198,
+          -16.5196772
+        ]
+      },
+      "departDate": "1996-05-10",
+      "arrivalDate": "1996-06-24"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.5189126,
+          -44.5316198,
+          -16.5196772
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.6344152,
+          -44.7913887,
+          -16.8238989
+        ]
+      },
+      "departDate": "1996-06-24",
+      "arrivalDate": "1996-08-08"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.6344152,
+          -44.7913887,
+          -16.8238989
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.7498441,
+          -45.0509137,
+          -17.1280372
+        ]
+      },
+      "departDate": "1996-08-08",
+      "arrivalDate": "1996-09-22"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.7498441,
+          -45.0509137,
+          -17.1280372
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.865199,
+          -45.3102027,
+          -17.4320926
+        ]
+      },
+      "departDate": "1996-09-22",
+      "arrivalDate": "1996-11-06"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.865199,
+          -45.3102027,
+          -17.4320926
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          12.9804831,
+          -45.5692602,
+          -17.7360655
+        ]
+      },
+      "departDate": "1996-11-06",
+      "arrivalDate": "1996-12-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          12.9804831,
+          -45.5692602,
+          -17.7360655
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.0956971,
+          -45.8280881,
+          -18.0399563
+        ]
+      },
+      "departDate": "1996-12-21",
+      "arrivalDate": "1997-02-04"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.0956971,
+          -45.8280881,
+          -18.0399563
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.2108394,
+          -46.0866884,
+          -18.3437652
+        ]
+      },
+      "departDate": "1997-02-04",
+      "arrivalDate": "1997-03-21"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.2108394,
+          -46.0866884,
+          -18.3437652
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.3259077,
+          -46.3450662,
+          -18.6474924
+        ]
+      },
+      "departDate": "1997-03-21",
+      "arrivalDate": "1997-05-05"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.3259077,
+          -46.3450662,
+          -18.6474924
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.4409027,
+          -46.6032266,
+          -18.9511386
+        ]
+      },
+      "departDate": "1997-05-05",
+      "arrivalDate": "1997-06-19"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.4409027,
+          -46.6032266,
+          -18.9511386
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.5558254,
+          -46.8611731,
+          -19.2547042
+        ]
+      },
+      "departDate": "1997-06-19",
+      "arrivalDate": "1997-08-03"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.5558254,
+          -46.8611731,
+          -19.2547042
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.6706745,
+          -47.1189068,
+          -19.5581896
+        ]
+      },
+      "departDate": "1997-08-03",
+      "arrivalDate": "1997-09-17"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.6706745,
+          -47.1189068,
+          -19.5581896
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.7854463,
+          -47.3764322,
+          -19.8615951
+        ]
+      },
+      "departDate": "1997-09-17",
+      "arrivalDate": "1997-11-01"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.7854463,
+          -47.3764322,
+          -19.8615951
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          13.900139,
+          -47.6337565,
+          -20.1649209
+        ]
+      },
+      "departDate": "1997-11-01",
+      "arrivalDate": "1997-12-16"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          13.900139,
+          -47.6337565,
+          -20.1649209
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          14.0147547,
+          -47.8908876,
+          -20.4681677
+        ]
+      },
+      "departDate": "1997-12-16",
+      "arrivalDate": "1998-01-30"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          14.0147547,
+          -47.8908876,
+          -20.4681677
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          14.1292975,
+          -48.1478283,
+          -20.7713361
+        ]
+      },
+      "departDate": "1998-01-30",
+      "arrivalDate": "1998-03-16"
+    },
+    {
+      "type": "lambert",
+      "fromBody": {
+        "fixedPos": [
+          14.1292975,
+          -48.1478283,
+          -20.7713361
+        ]
+      },
+      "toBody": {
+        "fixedPos": [
+          14.1927953,
+          -48.2902534,
+          -20.9394486
+        ]
+      },
+      "departDate": "1998-03-16",
+      "arrivalDate": "1998-04-09T23:00:00Z",
+      "_comment": "1998-04-09T23:00:00Z: crosses 54.514 AU from the Sun (Horizons, hourly); the Solar System view stops the path here, and the heliosphere layer carries it on."
+    }
+  ],
+  "dataSources": [
+    {
+      "title": "JPL Horizons, spacecraft -32 (Voyager 2)",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-32%27",
+      "note": "trajectory record; heliocentric waypoints and the Jupiter and Saturn tours are built from this ephemeris"
+    },
+    {
+      "title": "NASA NSSDC: Voyager 1/2 closest approach distances and times",
+      "url": "https://nssdc.gsfc.nasa.gov/planetary/voyager-periapse.html",
+      "note": "planet encounters checked against this table"
+    },
+    {
+      "title": "NASA NSSDCA Master Catalog: Voyager 2 (1977-076A)",
+      "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1977-076A",
+      "note": "launch date, vehicle and mission events checked against this record"
+    },
+    {
+      "title": "A. A. Siddiqi, Beyond Earth: A Chronicle of Deep Space Exploration, 1958–2016 (NASA SP-2018-4041), entry “Voyager 2”",
+      "url": "https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=157",
+      "note": "launch time, encounter times and distances checked against this entry"
+    }
+  ],
+  "assets": {
+    "spacecraft": {
+      "title": "Voyager 2 being encapsulated for launch (KSC, 1977)",
+      "infoUrl": "https://science.nasa.gov/mission/voyager/voyager-2/",
+      "localImage": "images/missions/voyager_2/spacecraft.jpg"
+    },
+    "rocket": {
+      "title": "Titan IIIE-Centaur launching Voyager 2, 1977-08-20",
+      "infoUrl": "https://en.wikipedia.org/wiki/Titan_IIIE",
+      "localImage": "images/missions/voyager_2/rocket.jpg"
+    },
+    "galleryLinks": [
+      {
+        "title": "NASA Voyager galleries",
+        "url": "https://science.nasa.gov/mission/voyager/galleries-overview/"
+      },
+      {
+        "title": "JPL Photojournal",
+        "url": "https://photojournal.jpl.nasa.gov/mission/Voyager"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "body": "Jupiter",
+      "kind": "flyby",
+      "start": "1979-07-09T22:29:51Z",
+      "label": "Closest approach at 10.11 RJ (~722,000 km from the centre)"
+    },
+    {
+      "body": "Saturn",
+      "kind": "flyby",
+      "start": "1981-08-26T03:24:57Z",
+      "label": "Closest approach at 2.67 RS (~161,000 km); through the ring plane"
+    },
+    {
+      "body": "Uranus",
+      "kind": "flyby",
+      "start": "1986-01-24T17:59:47Z",
+      "label": "First visit: 4.19 RU (~107,000 km); 10 new moons, tilted magnetic field"
+    },
+    {
+      "body": "Miranda",
+      "kind": "flyby",
+      "start": "1986-01-24T17:03:00Z",
+      "label": "Flyby at 28,260 km: a jumbled patchwork of terrains"
+    },
+    {
+      "body": "Neptune",
+      "kind": "flyby",
+      "start": "1989-08-25T03:56:36Z",
+      "label": "First visit: 1.18 RN (~29,200 km), 4,800 km over the cloud tops"
+    },
+    {
+      "body": "Triton",
+      "kind": "flyby",
+      "start": "1989-08-25T09:10:00Z",
+      "label": "Flyby at ~39,700 km: coldest surface measured, nitrogen plumes"
+    },
+    {
+      "body": "Io",
+      "kind": "flyby",
+      "start": "1979-07-09T23:18:00Z",
+      "label": "Passed at ~1,130,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Dione",
+      "kind": "flyby",
+      "start": "1981-08-26T01:05:00Z",
+      "label": "Passed at ~502,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Rhea",
+      "kind": "flyby",
+      "start": "1981-08-26T06:29:00Z",
+      "label": "Passed at ~645,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Titan",
+      "kind": "flyby",
+      "start": "1981-08-25T09:38:00Z",
+      "label": "Passed at ~666,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Iapetus",
+      "kind": "flyby",
+      "start": "1981-08-23T01:28:00Z",
+      "label": "Passed at ~908,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Ariel",
+      "kind": "flyby",
+      "start": "1986-01-24T16:20:00Z",
+      "label": "Passed at ~127,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Umbriel",
+      "kind": "flyby",
+      "start": "1986-01-24T20:53:00Z",
+      "label": "Passed at ~324,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Titania",
+      "kind": "flyby",
+      "start": "1986-01-24T15:09:00Z",
+      "label": "Passed at ~364,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Oberon",
+      "kind": "flyby",
+      "start": "1986-01-24T16:12:00Z",
+      "label": "Passed at ~469,000 km (closest approach, JPL Horizons)"
+    },
+    {
+      "body": "Nereid",
+      "kind": "flyby",
+      "start": "1989-08-25T00:07:00Z",
+      "label": "Passed at ~4,650,000 km (closest approach, JPL Horizons)"
+    }
+  ],
+  "heliospherePath": {
+    "source": "JPL Horizons, spacecraft -32",
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-32%27",
+    "measuredUntil": "2026-11-27",
+    "note": "Heliocentric ecliptic J2000 positions from JPL Horizons every 60 days. Solid to 2026-11-27, dashed after: the rest is Horizons' prediction, a projection.",
+    "points": [
+      ["1998-04-09T23:00:00Z", 14.1928, -48.2903, -20.9394],
+      ["1998-06-08T23:00:00Z", 14.3454, -48.6324, -21.3435],
+      ["1998-08-07T23:00:00Z", 14.4978, -48.9742, -21.7474],
+      ["1998-10-06T23:00:00Z", 14.65, -49.3158, -22.1512],
+      ["1998-12-05T23:00:00Z", 14.8022, -49.657, -22.5548],
+      ["1999-02-03T23:00:00Z", 14.9542, -49.9979, -22.9583],
+      ["1999-04-04T23:00:00Z", 15.1061, -50.3385, -23.3617],
+      ["1999-06-03T23:00:00Z", 15.2579, -50.6789, -23.7649],
+      ["1999-08-02T23:00:00Z", 15.4095, -51.019, -24.168],
+      ["1999-10-01T23:00:00Z", 15.561, -51.3589, -24.571],
+      ["1999-11-30T23:00:00Z", 15.7124, -51.6985, -24.9739],
+      ["2000-01-29T23:00:00Z", 15.8636, -52.0379, -25.3766],
+      ["2000-03-29T23:00:00Z", 16.0148, -52.377, -25.7792],
+      ["2000-05-28T23:00:00Z", 16.1659, -52.7159, -26.1817],
+      ["2000-07-27T23:00:00Z", 16.3168, -53.0547, -26.584],
+      ["2000-09-25T23:00:00Z", 16.4676, -53.3932, -26.9862],
+      ["2000-11-24T23:00:00Z", 16.6184, -53.7315, -27.3883],
+      ["2001-01-23T23:00:00Z", 16.769, -54.0696, -27.7903],
+      ["2001-03-24T23:00:00Z", 16.9196, -54.4075, -28.1922],
+      ["2001-05-23T23:00:00Z", 17.0701, -54.7452, -28.5939],
+      ["2001-07-22T23:00:00Z", 17.2205, -55.0828, -28.9956],
+      ["2001-09-20T23:00:00Z", 17.3709, -55.4202, -29.3971],
+      ["2001-11-19T23:00:00Z", 17.5211, -55.7574, -29.7985],
+      ["2002-01-18T23:00:00Z", 17.6713, -56.0944, -30.1998],
+      ["2002-03-19T23:00:00Z", 17.8215, -56.4313, -30.601],
+      ["2002-05-18T23:00:00Z", 17.9716, -56.768, -31.0021],
+      ["2002-07-17T23:00:00Z", 18.1216, -57.1045, -31.403],
+      ["2002-09-15T23:00:00Z", 18.2716, -57.4409, -31.8039],
+      ["2002-11-14T23:00:00Z", 18.4216, -57.7771, -32.2046],
+      ["2003-01-13T23:00:00Z", 18.5715, -58.1132, -32.6053],
+      ["2003-03-14T23:00:00Z", 18.7213, -58.4491, -33.0058],
+      ["2003-05-13T23:00:00Z", 18.8712, -58.7849, -33.4063],
+      ["2003-07-12T23:00:00Z", 19.021, -59.1205, -33.8066],
+      ["2003-09-10T23:00:00Z", 19.1708, -59.4559, -34.2068],
+      ["2003-11-09T23:00:00Z", 19.3205, -59.7912, -34.607],
+      ["2004-01-08T23:00:00Z", 19.4703, -60.1263, -35.007],
+      ["2004-03-08T23:00:00Z", 19.62, -60.4613, -35.4069],
+      ["2004-05-07T23:00:00Z", 19.7697, -60.7962, -35.8068],
+      ["2004-07-06T23:00:00Z", 19.9194, -61.1308, -36.2065],
+      ["2004-09-04T23:00:00Z", 20.069, -61.4653, -36.6062],
+      ["2004-11-03T23:00:00Z", 20.2186, -61.7997, -37.0057],
+      ["2005-01-02T23:00:00Z", 20.3683, -62.1339, -37.4052],
+      ["2005-03-03T23:00:00Z", 20.5179, -62.468, -37.8046],
+      ["2005-05-02T23:00:00Z", 20.6674, -62.8019, -38.2038],
+      ["2005-07-01T23:00:00Z", 20.817, -63.1356, -38.603],
+      ["2005-08-30T23:00:00Z", 20.9666, -63.4692, -39.0021],
+      ["2005-10-29T23:00:00Z", 21.1161, -63.8026, -39.4011],
+      ["2005-12-28T23:00:00Z", 21.2656, -64.1359, -39.8001],
+      ["2006-02-26T23:00:00Z", 21.4151, -64.469, -40.1989],
+      ["2006-04-27T23:00:00Z", 21.5646, -64.8019, -40.5977],
+      ["2006-06-26T23:00:00Z", 21.7141, -65.1347, -40.9963],
+      ["2006-08-25T23:00:00Z", 21.8636, -65.4673, -41.3949],
+      ["2006-10-24T23:00:00Z", 22.013, -65.7998, -41.7934],
+      ["2006-12-23T23:00:00Z", 22.1624, -66.1321, -42.1918],
+      ["2007-02-21T23:00:00Z", 22.3118, -66.4643, -42.5901],
+      ["2007-04-22T23:00:00Z", 22.4611, -66.7962, -42.9884],
+      ["2007-06-21T23:00:00Z", 22.6104, -67.1281, -43.3866],
+      ["2007-08-20T23:00:00Z", 22.7597, -67.4598, -43.7847],
+      ["2007-10-19T23:00:00Z", 22.909, -67.7913, -44.1827],
+      ["2007-12-18T23:00:00Z", 23.0582, -68.1226, -44.5806],
+      ["2008-02-16T23:00:00Z", 23.2074, -68.4538, -44.9785],
+      ["2008-04-16T23:00:00Z", 23.3566, -68.7849, -45.3762],
+      ["2008-06-15T23:00:00Z", 23.5057, -69.1158, -45.7739],
+      ["2008-08-14T23:00:00Z", 23.6547, -69.4465, -46.1716],
+      ["2008-10-13T23:00:00Z", 23.8037, -69.7771, -46.5691],
+      ["2008-12-12T23:00:00Z", 23.9527, -70.1076, -46.9666],
+      ["2009-02-10T23:00:00Z", 24.1016, -70.4379, -47.364],
+      ["2009-04-11T23:00:00Z", 24.2504, -70.7681, -47.7613],
+      ["2009-06-10T23:00:00Z", 24.3992, -71.0981, -48.1586],
+      ["2009-08-09T23:00:00Z", 24.5479, -71.428, -48.5557],
+      ["2009-10-08T23:00:00Z", 24.6966, -71.7578, -48.9528],
+      ["2009-12-07T23:00:00Z", 24.8452, -72.0874, -49.3499],
+      ["2010-02-05T23:00:00Z", 24.9937, -72.4169, -49.7469],
+      ["2010-04-06T23:00:00Z", 25.1421, -72.7463, -50.1438],
+      ["2010-06-05T23:00:00Z", 25.2905, -73.0756, -50.5406],
+      ["2010-08-04T23:00:00Z", 25.4388, -73.4048, -50.9373],
+      ["2010-10-03T23:00:00Z", 25.5871, -73.7339, -51.334],
+      ["2010-12-02T23:00:00Z", 25.7352, -74.0629, -51.7307],
+      ["2011-01-31T23:00:00Z", 25.8833, -74.3918, -52.1272],
+      ["2011-04-01T23:00:00Z", 26.0313, -74.7206, -52.5237],
+      ["2011-05-31T23:00:00Z", 26.1793, -75.0493, -52.9201],
+      ["2011-07-30T23:00:00Z", 26.3272, -75.3779, -53.3165],
+      ["2011-09-28T23:00:00Z", 26.475, -75.7065, -53.7128],
+      ["2011-11-27T23:00:00Z", 26.6227, -76.035, -54.109],
+      ["2012-01-26T23:00:00Z", 26.7704, -76.3634, -54.5052],
+      ["2012-03-26T23:00:00Z", 26.9181, -76.6918, -54.9013],
+      ["2012-05-25T23:00:00Z", 27.0656, -77.0201, -55.2973],
+      ["2012-07-24T23:00:00Z", 27.2132, -77.3484, -55.6933],
+      ["2012-09-22T23:00:00Z", 27.3607, -77.6766, -56.0892],
+      ["2012-11-21T23:00:00Z", 27.5081, -78.0048, -56.4851],
+      ["2013-01-20T23:00:00Z", 27.6555, -78.3329, -56.8809],
+      ["2013-03-21T23:00:00Z", 27.8028, -78.661, -57.2766],
+      ["2013-05-20T23:00:00Z", 27.9502, -78.989, -57.6723],
+      ["2013-07-19T23:00:00Z", 28.0975, -79.317, -58.068],
+      ["2013-09-17T23:00:00Z", 28.2447, -79.6449, -58.4635],
+      ["2013-11-16T23:00:00Z", 28.392, -79.9728, -58.859],
+      ["2014-01-15T23:00:00Z", 28.5392, -80.3007, -59.2545],
+      ["2014-03-16T23:00:00Z", 28.6864, -80.6285, -59.6499],
+      ["2014-05-15T23:00:00Z", 28.8336, -80.9562, -60.0452],
+      ["2014-07-14T23:00:00Z", 28.9808, -81.284, -60.4405],
+      ["2014-09-12T23:00:00Z", 29.128, -81.6116, -60.8357],
+      ["2014-11-11T23:00:00Z", 29.2752, -81.9393, -61.2309],
+      ["2015-01-10T23:00:00Z", 29.4224, -82.2669, -61.626],
+      ["2015-03-11T23:00:00Z", 29.5696, -82.5944, -62.0211],
+      ["2015-05-10T23:00:00Z", 29.7167, -82.9219, -62.4161],
+      ["2015-07-09T23:00:00Z", 29.8639, -83.2493, -62.8111],
+      ["2015-09-07T23:00:00Z", 30.0111, -83.5767, -63.206],
+      ["2015-11-06T23:00:00Z", 30.1583, -83.904, -63.6009],
+      ["2016-01-05T23:00:00Z", 30.3055, -84.2313, -63.9957],
+      ["2016-03-05T23:00:00Z", 30.4528, -84.5585, -64.3905],
+      ["2016-05-04T23:00:00Z", 30.6, -84.8856, -64.7852],
+      ["2016-07-03T23:00:00Z", 30.7472, -85.2127, -65.1798],
+      ["2016-09-01T23:00:00Z", 30.8945, -85.5397, -65.5745],
+      ["2016-10-31T23:00:00Z", 31.0418, -85.8666, -65.969],
+      ["2016-12-30T23:00:00Z", 31.189, -86.1935, -66.3635],
+      ["2017-02-28T23:00:00Z", 31.3363, -86.5203, -66.758],
+      ["2017-04-29T23:00:00Z", 31.4836, -86.847, -67.1524],
+      ["2017-06-28T23:00:00Z", 31.6309, -87.1737, -67.5468],
+      ["2017-08-27T23:00:00Z", 31.7783, -87.5002, -67.9412],
+      ["2017-10-26T23:00:00Z", 31.9256, -87.8267, -68.3354],
+      ["2017-12-25T23:00:00Z", 32.0729, -88.1531, -68.7297],
+      ["2018-02-23T23:00:00Z", 32.2202, -88.4794, -69.1239],
+      ["2018-04-24T23:00:00Z", 32.3676, -88.8057, -69.518],
+      ["2018-06-23T23:00:00Z", 32.5149, -89.1318, -69.9121],
+      ["2018-08-22T23:00:00Z", 32.6622, -89.4579, -70.3062],
+      ["2018-10-21T23:00:00Z", 32.8096, -89.7838, -70.7002],
+      ["2018-12-20T23:00:00Z", 32.9569, -90.1097, -71.0942],
+      ["2019-02-18T23:00:00Z", 33.1042, -90.4355, -71.4881],
+      ["2019-04-19T23:00:00Z", 33.2515, -90.7612, -71.882],
+      ["2019-06-18T23:00:00Z", 33.3989, -91.0868, -72.2758],
+      ["2019-08-17T23:00:00Z", 33.5461, -91.4123, -72.6696],
+      ["2019-10-16T23:00:00Z", 33.6934, -91.7377, -73.0634],
+      ["2019-12-15T23:00:00Z", 33.8407, -92.063, -73.4571],
+      ["2020-02-13T23:00:00Z", 33.9879, -92.3883, -73.8508],
+      ["2020-04-13T23:00:00Z", 34.1351, -92.7134, -74.2444],
+      ["2020-06-12T23:00:00Z", 34.2822, -93.0384, -74.638],
+      ["2020-08-11T23:00:00Z", 34.4294, -93.3634, -75.0315],
+      ["2020-10-10T23:00:00Z", 34.5765, -93.6882, -75.425],
+      ["2020-12-09T23:00:00Z", 34.7235, -94.013, -75.8185],
+      ["2021-02-07T23:00:00Z", 34.8705, -94.3377, -76.2119],
+      ["2021-04-08T23:00:00Z", 35.0175, -94.6623, -76.6053],
+      ["2021-06-07T23:00:00Z", 35.1644, -94.9868, -76.9987],
+      ["2021-08-06T23:00:00Z", 35.3113, -95.3113, -77.392],
+      ["2021-10-05T23:00:00Z", 35.4581, -95.6357, -77.7852],
+      ["2021-12-04T23:00:00Z", 35.6048, -95.96, -78.1784],
+      ["2022-02-02T23:00:00Z", 35.7515, -96.2842, -78.5716],
+      ["2022-04-03T23:00:00Z", 35.8982, -96.6084, -78.9648],
+      ["2022-06-02T23:00:00Z", 36.0448, -96.9325, -79.3579],
+      ["2022-08-01T23:00:00Z", 36.1913, -97.2565, -79.7509],
+      ["2022-09-30T23:00:00Z", 36.3377, -97.5806, -80.144],
+      ["2022-11-29T23:00:00Z", 36.4841, -97.9045, -80.537],
+      ["2023-01-28T23:00:00Z", 36.6305, -98.2285, -80.9299],
+      ["2023-03-29T23:00:00Z", 36.7767, -98.5523, -81.3228],
+      ["2023-05-28T23:00:00Z", 36.9229, -98.8762, -81.7157],
+      ["2023-07-27T23:00:00Z", 37.0691, -99.2, -82.1085],
+      ["2023-09-25T23:00:00Z", 37.2152, -99.5238, -82.5013],
+      ["2023-11-24T23:00:00Z", 37.3613, -99.8476, -82.8941],
+      ["2024-01-23T23:00:00Z", 37.5073, -100.1714, -83.2868],
+      ["2024-03-23T23:00:00Z", 37.6532, -100.4952, -83.6795],
+      ["2024-05-22T23:00:00Z", 37.7991, -100.8189, -84.0722],
+      ["2024-07-21T23:00:00Z", 37.945, -101.1426, -84.4648],
+      ["2024-09-19T23:00:00Z", 38.0908, -101.4664, -84.8574],
+      ["2024-11-18T23:00:00Z", 38.2366, -101.7901, -85.2499],
+      ["2025-01-17T23:00:00Z", 38.3824, -102.1138, -85.6425],
+      ["2025-03-18T23:00:00Z", 38.5281, -102.4375, -86.0349],
+      ["2025-05-17T23:00:00Z", 38.6738, -102.7612, -86.4274],
+      ["2025-07-16T23:00:00Z", 38.8195, -103.085, -86.8198],
+      ["2025-09-14T23:00:00Z", 38.9652, -103.4087, -87.2122],
+      ["2025-11-13T23:00:00Z", 39.1109, -103.7324, -87.6045],
+      ["2026-01-12T23:00:00Z", 39.2566, -104.0561, -87.9969],
+      ["2026-03-13T23:00:00Z", 39.4022, -104.3798, -88.3891],
+      ["2026-05-12T23:00:00Z", 39.5479, -104.7035, -88.7814],
+      ["2026-07-11T23:00:00Z", 39.6935, -105.0272, -89.1736],
+      ["2026-09-09T23:00:00Z", 39.8392, -105.3508, -89.5658],
+      ["2026-11-08T23:00:00Z", 39.9849, -105.6745, -89.9579],
+      ["2027-01-07T23:00:00Z", 40.1305, -105.9982, -90.3501],
+      ["2027-03-08T23:00:00Z", 40.2762, -106.3218, -90.7422],
+      ["2027-05-07T23:00:00Z", 40.4219, -106.6455, -91.1342],
+      ["2027-07-06T23:00:00Z", 40.5676, -106.9691, -91.5263],
+      ["2027-09-04T23:00:00Z", 40.7133, -107.2927, -91.9183],
+      ["2027-11-03T23:00:00Z", 40.859, -107.6163, -92.3102],
+      ["2028-01-02T23:00:00Z", 41.0048, -107.9398, -92.7022],
+      ["2028-03-02T23:00:00Z", 41.1505, -108.2633, -93.0941],
+      ["2028-05-01T23:00:00Z", 41.2963, -108.5868, -93.486],
+      ["2028-06-30T23:00:00Z", 41.4421, -108.9103, -93.8778],
+      ["2028-08-29T23:00:00Z", 41.5879, -109.2337, -94.2696],
+      ["2028-10-28T23:00:00Z", 41.7338, -109.5571, -94.6614],
+      ["2028-12-27T23:00:00Z", 41.8796, -109.8805, -95.0532],
+      ["2029-02-25T23:00:00Z", 42.0255, -110.2038, -95.4449],
+      ["2029-04-26T23:00:00Z", 42.1713, -110.5271, -95.8367],
+      ["2029-06-25T23:00:00Z", 42.3172, -110.8503, -96.2283],
+      ["2029-08-24T23:00:00Z", 42.4632, -111.1735, -96.62],
+      ["2029-10-23T23:00:00Z", 42.6091, -111.4967, -97.0116],
+      ["2029-12-22T23:00:00Z", 42.755, -111.8197, -97.4032],
+      ["2030-02-20T23:00:00Z", 42.901, -112.1428, -97.7948],
+      ["2030-04-21T23:00:00Z", 43.0469, -112.4658, -98.1863],
+      ["2030-06-20T23:00:00Z", 43.1929, -112.7887, -98.5779],
+      ["2030-08-19T23:00:00Z", 43.3389, -113.1116, -98.9693],
+      ["2030-10-18T23:00:00Z", 43.4848, -113.4344, -99.3608],
+      ["2030-12-17T23:00:00Z", 43.6308, -113.7571, -99.7522],
+      ["2031-02-15T23:00:00Z", 43.7768, -114.0798, -100.1437],
+      ["2031-04-16T23:00:00Z", 43.9228, -114.4024, -100.535],
+      ["2031-06-15T23:00:00Z", 44.0687, -114.725, -100.9264],
+      ["2031-08-14T23:00:00Z", 44.2147, -115.0475, -101.3177],
+      ["2031-10-13T23:00:00Z", 44.3606, -115.3699, -101.709],
+      ["2031-12-12T23:00:00Z", 44.5065, -115.6923, -102.1003],
+      ["2032-02-10T23:00:00Z", 44.6525, -116.0146, -102.4916],
+      ["2032-04-10T23:00:00Z", 44.7983, -116.3369, -102.8828],
+      ["2032-06-09T23:00:00Z", 44.9442, -116.6591, -103.274],
+      ["2032-08-08T23:00:00Z", 45.09, -116.9812, -103.6652],
+      ["2032-10-07T23:00:00Z", 45.2359, -117.3033, -104.0563],
+      ["2032-12-06T23:00:00Z", 45.3816, -117.6253, -104.4475],
+      ["2033-02-04T23:00:00Z", 45.5274, -117.9472, -104.8386],
+      ["2033-04-05T23:00:00Z", 45.6731, -118.2691, -105.2296],
+      ["2033-06-04T23:00:00Z", 45.8187, -118.591, -105.6207],
+      ["2033-08-03T23:00:00Z", 45.9643, -118.9128, -106.0117],
+      ["2033-10-02T23:00:00Z", 46.1099, -119.2345, -106.4027],
+      ["2033-12-01T23:00:00Z", 46.2554, -119.5563, -106.7937],
+      ["2034-01-30T23:00:00Z", 46.4009, -119.8779, -107.1846],
+      ["2034-03-31T23:00:00Z", 46.5463, -120.1996, -107.5755],
+      ["2034-05-30T23:00:00Z", 46.6917, -120.5212, -107.9664],
+      ["2034-07-29T23:00:00Z", 46.837, -120.8428, -108.3573],
+      ["2034-09-27T23:00:00Z", 46.9823, -121.1644, -108.7482],
+      ["2034-11-26T23:00:00Z", 47.1275, -121.4859, -109.139],
+      ["2035-01-25T23:00:00Z", 47.2727, -121.8075, -109.5298],
+      ["2035-03-26T23:00:00Z", 47.4178, -122.129, -109.9206],
+      ["2035-05-25T23:00:00Z", 47.5629, -122.4505, -110.3113],
+      ["2035-07-24T23:00:00Z", 47.7079, -122.772, -110.702],
+      ["2035-09-22T23:00:00Z", 47.8529, -123.0936, -111.0928],
+      ["2035-11-21T23:00:00Z", 47.9979, -123.4151, -111.4834],
+      ["2036-01-20T23:00:00Z", 48.1428, -123.7366, -111.8741],
+      ["2036-03-20T23:00:00Z", 48.2877, -124.0582, -112.2647],
+      ["2036-05-19T23:00:00Z", 48.4325, -124.3797, -112.6553],
+      ["2036-07-18T23:00:00Z", 48.5774, -124.7013, -113.0459],
+      ["2036-09-16T23:00:00Z", 48.7222, -125.0229, -113.4365],
+      ["2036-11-15T23:00:00Z", 48.867, -125.3445, -113.827],
+      ["2037-01-14T23:00:00Z", 49.0117, -125.6661, -114.2176],
+      ["2037-03-15T23:00:00Z", 49.1565, -125.9877, -114.6081],
+      ["2037-05-14T23:00:00Z", 49.3012, -126.3094, -114.9985],
+      ["2037-07-13T23:00:00Z", 49.446, -126.631, -115.389],
+      ["2037-09-11T23:00:00Z", 49.5908, -126.9527, -115.7794],
+      ["2037-11-10T23:00:00Z", 49.7355, -127.2744, -116.1698],
+      ["2038-01-09T23:00:00Z", 49.8803, -127.5961, -116.5602],
+      ["2038-03-10T23:00:00Z", 50.025, -127.9178, -116.9506],
+      ["2038-05-09T23:00:00Z", 50.1698, -128.2395, -117.341],
+      ["2038-07-08T23:00:00Z", 50.3146, -128.5613, -117.7313],
+      ["2038-09-06T23:00:00Z", 50.4594, -128.883, -118.1216],
+      ["2038-11-05T23:00:00Z", 50.6042, -129.2048, -118.5119],
+      ["2039-01-04T23:00:00Z", 50.7491, -129.5265, -118.9022],
+      ["2039-03-05T23:00:00Z", 50.894, -129.8483, -119.2924],
+      ["2039-05-04T23:00:00Z", 51.0389, -130.17, -119.6827],
+      ["2039-07-03T23:00:00Z", 51.1838, -130.4918, -120.0729],
+      ["2039-09-01T23:00:00Z", 51.3287, -130.8135, -120.4631],
+      ["2039-10-31T23:00:00Z", 51.4737, -131.1352, -120.8533],
+      ["2039-12-30T23:00:00Z", 51.6187, -131.4569, -121.2434],
+      ["2040-02-28T23:00:00Z", 51.7637, -131.7786, -121.6335],
+      ["2040-04-28T23:00:00Z", 51.9088, -132.1003, -122.0237],
+      ["2040-06-27T23:00:00Z", 52.0539, -132.4219, -122.4138],
+      ["2040-08-26T23:00:00Z", 52.199, -132.7435, -122.8038],
+      ["2040-10-25T23:00:00Z", 52.3442, -133.0651, -123.1939],
+      ["2040-12-24T23:00:00Z", 52.4893, -133.3867, -123.584],
+      ["2041-02-22T23:00:00Z", 52.6345, -133.7082, -123.974],
+      ["2041-04-23T23:00:00Z", 52.7797, -134.0297, -124.364],
+      ["2041-06-22T23:00:00Z", 52.925, -134.3512, -124.754],
+      ["2041-08-21T23:00:00Z", 53.0703, -134.6726, -125.144],
+      ["2041-10-20T23:00:00Z", 53.2156, -134.994, -125.5339],
+      ["2041-12-19T23:00:00Z", 53.3609, -135.3153, -125.9239],
+      ["2042-02-17T23:00:00Z", 53.5062, -135.6366, -126.3138],
+      ["2042-04-18T23:00:00Z", 53.6516, -135.9579, -126.7037],
+      ["2042-06-17T23:00:00Z", 53.797, -136.2791, -127.0936],
+      ["2042-08-16T23:00:00Z", 53.9423, -136.6002, -127.4834],
+      ["2042-10-15T23:00:00Z", 54.0877, -136.9213, -127.8733],
+      ["2042-12-14T23:00:00Z", 54.2331, -137.2423, -128.2631],
+      ["2043-02-12T23:00:00Z", 54.3785, -137.5633, -128.6529],
+      ["2043-04-13T23:00:00Z", 54.5239, -137.8842, -129.0427],
+      ["2043-06-12T23:00:00Z", 54.6693, -138.2051, -129.4325],
+      ["2043-08-11T23:00:00Z", 54.8147, -138.5259, -129.8223],
+      ["2043-10-10T23:00:00Z", 54.9601, -138.8466, -130.212],
+      ["2043-12-09T23:00:00Z", 55.1055, -139.1673, -130.6017],
+      ["2044-02-07T23:00:00Z", 55.2509, -139.4879, -130.9914],
+      ["2044-04-07T23:00:00Z", 55.3962, -139.8085, -131.3811],
+      ["2044-06-06T23:00:00Z", 55.5416, -140.129, -131.7708],
+      ["2044-08-05T23:00:00Z", 55.6869, -140.4495, -132.1605],
+      ["2044-10-04T23:00:00Z", 55.8322, -140.7699, -132.5501],
+      ["2044-12-03T23:00:00Z", 55.9774, -141.0902, -132.9397],
+      ["2045-02-01T23:00:00Z", 56.1226, -141.4105, -133.3293],
+      ["2045-04-02T23:00:00Z", 56.2678, -141.7308, -133.7189],
+      ["2045-06-01T23:00:00Z", 56.4129, -142.051, -134.1085],
+      ["2045-07-31T23:00:00Z", 56.558, -142.3711, -134.4981],
+      ["2045-09-29T23:00:00Z", 56.7031, -142.6913, -134.8876],
+      ["2045-11-28T23:00:00Z", 56.8481, -143.0114, -135.2771],
+      ["2046-01-27T23:00:00Z", 56.9931, -143.3314, -135.6666],
+      ["2046-03-28T23:00:00Z", 57.138, -143.6515, -136.0561],
+      ["2046-05-27T23:00:00Z", 57.2829, -143.9715, -136.4456],
+      ["2046-07-26T23:00:00Z", 57.4277, -144.2915, -136.835],
+      ["2046-09-24T23:00:00Z", 57.5725, -144.6114, -137.2245],
+      ["2046-11-23T23:00:00Z", 57.7172, -144.9314, -137.6139],
+      ["2047-01-22T23:00:00Z", 57.8619, -145.2514, -138.0033],
+      ["2047-03-23T23:00:00Z", 58.0065, -145.5713, -138.3927],
+      ["2047-05-22T23:00:00Z", 58.1511, -145.8913, -138.782],
+      ["2047-07-21T23:00:00Z", 58.2957, -146.2112, -139.1714],
+      ["2047-09-19T23:00:00Z", 58.4402, -146.5312, -139.5607],
+      ["2047-11-18T23:00:00Z", 58.5847, -146.8512, -139.95],
+      ["2048-01-17T23:00:00Z", 58.7291, -147.1711, -140.3393],
+      ["2048-03-17T23:00:00Z", 58.8736, -147.4911, -140.7286],
+      ["2048-05-16T23:00:00Z", 59.018, -147.8112, -141.1179],
+      ["2048-07-15T23:00:00Z", 59.1623, -148.1312, -141.5071],
+      ["2048-09-13T23:00:00Z", 59.3067, -148.4512, -141.8964],
+      ["2048-11-12T23:00:00Z", 59.451, -148.7713, -142.2856],
+      ["2049-01-11T23:00:00Z", 59.5953, -149.0914, -142.6748],
+      ["2049-03-12T23:00:00Z", 59.7396, -149.4115, -143.064],
+      ["2049-05-11T23:00:00Z", 59.8839, -149.7316, -143.4532],
+      ["2049-07-10T23:00:00Z", 60.0282, -150.0518, -143.8423],
+      ["2049-09-08T23:00:00Z", 60.1725, -150.3719, -144.2315],
+      ["2049-11-07T23:00:00Z", 60.3168, -150.6921, -144.6206]
+    ]
+  }
+}
