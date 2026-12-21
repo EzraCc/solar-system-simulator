@@ -91,12 +91,15 @@ def parse_header(text):
     if m:
         out["revised"] = f"{m.group(3)}-{MONTHS[m.group(1)]:02d}-{int(m.group(2)):02d}"
         out["name"] = m.group(4).strip()
-    m = re.search(r"[Dd]ata fit through\s+(\d{4}-[A-Z][a-z]{2}-\d{1,2})", text)
+    # Worded per craft: "Data fit through ..." (Lucy), "Fit to post-launch tracking
+    # data through ..." (Parker), "Fit to tracking data through ..." (STEREO-A).
+    m = re.search(r"(?:[Dd]ata fit|[Ff]it to [\w -]*?tracking data) through\s+(\d{4}-[A-Z][a-z]{2}-\d{1,2})", text)
     if m:
         y, mo, d = m.group(1).split("-")
         out["dataFit"] = f"{y}-{MONTHS[mo]:02d}-{int(d):02d}"
-    # Kernel table rows: name  YYYY-Mon-DD HH:MM  YYYY-Mon-DD HH:MM
-    for km in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s+(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s*$", text, re.M):
+    # Kernel table rows: name  YYYY-Mon-DD [HH:MM]  YYYY-Mon-DD [HH:MM]
+    for km in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s+(?:to\s+)?"
+                          r"(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s*$", text, re.M):
         out["kernels"].append({"name": km.group(1), "start": km.group(2), "stop": km.group(3)})
     return out
 

@@ -14,6 +14,18 @@ published package), so entries are dated instead.
   data uses it yet; every flight draws as before. Tried on staged
   BepiColombo and Parker Solar Probe data (not live).
 
+- **Tools (no app or data change).** `tools/` can now pull, fit and check STEREO-A,
+  Parker Solar Probe and BepiColombo: Horizons plans and event points (with the
+  Moon and Mercury), `arc_fit.py` with a fixed solar-pressure specification, a
+  mass history, thrust spans, an unload cadence with known impulses, a velocity
+  screen and sub-daily samples near close flybys, `--flights-dir` for checking a
+  staged flight file, `build_orbit_phases.py --out`. Behind the first audit batch
+  (docs/TODO.md section 0).
+- **Tools record times in UTC.** `event_points.py` writes `utc` times (was
+  `tdb`; `jdTdb` kept), `arc_fit.py` labels and `--start`/`--stop` are UTC,
+  and `build_orbit_phases.py --start`/`--stop` are UTC. Physics still runs on
+  TDB; Lucy's event points come out identical apart from the labels.
+
 ## 2026-12-02
 
 - **Date field works like a date field.** The date box is now masked: it

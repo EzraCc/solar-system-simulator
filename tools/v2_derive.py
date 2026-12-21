@@ -29,8 +29,25 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def derive(timeout_ms=180000):
-    """-> {key: derived} from v2/dev/derive.html. Raises on a page error."""
+def serve_flights_from(page, flights_dir):
+    """Serve data/flights/<key>.json from flights_dir where the file exists there
+    (a staged flight file checked without copying it into data/)."""
+    if not flights_dir:
+        return
+
+    def handler(route, request):
+        name = request.url.split("/data/flights/")[-1].split("?")[0]
+        path = os.path.join(flights_dir, name)
+        if os.path.isfile(path) and not name.startswith("manifest"):
+            route.fulfill(path=path, content_type="application/json")
+        else:
+            route.continue_()
+    page.route("**/data/flights/*.json*", handler)
+
+
+def derive(timeout_ms=180000, flights_dir=None):
+    """-> {key: derived} from v2/dev/derive.html. Raises on a page error.
+    flights_dir: staged flight files that replace data/flights/<key>.json."""
     from playwright.sync_api import sync_playwright
 
     port = _free_port()
@@ -49,6 +66,7 @@ def derive(timeout_ms=180000):
             browser = p.chromium.launch()
             page = browser.new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
+            serve_flights_from(page, flights_dir)
             page.goto(base + "/v2/dev/derive.html")
             page.wait_for_function("window.__DERIVED__ || window.__DERIVED_ERROR__ || null", timeout=timeout_ms)
             res = page.evaluate("[window.__DERIVED__ || null, window.__DERIVED_ERROR__ || null]")
@@ -64,8 +82,9 @@ def derive(timeout_ms=180000):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("-o", "--out", required=True, help="output JSON file")
+    ap.add_argument("--flights-dir", help="staged flight files <key>.json that replace data/flights/<key>.json")
     args = ap.parse_args()
-    d = derive()
+    d = derive(flights_dir=os.path.abspath(args.flights_dir) if args.flights_dir else None)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(d, f, indent=1, ensure_ascii=False, sort_keys=True)
         f.write("\n")

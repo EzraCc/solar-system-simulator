@@ -46,12 +46,25 @@ EPOCH = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 # GM (km^3/s^2): the engine's own values (engine/constants.js), so the
 # arcs placed here are the arcs the engine draws. Titan from JPL SSD
 # (sat441: 8978.14 km^3/s^2); the engine has no Titan GM (Huygens fixes only).
-GM_KM3_S2 = {"Sun": 1.32712440018e11, "Venus": 3.24859e5, "Earth": 3.986004418e5,
-             "Jupiter": 1.26686534e8, "Saturn": 3.7931187e7, "Titan": 8978.14}
-HZ_CENTRE = {"Sun": "500@10", "Saturn": "500@699", "Titan": "500@606",
+# Mercury: engine/constants.js. Moon: DE440 (the engine has no separate Moon GM).
+GM_KM3_S2 = {"Sun": 1.32712440018e11, "Mercury": 2.2032e4, "Venus": 3.24859e5, "Earth": 3.986004418e5,
+             "Moon": 4902.800118, "Jupiter": 1.26686534e8, "Saturn": 3.7931187e7, "Titan": 8978.14}
+HZ_CENTRE = {"Sun": "500@10", "Saturn": "500@699", "Titan": "500@606", "Mercury": "500@199", "Moon": "500@301",
              "Venus": "500@299", "Earth": "500@399", "Jupiter": "500@599"}
-HZ_BODY = {"Venus": "299", "Earth": "399", "Jupiter": "599", "Saturn": "699", "Titan": "606"}
-RADIUS_KM = {"Venus": 6051.8, "Earth": 6371.0, "Jupiter": 69911.0, "Saturn": 58232.0, "Titan": 2574.7}
+HZ_BODY = {"Mercury": "199", "Venus": "299", "Earth": "399", "Moon": "301", "Jupiter": "599", "Saturn": "699",
+           "Titan": "606"}
+# Mean radii (km): IAU WGCCRE 2015 (Archinal et al. 2018) for Mercury and the Moon.
+RADIUS_KM = {"Mercury": 2439.4, "Venus": 6051.8, "Earth": 6371.0, "Moon": 1737.4, "Jupiter": 69911.0,
+             "Saturn": 58232.0, "Titan": 2574.7}
+
+def soi_km(body, sun_dist_km):
+    """Laplace sphere of influence (km) of a body at sun_dist_km from the Sun
+    (engine/constants.js computeSOIAU). The Moon's is about Earth, at its mean
+    distance (384,400 km)."""
+    if body == "Moon":
+        return 384400.0 * (GM_KM3_S2["Moon"] / GM_KM3_S2["Earth"]) ** 0.4
+    return sun_dist_km * (GM_KM3_S2[body] / GM_KM3_S2["Sun"]) ** 0.4
+
 
 # TAI-UTC (s) from each date on (IERS Bulletin C). Covers 1972 onward.
 LEAP_SECONDS = [
@@ -115,6 +128,13 @@ def tdb_minus_utc_s(d):
 
 def tdb_jd(d):
     return jd_utc(d) + tdb_minus_utc_s(d) / SEC_PER_DAY
+
+
+def utc_of_tdb_jd(jd):
+    """TDB JD -> aware UTC datetime (inverse of tdb_jd; one correction step,
+    good to microseconds except across a leap second)."""
+    d = EPOCH + dt.timedelta(days=jd - J2000_JD)
+    return d - dt.timedelta(seconds=tdb_minus_utc_s(d))
 
 
 def engine_days(d):
@@ -215,8 +235,8 @@ class Pull:
         """Trajectory-segment table from the header, both layouts Horizons
         uses ('name start stop' and 'name start to stop'), times TDB."""
         out = []
-        for m in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s+(?:to\s+)?"
-                             r"(\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2})\s*$", self.header_text or "", re.M):
+        for m in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s+(?:to\s+)?"
+                             r"(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s*$", self.header_text or "", re.M):
             out.append({"name": m.group(1), "start": m.group(2), "stop": m.group(3)})
         return out
 
