@@ -13,7 +13,9 @@ builds them from:
      module): the primary steps down by that craft's mass then, its launch
      mass (`craft[k].massKg.launch`) less the propellant it burned
      (`--burned-by KEY=xenon`: the summary's xenonKg, the module's own ion
-     engines' xenon);
+     engines' xenon). A cruise history that already has the step
+     (tools/thrust_refit.py --module-left) keeps it: the module's own mass
+     is read from the step, and it must agree with that sum to 1 kg;
   3. burns in planet orbit after the cruise history ends, found in the
      archived Horizons states (`--orbit-target`, `--orbit-centre`; no
      network: sources/horizons/check_horizons/, the responses
@@ -164,6 +166,7 @@ def main():
     ap.add_argument("--orbit-centre", type=int)
     ap.add_argument("--fetched-after", help="use only archived responses requested after this UTC date (the record's revision date)")
     ap.add_argument("--remainder", help="the sub-craft that takes the primary's mass less the others' at the final separation")
+    ap.add_argument("--isp-chem-range", help="LO,HI: the chemical Isp's spread, if the summary has none")
     ap.add_argument("--out", required=True)
     ap.add_argument("--report")
     args = ap.parse_args()
@@ -171,6 +174,10 @@ def main():
     raw = json.load(open(args.flight_file, encoding="utf-8"))
     phys = json.load(open(args.mass_from, encoding="utf-8"))
     summ = phys["massSummary"]
+    if summ.get("ispChem") is None:        # thrust_refit.py keeps it with the thrust
+        summ["ispChem"] = phys["thrust"]["ispChem"]
+    if args.isp_chem_range:
+        summ["ispChemRange"] = [float(x) for x in args.isp_chem_range.split(",")]
     isp = summ["ispChem"]
     ve = isp * G0
     series = [dict(p) for p in phys["mass"]]
@@ -212,18 +219,28 @@ def main():
         return pts, m
 
     # 2. modules leaving while the primary flies on
-    m = series[-1]["kg"]
+    m, last_t = series[-1]["kg"], series[-1]["t"]
     for c in raw["craft"]:
         sep = c.get("separation") or {}
         if c["role"] != "sub-craft" or not sep.get("t") or sep["t"] == t_end or sep.get("status") in ("planned", "failed"):
             continue
-        if sep["t"] < series[-1]["t"]:
-            raise SystemExit(f"craft_mass: {c['key']} leaves inside the cruise history; split that history first")
         launch = c["massKg"]["launch"]
         used = summ["xenonKg"] if burned.get(c["key"]) == "xenon" else 0.0
         share = round(launch - used, 1)
         how = (f"{c['key']} leaves: its launch mass {launch} kg ({c['massKg'].get('source')}) less the "
                f"{used} kg of xenon its ion engines burned ({os.path.basename(args.mass_from)} massSummary)")
+        at = [p for p in series if p["t"] == sep["t"]]
+        if len(at) == 2:                   # the step is in the history already
+            step = round(at[0]["kg"] - at[1]["kg"], 1)
+            if abs(step - share) > 1:
+                raise SystemExit(f"craft_mass: {c['key']} takes {step} kg in the cruise history but {share} kg by its launch mass and propellant")
+            for p, w in zip(at, ("before ", "")):
+                p["how"] = w + how
+            c.setdefault("physical", {})["mass"] = [{"t": sep["t"], "kg": step, "kind": "calculated", "how": how}]
+            report["steps"].append({"t": sep["t"], "leaves": c["key"], "kg": step, "primaryBefore": round(at[0]["kg"], 1), "primaryAfter": round(at[1]["kg"], 1), "inHistory": True})
+            continue
+        if sep["t"] < series[-1]["t"]:
+            raise SystemExit(f"craft_mass: {c['key']} leaves inside the cruise history, which has no step there; split that history first")
         series += [{"t": sep["t"], "kg": round(m, 1), "kind": "calculated", "how": "before " + how},
                    {"t": sep["t"], "kg": round(m - share, 1), "kind": "calculated", "how": how}]
         c.setdefault("physical", {})["mass"] = [{"t": sep["t"], "kg": share, "kind": "calculated", "how": how}]
