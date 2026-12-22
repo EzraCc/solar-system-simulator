@@ -42,7 +42,7 @@
 //   (days since J2000, UT)
 
 import { GM_SUN_AU3_DAY2, GM_MERCURY_KM3_S2, GM_VENUS_KM3_S2, GM_EARTH_KM3_S2, GM_MARS_KM3_S2,
-  GM_JUPITER_KM3_S2, GM_SATURN_KM3_S2, GM_URANUS_KM3_S2, GM_NEPTUNE_KM3_S2, GM_SUN_KM3_S2 } from './constants.js';
+  GM_SYSTEM_KM3_S2, GM_SUN_KM3_S2 } from './constants.js';
 import { SMALL_BODIES, PLANET_ELEMENTS } from './bodies.js';
 import { computeSmallBodyStateAnalytic, computeStateVectorAnalytic, stateVectorToElements } from './kepler.js';
 import { keplerDrift, makeSystem, integrate } from './nbody.js';
@@ -54,8 +54,7 @@ const GM_MOON_KM3_S2 = 4902.800118;     // DE440; PLANET_ELEMENTS' Earth is the 
 const KM3S2_TO_AU3D2 = GM_SUN_AU3_DAY2 / GM_SUN_KM3_S2;
 // Exported (engine 0.18.0) for coastlegs.js, which uses the same planets.
 export const PLANET_PERTURBERS = [['Mercury', GM_MERCURY_KM3_S2], ['Venus', GM_VENUS_KM3_S2], ['Earth', GM_EARTH_KM3_S2 + GM_MOON_KM3_S2],
-  ['Mars', GM_MARS_KM3_S2], ['Jupiter', GM_JUPITER_KM3_S2], ['Saturn', GM_SATURN_KM3_S2], ['Uranus', GM_URANUS_KM3_S2],
-  ['Neptune', GM_NEPTUNE_KM3_S2]].map(([n, gm]) => [n, gm * KM3S2_TO_AU3D2]);
+  ['Mars', GM_MARS_KM3_S2], ...['Jupiter', 'Saturn', 'Uranus', 'Neptune'].map((n) => [n, GM_SYSTEM_KM3_S2[n]])].map(([n, gm]) => [n, gm * KM3S2_TO_AU3D2]);
 
 const _rows = {};      // key -> Map(jdUt -> row)
 const _windows = {};   // key -> [{from, to, show?, reach?, ...}]

@@ -24,7 +24,7 @@
 // Before the first fix and after the last, the correction is held at its
 // end value.
 
-import { DAYS_PER_CENTURY, D2R, AU_KM } from './constants.js';
+import { DAYS_PER_CENTURY, D2R, AU_KM, GM_SYSTEM_KM3_S2 } from './constants.js';
 import { computeStateVectorAnalytic, computeSmallBodyStateAnalytic, computeSatelliteOffsetAnalytic, stateVectorToElements } from './kepler.js';
 import { computeFlightPosition } from './flights.js';
 import { computeFlightVelocity } from './gravityAssist.js';
@@ -97,7 +97,7 @@ const MU_MOON = 4902.800118 / (398600.435436 + 4902.800118);
 // Charon's 0.11, are < 3 km here). GM in km^3/s^2: JPL SSD, "Planetary
 // Satellite Physical Parameters" (https://ssd.jpl.nasa.gov/sats/phys_par/)
 // and the system GMs of DE440.
-const SYSTEM_GM = { Jupiter: 126712764.8, Saturn: 37940585.2, Uranus: 5794556.4, Neptune: 6836527.1, Pluto: 975.5 };
+const SYSTEM_GM = GM_SYSTEM_KM3_S2;
 const MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3,
   Enceladus: 7.2, Tethys: 41.2, Dione: 73.1, Rhea: 153.9, Titan: 8978.1, Iapetus: 120.5,
   Miranda: 4.3, Ariel: 83.4, Umbriel: 85.1, Titania: 228.4, Oberon: 205.3, Triton: 1428.5, Nereid: 2.0 };

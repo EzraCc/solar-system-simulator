@@ -47,6 +47,11 @@ export const GM_JUPITER_KM3_S2 = 1.26686534e8;
 export const GM_SATURN_KM3_S2  = 3.7931187e7;
 export const GM_URANUS_KM3_S2  = 5.793951e6;
 export const GM_NEPTUNE_KM3_S2 = 6.836529e6;
+// Planet plus its moons (DE440), for a pull taken at the system barycentre:
+// a coast or a small body feels the moons' mass too (2.1e-4 of Jupiter's,
+// 2.5e-4 of Saturn's). Engine 0.25.0; planet-only values stay for orbits
+// and flybys about the planet itself.
+export const GM_SYSTEM_KM3_S2 = { Jupiter: 126712764.8, Saturn: 37940585.2, Uranus: 5794556.4, Neptune: 6836527.1, Pluto: 975.5 };
 
 // SOI (Sphere of Influence) and Hill sphere radii in AU.
 // SOI:  r = a × (GM_planet / GM_sun)^(2/5)   — patched-conic domain boundary

@@ -294,7 +294,21 @@ export function getDepartureModel(key, opts = {}) {
   // where the Sun's pull matters, an Earth-only arc through them loops out
   // to ~2 million km and back; the SOI hand-off below suits them better.
   const isL = info.toBody === 'Earth_L1' || info.toBody === 'Earth_L2';
-  if (endKm && !isL && norm(endKm) < NEAR_FIX_KM && norm(endKm) > 2 * RE()) fix = { t: info.tArr, km: endKm, kind: 'fix' };
+  const nearFix = (t, km) => (km && t > tDep && norm(km) < NEAR_FIX_KM && norm(km) > 2 * RE() ? { t, km, kind: 'fix' } : null);
+  if (!isL) fix = nearFix(info.tArr, endKm);
+  // Fixes during the ascent or the parking orbit (STEREO-A's Horizons record
+  // runs back past its launch: a fix 8 minutes in) can't be the hand-off:
+  // take the first later fix of the chain that the departure can reach.
+  if (!isL && !fix && info.legIndex !== null) {
+    const legs = getRaw(key).legs;
+    for (let i = info.legIndex + 1; i < legs.length && !fix; i++) {
+      const l = legs[i];
+      if (l.type !== 'lambert' || !l.toBody || !l.toBody.fixedPos) break;
+      const t = daysSinceJ2000(parseFlightDate(l.arrivalDate)), km = existingKm(key, t);
+      if (!km || norm(km) >= NEAR_FIX_KM) break;
+      fix = nearFix(t, km);
+    }
+  }
   const handoffAt = (td) => {
     if (fix) return fix;
     const tH = Number.isFinite(info.tArr) ? Math.min(td + tSoi, info.tArr) : td + tSoi;
