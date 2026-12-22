@@ -31,6 +31,7 @@ import { computeFlightVelocity } from './gravityAssist.js';
 import { PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
 import { clearCaches } from './registry.js';
 import { clearLagrangeCache } from './lagrange.js';
+import { moonGeocentricKm } from './lunar.js';
 
 // ---- time scales
 // TAI - UTC (s) from IERS Bulletin C: leap seconds since 1972-01-01 (as
@@ -69,8 +70,9 @@ export function ttMinusUtcSeconds(t) {
 // 0.3 deg in longitude, 0.2 deg in latitude, 0.003 in horizontal
 // parallax), ecliptic and mean equinox of date, then rotated to the J2000
 // equinox by the accumulated general precession in longitude (5029.0966"
-// per century; the ecliptic's own ~47"/century tilt is ignored). Used only
-// for Earth's offset from the Earth-Moon barycentre. t: days since J2000 (TT).
+// per century; the ecliptic's own ~47"/century tilt is ignored). Was used for
+// Earth's offset from the Earth-Moon barycentre until engine 0.24.0 (now
+// lunar.js); kept for comparisons. t: days since J2000 (TT).
 export function moonLowPrecisionGeocentricKm(tTT) {
   const T = tTT / DAYS_PER_CENTURY;
   const s = (a, b) => Math.sin((a + b * T) * D2R), c = (a, b) => Math.cos((a + b * T) * D2R);
@@ -113,7 +115,7 @@ const MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3
 // the planet chunks, so paths don't change when a system view loads its
 // moons. Closure against Horizons' planet centres (x99 relative to the
 // barycentre, tools/fit_planet_fixes.py --closure, 1955-2040): Earth
-// <= 28.5 km (the low-precision Moon), Jupiter 1.2, Saturn 0.5, Uranus
+// <= 0.39 km (lunar.js since 0.24.0; 28.5 km with the low-precision Moon), Jupiter 1.2, Saturn 0.5, Uranus
 // 1.4, Neptune 2.9, Pluto 2.1 km; Mars 0 (Phobos and Deimos move it by
 // < 1 m); Mercury and Venus have no moons.
 function elementsOf(name) {
@@ -139,10 +141,11 @@ export function planetCentreOffset(name, t) {
     for (let j = 0; j < 3; j++) { pos[j] -= k * m.posAU[j]; vel[j] -= k * m.velAU[j]; }
   };
   if (name === 'Earth') {
-    // The AA low-precision Moon (~0.3 deg: <= 29 km on Earth's centre),
-    // better than the drawn Moon's mean elements.
+    // Engine 0.24.0: the Moon from lunar.js (Meeus ch. 47, ~15 km: ~0.2 km
+    // on Earth's centre), as coast legs use; before, the Almanac's
+    // low-precision Moon (~0.3 deg: up to 29 km on Earth's centre).
     const tdb = t + ttMinusUtcSeconds(t) / 86400, h = 0.01;
-    const m = moonLowPrecisionGeocentricKm(tdb), a = moonLowPrecisionGeocentricKm(tdb - h), b = moonLowPrecisionGeocentricKm(tdb + h);
+    const m = moonGeocentricKm(tdb), a = moonGeocentricKm(tdb - h), b = moonGeocentricKm(tdb + h);
     for (let j = 0; j < 3; j++) { pos[j] = -MU_MOON * m[j] / AU_KM; vel[j] = -MU_MOON * (b[j] - a[j]) / (2 * h) / AU_KM; }
   } else if (name === 'Pluto') add(CHARON_ELEMENTS, 106.1 / SYSTEM_GM.Pluto);
   else if (SYSTEM_GM[name]) for (const moon of OUTER_MOONS[name] || []) if (MOON_GM[moon.name]) add(moon.elements, MOON_GM[moon.name] / SYSTEM_GM[name]);
