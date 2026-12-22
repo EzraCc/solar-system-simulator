@@ -492,6 +492,19 @@ def build(derived_override=None, run_derive=True):
             stats["orbit_years"] += len(orbit)
             stats["phases"] += len(po.get("phases", []))
 
+        # engine 0.22.0: a sub-craft's own orbit phases (craft[].planetOrbit,
+        # BepiColombo's MPO and Mio after the separation) stay with craft[] in
+        # the info tier; the index names each one's span so a system view
+        # knows to fetch the info file when the sub-craft is flying.
+        for c in raw.get("craft") or []:
+            po = c.get("planetOrbit")
+            if c.get("role") != "sub-craft" or not po or not po.get("phases"):
+                continue
+            ph = po["phases"]
+            if any(parse_utc(p["end"]) < parse_utc(p["start"]) for p in ph):
+                raise SystemExit(f"build_v2_data: {key} craft {c.get('key')} has a phase ending before it starts")
+            sys_files.setdefault(po["primaryBody"], {}).setdefault("subcraft", {})[c["key"]] = [ph[0]["start"], ph[-1]["end"]]
+
         if sys_files:
             files["sys"] = sys_files
         if "heliospherePath" in raw:

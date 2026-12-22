@@ -136,10 +136,15 @@ function schedule(series, field, what) {
   });
 }
 
-// The flight's mass history as an nbody schedule (or null).
-export function massSchedule(raw) {
-  const m = raw.physical && raw.physical.mass;
-  return m ? schedule(m, 'kg', 'physical.mass') : null;
+// The flight's mass history as an nbody schedule (or null). Engine 0.22.0:
+// with craftKey, a sub-craft's own (craft[].physical.mass; subcraft.js
+// craftMassSeries): the primary's series steps down where a module leaves
+// and ends at the separation, each sub-craft's starts there.
+export function massSchedule(raw, craftKey = null) {
+  const c = craftKey ? (raw.craft || []).find((x) => x.key === craftKey && x.role === 'sub-craft') : null;
+  if (craftKey && !c) throw new Error('coast legs: no sub-craft ' + craftKey);
+  const m = c ? c.physical && c.physical.mass : raw.physical && raw.physical.mass;
+  return m ? schedule(m, 'kg', c ? 'craft[' + craftKey + '].physical.mass' : 'physical.mass') : null;
 }
 
 // The force terms of one leg, resolved to nbody particle specs:

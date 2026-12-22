@@ -163,20 +163,36 @@ export function systemMoons(primary) {
 
 // Flights with a fitted `planetOrbit` around `primary` (orbiters too
 // short-period to draw arc by arc; see tools/build_orbit_phases.py).
+// Engine 0.22.0: sub-craft too. A `craft[]` sub-craft may carry its own
+// planetOrbit block (BepiColombo's MPO and Mio after the 2026-12-09
+// separation: the flight-level block, the composite's, ends there), and it
+// is listed here as its own orbiter: { ..., key: the flight's key,
+// craftKey, name: the sub-craft's }. `calculated: true` on a block marks a
+// track we computed (Mio from the separation state), not fitted to data.
+export function orbitPhasesOf(po) {
+  return po.phases.map((ph) => ({
+    t0: daysSinceJ2000(parseFlightDate(ph.start)), t1: daysSinceJ2000(parseFlightDate(ph.end)),
+    epochDays: ph.epochDays, elements: ph.elements,
+  }));
+}
 const _orbiterCache = registerCache({}, 'all');
 export function getPlanetOrbiters(primary) {
   if (_orbiterCache[primary]) return _orbiterCache[primary];
   const list = [];
+  const add = (key, po, extra) => {
+    if (!po || po.primaryBody !== primary || !po.phases || !po.phases.length) return;
+    const phases = orbitPhasesOf(po);
+    list.push({ kind: "orbit", key, color: flightColor(key), phases, ...extra,
+                calculated: !!po.calculated, tStart: phases[0].t0, tEnd: phases[phases.length - 1].t1 });
+  };
   listFlights().forEach((key) => {
     const raw = getRaw(key);
-    const po = raw && raw.planetOrbit;
-    if (!po || po.primaryBody !== primary || !po.phases || !po.phases.length) return;
-    const phases = po.phases.map((ph) => ({
-      t0: daysSinceJ2000(parseFlightDate(ph.start)), t1: daysSinceJ2000(parseFlightDate(ph.end)),
-      epochDays: ph.epochDays, elements: ph.elements,
-    }));
-    list.push({ kind: "orbit", key, name: raw.name, color: flightColor(key), phases,
-                tStart: phases[0].t0, tEnd: phases[phases.length - 1].t1 });
+    if (!raw) return;
+    add(key, raw.planetOrbit, { name: raw.name });
+    // engine 0.22.0: sub-craft orbit phases (craft[].planetOrbit)
+    (raw.craft || []).forEach((c) => {
+      if (c.role === 'sub-craft' && c.planetOrbit) add(key, c.planetOrbit, { craftKey: c.key, name: c.shortName || c.name });
+    });
   });
   return (_orbiterCache[primary] = list);
 }
@@ -194,6 +210,13 @@ export function orbiterOffsetKm(phase, t) {
 // Every mission shown in a system: arc-by-arc tours and fitted orbiters.
 export function getSystemMissions(primary) {
   return getPlanetTours(primary).concat(getPlanetOrbiters(primary));
+}
+// engine 0.22.0: a flight can have several system missions (the composite's
+// orbit to a separation, then its sub-craft's): the one flying at t (the
+// first listed, the primary's, when two are), else the first of the flight.
+export function systemMissionFor(primary, key, t) {
+  const ms = getSystemMissions(primary).filter((m) => m.key === key);
+  return ms.find((m) => (m.kind === 'orbit' ? !!orbiterPhaseAt(m, t) : t >= m.tStart && t <= m.tEnd)) || ms[0] || null;
 }
 export function missionOffsetKm(m, t) {
   if (m.kind === "orbit") { const ph = orbiterPhaseAt(m, t); return ph ? orbiterOffsetKm(ph, t) : null; }

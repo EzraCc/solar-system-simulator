@@ -13,9 +13,24 @@
 //   landed: { body, t, latDeg, lonDegW, altKm? }: on the surface from t on,
 //           a point fixed on the body (its drawn body-fixed axes), so it
 //           moves with the body around its planet and turns with it.
+//   planetOrbit (engine 0.22.0): fitted orbit phases about a planet, the
+//           same block as a flight's planetOrbit (tools/build_orbit_phases.py;
+//           planetocentric.js computeSatelliteOffset model), for a sub-craft
+//           that orbits from its separation on (BepiColombo's MPO and Mio:
+//           the flight-level block, the composite's, ends at the
+//           separation). `calculated: true` marks a track computed from the
+//           separation state, not fitted to tracking data (Mio). The system
+//           view lists it with the flight's orbiters (getPlanetOrbiters).
 // Between the path's last arrival and landed.t (an atmospheric descent: not
 // two-body) the position is blended linearly, in the body-centred frame,
 // from the entry point to the landing site, and flagged `estimate`.
+//
+// Mass (engine 0.22.0): a craft's mass history is `physical.mass`, the
+// flight's for the primary and the sub-craft entry's own for a sub-craft
+// (the same [{t, kg, kind, source|how}] series coastlegs.js reads; two
+// points at one time are a step). At a separation the primary steps down
+// by what leaves (a module jettisoned) or ends, and each sub-craft's series
+// starts with its share; tools/check_subcraft.py checks that mass is kept.
 //
 // Positions come back centred on the system primary (Saturn for Huygens),
 // in km, ecliptic J2000, like planetocentricStateAt's offsetKm, so the
@@ -27,7 +42,7 @@ import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { computeSatelliteOffset, stateVectorToElements } from './kepler.js';
 import { solveLambertUniversal } from './lambert.js';
 import { computeFlightPosition } from './flights.js';
-import { findOuterMoon, primaryUnitKm } from './planetocentric.js';
+import { findOuterMoon, primaryUnitKm, orbitPhasesOf, orbiterPhaseAt, orbiterOffsetKm } from './planetocentric.js';
 import { moonAxesAt } from './axes.js';
 
 // GM of moons that centre a sub-craft leg (km^3/s^2): Titan from JPL SSD
@@ -117,12 +132,35 @@ function toSystem(centre, p, t) {
   return [p[0] + m[0], p[1] + m[1], p[2] + m[2]];
 }
 
+// A sub-craft's orbit phases (cached per flight), as getPlanetOrbiters
+// lists them: { primary, phases, tStart, tEnd, calculated } or null.
+const _orbits = registerCache({});
+export function subcraftOrbit(key, craftKey) {
+  const ck = key + ':' + craftKey;
+  if (ck in _orbits) return _orbits[ck];
+  const craft = findSubcraft(key, craftKey);
+  const po = craft && craft.planetOrbit;
+  let res = null;
+  if (po && po.phases && po.phases.length) {
+    const phases = orbitPhasesOf(po);
+    res = { primary: po.primaryBody, phases, tStart: phases[0].t0, tEnd: phases[phases.length - 1].t1, calculated: !!po.calculated };
+  }
+  return (_orbits[ck] = res);
+}
+
 // Where a sub-craft is at t: { primary, offsetKm, phase: 'path' | 'descent' |
-// 'landed', body?, estimate? }, or null before its path starts (it rides
-// with the primary craft until separation) or when it has no data.
+// 'landed' | 'orbit', body?, estimate?, calculated? }, or null before its
+// path or orbit starts (it rides with the primary craft until separation)
+// or when it has no data.
 export function subcraftStateKm(key, craftKey, t) {
   const craft = findSubcraft(key, craftKey);
   if (!craft) return null;
+  const orb = subcraftOrbit(key, craftKey);
+  if (orb) {
+    const ph = orbiterPhaseAt(orb, t);
+    if (ph) return { primary: orb.primary, offsetKm: orbiterOffsetKm(ph, t), phase: 'orbit', calculated: orb.calculated };
+    if (!craft.path && !craft.landed) return null;
+  }
   const legs = solvedPath(key, craft);
   if (!legs.length && !craft.landed) return null;
   if (legs.length && t < legs[0].t0) return null;
@@ -178,8 +216,37 @@ export function subcraftPathKm(key, craftKey, n = 24) {
 
 // Sub-craft of every registered flight drawn in a system view: [{ key,
 // craftKey, name, color? }] for flights whose sub-craft centre on `primary`.
+// engine 0.22.0: and those with orbit phases there (drawn with the
+// orbiters, getPlanetOrbiters; subcraftStateKm gives phase 'orbit').
 export function subcraftInSystem(key, primary) {
   return listSubcraft(key).filter((c) =>
     (c.path || []).some((l) => systemOfCentre(l.primaryBody) === primary) ||
-    (c.landed && systemOfCentre(c.landed.body) === primary));
+    (c.landed && systemOfCentre(c.landed.body) === primary) ||
+    (c.planetOrbit && c.planetOrbit.primaryBody === primary));
+}
+
+// engine 0.22.0: a craft's mass history: the flight's physical.mass for the
+// primary (craftKey omitted, or the primary's key), the sub-craft entry's
+// own physical.mass otherwise; null when none is recorded.
+export function craftMassSeries(key, craftKey) {
+  const raw = getRaw(key);
+  if (!raw) return null;
+  const c = craftKey ? ((raw.craft || []).find((x) => x.key === craftKey) || null) : null;
+  if (craftKey && !c) return null;
+  const m = (!c || c.role === 'primary') ? (raw.physical && raw.physical.mass) : (c.physical && c.physical.mass);
+  return m && m.length ? m : null;
+}
+// Mass (kg) at t from a series: linear between points, held beyond the
+// ends; at a step (two points at one time) the later point holds from t
+// on. null when no series.
+export function craftMassAt(key, craftKey, t) {
+  const m = craftMassSeries(key, craftKey);
+  if (!m) return null;
+  const ts = m.map((p) => day(p.t));
+  if (t < ts[0]) return m[0].kg;
+  let i = 0;
+  while (i + 1 < ts.length && ts[i + 1] <= t) i++;
+  if (i + 1 >= ts.length || ts[i + 1] === ts[i]) return m[i].kg;
+  const f = (t - ts[i]) / (ts[i + 1] - ts[i]);
+  return m[i].kg + f * (m[i + 1].kg - m[i].kg);
 }
