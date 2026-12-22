@@ -438,6 +438,12 @@ def cruise_truth(plan, target):
         pp.fetch(best[1] - dt.timedelta(hours=span), best[1] + dt.timedelta(hours=span), "2 m")
         planet_fine[z["body"] + z["d0"].isoformat()] = pp
         z["planetPull"] = pp
+    # A zone that holds the launch (an Earth zone) fetches around its closest approach,
+    # the first sample, so before the plan's start: Horizons' record can begin before the
+    # launch (STEREO-A: 00:02 against launch 00:52), and a fix there would put the first
+    # leg's arrival before its departure. The truth starts at the plan's start.
+    for k in [k for k, row in pull.rows.items() if row[0] < t0]:
+        del pull.rows[k]
     return pull, zones, t_h
 
 
