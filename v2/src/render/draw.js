@@ -988,6 +988,7 @@ export function bodyScreenRadius(radiusKm, isSun) {
   // Gentle log-ish scaling so gas giants read larger than terrestrials
   // without being literally true-to-scale (which would make them
   // invisible relative to AU-scale distances, per user's explicit request).
+  if (!radiusKm) return MIN_BODY_PX; // a body whose size nobody has measured (most Kuiper Belt objects)
   const ratio = radiusKm / PLANET_META.Earth.radiusKm;
   const scaled = PLANET_DISPLAY_BASE_PX * Math.pow(ratio, 0.42);
   return Math.max(MIN_BODY_PX, scaled);

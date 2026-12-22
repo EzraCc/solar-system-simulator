@@ -154,7 +154,7 @@
       "target": "132524;",
       "centre": "500@10",
       "solution": "JPL#71",
-      "fetched": "2026-12-22T18:26:53Z",
+      "fetched": "2026-12-22T19:05:06Z",
       "query": {
         "CENTER": "500@10",
         "REF_PLANE": "ECLIPTIC",
@@ -163,10 +163,330 @@
         "OUT_UNITS": "AU-D",
         "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
       },
-      "sha256": "ec96c04d83ed39deaae9f563e15b487a6f0ece07f874daceaf2dc158d2f449c8",
-      "archived": ["event_points/11d702aeb3a45d441a25511721e764f0dfb46fbd.txt", "event_points/948381d9315f6020ad8bff969d938b94da3dc14c.txt", "event_points/cf82c3a802a42dd0cfdfa453fce9ba5de8948fa7.txt", "fit_small_body_fixes/4a012a1664909c437b44d864451c4f2135f86c58.txt", "fit_small_body_fixes/8c7ae83cfa522e22263f7c9bff4cadacfb9e454c.txt", "fit_small_body_fixes/948381d9315f6020ad8bff969d938b94da3dc14c.txt", "fit_small_body_fixes/f39a54e027b5d5a7c5061fe512a003f6b52a182f.txt"],
-      "fetchedNow": 1,
+      "sha256": "3c991d9eea7674fceb968ee62cbb28c53ce6bc5c53c0dc73467a833505824619",
+      "archived": ["event_points/11d702aeb3a45d441a25511721e764f0dfb46fbd.txt", "event_points/948381d9315f6020ad8bff969d938b94da3dc14c.txt", "event_points/cf82c3a802a42dd0cfdfa453fce9ba5de8948fa7.txt", "fit_small_body_fixes/4a012a1664909c437b44d864451c4f2135f86c58.txt", "fit_small_body_fixes/549439e9eed9334f4609584aa473df9c459dcaf7.txt", "fit_small_body_fixes/8c7ae83cfa522e22263f7c9bff4cadacfb9e454c.txt", "fit_small_body_fixes/948381d9315f6020ad8bff969d938b94da3dc14c.txt", "fit_small_body_fixes/f39a54e027b5d5a7c5061fe512a003f6b52a182f.txt"],
+      "fetchedNow": 0,
       "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
+    },
+    {
+      "id": "hz-136472-2026-12-22",
+      "type": "horizons",
+      "target": "136472;",
+      "centre": "500@10",
+      "solution": "JPL#130",
+      "fetched": "2026-12-22T19:05:19Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "3c0670f2f0ff58108c2e18c2e8cb6c002d89365148f995c54b850f35fda55016",
+      "archived": ["event_points/1050d452d3b2802140c14b24410457d6fc377fab.txt", "fit_small_body_fixes/0f6c51a4abeb00ab986371c15904ff19ef85623c.txt", "fit_small_body_fixes/1001014413e540a03b833846ae40fc3e02e31de7.txt", "fit_small_body_fixes/1050d452d3b2802140c14b24410457d6fc377fab.txt", "fit_small_body_fixes/429839d88adf489b6bb823d0fb2a34fc08e133e2.txt", "fit_small_body_fixes/58d9c2e47bc728e843fb8d57fce1eee92f829673.txt", "fit_small_body_fixes/8e46f86759ead282fd20df6bb32039d8eadae636.txt", "fit_small_body_fixes/e5a4b9064bef35cb1c29484c04d0eb42804d8eb3.txt", "fit_small_body_fixes/f04c5037b7ced9ba74a0f38c970e26b6c75f2145.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-136108-2026-12-22",
+      "type": "horizons",
+      "target": "136108;",
+      "centre": "500@10",
+      "solution": "JPL#132",
+      "fetched": "2026-12-22T19:05:37Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "5e53e08be339b34ea1e6b9de0d37cd68fa8e80af5496c7149a2773f3a492af66",
+      "archived": ["event_points/5a8d596deb88ea56a732d9a7efbff114a68dfa43.txt", "event_points/5ac3457641ce7a873e5bf32ab8170064e9057e0f.txt", "fit_small_body_fixes/18bbb2f1bad168d12ca087307303f7de4ae87bde.txt", "fit_small_body_fixes/417928b2047eb2ee66f0e30ffcf42321dc0e321c.txt", "fit_small_body_fixes/5a8d596deb88ea56a732d9a7efbff114a68dfa43.txt", "fit_small_body_fixes/5ac3457641ce7a873e5bf32ab8170064e9057e0f.txt", "fit_small_body_fixes/8dc0ce5b874e372f8fc1a17805bb6835d90ba4fc.txt", "fit_small_body_fixes/c778de516f29d359e6ef22b8838778ba78d6a105.txt", "fit_small_body_fixes/cd4cca60f3cc8c7ae46c00e76ee6446fd7d5147e.txt", "fit_small_body_fixes/cfbd4b35b66e7e04a1e8ee8f4811298c4e3e6a29.txt", "fit_small_body_fixes/d31b628d7d8e8ae910455df0de6214e3a1b810ab.txt", "fit_small_body_fixes/e2ccc25d36d40662fa4db17c216cdb9615518db0.txt", "fit_small_body_fixes/f0b05549bb0d1dfa357bdec370f12fa5e86cc3d4.txt", "fit_small_body_fixes/ffa9995eb503b1719bfd9f2e99ed6d92dea6cd26.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-15810-2026-12-22",
+      "type": "horizons",
+      "target": "15810;",
+      "centre": "500@10",
+      "solution": "JPL#12",
+      "fetched": "2026-12-22T19:05:50Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "61f85132c254c095aeb35ff6ace82dd2aa8246222e1e7f3e7dc35b21f58311e8",
+      "archived": ["event_points/d55aa8e6a654c8950ec7f8efb9acda339f58c70e.txt", "fit_small_body_fixes/014c70dda44e72dd3e1678a2e9ba9848ce8adbf7.txt", "fit_small_body_fixes/08d4b2d4101fa1f0e06e42932834c48686e86721.txt", "fit_small_body_fixes/69fcd4daa2eaec65c445a61c3adbde585050af6f.txt", "fit_small_body_fixes/90269a743b31bd0c9f3b60fe373c99d74c6ab802.txt", "fit_small_body_fixes/a7f9a1262d42f2e902f769183294510fb7002161.txt", "fit_small_body_fixes/d55aa8e6a654c8950ec7f8efb9acda339f58c70e.txt", "fit_small_body_fixes/f7426c5008624714cfe112d27e5122eb8eb19f63.txt", "fit_small_body_fixes/fc8446f958dacd948bbfebacd79227639f614309.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-50000-2026-12-22",
+      "type": "horizons",
+      "target": "50000;",
+      "centre": "500@10",
+      "solution": "JPL#52",
+      "fetched": "2026-12-22T19:06:16Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "98ab953465808e503d753d9c11e29148f2cd3bd2dc214a1a088dca652fc56047",
+      "archived": ["event_points/4f5d6a507773affe9e07ec65f5de27ed9789476d.txt", "event_points/7bd735f1ffe71f11a937e12685c4f54512207016.txt", "event_points/c63f4d4cac869dae3c5000e6a9b65c297a38f75f.txt", "fit_small_body_fixes/125cf76ab9a5b68f1fd298039425869216fad617.txt", "fit_small_body_fixes/239fce2d7041b14f58da65a48c7a543b7aed7cfc.txt", "fit_small_body_fixes/395f95171611a4adac9df250bcc76d2882a04740.txt", "fit_small_body_fixes/4f5d6a507773affe9e07ec65f5de27ed9789476d.txt", "fit_small_body_fixes/5343dccf6b23ef07a49cc6912fc0efb895adf2b5.txt", "fit_small_body_fixes/62b08fb7b670a4cd242e153a8ec331d7ae318b8f.txt", "fit_small_body_fixes/7bd735f1ffe71f11a937e12685c4f54512207016.txt", "fit_small_body_fixes/8e618a83082a563f4f72e4e4c771d9cb87440797.txt", "fit_small_body_fixes/9277cfcd6e844c10a2c6a875185d1fbf16a691ce.txt", "fit_small_body_fixes/a08fb7035f5ef2899235b83b14a6f6a4f8441c00.txt", "fit_small_body_fixes/a735e1ebc46316172038c5f3299239bd45861d5c.txt", "fit_small_body_fixes/af500a14773173aeb516b2fb4500a809fb6fe27b.txt", "fit_small_body_fixes/c63f4d4cac869dae3c5000e6a9b65c297a38f75f.txt", "fit_small_body_fixes/f4104773384732a0f9cc16538ff677b2666049a5.txt", "fit_small_body_fixes/f85d8499355bec1983823b414095ce11b0537f3a.txt", "fit_small_body_fixes/fcb8bb1848f04218369d6dd87c944333ef47cbb7.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-307261-2026-12-22",
+      "type": "horizons",
+      "target": "307261;",
+      "centre": "500@10",
+      "solution": "JPL#25",
+      "fetched": "2026-12-22T19:06:34Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "0da61b924836c4787b8a644dfd135dfa2431744db57404945467d909fb0499dd",
+      "archived": ["event_points/82edac1aaf62fa3b2f4f33bad3dc3986d493a9fb.txt", "event_points/da0c60f89edc5e7130e866414bdb2ef7dc2887e2.txt", "fit_small_body_fixes/067f9e41d287e3b34a8f3c9d966d45f56503d061.txt", "fit_small_body_fixes/0d3f3fdbfa2e08b8543283ac8e677ffc95455173.txt", "fit_small_body_fixes/2db210a67a85d4ddaa275d983ece0d8bba11a72c.txt", "fit_small_body_fixes/3c561274822b4e8c37ca25d0b772f846e884e16f.txt", "fit_small_body_fixes/82edac1aaf62fa3b2f4f33bad3dc3986d493a9fb.txt", "fit_small_body_fixes/a52101f5321dfba2d3c4aaa18f2b0037d7eba8c2.txt", "fit_small_body_fixes/b739ab888fe86c39611f868950aa027287a73cff.txt", "fit_small_body_fixes/ba86dc43b5187cf8204ee3036e07e368a99bcdd5.txt", "fit_small_body_fixes/bf68e59b9d6b89c78cadb85fead0e937fc9b58ec.txt", "fit_small_body_fixes/c40775c774febb1f00b934d58b6414b47919a0ca.txt", "fit_small_body_fixes/d8928de9c2d7a85f49f4486c503ae1838487003f.txt", "fit_small_body_fixes/da0c60f89edc5e7130e866414bdb2ef7dc2887e2.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-28978-2026-12-22",
+      "type": "horizons",
+      "target": "28978;",
+      "centre": "500@10",
+      "solution": "JPL#22",
+      "fetched": "2026-12-22T19:06:40Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "b3b51ca442027d70d547973577a7fe9e2e9fe2ca63f2a94c5d8ce1b4ce230899",
+      "archived": ["fit_small_body_fixes/1d5be093bfe9287f4697debf50d8375efb6df623.txt", "fit_small_body_fixes/4fee8ae73c819024813a0dbd442750cb5f4b3aa8.txt", "fit_small_body_fixes/76a40ea82f981839b894bea9d8289fb0e32ef3a1.txt", "fit_small_body_fixes/9f95f1f8ca03ede3d869677f8b2a83eb23036fa4.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-516977-2026-12-22",
+      "type": "horizons",
+      "target": "516977;",
+      "centre": "500@10",
+      "solution": "JPL#8",
+      "fetched": "2026-12-22T19:06:47Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "3ba1ff89af0773bf8ebd28bd565551a686fed8d650d02b1ed169008744562ce9",
+      "archived": ["fit_small_body_fixes/2455f881bb8c304e5af58bdf15fe8fb7f3dbd300.txt", "fit_small_body_fixes/265add131bbf055d109f07b6623950c16477a63a.txt", "fit_small_body_fixes/92b82c3871d8f92c535eb1235fafa50ba42a2650.txt", "fit_small_body_fixes/ee28d387022fb40d1b08848bf729dd6475ff91a0.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-556416-2026-12-22",
+      "type": "horizons",
+      "target": "556416;",
+      "centre": "500@10",
+      "solution": "JPL#19",
+      "fetched": "2026-12-22T19:07:00Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "7e986dd6799ffb478f2f8b40de6a41d752c5cf634985197072d36cc9bbd6e680",
+      "archived": ["event_points/761c4b4532cf795451545badb010565b9e0efe41.txt", "fit_small_body_fixes/12adda56a26fa76a9a1bf689c7a3bfd0993a76c8.txt", "fit_small_body_fixes/3b05d3869db16f88f36ff1aefe1038c612ea53a2.txt", "fit_small_body_fixes/547e0811085c3ac66d16137f77bcec7421e66756.txt", "fit_small_body_fixes/6542b9a195dfc55a938ee29c1f45e6a25a7a06b2.txt", "fit_small_body_fixes/761c4b4532cf795451545badb010565b9e0efe41.txt", "fit_small_body_fixes/e0235a75d7bde0ebb425facc6041e7c81fba27af.txt", "fit_small_body_fixes/eb5650d7655657c6852c92ee47235f56e6f838a7.txt", "fit_small_body_fixes/eb8ecdc6e0a9d63b82d2278d32609b4319cd85d7.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50662474-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50662474;",
+      "centre": "500@10",
+      "solution": "JPL#8",
+      "fetched": "2026-12-22T19:07:05Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "33dddd1f25315138b288be80fa11768fd47c6dbc79ad720bde2795b14a3493b3",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50740684-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50740684;",
+      "centre": "500@10",
+      "solution": "JPL#9",
+      "fetched": "2026-12-22T19:07:09Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "862f6bc08ba43b46268cd41bd898df8a66fc1cc4af68e7dada77e4ceae1562f8",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50663846-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50663846;",
+      "centre": "500@10",
+      "solution": "JPL#7",
+      "fetched": "2026-12-22T19:07:14Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "061a22ebcb3ba232c4b983cd741aaa29e9e14b3ea6df7d6a173b96d134b9fdd2",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50618321-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50618321;",
+      "centre": "500@10",
+      "solution": "JPL#10",
+      "fetched": "2026-12-22T19:07:19Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "6b46593cd90231adbd2952387ba49b8e5ade45fb1d93ac0973f7b36ff287b5ca",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50620495-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50620495;",
+      "centre": "500@10",
+      "solution": "JPL#7",
+      "fetched": "2026-12-22T19:07:24Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "7a682379df38894ae0616d5420b1dd257b68127e3256d0faf9bb11127ae2d8b1",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50630843-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50630843;",
+      "centre": "500@10",
+      "solution": "JPL#6",
+      "fetched": "2026-12-22T19:07:29Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "48ee0cf5c68748fb8d8e6fd03d1c08901829d65b28606000e47000dd0b7b2995",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50635185-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50635185;",
+      "centre": "500@10",
+      "solution": "JPL#11",
+      "fetched": "2026-12-22T19:07:34Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "2a211adaffd855a56287d4551585010f4343515401f6759479d8a64e933ce7aa",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50618320-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50618320;",
+      "centre": "500@10",
+      "solution": "JPL#9",
+      "fetched": "2026-12-22T19:07:39Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "54300a63720359c8222f8793f861d3f3201c05e57cfda9edc7366f0325aa1f71",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
     },
     {
       "id": "hz-2486958-2026-12-22",
@@ -174,7 +494,7 @@
       "target": "2486958",
       "centre": "500@10",
       "solution": "NH_merged",
-      "fetched": "2026-12-22T18:27:10Z",
+      "fetched": "2026-12-22T19:07:43Z",
       "query": {
         "CENTER": "500@10",
         "REF_PLANE": "ECLIPTIC",
@@ -183,10 +503,150 @@
         "OUT_UNITS": "AU-D",
         "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
       },
-      "sha256": "eb1bc0bbc898b4e5e7f651449aa77d62d1fc47f603ead9b2c117a4cba07622f4",
-      "archived": ["event_points/28595dba4fc384a9322a232d0622a732e3a25c08.txt", "event_points/c450336171969ccde646b91e16dbf3ce592cd8b9.txt", "fit_small_body_fixes/85b80690db0de9ea4b835ff1a9b5cc615a495b02.txt", "fit_small_body_fixes/aabc58eff288f293d9becfb04d9bbdb702f241de.txt", "fit_small_body_fixes/db6de2b3f531b8c6742bb2699431c8bb3d2962f5.txt", "fit_small_body_fixes/e2b5f419d99a5b34776ad6f77b85d8e5af1b69e4.txt"],
-      "fetchedNow": 4,
+      "sha256": "d293e22f5e103be41ff2eec5d128284ca04c4ce8b8025ba79226354fd9de472e",
+      "archived": ["event_points/28595dba4fc384a9322a232d0622a732e3a25c08.txt", "event_points/aabc58eff288f293d9becfb04d9bbdb702f241de.txt", "event_points/c450336171969ccde646b91e16dbf3ce592cd8b9.txt", "fit_small_body_fixes/28595dba4fc384a9322a232d0622a732e3a25c08.txt", "fit_small_body_fixes/85b80690db0de9ea4b835ff1a9b5cc615a495b02.txt", "fit_small_body_fixes/aabc58eff288f293d9becfb04d9bbdb702f241de.txt", "fit_small_body_fixes/c450336171969ccde646b91e16dbf3ce592cd8b9.txt", "fit_small_body_fixes/db6de2b3f531b8c6742bb2699431c8bb3d2962f5.txt", "fit_small_body_fixes/e2b5f419d99a5b34776ad6f77b85d8e5af1b69e4.txt", "fit_small_body_fixes/fd7c4419fdb9248c20a3093b13188b5b09e24c83.txt"],
+      "fetchedNow": 0,
       "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
+    },
+    {
+      "id": "hz-DES=50713036-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50713036;",
+      "centre": "500@10",
+      "solution": "JPL#5",
+      "fetched": "2026-12-22T19:07:48Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "0df49959bbc5a577fa67ca5a4f22febf90cbcfa028a5c14680114c0b7aef3054",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50713035-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50713035;",
+      "centre": "500@10",
+      "solution": "JPL#8",
+      "fetched": "2026-12-22T19:07:53Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "278155def3b781fd773e3d97475f66c207e4e58e25c52d6cc64b6f152499ccda",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50989336-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50989336;",
+      "centre": "500@10",
+      "solution": "JPL#2",
+      "fetched": "2026-12-22T19:07:58Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "dd63b81f177c251c47ba9e1edcfb47b2f97280236e1181d2433e2bb375505072",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50602050-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50602050;",
+      "centre": "500@10",
+      "solution": "JPL#12",
+      "fetched": "2026-12-22T19:08:03Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "a046550f6b0dabc064f7283e52782c0f3050f1d9b4eaedd940a14fdbf012137d",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-DES=50989434-2026-12-22",
+      "type": "horizons",
+      "target": "DES=50989434;",
+      "centre": "500@10",
+      "solution": "JPL#3",
+      "fetched": "2026-12-22T19:08:08Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "7bda9307fa1b4e0a57699cdffaa8916cd26179308d33fdf28fa6448ac1f17a63",
+      "archived": [],
+      "fetchedNow": 3,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-667474-2026-12-22",
+      "type": "horizons",
+      "target": "667474;",
+      "centre": "500@10",
+      "solution": "JPL#7",
+      "fetched": "2026-12-22T19:08:17Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "05bb40e0685f3ddecae4a628cb4d2b601d625676f3c9fbfcd7830ce0222dce30",
+      "archived": ["fit_small_body_fixes/0e01626bf6c10a1eaa1dafb6654eb1e190563fa4.txt", "fit_small_body_fixes/4ffae4a8b441b155a13def434d1201888102eeab.txt", "fit_small_body_fixes/59daa71cd021f062afe80417054537dee8e6a413.txt", "fit_small_body_fixes/619e76944e5ab3b42e4285960e4469e120a4137c.txt", "fit_small_body_fixes/8aec81c5d1136227f44d01ba5556219353c9d7f9.txt", "fit_small_body_fixes/e18a3f465d05ebad8cdc1c10ab7c3155ec48b59f.txt", "fit_small_body_fixes/f2a5e93696ce45a08269f6608f08dc7790a31514.txt", "fit_small_body_fixes/fae03681cf40feeb999ea3b1d7b11771655226ac.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "hz-136199-2026-12-22",
+      "type": "horizons",
+      "target": "136199;",
+      "centre": "500@10",
+      "solution": "JPL#103",
+      "fetched": "2026-12-22T19:08:22Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "ddf6a5a728a6e217bae8366933580b29ed5165e7d6b86451e961ef3a5f9a428e",
+      "archived": ["fit_small_body_fixes/1f5d6aac58cdd8ec0545ff3e49295401d5b80f58.txt", "fit_small_body_fixes/27c293ff66ad9a5730bbffad06118528cfb1f035.txt", "fit_small_body_fixes/3875f439e30a553aa486ab72f17024cd0e336c9c.txt", "fit_small_body_fixes/73bb769fc6683b85d84f5fd3ba8cc8e60cd7805f.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
     }
   ],
   "bodies": {
@@ -354,7 +814,7 @@
           "event": "flyby",
           "ca": 2354.67000655,
           "caDistanceKm": 102171.3,
-          "show": [2210.291667, 2614.639074]
+          "show": [2210.291667, 2614.738345]
         }
       ]
     },
@@ -375,7 +835,633 @@
           "event": "flyby",
           "ca": 6939.73150913,
           "caDistanceKm": 3536.9,
-          "show": [5673.018692, 9830.5]
+          "show": [5672.991991, 9830.5]
+        }
+      ]
+    },
+    "makemake": {
+      "source": "hz-136472-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2454319.999245566, -45.17353926168444, 5.524240414865158, 25.17930815472936, -0.0004337145114630818, -0.002167044910849103, 1.977334686836418e-05],
+        [2454379.499245575, -45.19917591727148, 5.395298913020325, 25.18039072547378, -0.0004280389336804936, -0.00216714092644804, 1.661680066950423e-05],
+        [2454379.499999575, -45.19917624001287, 5.395297278995733, 25.18039073800283, -0.0004280388621978875, -0.002167140928483708, 1.661676069684976e-05],
+        [2454438.999245565, -45.22447540863859, 5.26634791815718, 25.18128548091206, -0.000422336259800993, -0.002167348412991835, 1.345747781328166e-05],
+        [2457721.999210844, -46.12261490734168, -1.877545410930014, 24.94336446199764, -0.0001144891716862119, -0.002184897682513085, -0.0001576184501937774],
+        [2457781.999199251, -46.12929930395208, -2.008630788778832, 24.93381493596456, -0.0001082925919308973, -0.002184618594556183, -0.0001607005223552973],
+        [2457782.000000251, -46.1292993906944, -2.008632538657915, 24.93381480724346, -0.0001082925080274659, -0.002184618590502347, -0.000160700563528244],
+        [2457842.99919924, -46.13570923223386, -2.141881385566484, 24.92391656706526, -0.0001018576911883856, -0.002184224204093246, -0.0001638366736548095]
+      ],
+      "windows": [
+        {
+          "from": 2774.999246,
+          "to": 2893.999246,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 2834.49999957,
+          "caDistanceKm": null,
+          "show": [2774.999246, 2893.999246]
+        },
+        {
+          "from": 6176.999211,
+          "to": 6297.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6237.00000025,
+          "caDistanceKm": null,
+          "show": [6176.999211, 6297.999199]
+        }
+      ]
+    },
+    "haumea": {
+      "source": "hz-136108-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2454319.999245566, -44.27595539107751, -10.81278540694253, 23.21550457942442, 0.0007640005996074213, -0.002023211420563973, 0.00022868277332294],
+        [2454379.499245575, -44.23032288132809, -10.93310583732721, 23.22902008033982, 0.0007698475597111846, -0.002021190508886825, 0.0002256202064329453],
+        [2454379.499999575, -44.23032230086288, -10.93310736130515, 23.22902025045747, 0.0007698476333431003, -0.002021190484096445, 0.0002256201676212986],
+        [2454438.999245565, -44.18434311571372, -11.05330980449909, 23.2423532171979, 0.0007757180665549017, -0.002019281095298858, 0.0002225501387577338],
+        [2457722.999210844, -41.13903930519327, -17.52071281558514, 23.69082675097075, 0.001087423361023348, -0.001919288938077651, 4.890721191134687e-05],
+        [2457782.999199251, -41.07360988150324, -17.63579650433893, 23.6936632877222, 0.001093588622299334, -0.001916836268396113, 4.564177940870339e-05],
+        [2457783.000000251, -41.07360900553893, -17.63579803972441, 23.69366332428124, 0.001093588705755308, -0.001916836235282515, 4.564173575595161e-05],
+        [2457843.99919924, -41.00670616008571, -17.75264484583084, 23.69634598665841, 0.001099986609224503, -0.00191422721126282, 4.23141540934091e-05],
+        [2458938.99919924, -39.74247200508029, -19.81879631253955, 23.70987021049851, 0.001206611088515851, -0.001857385353443032, -1.770942229600617e-05],
+        [2458999.499199248, -39.66930539829178, -19.93106285050292, 23.70869793089868, 0.001212101287751558, -0.001853883023587944, -2.104415213360929e-05],
+        [2458999.500000248, -39.66930442739885, -19.93106433546285, 23.7086979140423, 0.00121210135956887, -0.001853882976168077, -2.104419627704187e-05],
+        [2459059.999199267, -39.59581211232275, -20.04311406760111, 23.70732402797081, 0.001217382187286742, -0.001850300443988623, -2.43726911044516e-05]
+      ],
+      "windows": [
+        {
+          "from": 2774.999246,
+          "to": 2893.999246,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 2834.49999957,
+          "caDistanceKm": null,
+          "show": [2774.999246, 2893.999246]
+        },
+        {
+          "from": 6177.999211,
+          "to": 6298.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6238.00000025,
+          "caDistanceKm": null,
+          "show": [6177.999211, 6298.999199]
+        },
+        {
+          "from": 7393.999199,
+          "to": 7514.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7454.50000025,
+          "caDistanceKm": null,
+          "show": [7393.999199, 7514.999199]
+        }
+      ]
+    },
+    "arawn": {
+      "source": "hz-15810-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457268.99921085, 7.81836880350328, -34.5438160775402, 1.575352537408029, 0.002988045101883612, 0.0004698439083900691, -0.0001405022737681376],
+        [2457328.49921085, 7.996077042815952, -34.51546075118404, 1.566973918577237, 0.002985352282672688, 0.0004832477301562421, -0.0001411334262502295],
+        [2457328.499999851, 7.996079398259447, -34.51546036990142, 1.566973807222934, 0.002985352247725544, 0.0004832479072920036, -0.0001411334346651445],
+        [2457387.999210835, 8.173627821476543, -34.48630951218916, 1.55855762921398, 0.002982748231906847, 0.000496640248705589, -0.0001417665350477931],
+        [2457425.999210822, 8.286940929393115, -34.46727382844147, 1.553162817396561, 0.002981098176119345, 0.0005052530223544794, -0.0001421703214400989],
+        [2457533.999210821, 8.608632747432834, -34.41137611910088, 1.537747549354383, 0.002976092504067272, 0.0005298744137200308, -0.0001432951969883828],
+        [2457533.999999822, 8.608635095570364, -34.41137570102981, 1.537747436294444, 0.002976092466424654, 0.0005298745932278726, -0.0001432952051652597],
+        [2457642.999210851, 8.932743077464908, -34.35226742989958, 1.522066564689838, 0.002970861774457178, 0.000554741208080343, -0.0001444284283003986]
+      ],
+      "windows": [
+        {
+          "from": 5723.999211,
+          "to": 5842.999211,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 5783.49999985,
+          "caDistanceKm": null,
+          "show": [5723.999211, 5842.999211]
+        },
+        {
+          "from": 5880.999211,
+          "to": 6097.999211,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 5988.99999982,
+          "caDistanceKm": null,
+          "show": [5880.999211, 6097.999211]
+        }
+      ]
+    },
+    "quaoar": {
+      "source": "hz-50000-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457522.999210819, -1.447405946282533, -42.5297598044455, 5.866566471836276, 0.00263783926409403, 6.707670095750917e-06, 5.546282112096265e-05],
+        [2457582.999210836, -1.289109263494907, -42.52907169724153, 5.869854380596109, 0.002638723886607925, 1.622852722389413e-05, 5.413193540910272e-05],
+        [2457582.999999837, -1.289107181541262, -42.52907168443716, 5.869854423306211, 0.002638723898855819, 1.622865275064023e-05, 5.413191780559896e-05],
+        [2457643.999210851, -1.128118877767509, -42.52778356947206, 5.87311497409454, 0.002639627398695475, 2.603215156570085e-05, 5.277387108459778e-05],
+        [2457954.999199264, -0.3066012710384135, -42.51187711732454, 5.888452437356779, 0.002643311562485171, 7.656433924186272e-05, 4.585361804982999e-05],
+        [2458014.999199278, -0.1479885034902233, -42.50698726726208, 5.891163602891931, 0.002643779628286767, 8.64125284181182e-05, 4.451711589870818e-05],
+        [2458015.000000278, -0.1479863858232333, -42.50698719804561, 5.891163638550123, 0.002643779634989397, 8.641265919848119e-05, 4.451709794997112e-05],
+        [2458075.999199273, 0.0132984368142839, -42.50141064242526, 5.893837444869648, 0.002644313922635417, 9.645376792896782e-05, 4.315049888666397e-05],
+        [2458429.999199275, 0.9497452665612056, -42.45679412795749, 5.907712977763582, 0.002645818377490904, 0.0001558675263041987, 3.524196695055421e-05],
+        [2458489.999199259, 1.108493841774099, -42.44714139434343, 5.909787209462143, 0.002645826532523121, 0.000165898541618284, 3.389738246249581e-05],
+        [2458490.000000258, 1.108495961080657, -42.44714126145866, 5.909787236613929, 0.002645826533340298, 0.000165898676295134, 3.389736448506238e-05],
+        [2458550.999199242, 1.269890585567089, -42.43670695994788, 5.911813227732573, 0.002645855230475207, 0.0001762374749171074, 3.252944899814686e-05],
+        [2458667.999199259, 1.579437794972719, -42.41491453980231, 5.915466350351243, 0.002645451245461086, 0.0001962496160898147, 2.991739084104457e-05],
+        [2458727.499199275, 1.736832725374207, -42.40293649284667, 5.917206813117884, 0.002645132696669407, 0.0002063731148065757, 2.858393512528158e-05],
+        [2458727.500000275, 1.736834844125, -42.40293632754178, 5.917206836013603, 0.002645132692521443, 0.0002063732514056167, 2.858391710478357e-05],
+        [2458786.999199277, 1.894207407768564, -42.39035400817628, 5.918867845461932, 0.002644738770923574, 0.000216579410982997, 2.725097349155413e-05]
+      ],
+      "windows": [
+        {
+          "from": 5977.999211,
+          "to": 6098.999211,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6037.99999984,
+          "caDistanceKm": null,
+          "show": [5977.999211, 6098.999211]
+        },
+        {
+          "from": 6409.999199,
+          "to": 6530.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6470.00000028,
+          "caDistanceKm": null,
+          "show": [6409.999199, 6530.999199]
+        },
+        {
+          "from": 6884.999199,
+          "to": 7005.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6945.00000026,
+          "caDistanceKm": null,
+          "show": [6884.999199, 7005.999199]
+        },
+        {
+          "from": 7122.999199,
+          "to": 7241.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7182.50000027,
+          "caDistanceKm": null,
+          "show": [7122.999199, 7241.999199]
+        }
+      ]
+    },
+    "mani": {
+      "source": "hz-307261-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457522.999210819, 6.59991324785322, -44.56142514880387, 12.72974148331989, 0.002262513869655239, 0.0006033087684170225, 0.000267542256987404],
+        [2457582.999210836, 6.735646468923579, -44.52499551184779, 12.74572741240802, 0.002261935726551723, 0.0006110110368250449, 0.0002653193236882971],
+        [2457582.999999837, 6.735648253591289, -44.52499502975993, 12.74572762174501, 0.002261935719636682, 0.0006110111384091325, 0.0002653192943338356],
+        [2457643.999210851, 6.873607705568846, -44.48748215355322, 12.76184269440947, 0.002261363388877769, 0.0006189613897284725, 0.0002630511404632791],
+        [2457996.999199275, 7.671144998329262, -44.26081423481482, 12.85237662367609, 0.002257057542623828, 0.0006655920387638152, 0.0002498657765138448],
+        [2458058.499199276, 7.809926347935414, -44.21962903080318, 12.86767216577818, 0.002256173418448161, 0.000673782826200319, 0.0002475487408815297],
+        [2458058.500000276, 7.809928155129895, -44.21962849110322, 12.86767236406466, 0.002256173407180483, 0.0006737829337728566, 0.0002475487106808732],
+        [2458119.99919926, 7.948653464449477, -44.17793639426888, 12.88282512235709, 0.002255265895561998, 0.0006820862806883265, 0.0002452298157648318],
+        [2458667.999199259, 9.181734085607127, -43.78359339225926, 13.01152393104677, 0.002244112530776511, 0.0007574838455482019, 0.0002244252047299285],
+        [2458728.999199275, 9.31857614973236, -43.73712879938849, 13.02514267732299, 0.002242512745858073, 0.0007659449118075345, 0.000222088790612075],
+        [2458729.000000275, 9.318577945984641, -43.73712818586671, 13.02514285521606, 0.002242512725041226, 0.0007659450232753438, 0.0002220887598454614],
+        [2458790.999199276, 9.457560246769136, -43.68937130648423, 13.03883844924828, 0.002240809338021148, 0.0007746292387511216, 0.0002197117464610915]
+      ],
+      "windows": [
+        {
+          "from": 5977.999211,
+          "to": 6098.999211,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6037.99999984,
+          "caDistanceKm": null,
+          "show": [5977.999211, 6098.999211]
+        },
+        {
+          "from": 6451.999199,
+          "to": 6574.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6513.50000028,
+          "caDistanceKm": null,
+          "show": [6451.999199, 6574.999199]
+        },
+        {
+          "from": 7122.999199,
+          "to": 7245.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7184.00000028,
+          "caDistanceKm": null,
+          "show": [7122.999199, 7245.999199]
+        }
+      ]
+    },
+    "ixion": {
+      "source": "hz-28978-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457523.999210819, -4.631918861380096, -39.58609786892318, -3.028182756530185, 0.002547133160757085, 0.00042332912574646, -0.0008091058011422718],
+        [2457583.499210836, -4.480310099651719, -39.56058493465196, -3.076299877504125, 0.002548966514389028, 0.0004342516637280052, -0.0008082757862334304],
+        [2457583.499999837, -4.480308088516653, -39.56058459202725, -3.076300515233865, 0.002548966539292408, 0.0004342518090649769, -0.0008082757752143159],
+        [2457642.999210851, -4.328591380988176, -39.53441865642084, -3.124367343752223, 0.002550800921253669, 0.000445316572995603, -0.0008074334686654042]
+      ],
+      "windows": [
+        {
+          "from": 5978.999211,
+          "to": 6097.999211,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6038.49999984,
+          "caDistanceKm": null,
+          "show": [5978.999211, 6097.999211]
+        }
+      ]
+    },
+    "hz84": {
+      "source": "hz-516977-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457954.999199264, 10.55033129034745, -38.86438261135699, 1.807630527694352, 0.002619921912261114, 0.001162125098211488, 0.0002183531036862325],
+        [2458053.999199277, 10.80950243802527, -38.7484469936588, 1.829206227880359, 0.002615877902893727, 0.001180001908764774, 0.0002175139504982009],
+        [2458054.000000277, 10.80950453334297, -38.74844604847743, 1.829206402108991, 0.002615877870530632, 0.00118000205406336, 0.0002175139436171696],
+        [2458153.999199249, 11.07088344987989, -38.62953540501895, 1.850914693719208, 0.002611688801233465, 0.001198262714112707, 0.0002166560497692382]
+      ],
+      "windows": [
+        {
+          "from": 6409.999199,
+          "to": 6608.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6509.00000028,
+          "caDistanceKm": null,
+          "show": [6409.999199, 6608.999199]
+        }
+      ]
+    },
+    "oe394": {
+      "source": "hz-556416-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457955.999199265, 17.84898469868983, -41.56130663193821, -0.8381148801698819, 0.00248196209260147, 0.0007306582982405842, 0.000164050886005141],
+        [2458016.499199278, 17.99905117300494, -41.51684936887766, -0.8281852162159818, 0.002478915194526856, 0.0007389814253060847, 0.0001642007101866993],
+        [2458016.500000278, 17.99905315861553, -41.51684877695363, -0.8281850846912401, 0.002478915154794377, 0.0007389815347303768, 0.0001642007120542139],
+        [2458076.999199273, 18.14893551371319, -41.47188948964105, -0.8182468124105071, 0.002475937073831233, 0.0007473176097224378, 0.0001643421052587678],
+        [2458290.999199255, 18.67761597375328, -41.30878053902561, -0.7830229095285105, 0.002464938265913437, 0.0007770846430899883, 0.0001648467821814515],
+        [2458351.499199273, 18.82664767222568, -41.26150769130904, -0.7730455382164816, 0.002461684750738658, 0.0007856639614105506, 0.0001649854671858866],
+        [2458351.500000273, 18.82664964403468, -41.26150706199231, -0.7730454060631473, 0.002461684705799202, 0.0007856640749126533, 0.0001649854690822465],
+        [2458411.999199278, 18.97547583872691, -41.21371728846199, -0.7630596460813238, 0.002458238091801309, 0.0007941645257828862, 0.0001651269504907981]
+      ],
+      "windows": [
+        {
+          "from": 6410.999199,
+          "to": 6531.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6471.50000028,
+          "caDistanceKm": null,
+          "show": [6410.999199, 6531.999199]
+        },
+        {
+          "from": 6745.999199,
+          "to": 6866.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6806.50000027,
+          "caDistanceKm": null,
+          "show": [6745.999199, 6866.999199]
+        }
+      ]
+    },
+    "hj103": {
+      "source": "hz-DES=50662474-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457956.999199265, 10.84943986737591, -38.57957005982813, 1.320184976014785, 0.002727488486230229, 0.000961521629422869, -0.0002586741672376619],
+        [2458016.499199278, 11.0116488197105, -38.52203682727361, 1.304782863382724, 0.002724911802201396, 0.0009723492302717161, -0.0002590446502314657],
+        [2458016.500000278, 11.01165100236434, -38.522036048422, 1.304782655888005, 0.002724911767969134, 0.0009723493753534895, -0.0002590446552944316],
+        [2458075.999199273, 11.1737059228306, -38.46385990161193, 1.289358570630481, 0.002722380336988308, 0.0009832009402884476, -0.0002594174678613039]
+      ],
+      "windows": [
+        {
+          "from": 6411.999199,
+          "to": 6530.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6471.50000028,
+          "caDistanceKm": null,
+          "show": [6411.999199, 6530.999199]
+        }
+      ]
+    },
+    "he85": {
+      "source": "hz-DES=50740684-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457958.999199266, 10.59762885941049, -38.79111742661947, 1.629964403140328, 0.002756517497923919, 0.0006913112273660061, 9.818065082800439e-05],
+        [2458056.499199277, 10.86619247565437, -38.72285442419579, 1.639500754940417, 0.002752502144652317, 0.000708947432695758, 9.74326931474611e-05],
+        [2458056.500000277, 10.86619468040806, -38.72285385632897, 1.63950083298398, 0.002752502112023308, 0.0007089475781645553, 9.743268695156484e-05],
+        [2458153.999199249, 11.13436344771198, -38.65286556675399, 1.648963826477101, 0.002748391624649274, 0.0007267454074837491, 9.668360869281415e-05]
+      ],
+      "windows": [
+        {
+          "from": 6413.999199,
+          "to": 6608.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6511.50000028,
+          "caDistanceKm": null,
+          "show": [6413.999199, 6608.999199]
+        }
+      ]
+    },
+    "hk103": {
+      "source": "hz-DES=50663846-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458287.999199254, 11.59337121045167, -40.76263282317579, 1.251625479526007, 0.002511384505206154, 0.001423036082896276, -0.0003243391091898963],
+        [2458368.499199276, 11.7954106702269, -40.647530888139, 1.225499828308299, 0.002508148126619845, 0.001436648553574395, -0.0003247414547198005],
+        [2458368.500000276, 11.79541267925307, -40.64752973738372, 1.225499568190453, 0.002508148092431063, 0.001436648688557738, -0.0003247414586675747],
+        [2458448.999199271, 11.99717555810851, -40.53133641906424, 1.199342416037624, 0.002504624355620418, 0.001450132129924637, -0.0003251307190123812]
+      ],
+      "windows": [
+        {
+          "from": 6742.999199,
+          "to": 6903.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6823.50000028,
+          "caDistanceKm": null,
+          "show": [6742.999199, 6903.999199]
+        }
+      ]
+    },
+    "jw31": {
+      "source": "hz-DES=50618321-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458289.999199254, 11.59581802485558, -40.90447329560321, 1.352170732759836, 0.002572827656810303, 0.0009183384507564514, 1.417034615400515e-05],
+        [2458349.499199273, 11.74883347181235, -40.84953504914263, 1.353004253959372, 0.002570503661351566, 0.0009283385576109438, 1.384919991092872e-05],
+        [2458349.500000272, 11.74883553078529, -40.84953430554356, 1.353004265052573, 0.002570503628141517, 0.0009283386923316726, 1.384919566179032e-05],
+        [2458408.999199278, 11.90170372448737, -40.79400263142156, 1.353818850855576, 0.002567973622685747, 0.0009382805147808801, 1.35326476658396e-05]
+      ],
+      "windows": [
+        {
+          "from": 6744.999199,
+          "to": 6863.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6804.50000027,
+          "caDistanceKm": null,
+          "show": [6744.999199, 6863.999199]
+        }
+      ]
+    },
+    "jy31": {
+      "source": "hz-DES=50620495-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458290.999199255, 11.52705070513654, -40.82437267984363, 1.567717900223115, 0.002556917258828706, 0.0008455227762993115, 6.636267990959782e-05],
+        [2458370.999199276, 11.73147963638001, -40.75619128081966, 1.573006816176931, 0.002553728631461015, 0.0008590117732223966, 6.586240524828342e-05],
+        [2458371.000000276, 11.73148168191615, -40.75619059275134, 1.573006868932708, 0.002553728597725788, 0.0008590119076550599, 6.586240024730274e-05],
+        [2458451.99919927, 11.93819074642064, -40.68606312608141, 1.578321328815576, 0.002550234862267873, 0.0008725025568228896, 6.535971785214355e-05]
+      ],
+      "windows": [
+        {
+          "from": 6745.999199,
+          "to": 6906.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6826.00000028,
+          "caDistanceKm": null,
+          "show": [6745.999199, 6906.999199]
+        }
+      ]
+    },
+    "ja32": {
+      "source": "hz-DES=50630843-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458291.999199255, 11.71456626827279, -40.91089523466307, 1.834811516847682, 0.002556101259647985, 0.001021449262541648, 8.625724551439681e-05],
+        [2458369.999199276, 11.91382299141891, -40.83071298388627, 1.841517539925095, 0.002552970796904458, 0.001034506398880673, 8.569401887426148e-05],
+        [2458370.000000276, 11.91382503634802, -40.83071215524677, 1.841517608565987, 0.002552970762951654, 0.001034506532360938, 8.569401309208706e-05],
+        [2458448.999199271, 12.11537283296516, -40.74846896687401, 1.84826495906052, 0.002549539793439187, 0.001047579801292507, 8.512646018425726e-05]
+      ],
+      "windows": [
+        {
+          "from": 6746.999199,
+          "to": 6903.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6825.00000028,
+          "caDistanceKm": null,
+          "show": [6746.999199, 6903.999199]
+        }
+      ]
+    },
+    "hf103": {
+      "source": "hz-DES=50635185-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458357.999199274, 11.45879198540071, -41.56382528579116, 1.682031677131271, 0.002560699330139049, 0.0005620489607613679, -9.015882619272246e-05],
+        [2458453.99919927, 11.70443653057281, -41.50911943427187, 1.673347415231524, 0.002556873956295213, 0.0005775961009136359, -9.07625791960598e-05],
+        [2458454.00000027, 11.70443857862836, -41.50911897161744, 1.673347342530712, 0.002556873924725533, 0.0005775962289942593, -9.076258430102432e-05],
+        [2458550.999199242, 11.9522716027955, -41.45233420789391, 1.664513519318623, 0.002553116192263962, 0.000593295172217632, -9.137793859204422e-05]
+      ],
+      "windows": [
+        {
+          "from": 6812.999199,
+          "to": 7005.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6909.00000027,
+          "caDistanceKm": null,
+          "show": [6812.999199, 7005.999199]
+        }
+      ]
+    },
+    "hz102": {
+      "source": "hz-DES=50618320-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458369.999199276, 11.83110622403359, -41.47129984567908, 1.355638057249649, 0.002534796361857692, 0.000693527391686647, -7.179488629388862e-05],
+        [2458440.999199273, 12.01097336905712, -41.42165045717175, 1.350527787397483, 0.002531867302500859, 0.0007050138001993287, -7.215553446205394e-05],
+        [2458441.000000273, 12.01097539708234, -41.42164989245578, 1.350527729600911, 0.002531867269237049, 0.0007050139285369643, -7.215553853690035e-05],
+        [2458512.999199251, 12.19316325174814, -41.37047408589584, 1.345319186573087, 0.002528983426505387, 0.0007165840029688417, -7.252782298372607e-05]
+      ],
+      "windows": [
+        {
+          "from": 6824.999199,
+          "to": 6967.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6896.00000027,
+          "caDistanceKm": null,
+          "show": [6824.999199, 6967.999199]
+        }
+      ]
+    },
+    "pn70": {
+      "source": "hz-DES=50713036-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458428.999199275, 11.89515421900825, -42.23171985544611, 1.606167347276508, 0.002468011621353155, 0.0008447256667131147, -0.00016643535018743],
+        [2458524.999199247, 12.13190810193114, -42.14990948573224, 1.590162929884395, 0.002464392908843173, 0.000859703848416562, -0.0001669901711389314],
+        [2458525.000000247, 12.13191007590939, -42.14990879710957, 1.590162796125297, 0.002464392878614021, 0.0008597039748947888, -0.0001669901757253024],
+        [2458621.999199245, 12.37077109418028, -42.06577087525498, 1.573938150321551, 0.00246052606144971, 0.0008751372742814507, -0.0001675364713193839]
+      ],
+      "windows": [
+        {
+          "from": 6883.999199,
+          "to": 7076.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6980.00000025,
+          "caDistanceKm": null,
+          "show": [6883.999199, 7076.999199]
+        }
+      ]
+    },
+    "os393": {
+      "source": "hz-DES=50713035-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458429.999199275, 11.98464624586409, -41.60752984524017, 1.536596129110349, 0.002546770825649353, 0.0006964437125819836, -0.0001472087874122279],
+        [2458490.999199258, 12.13992414533661, -41.56475103978511, 1.52760570653172, 0.002544334507635373, 0.000706147156470513, -0.0001475603671590413],
+        [2458491.000000258, 12.13992618334806, -41.56475047416133, 1.527605588335891, 0.00254433447636171, 0.0007061472845976037, -0.0001475603717818915],
+        [2458552.999199242, 12.29759722648525, -41.52066072343156, 1.518445939520627, 0.002541879182241617, 0.0007161432715630064, -0.0001479154913251332]
+      ],
+      "windows": [
+        {
+          "from": 6884.999199,
+          "to": 7007.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 6946.00000026,
+          "caDistanceKm": null,
+          "show": [6884.999199, 7007.999199]
+        }
+      ]
+    },
+    "mf13": {
+      "source": "hz-DES=50989336-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458668.999199259, 13.83424780100524, -43.38751302855844, -0.293768039947834, 0.002077591046382536, 0.00123173642026284, -0.0001247354050128712],
+        [2458728.499199275, 13.95778877871743, -43.31396524351817, -0.3011883134745124, 0.00207504643331272, 0.001240458259013383, -0.0001246868036458269],
+        [2458728.500000275, 13.95779044082922, -43.31396424991129, -0.3011884133486193, 0.00207504639922985, 0.001240458376807716, -0.0001246868030406607],
+        [2458787.999199277, 14.08117718420823, -43.23989627924653, -0.3086057044230728, 0.002072429853601418, 0.001249266324702955, -0.0001246349762482835]
+      ],
+      "windows": [
+        {
+          "from": 7123.999199,
+          "to": 7242.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7183.50000028,
+          "caDistanceKm": null,
+          "show": [7123.999199, 7242.999199]
+        }
+      ]
+    },
+    "lw31": {
+      "source": "hz-DES=50602050-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458669.999199259, 13.18933290053601, -42.96596895881694, 0.7436371473287661, 0.002437537279688807, 0.0009461322584414449, -0.0001327561813448971],
+        [2458729.499199275, 13.33429132890285, -42.90940752730082, 0.7357337039586784, 0.002435014637427246, 0.0009550917280890084, -0.0001329070654160102],
+        [2458729.500000275, 13.3342932793491, -42.90940676227248, 0.7357335975001408, 0.002435014603614069, 0.0009550918490723845, -0.0001329070674927827],
+        [2458788.999199276, 13.47909837313569, -42.85231096171906, 0.7278212804222091, 0.002432415255436863, 0.0009641298727021424, -0.0001330544837096632]
+      ],
+      "windows": [
+        {
+          "from": 7124.999199,
+          "to": 7243.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7184.50000028,
+          "caDistanceKm": null,
+          "show": [7124.999199, 7243.999199]
+        }
+      ]
+    },
+    "mg13": {
+      "source": "hz-DES=50989434-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458763.999199279, 14.12627383739177, -44.26228976849911, 1.698108819095886, 0.002366305541067307, 0.0008952549491958148, -0.0004418958386063581],
+        [2458823.499199268, 14.26699315992649, -44.20877012154591, 1.671807154171211, 0.002363732913789743, 0.000903708792956974, -0.0004421926453261133],
+        [2458823.500000268, 14.2669950532761, -44.2087693976753, 1.671806799974987, 0.00236373287845849, 0.0009037089062846228, -0.0004421926492663838],
+        [2458882.99919925, 14.40755624493014, -44.15475002258725, 1.645488101113383, 0.002361068414485253, 0.0009120726014180606, -0.0004424803222774445]
+      ],
+      "windows": [
+        {
+          "from": 7218.999199,
+          "to": 7337.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7278.50000027,
+          "caDistanceKm": null,
+          "show": [7218.999199, 7337.999199]
+        }
+      ]
+    },
+    "jx31": {
+      "source": "hz-667474-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458764.999199279, 12.753367363606, -45.75632679466164, 1.516960073942538, 0.002393999760829964, 0.0004213753518079227, -0.0001089837411799443],
+        [2458824.499199268, 12.89574587341136, -45.73101049628903, 1.510468101808982, 0.002391811119011679, 0.0004295756362681483, -0.0001092332642659577],
+        [2458824.500000268, 12.89574778925161, -45.73101015219898, 1.510468014313154, 0.002391811088881294, 0.0004295757461462019, -0.0001092332675890644],
+        [2458883.999199249, 13.03799118178176, -45.70520902864632, 1.503961460200871, 0.002389536827208724, 0.000437679139459439, -0.0001094768926370139],
+        [2458904.999199244, 13.08816310547911, -45.69598805338657, 1.501661527696939, 0.002388746558239877, 0.0004405093729416302, -0.0001095646670018345],
+        [2459006.99919925, 13.3316214588098, -45.65034656460844, 1.490464210816881, 0.002384899482146878, 0.0004544819296806553, -0.0001099891651452313],
+        [2459007.00000025, 13.33162336911382, -45.65034620056846, 1.490464122715577, 0.002384899450260711, 0.0004544820407999352, -0.0001099891684077912],
+        [2459109.999199278, 13.57704187889589, -45.60280398447875, 1.479114218129528, 0.002380472138209722, 0.0004685907568278559, -0.0001103980489872293]
+      ],
+      "windows": [
+        {
+          "from": 7219.999199,
+          "to": 7338.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7279.50000027,
+          "caDistanceKm": null,
+          "show": [7219.999199, 7338.999199]
+        },
+        {
+          "from": 7359.999199,
+          "to": 7564.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7462.00000025,
+          "caDistanceKm": null,
+          "show": [7359.999199, 7564.999199]
+        }
+      ]
+    },
+    "eris": {
+      "source": "hz-136199-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458936.99919924, 86.14304024567483, 37.61674855380188, -19.45854452687504, -0.0004021066692898843, 0.0008878334639853356, 0.0009239377946449335],
+        [2458998.499199248, 86.11825388847325, 37.67134793000178, -19.40171010273939, -0.0004039715356273856, 0.0008877756428474146, 0.0009243358791466129],
+        [2458998.500000248, 86.11825356489211, 37.6713486411099, -19.40170936234652, -0.000403971560725845, 0.0008877756430285851, 0.0009243358843451584],
+        [2459059.999199267, 86.09334737080793, 37.72594679739655, -19.3448510205985, -0.0004060438093965837, 0.0008877831403483505, 0.0009247417319643362]
+      ],
+      "windows": [
+        {
+          "from": 7391.999199,
+          "to": 7514.999199,
+          "flight": "new_horizons",
+          "event": "observation",
+          "ca": 7453.50000025,
+          "caDistanceKm": null,
+          "show": [7391.999199, 7514.999199]
         }
       ]
     }
@@ -432,9 +1518,9 @@
       }
     },
     "new_horizons": {
-      "engine": "0.29.0",
-      "tool": "fit_small_body_fixes.py@ef837c87fc01",
-      "generated": "2026-12-22T18:27:26Z",
+      "engine": "0.31.0",
+      "tool": "fit_small_body_fixes.py@6b16f5f2d53f",
+      "generated": "2026-12-22T19:08:35Z",
       "windowDays": 60.0,
       "bodies": {
         "apl@2006-06-13": {
@@ -443,10 +1529,214 @@
           "maxRatio": 0.39,
           "caErrKm": 0.0
         },
+        "makemake@2007-10-05": {
+          "fixes": 4,
+          "maxKm": 648.84,
+          "maxRatio": 0.008,
+          "caErrKm": 0.0
+        },
+        "makemake@2017-01-28": {
+          "fixes": 4,
+          "maxKm": 781.37,
+          "maxRatio": 0.01,
+          "caErrKm": 0.0
+        },
+        "haumea@2007-10-05": {
+          "fixes": 4,
+          "maxKm": 652.18,
+          "maxRatio": 0.009,
+          "caErrKm": 0.0
+        },
+        "haumea@2017-01-29": {
+          "fixes": 4,
+          "maxKm": 785.3,
+          "maxRatio": 0.01,
+          "caErrKm": 0.0
+        },
+        "haumea@2020-05-30": {
+          "fixes": 4,
+          "maxKm": 924.96,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "arawn@2015-11-01": {
+          "fixes": 4,
+          "maxKm": 691.81,
+          "maxRatio": 0.013,
+          "caErrKm": 0.0
+        },
+        "arawn@2016-05-25": {
+          "fixes": 4,
+          "maxKm": 2167.22,
+          "maxRatio": 0.041,
+          "caErrKm": 0.0
+        },
+        "quaoar@2016-07-13": {
+          "fixes": 4,
+          "maxKm": 721.88,
+          "maxRatio": 0.011,
+          "caErrKm": 0.0
+        },
+        "quaoar@2017-09-18": {
+          "fixes": 4,
+          "maxKm": 696.31,
+          "maxRatio": 0.011,
+          "caErrKm": 0.0
+        },
+        "quaoar@2019-01-06": {
+          "fixes": 4,
+          "maxKm": 776.25,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "quaoar@2019-09-01": {
+          "fixes": 4,
+          "maxKm": 790.76,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "mani@2016-07-13": {
+          "fixes": 4,
+          "maxKm": 719.23,
+          "maxRatio": 0.01,
+          "caErrKm": 0.0
+        },
+        "mani@2017-11-01": {
+          "fixes": 4,
+          "maxKm": 746.97,
+          "maxRatio": 0.011,
+          "caErrKm": 0.0
+        },
+        "mani@2019-09-02": {
+          "fixes": 4,
+          "maxKm": 855.37,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "ixion@2016-07-13": {
+          "fixes": 4,
+          "maxKm": 690.06,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "hz84@2017-10-27": {
+          "fixes": 4,
+          "maxKm": 1947.93,
+          "maxRatio": 0.032,
+          "caErrKm": 0.0
+        },
+        "oe394@2017-09-20": {
+          "fixes": 4,
+          "maxKm": 680.78,
+          "maxRatio": 0.01,
+          "caErrKm": 0.0
+        },
+        "oe394@2018-08-21": {
+          "fixes": 4,
+          "maxKm": 829.08,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "hj103@2017-09-20": {
+          "fixes": 4,
+          "maxKm": 660.81,
+          "maxRatio": 0.011,
+          "caErrKm": 0.0
+        },
+        "he85@2017-10-30": {
+          "fixes": 4,
+          "maxKm": 1852.47,
+          "maxRatio": 0.031,
+          "caErrKm": 0.0
+        },
+        "hk103@2018-09-07": {
+          "fixes": 4,
+          "maxKm": 1423.02,
+          "maxRatio": 0.022,
+          "caErrKm": 0.0
+        },
+        "jw31@2018-08-19": {
+          "fixes": 4,
+          "maxKm": 807.63,
+          "maxRatio": 0.013,
+          "caErrKm": 0.0
+        },
+        "jy31@2018-09-09": {
+          "fixes": 4,
+          "maxKm": 1402.14,
+          "maxRatio": 0.022,
+          "caErrKm": 0.0
+        },
+        "ja32@2018-09-08": {
+          "fixes": 4,
+          "maxKm": 1335.22,
+          "maxRatio": 0.021,
+          "caErrKm": 0.0
+        },
+        "hf103@2018-12-01": {
+          "fixes": 4,
+          "maxKm": 1807.39,
+          "maxRatio": 0.028,
+          "caErrKm": 0.0
+        },
+        "hz102@2018-11-18": {
+          "fixes": 4,
+          "maxKm": 909.76,
+          "maxRatio": 0.014,
+          "caErrKm": 0.0
+        },
         "arrokoth@2019-01-01": {
           "fixes": 4,
           "maxKm": 713.69,
           "maxRatio": 0.011,
+          "caErrKm": 0.0
+        },
+        "pn70@2019-02-10": {
+          "fixes": 4,
+          "maxKm": 2068.3,
+          "maxRatio": 0.032,
+          "caErrKm": 0.0
+        },
+        "os393@2019-01-07": {
+          "fixes": 4,
+          "maxKm": 803.13,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "mf13@2019-09-02": {
+          "fixes": 4,
+          "maxKm": 789.09,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "lw31@2019-09-03": {
+          "fixes": 4,
+          "maxKm": 790.69,
+          "maxRatio": 0.012,
+          "caErrKm": 0.0
+        },
+        "mg13@2019-12-06": {
+          "fixes": 4,
+          "maxKm": 784.67,
+          "maxRatio": 0.011,
+          "caErrKm": 0.0
+        },
+        "jx31@2019-12-07": {
+          "fixes": 4,
+          "maxKm": 783.92,
+          "maxRatio": 0.011,
+          "caErrKm": 0.0
+        },
+        "jx31@2020-06-06": {
+          "fixes": 4,
+          "maxKm": 2584.13,
+          "maxRatio": 0.036,
+          "caErrKm": 0.0
+        },
+        "eris@2020-05-29": {
+          "fixes": 4,
+          "maxKm": 954.62,
+          "maxRatio": 0.007,
           "caErrKm": 0.0
         }
       }

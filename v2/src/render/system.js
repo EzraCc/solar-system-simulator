@@ -27,9 +27,9 @@
   ========================================================================= */
 import {
   getRaw, listFlights, hasPart, pathPending, getLegBoundaries,
-  systemPrimary, systemMoons, findOuterMoon, getPlanetTours, getPlanetOrbiters, getSystemMissions,
+  systemPrimary, systemMoons, observedMoonsAt, findOuterMoon, getPlanetTours, getPlanetOrbiters, getSystemMissions,
   missionOffsetKm, orbiterPhaseAt, orbiterOffsetKm, tourOffsetKm, flightPasses, tourCurrentOrbitWindow,
-  systemMissionFor, daysSinceJ2000, parseFlightDate, // v2 (engine 0.22.0): the flight's mission flying at t (composite, then sub-craft)
+  systemMissionFor, OBSERVED_MOONS, daysSinceJ2000, parseFlightDate, // v2 (engine 0.22.0): the flight's mission flying at t (composite, then sub-craft)
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, SMALL_BODIES, AU_KM, SYSTEM_VIEW_PRIMARIES,
   // v2 (P3.1b): the Earth system
@@ -524,7 +524,7 @@ export function drawSystemFrame(c, camera, opts) {
   }
 
   // Moon orbits (one period sampled at the current epoch) + moons.
-  systemMoons(primary).forEach((m) => {
+  systemMoons(primary).concat(observedMoonsAt(primary, t)).forEach((m) => {
     const P = m.elements.periodSiderealDays;
     // v2: v1's 120 steps a period, on a fixed grid kept between frames
     // (pathcache.js): as the date moves, only the samples that enter the
@@ -532,8 +532,11 @@ export function drawSystemFrame(c, camera, opts) {
     // load (their generation) or the date jumps.
     const at = (tt) => computeSatelliteOffset(m.elements, tt).posAU.map((v) => v * AU_KM);
     const pos = at(t);
-    const grid = _moonGrid(primary + ':' + m.name)(moonFixesGeneration() + ':' + P, P / 120, t, t + P, at);
-    const orbitPts = [pos, ...grid, at(t + P)].map(svProject);
+    // An observed moon's orbit line stays inside its mapped window where one period fits.
+    const win = m.windows && m.windows.find(([a, b]) => t >= a && t <= b);
+    const t0 = win ? Math.max(win[0], Math.min(t, win[1] - 0.01 - P)) : t; // the fixes stop just short of win[1]
+    const grid = _moonGrid(primary + ':' + m.name)(moonFixesGeneration() + ':' + P, P / 120, t0, t0 + P, at);
+    const orbitPts = [at(t0), ...grid, at(t0 + P)].map(svProject);
     strokePath(orbitPts, hexWithAlpha(m.meta.color, 0.35), 1, true);
     paths.push({ name: m.name, color: m.meta.color, segments: [orbitPts] }); // v2
     const [sx, sy, rz] = svProject(pos);
@@ -807,7 +810,7 @@ export function fitSystemFlight(camera, primary, key, t) {
 
 // v2: names of the bodies drawn in a system (frameBody decides by this).
 export function systemBodyNames(primary) {
-  return [primary, systemBodyKey(primary)].concat(systemMoons(primary).map((m) => m.name))
+  return [primary, systemBodyKey(primary)].concat(systemMoons(primary).concat(OBSERVED_MOONS[primary] || []).map((m) => m.name))
     .concat(primary === 'Earth' ? Object.keys(EARTH_LPOINTS) : []); // v2 (P3.1b)
 }
 

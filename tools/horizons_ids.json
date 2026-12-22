@@ -1,6 +1,29 @@
 {
   "smallBodies": {
-    "arrokoth": "2486958"
+    "arrokoth": "2486958",
+    "eris": "136199;",
+    "makemake": "136472;",
+    "haumea": "136108;",
+    "quaoar": "50000;",
+    "ixion": "28978;",
+    "mani": "307261;",
+    "oe394": "556416;",
+    "arawn": "15810;",
+    "lw31": "DES=50602050;",
+    "hf103": "DES=50635185;",
+    "hj103": "DES=50662474;",
+    "hk103": "DES=50663846;",
+    "hz102": "DES=50618320;",
+    "ja32": "DES=50630843;",
+    "jw31": "DES=50618321;",
+    "jx31": "667474;",
+    "jy31": "DES=50620495;",
+    "he85": "DES=50740684;",
+    "hz84": "516977;",
+    "os393": "DES=50713035;",
+    "pn70": "DES=50713036;",
+    "mf13": "DES=50989336;",
+    "mg13": "DES=50989434;"
   },
   "_comment": "JPL Horizons spacecraft target IDs per flight key, for tools/check_horizons.py. Looked up 2026-11-17 via Horizons name search (COMMAND='<name>'). A flight absent here, or with id null, has no Horizons ephemeris known to this repo.",
   "psp": {

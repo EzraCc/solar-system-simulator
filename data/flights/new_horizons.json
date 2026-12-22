@@ -1,6 +1,6 @@
 {
-  "operatingAsOf": "2026-07-07",
-  "operatingSource": "nasawake2026",
+  "operatingAsOf": "2026-12-18",
+  "operatingSource": "pi2026dec",
   "key": "new_horizons",
   "name": "New Horizons",
   "destinationLabel": "Pluto, then Arrokoth and the Kuiper Belt",
@@ -662,13 +662,13 @@
   ],
   "statusDetail": {
     "state": "operating",
-    "asOf": "2026-06-23",
-    "source": "nasawake2026",
-    "text": "Woke on 2026-06-23 in good health from a 321-day hibernation, about 9.5 billion kilometers from Earth; exploring the outer Kuiper Belt in its second extended mission.",
-    "extraSource": ["nasaext2022", "bowman2023"],
+    "asOf": "2026-12-18",
+    "source": "pi2026dec",
+    "text": "Healthy and still exploring the Kuiper Belt and the outer heliosphere in its second extended mission, about twice as far from the Sun as Pluto was at the 2015 flyby. It woke on 2026-06-23 from a 321-day hibernation.",
+    "extraSource": ["nasawake2026", "nasaext2022", "bowman2023"],
     "unconfirmed": {
-      "text": "The team planned to stop taking data with its two solar wind instruments, SWAP and PEPSSI, from 2026-10-01 for lack of funding; whether that happened is not confirmed.",
-      "source": ["psoc2026", "ut2026"]
+      "text": "The team planned to stop taking data with its two solar wind instruments, SWAP and PEPSSI, from 2026-10-01, because NASA had not provided about $2 million a year for them. Whether that happened is not confirmed: the lead scientist's update of 2026-12-18 says both returned data in 2026, but not whether they are on now. They can be switched on again.",
+      "source": ["psoc2026", "ut2026", "planetary2026", "pi2026dec"]
     }
   },
   "summary": "New Horizons is NASA's flyby probe to Pluto and the Kuiper Belt, the ring of icy bodies beyond Neptune. The Johns Hopkins Applied Physics Laboratory built and operates it, and Southwest Research Institute leads its science.",
@@ -925,6 +925,36 @@
       "fix": "f004"
     },
     {
+      "body": "callirrhoe",
+      "kind": "observation",
+      "start": "2007-01-10",
+      "end": "2007-01-10",
+      "label": "Callirrhoe observed",
+      "source": ["pdsjup", "jtimeline"]
+    },
+    {
+      "body": "himalia",
+      "kind": "observation",
+      "start": "2007-02-01",
+      "end": "2007-03-31",
+      "label": "Himalia observed",
+      "distanceKm": 5455777,
+      "distanceFrom": "centre",
+      "note": "planned distance",
+      "source": ["pdsjup", "jtimeline"]
+    },
+    {
+      "body": "elara",
+      "kind": "observation",
+      "start": "2007-02-01",
+      "end": "2007-03-31",
+      "label": "Elara observed",
+      "distanceKm": 5828699,
+      "distanceFrom": "centre",
+      "note": "planned distance",
+      "source": ["pdsjup", "jtimeline"]
+    },
+    {
       "body": "europa",
       "kind": "observation",
       "start": "2007-02-28T03:21:01Z",
@@ -978,6 +1008,26 @@
       "distanceFrom": "centre",
       "relSpeedKms": 4.61,
       "source": ["hz-98-sun-2026-12-22", "weaver2023", "spencer2007"]
+    },
+    {
+      "body": "makemake",
+      "kind": "observation",
+      "start": "2007-10-06",
+      "end": "2007-10-06",
+      "label": "Makemake observed from afar",
+      "distanceKm": 7786569170,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "haumea",
+      "kind": "observation",
+      "start": "2007-10-06",
+      "end": "2007-10-06",
+      "label": "Haumea observed from afar",
+      "distanceKm": 7294392175,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
     },
     {
       "body": "nix",
@@ -1052,6 +1102,206 @@
       "source": ["hz-98-sun-2026-12-22", "weaver2016"]
     },
     {
+      "body": "arawn",
+      "kind": "observation",
+      "start": "2015-11-02",
+      "end": "2015-11-02",
+      "label": "Arawn observed from afar",
+      "distanceKm": 276307267,
+      "distanceFrom": "centre",
+      "source": ["porter2016", "verbiscer2019"]
+    },
+    {
+      "body": "arawn",
+      "kind": "observation",
+      "start": "2016-04-07",
+      "end": "2016-07-13",
+      "label": "Arawn observed from afar",
+      "distanceKm": 92900278,
+      "distanceFrom": "centre",
+      "source": ["porter2016", "verbiscer2019"]
+    },
+    {
+      "body": "quaoar",
+      "kind": "observation",
+      "start": "2016-07-13",
+      "end": "2016-07-14",
+      "label": "Quaoar observed from afar",
+      "distanceKm": 2074922467,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "mani",
+      "kind": "observation",
+      "start": "2016-07-13",
+      "end": "2016-07-14",
+      "label": "Mani observed from afar",
+      "distanceKm": 2294831337,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "ixion",
+      "kind": "observation",
+      "start": "2016-07-14",
+      "end": "2016-07-14",
+      "label": "Ixion observed from afar",
+      "distanceKm": 2260124631,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "makemake",
+      "kind": "observation",
+      "start": "2017-01-28",
+      "end": "2017-01-29",
+      "label": "Makemake observed from afar",
+      "distanceKm": 10426971588,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "haumea",
+      "kind": "observation",
+      "start": "2017-01-29",
+      "end": "2017-01-30",
+      "label": "Haumea observed from afar",
+      "distanceKm": 8772419138,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "quaoar",
+      "kind": "observation",
+      "start": "2017-09-18",
+      "end": "2017-09-19",
+      "label": "Quaoar observed from afar",
+      "distanceKm": 1865485448,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "hz84",
+      "kind": "observation",
+      "start": "2017-09-18",
+      "end": "2017-12-06",
+      "label": "2012 HZ84 observed from afar",
+      "distanceKm": 74798935,
+      "distanceFrom": "centre",
+      "source": ["porter2022", "verbiscer2019"]
+    },
+    {
+      "body": "oe394",
+      "kind": "observation",
+      "start": "2017-09-19",
+      "end": "2017-09-21",
+      "label": "2014 OE394 observed from afar",
+      "distanceKm": 1271581901,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "hj103",
+      "kind": "observation",
+      "start": "2017-09-20",
+      "end": "2017-09-20",
+      "label": "2011 HJ103 observed from afar",
+      "distanceKm": 100529769,
+      "distanceFrom": "centre",
+      "source": ["porter2022", "verbiscer2019"]
+    },
+    {
+      "body": "he85",
+      "kind": "observation",
+      "start": "2017-09-23",
+      "end": "2017-12-06",
+      "label": "2012 HE85 observed from afar",
+      "distanceKm": 51162472,
+      "distanceFrom": "centre",
+      "source": ["porter2022", "verbiscer2019"]
+    },
+    {
+      "body": "mani",
+      "kind": "observation",
+      "start": "2017-10-31",
+      "end": "2017-11-02",
+      "label": "Mani observed from afar",
+      "distanceKm": 1982171787,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "hk103",
+      "kind": "observation",
+      "start": "2018-08-17",
+      "end": "2018-09-28",
+      "label": "2011 HK103 observed from afar",
+      "distanceKm": 37848261,
+      "distanceFrom": "centre",
+      "source": ["porter2022", "verbiscer2019"]
+    },
+    {
+      "body": "jw31",
+      "kind": "observation",
+      "start": "2018-08-19",
+      "end": "2018-08-19",
+      "label": "2011 JW31 observed from afar",
+      "distanceKm": 52957646,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "oe394",
+      "kind": "observation",
+      "start": "2018-08-20",
+      "end": "2018-08-22",
+      "label": "2014 OE394 observed from afar",
+      "distanceKm": 1132455881,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "jy31",
+      "kind": "observation",
+      "start": "2018-08-20",
+      "end": "2018-09-30",
+      "label": "2011 JY31 observed from afar",
+      "distanceKm": 20195713,
+      "distanceFrom": "centre",
+      "source": ["porter2022", "verbiscer2019", "weaver2023"]
+    },
+    {
+      "body": "ja32",
+      "kind": "observation",
+      "start": "2018-08-21",
+      "end": "2018-09-27",
+      "label": "2011 JA32 observed from afar",
+      "distanceKm": 67767835,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "hf103",
+      "kind": "observation",
+      "start": "2018-10-26",
+      "end": "2019-01-07",
+      "label": "2011 HF103 observed from afar",
+      "distanceKm": 51461668,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "hz102",
+      "kind": "observation",
+      "start": "2018-11-07",
+      "end": "2018-11-30",
+      "label": "2011 HZ102 observed from afar",
+      "distanceKm": 27675606,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
       "body": "arrokoth",
       "kind": "flyby",
       "start": "2019-01-01T05:33:22Z",
@@ -1065,6 +1315,126 @@
         "source": "stern2019"
       },
       "fix": "f019"
+    },
+    {
+      "body": "pn70",
+      "kind": "observation",
+      "start": "2019-01-05",
+      "end": "2019-03-19",
+      "label": "2014 PN70 observed from afar",
+      "distanceKm": 16306168,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "quaoar",
+      "kind": "observation",
+      "start": "2019-01-06",
+      "end": "2019-01-07",
+      "label": "Quaoar observed from afar",
+      "distanceKm": 1772734768,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "os393",
+      "kind": "observation",
+      "start": "2019-01-06",
+      "end": "2019-01-09",
+      "label": "2014 OS393 observed from afar",
+      "distanceKm": 13763004,
+      "distanceFrom": "centre",
+      "source": ["porter2022", "weaver2023"]
+    },
+    {
+      "body": "quaoar",
+      "kind": "observation",
+      "start": "2019-09-01",
+      "end": "2019-09-01",
+      "label": "Quaoar observed from afar",
+      "distanceKm": 1787694555,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "mani",
+      "kind": "observation",
+      "start": "2019-09-01",
+      "end": "2019-09-04",
+      "label": "Mani observed from afar",
+      "distanceKm": 1795174448,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "mf13",
+      "kind": "observation",
+      "start": "2019-09-02",
+      "end": "2019-09-02",
+      "label": "2018 MF13 observed from afar",
+      "distanceKm": 325674565,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "lw31",
+      "kind": "observation",
+      "start": "2019-09-03",
+      "end": "2019-09-03",
+      "label": "2004 LW31 observed from afar",
+      "distanceKm": 159770526,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "mg13",
+      "kind": "observation",
+      "start": "2019-12-06",
+      "end": "2019-12-06",
+      "label": "2018 MG13 observed from afar",
+      "distanceKm": 172935139,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "jx31",
+      "kind": "observation",
+      "start": "2019-12-07",
+      "end": "2019-12-07",
+      "label": "2011 JX31 observed from afar",
+      "distanceKm": 248631661,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "jx31",
+      "kind": "observation",
+      "start": "2020-04-25",
+      "end": "2020-07-19",
+      "label": "2011 JX31 observed from afar",
+      "distanceKm": 65972661,
+      "distanceFrom": "centre",
+      "source": ["porter2022"]
+    },
+    {
+      "body": "eris",
+      "kind": "observation",
+      "start": "2020-05-27",
+      "end": "2020-05-31",
+      "label": "Eris observed from afar",
+      "distanceKm": 16784881093,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
+    },
+    {
+      "body": "haumea",
+      "kind": "observation",
+      "start": "2020-05-29",
+      "end": "2020-05-31",
+      "label": "Haumea observed from afar",
+      "distanceKm": 9438129662,
+      "distanceFrom": "centre",
+      "source": ["verbiscer2022"]
     }
   ],
   "milestones": [
@@ -1620,6 +1990,30 @@
       "url": "https://arxiv.org/pdf/0906.0399",
       "accessed": "2026-12-22",
       "publisher": "arXiv:0906.0399"
+    },
+    {
+      "id": "pi2026dec",
+      "type": "web article",
+      "tier": "primary",
+      "authors": ["Stern, S. A."],
+      "year": 2026,
+      "title": "The PI's Perspective: Another Year Deeper Into Space",
+      "publisher": "Johns Hopkins Applied Physics Laboratory",
+      "url": "https://pluto.jhuapl.edu/News-Center/PI-Perspectives.php",
+      "accessed": "2026-12-22",
+      "note": "dated 2026-12-18"
+    },
+    {
+      "id": "planetary2026",
+      "type": "web article",
+      "tier": "secondary",
+      "authors": ["Runyon, K."],
+      "year": 2026,
+      "title": "SWAP, PEPSSI, and the secrets of the Solar System",
+      "publisher": "The Planetary Society",
+      "url": "https://www.planetary.org/articles/swap-pepssi-and-the-secrets-of-the-solar-system",
+      "accessed": "2026-12-22",
+      "note": "dated 2026-09-15"
     },
     {
       "id": "hz-98-sun-2026-12-22",

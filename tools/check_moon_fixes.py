@@ -30,7 +30,9 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from check_planets_horizons import hz_vectors, run_engine_js, J2000_JD, AU_KM  # noqa: E402
 from check_horizons import horizons_vectors  # noqa: E402
-from fit_moon_fixes import MOONS, OUT as MOON_FIXES  # noqa: E402
+from fit_moon_fixes import MOONS as DRAWN, OBSERVED, OUT as MOON_FIXES  # noqa: E402
+
+MOONS = DRAWN + [(s, n, h, {"5": "599", "9": "999"}[c]) for s, n, h, c in OBSERVED]
 
 BATCH = 150_000  # samples per headless call (see main)
 
@@ -39,7 +41,7 @@ JS = """async ({ jobs, fixes, endpoints }) => {
   const run = () => {
     const out = {};
     for (const job of jobs) {
-      const m = job.name === 'Moon' ? { elements: E.MOON_ELEMENTS } : E.systemMoons(job.system).find((x) => x.name === job.name);
+      const m = job.name === 'Moon' ? { elements: E.MOON_ELEMENTS } : E.findOuterMoon(job.system, job.name);
       out[job.id] = job.ts.map((t) => E.computeSatelliteOffset(m.elements, t).posAU);
     }
     out.endpoints = endpoints.map((p) => E.planetocentricEndpointKm(p.primary, p.endpoint, p.t));
@@ -82,7 +84,7 @@ def main():
             if decades and dec not in decades:
                 continue
             if ch["pieces"][0].get("form") == "kepler":
-                step_min = 1440  # two-body arcs (Nereid): daily; period / 7 (51 d) never sees the pericentre
+                step_min = 47 if system == "Pluto" else 1440  # two-body arcs (Nereid): daily; period / 7 (51 d) never sees the pericentre
             else:
                 period = 1 / ch["pieces"][0]["f"][0]
                 step_min = max(7, int(period * 1440 / 7))

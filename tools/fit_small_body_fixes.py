@@ -12,6 +12,10 @@ between the fixes (engine/smallbodyfixes.js).
    Sun-centred) near the timeline date, refined to the second
    (tools/event_points.py). A flight without a Horizons craft id uses the
    timeline date as the interaction time.
+   Worlds only **seen from afar** (timeline kind "observation", start to end)
+   get the same window either side of the sightings and are shown in it
+   alone, with no show interval (user, 2026-12-22: "only bookend the smaller
+   objects so that the periods around the interactions are mapped").
 2. **Window:** --window-days either side of closest approach (default 60:
    the approach phase starts 60 days out, NSSDCA's Lucy encounter
    timeline). Inside it the body is `pinned`; outside, `approximate`.
@@ -263,6 +267,8 @@ def flight_events(flight):
         if l.get("type") == "gravity_assist" and l.get("date"):
             ev.append(days(l["date"]))
     for e in flight.get("timeline", []):
+        if e.get("kind") == "observation":  # seen from afar: not a place on the way
+            continue
         if e.get("start"):
             ev.append(days(e["start"]))
     end = None
@@ -423,7 +429,9 @@ def main():
     inter = {}
     for e in flight.get("timeline", []):
         if e.get("body") in sb:
-            inter.setdefault(e["body"], []).append(e["start"])
+            # seen from afar (kind "observation"): the window is the sightings, padded, not a closest approach
+            seen = e.get("kind") == "observation"
+            inter.setdefault(e["body"], []).append((e["start"], e.get("end") or e["start"], seen))
     for k, v in sb.items():
         if args.flight in v["targetOfFlights"] and k not in inter:
             log(f"{k}: target of {args.flight} but no timeline entry: skipped (add the interaction to the timeline)")
@@ -435,14 +443,18 @@ def main():
         hid = horizons_id(key, sb[key]["name"])
         windows, all_ts, all_P, all_V, all_err, all_ratio, fix_idx = [], [], [], [], [], [], []
         texts, local_used = [], set()
-        for d in dates:
+        for d, d_end, seen in dates:
             t0 = hf.utc(d)
             jd_guess = hf.tdb_jd(t0)
-            if craft:
+            half = args.window_days
+            if seen:
+                span = hf.tdb_jd(hf.utc(d_end)) - jd_guess
+                jdc, dmin, vrel = round(jd_guess + span / 2, 6), None, None
+                half += math.ceil(span / 2)
+            elif craft:
                 jdc, dmin, vrel = ep.refine_min(craft, hid, jd_guess)
             else:
                 jdc, dmin, vrel = jd_guess, None, None
-            half = args.window_days
             ts, P, V, used, fetched = truth(hid, jdc, half, texts)
             local_used.update(used)
             # craft distance for the bound
@@ -466,7 +478,7 @@ def main():
             m = model(ts_f, P_f, V_f, ts)
             err = np.linalg.norm(m - P, axis=1) * AU_KM; ratio = err / bound
             from_d, to_d = tdb_to_ut(ts[0]) - J2000, tdb_to_ut(ts[-1]) - J2000
-            windows.append({"from": round(from_d, 6), "to": round(to_d, 6), "flight": args.flight, "event": "flyby",
+            windows.append({"from": round(from_d, 6), "to": round(to_d, 6), "flight": args.flight, "event": "observation" if seen else "flyby",
                             "ca": round(tdb_to_ut(jdc) - J2000, 8), "caDistanceKm": round(dmin, 1) if dmin else None})
             for t, p, v in zip(ts_f, P_f, V_f):
                 fix_idx.append([round(tdb_to_ut(float(t)), 9), *map(float, p), *map(float, v)])
@@ -499,6 +511,10 @@ def main():
     for k, b in bodies_out.items():
         hid = horizons_id(k, sb[k]["name"])
         for w, r in zip(b["windows"], [x for x in report if x["body"] == k]):
+            if w["event"] == "observation":      # shown in its window only (user, 2026-12-22)
+                w["show"] = [w["from"], w["to"]]
+                r.update({"show": w["show"]})
+                continue
             w["show"] = show_interval(events, w["ca"])
             w["show"], ratio, km, used = check_show(k, hid, sorted(b["fixes"]), w, show_texts.setdefault(k, []))
             r.update({"show": w["show"], "showMaxRatio": ratio, "showMaxKm": km})

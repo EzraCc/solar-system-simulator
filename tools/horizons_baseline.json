@@ -51,7 +51,7 @@
      "stop": "2033-Jan-01 00:00"
     }
    ],
-   "dataFit": null,
+   "dataFit": "2026-11-15",
    "name": "Parker Solar Probe / Sun"
   },
   "solar_orbiter": {
@@ -104,8 +104,204 @@
   },
   "stereo_a": {
    "revised": "2026-12-08",
-   "kernels": [],
-   "dataFit": null,
+   "kernels": [
+    {
+     "name": "ahead_2006_350_01.depm",
+     "start": "2006-Oct-26",
+     "stop": "2006-Dec-15"
+    },
+    {
+     "name": "ahead_2008_037_01.depm",
+     "start": "2006-Dec-15",
+     "stop": "2008-Jan-21"
+    },
+    {
+     "name": "ahead_2010_208_01.depm",
+     "start": "2008-Jan-21",
+     "stop": "2010-Jul-16"
+    },
+    {
+     "name": "ahead_2012_138_01.depm",
+     "start": "2010-Jul-16",
+     "stop": "2012-Apr-18"
+    },
+    {
+     "name": "ahead_2013_130_01.depm",
+     "start": "2012-Apr-18",
+     "stop": "2013-Apr-25"
+    },
+    {
+     "name": "ahead_2015_219_01.depm",
+     "start": "2013-Apr-25",
+     "stop": "2015-Jul-23"
+    },
+    {
+     "name": "ahead_2018_019_01.depm",
+     "start": "2015-Jul-23",
+     "stop": "2017-Dec-21"
+    },
+    {
+     "name": "ahead_2020_224_01.depm",
+     "start": "2017-Dec-21",
+     "stop": "2020-Aug-11"
+    },
+    {
+     "name": "ahead_2023_040_01.depm",
+     "start": "2020-Aug-11",
+     "stop": "2023-Jan-26"
+    },
+    {
+     "name": "ahead_2025_219_01.depm",
+     "start": "2023-Jan-26",
+     "stop": "2024-Nov-18"
+    },
+    {
+     "name": "ahead_2025_322_01.depm",
+     "start": "2024-Nov-18",
+     "stop": "2024-Dec-04"
+    },
+    {
+     "name": "ahead_2025_338.01.depm",
+     "start": "2024-Dec-04",
+     "stop": "2024-Dec-18"
+    },
+    {
+     "name": "ahead_2025_352_01.depm",
+     "start": "2024-Dec-18",
+     "stop": "2024-Dec-30"
+    },
+    {
+     "name": "ahead_2025_364_01.depm",
+     "start": "2024-Dec-30",
+     "stop": "2025-Jan-15"
+    },
+    {
+     "name": "ahead_2026_015_01.depm",
+     "start": "2025-Jan-15",
+     "stop": "2025-Jan-29"
+    },
+    {
+     "name": "ahead_2026_029_01.depm",
+     "start": "2025-Jan-29",
+     "stop": "2025-Feb-11"
+    },
+    {
+     "name": "ahead_2026_042_01.depm",
+     "start": "2025-Feb-11",
+     "stop": "2025-Feb-26"
+    },
+    {
+     "name": "ahead_2026_057_01.depm",
+     "start": "2025-Feb-26",
+     "stop": "2025-Mar-12"
+    },
+    {
+     "name": "ahead_2026_071_01.depm",
+     "start": "2025-Mar-12",
+     "stop": "2025-Mar-23"
+    },
+    {
+     "name": "ahead_2026_082_01.depm",
+     "start": "2025-Mar-23",
+     "stop": "2025-Apr-09"
+    },
+    {
+     "name": "ahead_2026_099_01.depm",
+     "start": "2025-Apr-09",
+     "stop": "2025-Apr-23"
+    },
+    {
+     "name": "ahead_2026_113_01.depm",
+     "start": "2025-Apr-23",
+     "stop": "2025-May-06"
+    },
+    {
+     "name": "ahead_2026_126_01.depm",
+     "start": "2025-May-06",
+     "stop": "2025-May-21"
+    },
+    {
+     "name": "ahead_2026_141_01.depm",
+     "start": "2025-May-21",
+     "stop": "2025-Jun-04"
+    },
+    {
+     "name": "ahead_2026_155_01.depm",
+     "start": "2025-Jun-04",
+     "stop": "2025-Jun-11"
+    },
+    {
+     "name": "ahead_2026_162_01.depm",
+     "start": "2025-Jun-11",
+     "stop": "2025-Jun-25"
+    },
+    {
+     "name": "ahead_2026_176_01.depm",
+     "start": "2025-Jun-25",
+     "stop": "2025-Jul-09"
+    },
+    {
+     "name": "ahead_2026_190_01.depm",
+     "start": "2025-Jul-09",
+     "stop": "2025-Jul-21"
+    },
+    {
+     "name": "ahead_2026_202_01.depm",
+     "start": "2025-Jul-21",
+     "stop": "2025-Aug-06"
+    },
+    {
+     "name": "ahead_2026_218_01.depm",
+     "start": "2025-Aug-06",
+     "stop": "2025-Aug-20"
+    },
+    {
+     "name": "ahead_2026_232_01.depm",
+     "start": "2025-Aug-20",
+     "stop": "2025-Sep-01"
+    },
+    {
+     "name": "ahead_2026_244_01.depm",
+     "start": "2025-Sep-01",
+     "stop": "2025-Sep-17"
+    },
+    {
+     "name": "ahead_2026_260_01.depm",
+     "start": "2025-Sep-17",
+     "stop": "2025-Oct-01"
+    },
+    {
+     "name": "ahead_2026_274_01.depm",
+     "start": "2025-Oct-01",
+     "stop": "2025-Oct-14"
+    },
+    {
+     "name": "ahead_2026_287_01.depm",
+     "start": "2025-Oct-14",
+     "stop": "2025-Oct-29"
+    },
+    {
+     "name": "ahead_2026_302_01.depm",
+     "start": "2025-Oct-29",
+     "stop": "2025-Nov-12"
+    },
+    {
+     "name": "ahead_2026_324_01.depm",
+     "start": "2025-Nov-12",
+     "stop": "2025-Dec-03"
+    },
+    {
+     "name": "ahead_2026_337_01.depm",
+     "start": "2025-Dec-03",
+     "stop": "2026-Dec-03"
+    },
+    {
+     "name": "ahead_2026_337_01.epm",
+     "start": "2026-Dec-03",
+     "stop": "2027-Apr-02"
+    }
+   ],
+   "dataFit": "2026-12-02",
    "name": "STEREO-A Spacecraft"
   },
   "stereo_b": {
@@ -528,7 +724,7 @@
      "stop": "2050-Jan-01 00:00"
     }
    ],
-   "dataFit": null,
+   "dataFit": "2026-07-20",
    "name": "New Horizons Spacecraft"
   },
   "isee3": {

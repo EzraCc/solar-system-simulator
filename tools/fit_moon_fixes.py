@@ -84,6 +84,11 @@ MOONS = [
 # barycentre (see the docstring): Horizons centre id, grid step, and the
 # system GM (km^3/s^2, DE440: Park et al. 2021, AJ 161, 105, Table 2).
 KEPLER_MOONS = {"Nereid": {"centre": "8", "step": "1 d", "gm": 6836527.100580}}
+# Small moons a craft observed (engine OBSERVED_MOONS): two-body arcs like Nereid's, in their windows only.
+OBSERVED = [("Jupiter", "Himalia", "506", "5"), ("Jupiter", "Elara", "507", "5"), ("Jupiter", "Callirrhoe", "517", "5"),
+            ("Pluto", "Styx", "905", "9"), ("Pluto", "Nix", "902", "9"), ("Pluto", "Kerberos", "904", "9"), ("Pluto", "Hydra", "903", "9")]
+OBSERVED_STEP = {"Jupiter": "6 h", "Pluto": "30 m"}
+OBSERVED_GM = {"Jupiter": 126712764.8, "Pluto": 975.5}      # system GM, km^3/s^2 (engine/constants.js)
 DECADES = list(range(1950, 2040, 10))          # chunk ids, as the planet chunks
 SPAN = (dt.datetime(1955, 1, 1), dt.datetime(2041, 1, 1))
 PAD_DAYS = 20                                    # fit a little past each piece's edges
@@ -96,8 +101,8 @@ ELEMENTS_JS = """async () => {
   const E = await import('/engine/index.js');
   const out = {};
   for (const sys of ['Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'])
-    for (const m of E.systemMoons(sys)) {
-      const el = {};
+    for (const m of E.systemMoons(sys).concat(E.OBSERVED_MOONS[sys] || [])) {
+      const el = m.windows ? { windows: m.windows } : {};
       for (const [k, v] of Object.entries(m.elements)) if (!k.startsWith('_')) el[k] = v;
       out[m.name] = el;
     }
@@ -457,19 +462,20 @@ def main():
         sys.exit("refusing --write: uncommitted changes in engine/ or tools/ (code first, then data):\n" + dirty)
     head = git("rev-parse", "--short=12", "HEAD") + ("+uncommitted" if dirty else "")
 
-    sel = MOONS
+    allm = MOONS + [(s, n, h, {"5": "599", "9": "999"}[c]) for s, n, h, c in OBSERVED]
+    sel = allm
     if a.only:
         want = a.only.split(":")
         systems = want[0].split(",")
         names = want[1].split(",") if len(want) > 1 else None
-        sel = [m for m in MOONS if m[0] in systems and (not names or m[1] in names)]
+        sel = [m for m in allm if m[0] in systems and (not names or m[1] in names)]
     decades = [int(d) for d in a.decades.split(",")] if a.decades else DECADES
 
     els = run_engine_js(ELEMENTS_JS, None)
     version = els.pop("version")
     # the numpy model must be the engine's
     ts = list(np.linspace(-16000, 15000, 97))
-    chk = run_engine_js(CHECK_JS, {"els": {m[1]: els[m[1]] for m in sel}, "ts": ts})
+    chk = run_engine_js(CHECK_JS, {"els": {m[1]: {k: v for k, v in els[m[1]].items() if k != "windows"} for m in sel}, "ts": ts})
     for _, name, _, _ in sel:
         p, v = model_state(els[name], ts)
         e = np.array(chk[name]) * AU_KM
@@ -491,7 +497,25 @@ def main():
         el = els[name]
         period = el.get("periodSiderealDays") or el.get("periodAnomalisticDays")
         step = step_for(period)
+        obs = el.pop("windows", None)
         kc = KEPLER_MOONS.get(name)
+        if obs:
+            bary = next(c for s, n, h, c in OBSERVED if n == name)
+            kc = {"centre": bary, "step": OBSERVED_STEP[system], "gm": OBSERVED_GM[system]}
+            entry = doc_moons.setdefault(name, {"system": system, "target": hid})
+            entry.update({"centre": f"500@{bary}", "form": "kepler", "observedWindows": obs, "chunks": {}})
+            for wlo, whi in obs:
+                lo_d, hi_d = (dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=x) for x in (wlo, whi))
+                piece, src, r = fit_kepler_decade(name, el, hid, kc, lo_d, hi_d, a.rel, a.floor_km, a.margin, now)
+                sources[src["id"]] = src
+                dec = str(lo_d.year // 10 * 10)
+                ch = entry["chunks"].setdefault(dec, {"from": piece["from"], "to": piece["to"], "source": src["id"], "pieces": []})
+                ch["pieces"].append(piece)
+                ch["from"], ch["to"] = min(ch["from"], piece["from"]), max(ch["to"], piece["to"])
+                print(f"| {name} | {lo_d:%Y-%m-%d} to {hi_d:%Y-%m-%d} | {a.rel * r.min():,.1f}-{a.rel * r.max():,.1f} | "
+                      f"{piece['beforeMaxKm']:,.0f} | {piece['maxKm']:,.2f} | {piece['maxOfBound']:.2f} | two-body arcs | - | "
+                      f"{len(piece['t'])} fixes ({7 * len(piece['t']):,} numbers) |", flush=True)
+            continue
         entry = doc_moons.setdefault(name, {"system": system, "target": hid, "centre": f"500@{cid}", "chunks": {}})
         if kc:
             entry.update({"centre": f"500@{kc['centre']}", "form": "kepler"})

@@ -536,6 +536,193 @@ export const SMALL_BODIES = {
     meta: { color: '#a5583f', radiusKm: 9.15, dimensionsKm: [36, 20, 10], shapeNote: 'flattened contact binary' },
     targetOfFlights: ['new_horizons'],
   },
+  // Worlds New Horizons watched from afar (tools and dates: docs/audits/new_horizons.md): shown only around the
+  // sightings (data/bodies/small_body_fixes.json). Elements: Horizons osculating, Sun-centred ecliptic J2000. Sizes:
+  // Verbiscer et al. 2022 (PSJ 3, 95); 2014 OE394 is the middle of its 304-486 km range. No radius: size not measured.
+  eris: {
+    name: 'Eris (136199)', types: ['dwarf_planet'],
+    elements: { a: 67.86168129293968, e: 0.4360946541869022, iDeg: 44.04066006854323,
+                OmDeg: 35.95024867576277, wDeg: 151.6453123350293, M0Deg: 205.970479109781,
+                epochDays: 7451.5000 },
+    meta: { color: '#d9d6cf', radiusKm: 1163 },
+    targetOfFlights: ['new_horizons'],
+  },
+  makemake: {
+    name: 'Makemake (136472)', types: ['dwarf_planet'],
+    elements: { a: 45.74969409168979, e: 0.1540981170893108, iDeg: 28.99096657927305,
+                OmDeg: 79.54260402483915, wDeg: 296.3441352986114, M0Deg: 159.8996970759216,
+                epochDays: 6236.5000 },
+    meta: { color: '#c49a7c', radiusKm: 713.5, dimensionsKm: [1434, 1420, 1420] },
+    targetOfFlights: ['new_horizons'],
+  },
+  haumea: {
+    name: 'Haumea (136108)', types: ['dwarf_planet'],
+    elements: { a: 43.35114846704922, e: 0.1890362640354911, iDeg: 28.20032554756919,
+                OmDeg: 121.9159031664368, wDeg: 239.1207683881939, M0Deg: 213.0103778908156,
+                epochDays: 6237.5000 },
+    meta: { color: '#cfd3d6', radiusKm: 780, dimensionsKm: [2100, 1680, 1074] },
+    targetOfFlights: ['new_horizons'],
+  },
+  quaoar: {
+    name: 'Quaoar (50000)', types: ['kuiper_belt_object'],
+    elements: { a: 43.67224123801893, e: 0.03897171401831284, iDeg: 7.987769793904057,
+                OmDeg: 188.8159555493249, wDeg: 146.6509310896537, M0Deg: 300.0562593861527,
+                epochDays: 6944.5000 },
+    meta: { color: '#a8755c', radiusKm: 543, dimensionsKm: [1138, 1036, 1036] },
+    targetOfFlights: ['new_horizons'],
+  },
+  ixion: {
+    name: 'Ixion (28978)', types: ['kuiper_belt_object'],
+    elements: { a: 39.55180918553651, e: 0.2415655860628405, iDeg: 19.60748204793184,
+                OmDeg: 71.01144764690046, wDeg: 299.4540736609526, M0Deg: 281.5482725620998,
+                epochDays: 6038.5000 },
+    meta: { color: '#8f6a58', radiusKm: 360, dimensionsKm: [757, 685, 685] },
+    targetOfFlights: ['new_horizons'],
+  },
+  mani: {
+    name: 'Mani (307261)', types: ['kuiper_belt_object'],
+    elements: { a: 41.88844104473256, e: 0.1406205159233958, iDeg: 17.66744723751769,
+                OmDeg: 215.9008443332223, wDeg: 214.5406732066974, M0Deg: 219.6598369447994,
+                epochDays: 6512.5000 },
+    meta: { color: '#94837a', radiusKm: 389, dimensionsKm: [808, 748, 748] },
+    targetOfFlights: ['new_horizons'],
+  },
+  oe394: {
+    name: '2014 OE394', types: ['kuiper_belt_object'],
+    elements: { a: 46.65281460637704, e: 0.1206787192504921, iDeg: 3.918582517413627,
+                OmDeg: 308.9345725288488, wDeg: 261.9903449935716, M0Deg: 69.99457180702021,
+                epochDays: 6805.5000 },
+    meta: { color: '#a3694f', radiusKm: 198 },
+    targetOfFlights: ['new_horizons'],
+  },
+  arawn: {
+    name: 'Arawn (15810)', types: ['kuiper_belt_object'],
+    elements: { a: 39.38705013525792, e: 0.1188058606811298, iDeg: 3.808232067193235,
+                OmDeg: 144.6826521225829, wDeg: 101.3431571230225, M0Deg: 29.95098339173825,
+                epochDays: 5940.5000 },
+    meta: { color: '#99735f' },
+    targetOfFlights: ['new_horizons'],
+  },
+  lw31: {
+    name: '2004 LW31', types: ['kuiper_belt_object'],
+    elements: { a: 46.89435779445717, e: 0.08414974686919882, iDeg: 2.99854166418138,
+                OmDeg: 125.4778615665013, wDeg: 226.3504172634493, M0Deg: 303.8827325052828,
+                epochDays: 7184.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  hf103: {
+    name: '2011 HF103', types: ['kuiper_belt_object'],
+    elements: { a: 43.30215317306661, e: 0.05143234511621694, iDeg: 3.057997070551802,
+                OmDeg: 152.3221994418996, wDeg: 44.09190180651805, M0Deg: 83.27802712211404,
+                epochDays: 6872.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  hj103: {
+    name: '2011 HJ103', types: ['kuiper_belt_object'],
+    elements: { a: 46.77662361210578, e: 0.1576079224423842, iDeg: 5.34047607932099,
+                OmDeg: 126.3411318125931, wDeg: 188.4799449265854, M0Deg: 338.9547785467346,
+                epochDays: 6471.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  hk103: {
+    name: '2011 HK103', types: ['kuiper_belt_object'],
+    elements: { a: 53.62695439733019, e: 0.3130768699382209, iDeg: 6.412259635441209,
+                OmDeg: 121.1122296289245, wDeg: 227.930512849069, M0Deg: 325.4615665900347,
+                epochDays: 6802.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  hz102: {
+    name: '2011 HZ102', types: ['kuiper_belt_object'],
+    elements: { a: 43.49416555201227, e: 0.01262009800437628, iDeg: 2.397451220082426,
+                OmDeg: 154.5823896636809, wDeg: 79.95576320135406, M0Deg: 50.44110463623826,
+                epochDays: 6884.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  ja32: {
+    name: '2011 JA32', types: ['kuiper_belt_object'],
+    elements: { a: 46.91924184962529, e: 0.1355383595193368, iDeg: 3.210413360970087,
+                OmDeg: 235.7429604285481, wDeg: 103.4252297447242, M0Deg: 318.7231363819679,
+                epochDays: 6806.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  jw31: {
+    name: '2011 JW31', types: ['kuiper_belt_object'],
+    elements: { a: 45.89971770241861, e: 0.09883245824775039, iDeg: 1.869196404697681,
+                OmDeg: 208.7898863135519, wDeg: 123.1746260594442, M0Deg: 321.8148970773665,
+                epochDays: 6804.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  jx31: {
+    name: '2011 JX31', types: ['kuiper_belt_object'],
+    elements: { a: 45.3017553217171, e: 0.1068061466942715, iDeg: 3.306428635324935,
+                OmDeg: 139.1326331351594, wDeg: 23.72940425060442, M0Deg: 112.5616122709919,
+                epochDays: 7419.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  jy31: {
+    name: '2011 JY31', types: ['kuiper_belt_object'],
+    elements: { a: 44.28594518386886, e: 0.05999099169834551, iDeg: 2.59703453698178,
+                OmDeg: 231.2020272018866, wDeg: 103.404041091418, M0Deg: 316.4103485677435,
+                epochDays: 6805.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  he85: {
+    name: '2012 HE85', types: ['kuiper_belt_object'],
+    elements: { a: 44.72259492509465, e: 0.1025257876710724, iDeg: 3.017356067945315,
+                OmDeg: 235.0186798826986, wDeg: 36.48065311925274, M0Deg: 11.40988941698364,
+                epochDays: 6474.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  hz84: {
+    name: '2012 HZ84', types: ['kuiper_belt_object'],
+    elements: { a: 46.11920992563433, e: 0.1933305431555686, iDeg: 5.43839141944314,
+                OmDeg: 257.0573893121658, wDeg: 86.63573003613593, M0Deg: 319.2364518054646,
+                epochDays: 6469.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  os393: {
+    name: '2014 OS393', types: ['kuiper_belt_object'],
+    elements: { a: 44.39739159836535, e: 0.02666346028120714, iDeg: 3.80418419601489,
+                OmDeg: 138.3247429704068, wDeg: 121.8082025011415, M0Deg: 24.76681277763381,
+                epochDays: 6944.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  pn70: {
+    name: '2014 PN70', types: ['kuiper_belt_object'],
+    elements: { a: 44.5276137712226, e: 0.05918422680523384, iDeg: 4.111754093079327,
+                OmDeg: 136.3438613776712, wDeg: 228.9622136285343, M0Deg: 287.1719854577454,
+                epochDays: 6943.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  mf13: {
+    name: '2018 MF13', types: ['kuiper_belt_object'],
+    elements: { a: 41.41736279739381, e: 0.2442352964553212, iDeg: 3.14033628998386,
+                OmDeg: 100.9327092761122, wDeg: 313.1207142124118, M0Deg: 258.943119794286,
+                epochDays: 7183.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
+  mg13: {
+    name: '2018 MG13', types: ['kuiper_belt_object'],
+    elements: { a: 48.25433325699238, e: 0.06889204919204582, iDeg: 10.0249952672312,
+                OmDeg: 119.6323466204251, wDeg: 229.3049458884571, M0Deg: 305.5189996154786,
+                epochDays: 7278.5000 },
+    meta: { color: '#a0705a' },
+    targetOfFlights: ['new_horizons'],
+  },
   eurybates: {
     name: 'Eurybates (3548)', types: ['asteroid'],
     elements: { a: 5.217371617810976, e: 0.09059867172297777, iDeg: 8.05147293527498,
@@ -796,6 +983,26 @@ export const DIMORPHOS_META = {
 };
 
 
+// Small moons a craft observed on purpose (New Horizons, 2007 and 2015), below the outer-moon size cutoff: drawn in the
+// planet views only within their windows (days since J2000: 60 d either side of the encounter; user, 2026-12-22), where
+// data/bodies/moon_fixes.json holds them to Horizons. Elements: Horizons osculating at the encounter, about the system
+// barycentre, ecliptic J2000 (jup347, plu060); periodSiderealDays and meta.orbitKm are JPL's averages, for the cards and
+// the drawn orbit (https://ssd.jpl.nasa.gov/sats/elem/, 2026-12-22): one instant's orbit is a few % off beside Charon. Sizes: Weaver et al. 2016 (Science 351, aae0030) for Pluto's; the
+// Planetary Society's encounter timeline (184, 78, and 7 km across) for Jupiter's.
+export const OBSERVED_MOONS = {
+  Jupiter: [
+    { name: 'Himalia', windows: [[2554.5, 2674.5]], elements: { aKm: 11508098.5, e: 0.136561, iDeg: 30.42459, OmDeg0: 57.81339, wDeg0: 347.39149, M0Deg: 82.38676, periodSiderealDays: 249.909, periodAnomalisticDays: 252.20942116, barycentric: true }, meta: { orbitKm: 11439000, color: '#8f887e', radiusKm: 92 } },
+    { name: 'Elara', windows: [[2554.5, 2674.5]], elements: { aKm: 11729727.6, e: 0.211708, iDeg: 30.12485, OmDeg0: 103.95116, wDeg0: 154.35975, M0Deg: 330.17609, periodSiderealDays: 258.8861, periodAnomalisticDays: 259.53016257, barycentric: true }, meta: { orbitKm: 11710700, color: '#878078', radiusKm: 39 } },
+    { name: 'Callirrhoe', windows: [[2505.5, 2625.5]], elements: { aKm: 23790926.3, e: 0.199500, iDeg: 143.62544, OmDeg0: 302.03228, wDeg0: 59.13087, M0Deg: 75.46007, periodSiderealDays: 749.791, periodAnomalisticDays: 749.67490619, barycentric: true }, meta: { orbitKm: 23789400, color: '#8a7f78', radiusKm: 3.5 } },
+  ],
+  Pluto: [
+    { name: 'Styx', windows: [[5612.5, 5732.5]], elements: { aKm: 42620.5, e: 0.019873, iDeg: 112.88614, OmDeg0: 227.33969, wDeg0: 62.93808, M0Deg: 318.25675, periodSiderealDays: 20.16, periodAnomalisticDays: 20.48784014, barycentric: true }, meta: { orbitKm: 43200, color: '#c9c7c2', radiusKm: 5.2, dimensionsKm: [16, 9, 8] } },
+    { name: 'Nix', windows: [[5612.5, 5732.5]], elements: { aKm: 49081.7, e: 0.010355, iDeg: 112.90971, OmDeg0: 227.38549, wDeg0: 173.38629, M0Deg: 2.52518, periodSiderealDays: 24.85, periodAnomalisticDays: 25.31909251, barycentric: true }, meta: { orbitKm: 49300, color: '#d3d1cb', radiusKm: 19.3, dimensionsKm: [50, 35, 33] } },
+    { name: 'Kerberos', windows: [[5612.5, 5732.5]], elements: { aKm: 58367.7, e: 0.014835, iDeg: 113.00636, OmDeg0: 227.83448, wDeg0: 16.79952, M0Deg: 115.92634, periodSiderealDays: 32.17, periodAnomalisticDays: 32.83420592, barycentric: true }, meta: { orbitKm: 58300, color: '#c2c0bb', radiusKm: 6, dimensionsKm: [19, 10, 9] } },
+    { name: 'Hydra', windows: [[5612.5, 5732.5]], elements: { aKm: 65333.3, e: 0.010377, iDeg: 112.88192, OmDeg0: 227.69705, wDeg0: 22.04780, M0Deg: 85.44621, periodSiderealDays: 38.2, periodAnomalisticDays: 38.88397324, barycentric: true }, meta: { orbitKm: 65200, color: '#d6d6d3', radiusKm: 20.9, dimensionsKm: [65, 45, 25] } },
+  ],
+};
+
 // Given a locked body's display name, resolve its raw satellite elements
 // ({aKm, e, iDeg, OmDeg0, wDeg0, M0Deg, periodSiderealDays} -- confirmed
 // identical shape across the Moon/Phobos/Deimos/Charon/Dimorphos legacy
@@ -814,6 +1021,10 @@ export function resolveLockedMoonElements(name) {
   for (const planetName of Object.keys(OUTER_MOONS)) {
     const m = OUTER_MOONS[planetName].find((x) => x.name === name);
     if (m) return { elements: m.elements, primaryName: planetName };
+  }
+  for (const planetName of Object.keys(OBSERVED_MOONS)) {
+    const m = OBSERVED_MOONS[planetName].find((x) => x.name === name);
+    if (m) return { elements: m.elements, primaryName: planetName === "Pluto" ? "Pluto and Charon" : planetName };
   }
   return null;
 }
