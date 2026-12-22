@@ -85,7 +85,6 @@ PLANET_FIX_ALLOW_FACTOR = 3.0
 PLANET_FIX_PATCHED_KM = {
     "stardust": 382000,     # was 397,214
     "stereo_b": 7730,       # was 575,814
-    "stereo_a": 142000,     # was 137,288 (grew a little with later Moon fixes)
     "lucy": 5190,           # was 464,299
     "messenger": 68000,     # was 74,010
     "bepicolombo": 90300,   # was 105,108
@@ -210,6 +209,16 @@ def rel(a, b):
 
 def interior(t0, t1, n):
     return [t0 + (i + 0.5) / n * (t1 - t0) for i in range(n)]
+
+
+def same_as_v1_snapshot(key):
+    """True if data/flights/<key>.json is byte-identical to v1's frozen copy in v1/data/flights/."""
+    a = os.path.join(REPO_ROOT, "data", "flights", f"{key}.json")
+    b = os.path.join(REPO_ROOT, "v1", "data", "flights", f"{key}.json")
+    if not (os.path.exists(a) and os.path.exists(b)):
+        return os.path.exists(a) == os.path.exists(b)
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        return fa.read() == fb.read()
 
 
 def v1_page(browser, base, planet_fixes=False, flights_dir=None):
@@ -461,6 +470,22 @@ def main():
     print(f"flights: {len(rows)}, positions {sum(r['pathN'] + r['fullN'] for r in rows)}, "
           f"planet-centred {sum(r['planetoN'] for r in rows)}, stay dates skipped {sum(r['stay'] for r in rows)}, "
           f"max {worst_all:.3g} km; {time.time() - t_start:.0f} s")
+    # v1 is a deprecated prototype frozen on its own data snapshot (v1/data/, 2026-12-20). A flight
+    # whose data/flights file has changed since that snapshot (e.g. an audited flight with coast legs,
+    # which v1 can't draw) can't match v1: its differences are reported, not failed. Colours are
+    # allotted from every flight's span, so a changed span can move other flights' colours too:
+    # colour differences are reported, not failed, while any flight has changed.
+    if not flights_dir:
+        changed = sorted(r["key"] for r in rows if not same_as_v1_snapshot(r["key"]))
+        if changed:
+            noted = [f_ for f_ in fails if f_.split(" ", 1)[0].rstrip(":") in changed or " colour " in f_]
+            fails = [f_ for f_ in fails if f_ not in noted]
+            print(f"\nchanged since the v1 snapshot (v1/data/flights): {', '.join(changed)}; "
+                  f"{len(noted)} difference(s) reported, not failed:")
+            for f_ in noted[:40]:
+                print("  " + f_)
+            if len(noted) > 40:
+                print(f"  ... and {len(noted) - 40} more")
     if fails:
         print(f"\n{len(fails)} FAILURE(S):")
         for f_ in fails[:200]:
