@@ -828,9 +828,11 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
 
     cands = [{"i0": idx(b["jd0"]), "i1": idx(b["jd1"]), "b": b, "kind": "step", "timeFrom": "residuals"}
              for b in burns if b["kind"] == "impulsive" and b["dv_ms"] >= thr_ms]
+    pub_jd = [t_jd(m["t"]) for m in c.get("burnsAt", [])]
     for m in c.get("burnsAt", []):
         j = t_jd(m["t"])
-        near = [x for x in cands if x["b"]["jd0"] - 1 <= j <= x["b"]["jd1"] + 1]
+        # a detected step near the date takes its name; another published manoeuvre's candidate never does
+        near = [x for x in cands if x["b"]["jd0"] - 1 <= j <= x["b"]["jd1"] + 1 and x["kind"] != "manoeuvre"]
         for x in near:
             x.update(kind="manoeuvre", name=m["name"], src=m["src"], timeFrom="published", pubT=m["t"])
         if near:
@@ -839,14 +841,17 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         # A detected span over 2 days brackets nothing (the two-body residuals read a craft in Earth's well
         # as one "continuous" burn for weeks: STEREO-A, 2006-10-29 .. 12-14): the published day is the bracket,
         # half a day wider either side (a published date can be a local one: Parker's TCM-01, "2018-08-19",
-        # burned 2018-08-20 06:09 UTC).
+        # burned 2018-08-20 06:09 UTC), less where another published date is within 2 days (STEREO-A's
+        # engineering burn 1 and A1, two days apart), so no two brackets meet.
         wide = [b for b in other if b["jd1"] - b["jd0"] > 2.0]
         other = [b for b in other if b["jd1"] - b["jd0"] <= 2.0]
         if other:
             j0, j1 = min(b["jd0"] for b in other), max(b["jd1"] for b in other)
         elif wide:
             d0 = dt.datetime.combine(hf.utc(m["t"]).date(), dt.time(), UTC)
-            j0, j1 = hf.jd_utc(d0) - 0.5, hf.jd_utc(d0 + dt.timedelta(days=1)) + 0.5
+            gap = min([abs(q - j) for q in pub_jd if abs(q - j) > 1e-6] + [9.0])
+            w = max(0.0, min(0.5, (gap - 1) / 2 - 0.25))
+            j0, j1 = hf.jd_utc(d0) - w, hf.jd_utc(d0 + dt.timedelta(days=1)) + w
         else:
             j0, j1 = j - 0.25, j + 0.25
         cands.append({"i0": max(0, idx(j0) - 1), "i1": min(n - 1, idx(j1) + 1), "kind": "manoeuvre", "name": m["name"],
