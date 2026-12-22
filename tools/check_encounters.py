@@ -36,13 +36,14 @@ from check_planets_horizons import run_engine_js  # noqa: E402
 
 HALF_DAYS = 1.5
 # craft, Horizons id, body, closest approach (UTC, to the hour). Closest approaches: the flights' own flyby legs.
-LIMIT_KM = {"Venus": 100, "Earth": 100, "Mercury": 300}     # measured: 78, 77 and 265 km at most
+LIMIT_KM = {"Venus": 100, "Earth": 20, "Mercury": 300, "Jupiter": 30, "Pluto": 30}     # measured (engine 0.28.0): see docs/fit-reports/close-planets.md
 PASSES = [("psp", "-96", "Venus", d) for d in ("2018-10-03T08", "2019-12-26T18", "2020-07-11T03", "2021-02-20T20",
                                                    "2021-10-16T09", "2023-08-21T12", "2024-11-06T18")] + [
           ("psp", "-96", "Venus", "2026-02-02T12")] + [
           ("bepicolombo", "-121", b, d) for b, d in (("Earth", "2020-04-10T04"), ("Venus", "2020-10-15T04"), ("Venus", "2021-08-10T14"),
                                                         ("Mercury", "2021-10-01T23"), ("Mercury", "2022-06-23T09"), ("Mercury", "2023-06-19T19"),
-                                                        ("Mercury", "2024-09-04T21"), ("Mercury", "2024-12-01T14"), ("Mercury", "2025-01-08T06"))]
+                                                        ("Mercury", "2024-09-04T21"), ("Mercury", "2024-12-01T14"), ("Mercury", "2025-01-08T06"))] + [
+          ("new_horizons", "-98", b, d) for b, d in (("Jupiter", "2007-02-28T06"), ("Pluto", "2015-07-14T12"))]
 EPOCH = dt.datetime(2000, 1, 1, 12)
 
 JS = r"""async ({ fixes, runs }) => {
@@ -65,11 +66,9 @@ JS = r"""async ({ fixes, runs }) => {
 def archive(targets):
     """{target: {TT days: (pos, vel)}}: archived Sun-centred states (AU, AU/day), hourly tables or finer."""
     out = {t: {} for t in targets}
-    base = os.path.join(source_store.HORIZONS, "event_points")
-    for f in sorted(os.listdir(base)) if os.path.isdir(base) else []:
-        if not f.endswith(".txt"):
-            continue
-        with open(os.path.join(base, f), errors="replace") as fh:
+    bases = [os.path.join(source_store.HORIZONS, d) for d in ("event_points", "arc_fit")]   # the first one that has a sample wins
+    for path in [os.path.join(b, f) for b in bases if os.path.isdir(b) for f in sorted(os.listdir(b)) if f.endswith(".txt")]:
+        with open(path, errors="replace") as fh:
             text = fh.read()
         head = text.split("$$SOE")[0]
         t = re.search(r"Target body name:.*?\((-?\d+)\)", head)
@@ -83,7 +82,7 @@ def archive(targets):
             d = dt.datetime.strptime(p[1].replace("A.D. ", "").split(".")[0], "%Y-%b-%d %H:%M:%S")
             v = [float(x) for x in p[2:8]]
             tt = (d - EPOCH).total_seconds() / 86400 if scale.group(1) == "TDB" else hf.tdb_jd(d.replace(tzinfo=dt.timezone.utc)) - 2451545.0
-            out[t.group(1)][round(tt, 7)] = (v[:3], v[3:])
+            out[t.group(1)].setdefault(round(tt, 7), (v[:3], v[3:]))
     return out
 
 
