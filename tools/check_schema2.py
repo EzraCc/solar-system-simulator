@@ -34,7 +34,8 @@ calculated), checks:
     dvMs, isp > 0 if given; in time order); kicks fitted by pull_horizons.py
     --coast carry timeFrom (list | list-day | published | residuals), fitKm,
     name and src for a published one, and physical.thrust.kickFit names the
-    tool, commit, engine and Horizons source (in sources[]) with their count;
+    tool, commit, engine and Horizons source (in sources[]) with their count,
+    and the operator's list it took times from, by source id (`list`);
     derived ones
     with tool and commit
     and kind known | calculated.
@@ -264,6 +265,9 @@ def check(key, raw):
                 errs.append("physical.thrust: fitted kicks need kickFit {tool, commit, source (the Horizons source), engine}")
             elif kf and kf.get("source") not in src_by:
                 errs.append(f"physical.thrust.kickFit.source {kf.get('source')!r} is not in sources[]")
+            elif kf and kf.get("list") is not None and kf["list"] not in src_by:
+                errs.append(f"physical.thrust.kickFit.list {kf['list']!r} is not a source id in sources[] (cite the list, "
+                            "not a file)")
             elif kf and kf.get("count") != fitted:
                 errs.append(f"physical.thrust.kickFit.count {kf.get('count')} but {fitted} fitted kicks")
     calc = raw.get("calculated")
