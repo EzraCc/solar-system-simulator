@@ -1,0 +1,75 @@
+# Audit record: New Horizons (`new_horizons`)
+
+Fifth mission of the full audit (docs/flight-audit-checklist.md; format: docs/audits/lucy.md), and the engine's test craft at Jupiter and Pluto. The work is in `staging/new_horizons/` (git-ignored).
+
+| | |
+|---|---|
+| Audit date | 2026-12-22 |
+| Engine | placed on 0.29.0; drawn in the planet views since 0.30.0 |
+| Tools | `tools/pull_horizons.py` (coasts, kicks, automatic encounters), `tools/fit_small_body_fixes.py`, `tools/check_encounters.py` |
+| Horizons record | -98, revised 2026-09-01; nine navigation-team files (KinetX) joined by Horizons; tracking data to 2026-07-20, prediction after |
+| Output | `data/flights/new_horizons.json` (schema 2) to 2026-12-01, then the estimate in `heliospherePath` |
+
+## Sections
+| Section | State |
+|---|---|
+| §1 identity | aka, COSPAR 2006-001A, Horizons -98, agencies with roles, masses, status |
+| §2 launch | 2006-01-19 19:00 UTC, Atlas V 551 with a STAR 48B third stage |
+| §3 physics | done, below |
+| §3 bodies | asteroid 132524 APL and Arrokoth added and held at their flybys; Jupiter and Pluto have mission waypoints. More to add, below |
+| §4, §7 | instruments and new images: deferred (first pass) |
+| §5 narrative | rewritten from sources; the old `significance` and `statusNote` are in `history` |
+| §6 chapters | six in the file: APL, Jupiter, the ice giants from afar, Pluto, Kuiper Belt neighbors, Arrokoth |
+| §8 provenance | 47 sources, every citation resolves |
+
+## Physics
+
+**24 Horizons fixes, 20 coasts, 18 burns.** Four fixes are the flybys, nine sit at joins between navigation files, seven are midway fixes, and the rest are launch and end. Before the audit the file had about two dozen two-body legs after Pluto and no burns.
+
+- **Bound** (60 s along the path, 1,000 km off it): every leg is inside. Worst two-body leg 2,597 km, 59.7 s (day one). Worst coast 967 km, 56.3 s.
+- **Burns:** all 18 were found from the track alone, and all 18 fall on the published dates: 86.5 m/s in all. Where a start time and length are published (2015-10-22 to 11-04), ours falls at the middle of the burn. The largest leaves 10.6 km.
+- **Flybys flown straight through** from 1.5 days before to 1.5 after with no fix between: Jupiter 6 km, Pluto 13 km.
+
+| Flyby | Closest approach (UTC) | From centre | Published |
+|---|---|---|---|
+| 132524 APL | 2006-06-13 04:04:48 | 102,171 km | 101,867 km (NSSDCA) |
+| Jupiter | 2007-02-28 05:43:40 | 2,304,505 km | the same (Guo et al. 2015) |
+| Pluto | 2015-07-14 11:48:28.9 | 13,676.3 km | 11:48:28.8, 13,673.8 km (Guo et al. 2015) |
+| Arrokoth | 2019-01-01 05:33:22 | 3,536.9 km | 3,538.5 km (Stern et al. 2019) |
+
+**What this craft made the engine fix**
+- Jupiter and Pluto had to be taken apart close up: planet, moons, and flattening (engine 0.28.0).
+- **A steady push toward the Sun of 1.23 to 1.34e-9 m/s^2**, in every file from 2007 on. It doesn't fade with distance, so it isn't sunlight. It matches heat radiated unevenly by the nuclear power source; the only published estimate is about 1.15e-9 (Guerra et al. 2017, a preprint). Left out, the path drifts 600 km in a year and 9,700 km in four (engine 0.29.0).
+- Pluto turned the craft by only 10 m/s, so it is marked as a flyby, not a gravity assist.
+- The planet views only knew planet-centred legs, so a flyby on a Sun-centred path wasn't drawn there (engine 0.30.0).
+
+**Horizons' own record**
+- It jumps by 1,205 km on 2007-01-01 and 4,719 km on 2021-10-01. These are joins between files, not burns.
+- Its header starts the second file on "2007-Dec-31", after its own stop. We read 2006-Dec-31.
+- The file carried `measuredUntil` 2026-11-28; tracking stops on 2026-07-20.
+
+## Corrected
+| Was | Now | Source |
+|---|---|---|
+| Evidence of an ocean "on Charon" | the evidence for a present ocean is for Pluto, and indirect; not repeated in the text | Weaver et al. 2023 |
+| Mountains "up to 3,500 meters" | several kilometers | Weaver et al. 2023 |
+| "Left the solar system faster than any prior spacecraft" | removed: no source. The sourced record is the fastest launch | press kit 2007 |
+| Woke in July 2026 | 2026-06-23 | NASA 2026 |
+| Pluto at 11:48:00, altitude 12,494 km | 11:48:28, 12,489 km (radius 1,187 km) | Horizons; Guo et al. 2015 |
+| No Arrokoth flyby | added | Horizons; Stern et al. 2019 |
+
+## Conflicts settled by source tier
+- Launch mass: 478.1 kg (Hersman et al. 2023, itemised) over 465 kg (NSSDCA, Horizons header).
+- Pluto speed: 13.78 km/s (navigation) over 11 km/s (NSSDCA).
+- The July 2014 burn: 15 July (navigation) over 14 July (press kit). Horizons agrees with 15 July.
+
+## Not verified, and why
+- Whether the two solar wind instruments, SWAP and PEPSSI, were switched off from 2026-10-01 as planned: only secondary reports of the plan.
+- The planned end of mission, and any next target: nothing primary found.
+- The masses after launch are read from a graph (Hersman et al. 2023, Fig. 10).
+- The navigation team's own values for heat recoil and sunlight: not published in anything we could read (several AAS papers are paywalled).
+- Spencer et al. 2007 (Io): title and DOI checked, paper not read; the facts come from the mission site.
+- When Neptune was imaged.
+
+## Still to add
+Under the rule that every body a mission observed is drawn: Styx, Nix, Kerberos, and Hydra at Pluto; Himalia, Elara, and Callirrhoe at Jupiter; and the Kuiper Belt worlds seen from afar (Eris, Makemake, Haumea, Quaoar, and about 20 smaller). The list, with dates, distances, and Horizons ids, is in `staging/new_horizons/bodies.json`. Metis and Adrastea were in the imaged ring region, but no image of either is confirmed; nothing shows Amalthea or Thebe was observed.
