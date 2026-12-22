@@ -218,7 +218,7 @@ PLANS = {
                        "where the first file ends and the track jumps. Asked Sun-centred."),
         "speedRelaxedIn": "burn windows, first 3 days after launch",
         "cruise": {
-            "launchBody": "Earth", "launch": "2006-01-19T19:00:00Z", "launchSrc": "hz-header",
+            "launchBody": "Earth", "launch": "2006-01-19T19:00:00Z", "launchSrc": "guo2008",
             "start": "2006-01-19T19:52:00Z",      # Horizons' record starts at 19:52
             "stop": "2026-12-01T00:00:00Z",
             "zones": {},
