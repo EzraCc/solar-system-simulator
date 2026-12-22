@@ -36,10 +36,15 @@ transfer (all responses until the load event) is printed, raw and as a
 gzip -9 estimate of the same files.
 
     tools/.venv/bin/python tools/check_v2_ui.py
+    tools/.venv/bin/python tools/check_v2_ui.py --root DIR   # a built site (tools/build_site.py)
 """
 
+import argparse
+import concurrent.futures
+import contextlib
 import datetime
 import gzip
+import io
 import json
 import re
 import os
@@ -1161,7 +1166,40 @@ def run_plain_boot(p, base, ck):
     b.close()
 
 
+def run_part(vp, base, root, index):
+    """One viewport (or "plain") in its own process and browser. Returns
+    (results, boot, printed text). No part depends on another."""
+    global REPO
+    REPO = root
+    ck, boot, out = Checker(), {}, io.StringIO()
+    with contextlib.redirect_stdout(out), sync_playwright() as p:
+        if vp == "plain":
+            runs = [("", lambda: run_plain_boot(p, base, ck))]
+        else:
+            opts, kind = next((o, k) for v, o, k in VIEWPORTS if v == vp)
+            runs = [("", lambda: run_viewport(p, base, vp, opts, kind, index, ck, boot)),
+                    ("P3 ", lambda: (run_p3(p, base, vp, opts, kind, index, ck), run_helio(p, base, vp, opts, ck))),
+                    ("P4b ", lambda: run_p4b(p, base, vp, opts, kind, index, ck)),
+                    ("F20 ", lambda: run_f20(p, base, vp, opts, ck)),
+                    ("F2 ", lambda: run_f2(p, base, vp, opts, kind, ck))]
+        for name, run in runs:
+            try:
+                run()
+            except Exception as e:  # keep going: report the other runs
+                ck.check(vp, f"{name}ran without exceptions", False, repr(e)[:300])
+    return ck.results, boot, out.getvalue()
+
+
 def main():
+    global REPO
+    parts = ["plain"] + [v[0] for v in VIEWPORTS]
+    ap = argparse.ArgumentParser(description="Headless UI check of the v2 shell")
+    ap.add_argument("--root", default=REPO, help="folder to serve (default: the repo)")
+    ap.add_argument("--only", choices=parts, help="run one part")
+    ap.add_argument("--jobs", type=int, default=min(len(parts), max(1, (os.cpu_count() or 2) // 2)),
+                    help="parts run at the same time, each in its own process (default: half the cores, up to 5)")
+    args = ap.parse_args()
+    REPO = os.path.abspath(args.root)
     os.makedirs(SHOTS, exist_ok=True)
     index = load_index()
     port = free_port()
@@ -1177,33 +1215,13 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        with sync_playwright() as p:
-            try:
-                run_plain_boot(p, base, ck)
-            except Exception as e:
-                ck.check("plain", "ran without exceptions", False, repr(e)[:300])
-            for vp, opts, kind in VIEWPORTS:
-                try:
-                    run_viewport(p, base, vp, opts, kind, index, ck, boot)
-                except Exception as e:  # keep going: report the other viewports
-                    ck.check(vp, "ran without exceptions", False, repr(e)[:300])
-                try:
-                    run_p3(p, base, vp, opts, kind, index, ck)
-                    run_helio(p, base, vp, opts, ck)
-                except Exception as e:
-                    ck.check(vp, "P3 ran without exceptions", False, repr(e)[:300])
-                try:
-                    run_p4b(p, base, vp, opts, kind, index, ck)
-                except Exception as e:
-                    ck.check(vp, "P4b ran without exceptions", False, repr(e)[:300])
-                try:
-                    run_f20(p, base, vp, opts, ck)
-                except Exception as e:
-                    ck.check(vp, "F20 ran without exceptions", False, repr(e)[:300])
-                try:
-                    run_f2(p, base, vp, opts, kind, ck)
-                except Exception as e:
-                    ck.check(vp, "F2 ran without exceptions", False, repr(e)[:300])
+        with concurrent.futures.ProcessPoolExecutor(max(1, args.jobs)) as pool:
+            futs = [pool.submit(run_part, vp, base, REPO, index) for vp in ([args.only] if args.only else parts)]
+            for f in futs:          # printed in order, whichever finishes first
+                results, b, text = f.result()
+                ck.results += results
+                boot = b or boot
+                print(text, end="", flush=True)
     finally:
         srv.terminate()
         srv.wait()
@@ -1214,7 +1232,7 @@ def main():
         for path, n, g in boot["files"]:
             print(f"  {g / 1024:6.1f} KB gz  {n / 1024:7.1f} KB raw  {path}")
     failed = [r for r in ck.results if not r[2]]
-    print(f"\n{len(ck.results) - len(failed)}/{len(ck.results)} checks passed; screenshots in {os.path.relpath(SHOTS, REPO)}/")
+    print(f"\n{len(ck.results) - len(failed)}/{len(ck.results)} checks passed; screenshots in {os.path.relpath(SHOTS, os.path.dirname(HERE))}/")
     for vp, name, _, d in failed:
         print(f"FAIL [{vp}] {name} {d}")
     return 1 if failed else 0

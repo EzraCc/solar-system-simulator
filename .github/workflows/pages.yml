@@ -1,0 +1,52 @@
+# Build and deploy the site to GitHub Pages: main, with v2's code stripped of
+# comments (tools/build_site.py). Python only, no Node. The UI check runs on
+# the built copy first; if it fails, the last good site stays live.
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["v2/**", "engine/**", "tools/build_site.py", "tools/check_v2_ui.py", "tools/requirements-site.txt", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-site.txt
+      - run: pip install -r tools/requirements-site.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/build_site.py --out "$RUNNER_TEMP/site"
+      - run: python tools/check_v2_ui.py --root "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
