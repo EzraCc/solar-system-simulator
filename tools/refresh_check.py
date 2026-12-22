@@ -260,7 +260,7 @@ def main():
     since = (dt.date.fromisoformat(args.since) if args.since
              else max(logged) if logged
              else dt.date.fromisoformat(baseline.get("date") or "2026-11-17"))
-    ids = {k: v for k, v in json.load(open(IDS)).items() if isinstance(v, dict)}
+    ids = {k: v for k, v in json.load(open(IDS)).items() if isinstance(v, dict) and k != "smallBodies"}
     flights = load_flights()
     if only:
         unknown = [k for k in only if k not in ids]

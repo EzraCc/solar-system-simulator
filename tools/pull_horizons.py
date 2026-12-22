@@ -223,7 +223,7 @@ PLANS = {
             "stop": "2026-12-01T00:00:00Z",
             "zones": {},
             "anchorsAt": [
-                {"t": "2006-06-13T09:06:00Z", "why": "encounter"},  # asteroid 132524 APL (2002 JF56), Horizons header 04:06 CT
+                {"t": "2006-06-13T04:05:00Z", "why": "encounter"},  # asteroid 132524 APL (2002 JF56), 102,171 km; the header's 04:06 CT is coordinate time
                 {"t": "2019-01-01T05:33:00Z", "why": "encounter"},  # Arrokoth, Horizons header
             ],
         },

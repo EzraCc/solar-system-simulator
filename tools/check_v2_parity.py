@@ -48,6 +48,7 @@ import argparse
 import json
 import math
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -314,6 +315,10 @@ def main():
             v2.evaluate("""async () => { const r = await fetch('/data/bodies/small_body_fixes.json');
                 if (r.ok) window.__CORE__.setSmallBodyFixes(await r.json()); }""")
             small = v2.evaluate("Object.keys(window.__CORE__.SMALL_BODIES)")
+            # v1 is frozen (2026-12-20): bodies added to the engine since have nothing to compare with
+            with open(os.path.join(REPO_ROOT, "src", "js", "app.js")) as f:
+                v1_src = f.read()
+            small = [k for k in small if re.search(r"^\s+%s: \{" % re.escape(k), v1_src, re.M)]
             for bname in planets + ["Moon", "Sun"] + small + [f"{P}_{L}" for P in planets for L in ("L1", "L2", "L4", "L5")]:
                 q["bodies"][bname] = body_days
             for P in ["Jupiter", "Saturn", "Uranus", "Neptune"]:
