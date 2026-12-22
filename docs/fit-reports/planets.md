@@ -1,6 +1,6 @@
 # Planet positions against JPL Horizons (with planet fixes)
 
-Generated 2026-12-12 by `tools/check_planets_horizons.py --fixes` (PL1).
+Generated 2026-12-22 by `tools/check_planets_horizons.py --fixes` (PL1).
 
 - **Truth:** JPL Horizons vectors, body centres (199 … 899, 999), Sun-centred, ecliptic J2000, `TIME_TYPE=UT`, every 5 days, 1955-01-01 to 2040-12-31. Moons: planet-centred, every 10,511 min (~7.3 d).
 - **Model:** the engine as the apps draw it: `computeStateVector(PLANET_ELEMENTS[p], t)` (JPL's "Approximate Positions of the Planets" elements with rates), Pluto's osculating elements (`SMALL_BODIES.pluto`), `computeSatelliteOffset` for moons. Velocity: `planetVelocityAtDays` (the derivative of the drawn position).
@@ -14,13 +14,13 @@ Generated 2026-12-12 by `tools/check_planets_horizons.py --fixes` (PL1).
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Mercury | 6283 | 543 | 121 | 8.5e-06 | 381 | 539 | 42 | 14 s | 2 s | 100% | 1961.98 |
 | Venus | 6283 | 916 | 209 | 8.4e-06 | 875 | 867 | 121 | 25 s | 4 s | 100% | 1964.51 |
-| Earth | 6283 | 1,253 | 157 | 8.4e-06 | 1,239 | 1,183 | 489 | 40 s | 3 s | 100% | 1965.75 |
-| Mars | 6283 | 1,724 | 210 | 8.0e-06 | 1,692 | 1,312 | 437 | 50 s | 4 s | 100% | 1979.69 |
-| Jupiter | 6283 | 4,941 | 174 | 6.2e-06 | 4,935 | 673 | 71 | 49 s | 6 s | 100% | 1955.64 |
-| Saturn | 6283 | 1,604 | 112 | 1.2e-06 | 1,603 | 486 | 49 | 50 s | 4 s | 100% | 2005.68 |
-| Uranus | 6283 | 570 | 70 | 1.9e-07 | 569 | 339 | 86 | 51 s | 3 s | 100% | 2000.26 |
-| Neptune | 6283 | 885 | 61 | 2.0e-07 | 884 | 274 | 49 | 51 s | 4 s | 100% | 2011.36 |
-| Pluto | 6283 | 954 | 69 | 1.9e-07 | 941 | 310 | 156 | 51 s | 4 s | 100% | 1963.97 |
+| Earth | 6283 | 1,286 | 368 | 8.5e-06 | 1,209 | 1,273 | 190 | 43 s | 5 s | 100% | 1962.49 |
+| Mars | 6283 | 2,012 | 246 | 8.4e-06 | 1,946 | 1,888 | 379 | 84 s | 5 s | 98% | 2002.91 |
+| Jupiter | 6283 | 6,537 | 831 | 8.1e-06 | 6,047 | 5,955 | 92 | 473 s | 29 s | 68% | 1991.95 |
+| Saturn | 6283 | 11,611 | 1,490 | 7.8e-06 | 7,303 | 9,851 | 422 | 1,067 s | 86 s | 40% | 1956.37 |
+| Uranus | 6283 | 25,753 | 3,783 | 8.8e-06 | 23,754 | 21,628 | 406 | 3,334 s | 307 s | 15% | 2006.32 |
+| Neptune | 6283 | 32,774 | 12,419 | 7.2e-06 | 31,364 | 28,219 | 516 | 5,237 s | 985 s | 11% | 1978.46 |
+| Pluto | 6283 | 38,445 | 8,852 | 8.1e-06 | 35,107 | 31,472 | 10,565 | 6,396 s | 739 s | 15% | 2009.62 |
 
 ## Planets, analytic model (fixes off; what v1 draws)
 
@@ -42,16 +42,16 @@ Generated 2026-12-12 by `tools/check_planets_horizons.py --fixes` (PL1).
 |---|---|---|---|---|---|
 | Mercury | kepler | 306 | 103 d | 39.9 | 18.1 |
 | Venus | kepler | 315 | 100 d | 41.5 | 18.9 |
-| Earth | hermite | 348 | 91 d | 46.6 | 21.3 |
-| Mars | hermite | 279 | 113 d | 36.6 | 16.8 |
-| Jupiter | hermite | 145 | 218 d | 19.0 | 8.9 |
-| Saturn | hermite | 170 | 186 d | 22.2 | 10.4 |
-| Uranus | hermite | 209 | 151 d | 27.3 | 12.6 |
-| Neptune | hermite | 217 | 146 d | 28.3 | 13.0 |
-| Pluto | hermite | 207 | 153 d | 26.9 | 12.4 |
-| **All** | | **2196** | | 288.6 | 132.4 |
+| Earth | kepler | 261 | 121 d | 35.0 | 16.1 |
+| Mars | hermite | 266 | 119 d | 34.9 | 16.0 |
+| Jupiter | hermite | 73 | 437 d | 9.6 | 4.5 |
+| Saturn | hermite | 38 | 851 d | 5.0 | 2.4 |
+| Uranus | hermite | 33 | 984 d | 4.3 | 2.1 |
+| Neptune | hermite | 25 | 1311 d | 3.3 | 1.6 |
+| Pluto | hermite | 27 | 1210 d | 3.5 | 1.7 |
+| **All** | | **1344** | | 177.0 | 81.4 |
 
-Whole file (with sources and the calculated layer): 295 KB raw, 130 KB gzip. Engine 0.7.0, tool `fit_planet_fixes.py@4fd8d773f48d`.
+Whole file (with sources and the calculated layer): 193 KB raw, 84 KB gzip. Engine 0.8.0, tool `fit_planet_fixes.py@91c863679d0a`.
 
 ### Largest error per decade (km)
 
@@ -59,13 +59,13 @@ Whole file (with sources and the calculated layer): 295 KB raw, 130 KB gzip. Eng
 |---|---|---|---|---|---|---|---|---|---|---|
 | Mercury | 499 | 543 | 539 | 539 | 509 | 516 | 509 | 493 | 524 | 371 |
 | Venus | 886 | 916 | 878 | 865 | 903 | 853 | 909 | 893 | 862 | 414 |
-| Earth | 1,183 | 1,253 | 1,212 | 1,232 | 1,226 | 1,199 | 1,150 | 1,250 | 1,110 | 815 |
-| Mars | 1,339 | 1,548 | 1,724 | 1,268 | 1,331 | 1,604 | 1,444 | 1,665 | 1,414 | 1,449 |
-| Jupiter | 4,941 | 1,346 | 1,848 | 1,709 | 1,670 | 1,174 | 3,365 | 2,627 | 1,228 | 351 |
-| Saturn | 459 | 533 | 753 | 1,238 | 497 | 1,604 | 749 | 552 | 536 | 245 |
-| Uranus | 351 | 334 | 357 | 391 | 426 | 570 | 528 | 499 | 400 | 205 |
-| Neptune | 292 | 397 | 407 | 448 | 397 | 484 | 885 | 271 | 441 | 408 |
-| Pluto | 278 | 954 | 403 | 459 | 405 | 496 | 563 | 514 | 536 | 300 |
+| Earth | 1,220 | 1,286 | 1,207 | 1,214 | 1,219 | 1,276 | 1,226 | 1,270 | 1,260 | 1,118 |
+| Mars | 1,831 | 1,904 | 1,740 | 1,740 | 1,788 | 2,012 | 1,860 | 1,725 | 1,675 | 1,745 |
+| Jupiter | 5,967 | 5,730 | 4,881 | 4,518 | 6,537 | 5,129 | 5,910 | 2,650 | 1,700 | 1,281 |
+| Saturn | 11,611 | 8,288 | 7,499 | 8,259 | 5,491 | 4,275 | 5,521 | 6,469 | 6,679 | 3,640 |
+| Uranus | 17,423 | 19,609 | 23,241 | 20,381 | 20,708 | 25,753 | 23,773 | 23,772 | 25,244 | 4,840 |
+| Neptune | 22,167 | 27,671 | 32,774 | 32,510 | 29,066 | 25,386 | 29,336 | 24,761 | 32,139 | 17,129 |
+| Pluto | 21,165 | 38,307 | 36,590 | 8,955 | 24,677 | 38,445 | 35,852 | 20,958 | 32,696 | 18,557 |
 
 ## Moons (planet-centred)
 
@@ -73,7 +73,7 @@ Not fixed (PL1 leaves moons analytic; they ride on their planet, so the planet f
 
 | Body | Samples | Max km | Median km | Max / r | Radial | Along | Cross | Max timing | Median timing | Within bound | Worst (year) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Moon | 4304 | 810,626 | 549,702 | 2.1e+00 | 810,501 | 427,679 | 1,428 | 423,484 s | 268,079 s | 0% | 2009.52 |
+| Moon | 4304 | 15,131 | 6,560 | 4.2e-02 | 6,982 | 15,111 | 1,197 | 13,983 s | 5,145 s | 0% | 1955.84 |
 | Phobos | 4304 | 644 | 236 | 7.0e-02 | 25 | 597 | 274 | 275 s | 40 s | 0% | 1955.12 |
 | Deimos | 4304 | 1,870 | 293 | 8.0e-02 | 78 | 232 | 1,868 | 171 s | 47 s | 0% | 1957.14 |
 | Io | 4304 | 4,102 | 2,740 | 9.7e-03 | 1,794 | 4,093 | 354 | 236 s | 141 s | 0% | 1955.04 |
