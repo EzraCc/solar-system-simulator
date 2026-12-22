@@ -50,3 +50,7 @@ staging/
 # and evidence (user, 2026-12-20). Kept local; Wikipedia errors stay in
 # docs/wikipedia-errors.md.
 contacts/
+
+# Personal working notes (user, 2026-12-21: "for me, not anyone else"); kept locally, not in git.
+docs/NOW.md
+docs/TODO.md
