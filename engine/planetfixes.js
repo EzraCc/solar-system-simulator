@@ -107,7 +107,7 @@ const MU_MOON = 4902.800118 / (398600.435436 + 4902.800118);
 // Satellite Physical Parameters" (https://ssd.jpl.nasa.gov/sats/phys_par/)
 // and the system GMs of DE440.
 const SYSTEM_GM = GM_SYSTEM_KM3_S2;
-const MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3,
+export const MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3,
   Enceladus: 7.2, Tethys: 41.2, Dione: 73.1, Rhea: 153.9, Titan: 8978.1, Iapetus: 120.5,
   Miranda: 4.3, Ariel: 83.4, Umbriel: 85.1, Titania: 228.4, Oberon: 205.3, Triton: 1428.5, Nereid: 2.0 };
 

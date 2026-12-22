@@ -205,7 +205,8 @@ JS = r"""async ({ FLIGHTS, FIXES }) => {
     const exact = (t, x, v, o) => {   // engine 0.23.0: Earth and the Moon apart (lunar.js at every stage)
       const m = E.moonGeocentricKm(t).map((q) => q / AU);
       for (const [n, gm] of E.COAST_BODIES) {
-        const b = E.computeStateVectorAnalytic(E.PLANET_ELEMENTS[n === 'Moon' || n === 'Earth' ? 'Earth' : n], t).pos;
+        const b = n === 'Pluto' ? E.computeSmallBodyStateAnalytic(E.SMALL_BODIES.pluto.elements, t).pos
+          : E.computeStateVectorAnalytic(E.PLANET_ELEMENTS[n === 'Moon' || n === 'Earth' ? 'Earth' : n], t).pos;
         const p = n === 'Earth' ? b.map((q, j) => q - mu * m[j]) : n === 'Moon' ? b.map((q, j) => q + (1 - mu) * m[j]) : b;
         const dx = p[0] - x[3], dy = p[1] - x[4], dz = p[2] - x[5], d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, q3 = (p[0] ** 2 + p[1] ** 2 + p[2] ** 2) ** 1.5;
         o[3] += gm * (dx / d3 - p[0] / q3); o[4] += gm * (dy / d3 - p[1] / q3); o[5] += gm * (dz / d3 - p[2] / q3);
