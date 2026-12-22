@@ -293,8 +293,7 @@ VELOCITY_JS = """async (pass) => {
 # Planet fixes (PL1): Saturn against JPL Horizons at four flyby dates
 # (Voyager 1 and 2, Cassini's arrival and Grand Finale), body centre 699,
 # Sun-centred ecliptic J2000, TIME_TYPE=UT, fetched 2026-12-12. With the
-# fixes the position must meet plan §7.1 (|dr| <= 1e-5 r, along-track /
-# speed <= 60 s); planetVelocityAtDays must match a +-60 s difference of
+# fixes the position must be within the planet bound (1,000 km); planetVelocityAtDays must match a +-60 s difference of
 # the position to 1e-6 and Horizons' velocity to 1e-4.
 SATURN_HZ = [
     (2444556.490277778, [-9.500990876075774, -0.3649656801095077, 0.3838457427726181], [-8.547414931046677e-05, -0.005593832358081067, 0.0001013142272999414]),
@@ -370,7 +369,7 @@ def planet_fix_checks(page, check):
         return
     for r in d["out"]:
         # Planets: position bound only (user, 2026-12-13: the 60 s timing bound is dropped for planets).
-        check(r["rel"] <= 1e-5,
+        check(r["km"] <= 1000,
               f"Saturn at JD {r['t'] + 2451545.0:.2f} within the planet position bound of Horizons ({r['km']:,.0f} km, {r['rel']:.1e} r, {r['timingS']:.1f} s)")
         check(r["fdRel"] <= 1e-6 and r["stateVelRel"] <= 1e-6 and r["hzVelRel"] <= 1e-4,
               f"Saturn velocity consistent: vs +-60 s difference {r['fdRel']:.1e}, computeStateVector vel {r['stateVelRel']:.1e}, vs Horizons {r['hzVelRel']:.1e}")

@@ -11,7 +11,8 @@ For each of Mercury..Neptune and Pluto:
   4. greedy: start with the first and last sample as fixes, then add a fix
      at the sample where the cubic Hermite of the correction between its
      two neighbouring fixes is worst against the plan §7.1 bounds
-     (|dr| <= 1e-5 r and |along| / speed <= 60 s, each times --margin),
+     (|dr| <= 1,000 km, planet_encounters.POS_KM, times --margin; until
+     2026-12-22 it was 1e-5 of the Sun distance),
      until every sample meets them; then thin (drop a fix if the merged
      interval still meets them).
 The engine interpolates exactly the same way (engine/planetfixes.js), so
@@ -57,7 +58,7 @@ from check_planets_horizons import hz_vectors, run_engine_js, J2000_JD, AU_KM, S
 from fit_horizons_path import kepler_states  # noqa: E402
 import planet_encounters as pe  # noqa: E402
 
-REL_POS, TIMING_S = 1e-5, 60.0
+POS_KM, TIMING_S = pe.POS_KM, 60.0
 MISSION_KM = 2.0      # the bound inside an encounter window
 # PL1c (engine 0.8.0): the Sol layer fixes the system barycentres
 # (Horizons 1..9; 1 and 2 equal Mercury's and Venus's centres, 3 is the
@@ -119,7 +120,7 @@ class Fit:
         self.speed = np.linalg.norm(tv, axis=1)
         self.vhat = tv / self.speed[:, None]
         self.margin = margin
-        self.lim = REL_POS * self.margin * self.r                  # AU, per sample
+        self.lim = np.full(len(jd), POS_KM * self.margin / AU_KM)  # AU, per sample
         for a, b in windows:                                       # encounter windows (UTC days)
             k = (jd - J2000_JD >= a) & (jd - J2000_JD <= b)
             self.lim[k] = np.minimum(self.lim[k], MISSION_KM / AU_KM)
@@ -196,7 +197,7 @@ class Fit:
             p, v = kepler_states(self.tp[i], self.tv[i], dts)
             m = len(dts)
             res = p - self.tp[i:i + m]
-            q = np.maximum(np.linalg.norm(res, axis=1) / (REL_POS * self.r[i:i + m]),
+            q = np.maximum(np.linalg.norm(res, axis=1) * AU_KM / POS_KM,
                            np.abs(np.einsum("ij,ij->i", res, self.vhat[i:i + m])) / self.speed[i:i + m] * SEC_PER_DAY / TIMING_S)
             bad = np.nonzero(q > 1)[0]
             out.append(float(dts[bad[0]]) if len(bad) else float(dts[-1]))
@@ -310,7 +311,7 @@ def main():
                 alt[bound] = len(Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, bound=bound).place())
             alt["kepler"] = len(Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, method="kepler").place())
             alt["hermite"] = len(Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, method="hermite").place())
-            print(f"  {name} (1e-5 r): Hermite {alt['hermite']}, two-body arcs {alt['kepler']}", file=sys.stderr)
+            print(f"  {name} ({POS_KM:g} km): Hermite {alt['hermite']}, two-body arcs {alt['kepler']}", file=sys.stderr)
         tot, rel, timing = fit.errors(fixes)
         before = np.linalg.norm(fit.dp, axis=1) * AU_KM
         hz_med, hz_min = fit.forward_horizon_days(np.linspace(0, len(jd) - 2, 40).astype(int))
@@ -335,7 +336,7 @@ def main():
                                        for d in sorted(set(dec)) if 1950 <= d <= 2040}
         out_bodies[name] = {"target": hid, "source": f"hz-{hid}", "method": method,
                             **({"hermiteDays": HERMITE_DAYS[name]} if name in HERMITE_DAYS else {}),
-                            "bound": {"relPos": REL_POS, "of": "the barycentre's distance from the Sun", "maxKm": summary[name]["maxKm"]}, "byDecadeKm": summary[name]["byDecadeKm"],
+                            "bound": {"km": POS_KM, "maxKm": summary[name]["maxKm"]}, "byDecadeKm": summary[name]["byDecadeKm"],
                             "missionFixes": mission,
                             "fixes": [[jd[i], *rows[i][1], *rows[i][2]] for i in fixes]}
     if not a.write:
@@ -346,8 +347,8 @@ def main():
         "about": "Planet fixes (PL1c Sol layer): JPL Horizons states of the system barycentres (1..9) that the engine anchors its analytic "
                  "planets to (engine/planetfixes.js). Between fixes the engine adds a cubic Hermite of (Horizons - base model) to the base "
                  "model; the planet centre is the barycentre plus the offset its moons give (planetCentreOffset). "
-                 "Without this file every planet is the analytic model, as in v1. Close, not definitive: each barycentre is within 1e-5 of "
-                 "its distance from the Sun of JPL Horizons (bodies[name].bound; around every craft's meeting with it, within a few km: the mission waypoints, bodies[name].missionFixes, "
+                 "Without this file every planet is the analytic model, as in v1. Close, not definitive: each barycentre is within 1,000 km "
+                 "of JPL Horizons (bodies[name].bound; around every craft's meeting with it, within a few km: the mission waypoints, bodies[name].missionFixes, "
                  "which a refit never drops; target, centre and ephemeris in sources). For definitive "
                  "positions use Horizons: https://ssd.jpl.nasa.gov/horizons/",
         "sources": [{"id": f"hz-{hid}", "type": "horizons", "target": hid, "centre": "500@10",
@@ -362,7 +363,7 @@ def main():
         "calculated": {
             "engine": base["version"], "tool": f"fit_planet_fixes.py@{head}", "generated": now,
             "model": "hermite: base (analytic elements at TDB = the system barycentre) plus a cubic Hermite of Horizons - base through the fixes. kepler: two-body arcs from the two neighbouring fixes, smoothstep-blended; where the two are at most hermiteDays apart, the hermite form. Time in TT. Outside the fixes: base plus the end correction, held. Planet centre = barycentre + planetCentreOffset (moons).",
-            "tolerances": {"relPos": REL_POS, "margin": a.margin, "missionKm": MISSION_KM, "aTolMs2": pe.A_TOL, "windowDays": pe.WINDOW_DAYS, "timing": "none (dropped for planets, 2026-12-13)", "floor": "Horizons (DE441), below the bound"},
+            "tolerances": {"posKm": POS_KM, "margin": a.margin, "missionKm": MISSION_KM, "aTolMs2": pe.A_TOL, "windowDays": pe.WINDOW_DAYS, "timing": "none (dropped for planets, 2026-12-13)", "floor": "Horizons (DE441), below the bound"},
             "bodies": summary,
         },
     }

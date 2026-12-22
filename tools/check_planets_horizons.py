@@ -19,9 +19,8 @@ measure "after".
 
 Errors (model minus Horizons, km) are split on the true state's frame:
 radial, along-track, cross-track; along-track / speed is the timing
-error. Bounds (docs/v2-port-plan.md §7.1): |dr| <= 1e-5 * r (r from the
-body's centre: the Sun for planets, the planet for moons) and |along| /
-speed <= 60 s. Floor: Horizons' own accuracy (DE440/441 planets: well
+error. Bounds (docs/v2-port-plan.md §7.1): |dr| <= 1,000 km for planets,
+1e-5 * r for moons (r from the planet), and for moons |along| / speed <= 60 s. Floor: Horizons' own accuracy (DE440/441 planets: well
 below these bounds everywhere; see the report).
 
 Writes docs/fit-reports/planets.md (or --out) and prints a table.
@@ -51,7 +50,8 @@ from fit_horizons_path import hz_get, HorizonsUnavailable  # noqa: E402  (cached
 AU_KM = 149597870.7
 SEC_PER_DAY = 86400.0
 J2000_JD = 2451545.0
-REL_POS = 1e-5
+REL_POS = 1e-5       # moons: of the distance from their planet
+PLANET_KM = 1000.0   # planets (planet_encounters.POS_KM; until 2026-12-22 1e-5 of the Sun distance)
 TIMING_S = 60.0
 START, STOP = dt.datetime(1955, 1, 1), dt.datetime(2040, 12, 31)
 
@@ -171,7 +171,7 @@ def rtn(tp, tv, mp):
             np.einsum("ij,ij->i", d, hhat), along / speed)
 
 
-def summarise(name, truth, model):
+def summarise(name, truth, model, moon=False):
     jd = np.array([r[0] for r in truth])
     tp = np.array([r[1] for r in truth]); tv = np.array([r[2] for r in truth])
     mp = np.array(model["pos"]); mv = np.array(model["vel"])
@@ -179,7 +179,7 @@ def summarise(name, truth, model):
     r_km = np.linalg.norm(tp, axis=1) * AU_KM
     rel = tot / r_km
     dv = np.linalg.norm(mv - tv, axis=1) / np.linalg.norm(tv, axis=1)
-    within = (rel <= REL_POS) & (np.abs(timing) <= TIMING_S)
+    within = (rel <= REL_POS) & (np.abs(timing) <= TIMING_S) if moon else tot <= PLANET_KM
     i = int(np.argmax(tot))
     years = (jd - J2000_JD) / 365.25 + 2000
     # error by decade (max km), to see where it grows
@@ -191,7 +191,7 @@ def summarise(name, truth, model):
             "maxRadial": float(np.abs(rad).max()), "maxAlong": float(np.abs(alo).max()), "maxCross": float(np.abs(cro).max()),
             "maxTimingS": float(np.abs(timing).max()), "medTimingS": float(np.median(np.abs(timing))),
             "maxRelVel": float(dv.max()), "worstAt": f"{years[i]:.2f}",
-            "fracWithin": float(within.mean()), "boundKm": float(np.median(r_km) * REL_POS),
+            "fracWithin": float(within.mean()), "boundKm": float(np.median(r_km) * REL_POS) if moon else PLANET_KM,
             "byDecade": {str(k): float(v) for k, v in sorted(dec.items())}}
 
 
@@ -234,7 +234,7 @@ def main():
             print(f"  {name}: {len(truth[name])} Horizons rows", file=sys.stderr)
     model = run_engine(jobs, a.fixes)
     planets = [summarise(n, truth[n], model[n]) for n, _ in PLANETS]
-    moons = [summarise(n, truth[n], model[n]) for n, *_ in MOONS if n in model]
+    moons = [summarise(n, truth[n], model[n], moon=True) for n, *_ in MOONS if n in model]
     before = None
     if a.fixes:  # the analytic model too, for the before/after report
         pjobs = [j for j in jobs if j["kind"] == "planet"]
@@ -293,7 +293,7 @@ Generated {when} by `tools/check_planets_horizons.py{' --fixes' if fixes else ''
 - **Truth:** JPL Horizons vectors, body centres (199 … 899, 999), Sun-centred, ecliptic J2000, `TIME_TYPE=UT`, every 5 days, 1955-01-01 to 2040-12-31. Moons: planet-centred, every 10,511 min (~7.3 d).
 - **Model:** the engine as the apps draw it: `computeStateVector(PLANET_ELEMENTS[p], t)` (JPL's "Approximate Positions of the Planets" elements with rates), Pluto's osculating elements (`SMALL_BODIES.pluto`), `computeSatelliteOffset` for moons. Velocity: `planetVelocityAtDays` (the derivative of the drawn position).
 - **Error split** on Horizons' own state: radial, along-track, cross-track; timing = along-track / speed (positive: model ahead).
-- **Bounds (plan §7.1):** |Δr| ≤ 1e-5 · r (r from the Sun for planets, from the planet for moons) and |timing| ≤ 60 s. "Within bound" = share of samples meeting both.
+- **Bounds (plan §7.1):** planets |Δr| ≤ 1,000 km; moons |Δr| ≤ 1e-5 · r (r from the planet) and |timing| ≤ 60 s. "Within bound" = share of samples inside.
 - **Floor:** Horizons' planetary ephemeris (DE440/441; R. S. Park et al., *Astron. J.* 161, 105, 2021) is far below these bounds for every planet over this span, so the bounds bind, not the floor.
 
 ## Planets (Sun-centred){' with planet fixes' if fixes else ''}

@@ -14,9 +14,9 @@ Two sources, merged per flight and planet:
 2. **The flown path:** every stretch where the craft is close enough for the
    planet fixes' general error to matter. The planet's position error d gives
    the craft a false acceleration 2 GM d / D^3 at distance D, so the radius is
-   D = (2 GM d / a)^(1/3), with d the general bound (1e-5 of the planet's
-   distance from the Sun) and a = A_TOL. By mass, not by AU: 0.03 AU at Venus,
-   0.07 at Earth, 0.8 at Jupiter. This finds passes no one listed (Parker at
+   D = (2 GM d / a)^(1/3), with d the general bound (POS_KM) and a = A_TOL. By
+   mass alone: 0.03 AU at Venus and Earth, 0.4 at Jupiter; the Sun's distance
+   plays no part (user, 2026-12-22). This finds passes no one listed (Parker at
    Venus on 2026-02-02, STEREO-A at Earth in August 2023). Stretches in orbit
    about the planet (planet-centred legs) don't count: there the craft's path
    is relative to the planet.
@@ -38,16 +38,17 @@ PLANETS = ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "
 ALIAS = {"Moon": "Earth", "Earth_L1": "Earth", "Earth_L2": "Earth", "pluto": "Pluto", "Charon": "Pluto"}
 WINDOW_DAYS = 10.0
 A_TOL = 1e-9            # m/s^2: what a planet's position error may push a craft by before the fixes are tightened
-REL_POS = 1e-5          # the planet fixes' general bound (fit_planet_fixes.py)
+POS_KM = 1000.0         # the planet fixes' general bound (fit_planet_fixes.py): the craft paths' own off-path bound, and under a seventh of a
+                        # pixel at the solar view's closest zoom. Until 2026-12-22 it was 1e-5 of the Sun distance (69 km to 45,000 km), which no physics asks for
 EPOCH = dt.datetime(2000, 1, 1, 12)
 
-PATH_JS = r"""async ({ flights, aTol, rel }) => {
+PATH_JS = r"""async ({ flights, aTol, posKm }) => {
   const E = await import('/engine/index.js');
   E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
   const AU = E.AU_KM, out = {};
   const GM = { Mercury: 22031.9, Venus: 324858.6, Earth: 403503.2, Mars: 42828.4, ...E.GM_SYSTEM_KM3_S2 };
   const where = (n, t) => (n === 'Pluto' ? E.computeSmallBodyState(E.SMALL_BODIES.pluto.elements, t) : E.computeStateVector(E.PLANET_ELEMENTS[n], t)).pos;
-  const radius = (n, r) => Math.cbrt(2 * GM[n] * rel * r * AU / (aTol / 1000)) / AU;   // AU
+  const radius = (n) => Math.cbrt(2 * GM[n] * posKm / (aTol / 1000)) / AU;   // AU
   for (const [key, raw] of Object.entries(flights)) {
     if (!raw.legs) continue;
     E.registerFlight(key, raw);
@@ -67,8 +68,8 @@ PATH_JS = r"""async ({ flights, aTol, rel }) => {
       let cur = null;
       for (const [t, p] of rows) {
         const q = where(name, t), d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-        if (d > radius(name, Math.hypot(...q)) || (cur && t - cur.to > 3)) { if (cur) found.push(cur); cur = null; }
-        if (d > radius(name, Math.hypot(...q))) continue;
+        if (d > radius(name) || (cur && t - cur.to > 3)) { if (cur) found.push(cur); cur = null; }
+        if (d > radius(name)) continue;
         if (!cur) cur = { planet: name, from: t, to: t, at: t, au: d };
         cur.to = t;
         if (d < cur.au) { cur.au = d; cur.at = t; }
@@ -138,7 +139,7 @@ def encounters(keys=None):
             continue
         with open(f, encoding="utf-8") as fh:
             flights[key] = json.load(fh)
-    flown = run_engine_js(PATH_JS, {"flights": flights, "aTol": A_TOL, "rel": REL_POS})
+    flown = run_engine_js(PATH_JS, {"flights": flights, "aTol": A_TOL, "posKm": POS_KM})
     out = {p: [] for p in PLANETS}
     rank = {"launch": 0, "flyby": 1, "arrival": 2, "departure": 3, "pass": 4}
     for key, raw in flights.items():
