@@ -5,8 +5,8 @@ Second mission of the full audit (docs/flight-audit-checklist.md; pilot: docs/au
 | | |
 |---|---|
 | Audit date | 2026-12-19/20; physics and fix placement redone 2026-12-21/22 |
-| Engine checked against | 0.24.0 (`engine/VERSION`) |
-| Tools | `tools/pull_horizons.py` (coast placement, kicks), `tools/event_points.py`, `tools/arc_fit.py`; the flight file is stamped `pull_horizons.py@f358da1` |
+| Engine checked against | 0.29.0 (`engine/VERSION`) for the drawn path; the first coast placement ran on 0.24.0 |
+| Tools | `tools/pull_horizons.py` (coast placement, kicks), `tools/event_points.py`, `tools/arc_fit.py`; the flight file is stamped `pull_horizons.py@bb7d6d18c3f8` |
 | Horizons record | -234, "STEREO-A_merged", revised 2026-12-08, source DE441, fit to tracking through 2026-12-02, planning prediction after; 35 navigation-team segments `ahead_*.depm` from 2006-10-26, the last an `.epm` to 2027-04-02. Pulled again 2026-12-22 for the data file: same revision and fit-through |
 | Output | `data/flights/stereo_a.json` (schema 2); run numbers `staging/coast/engine-0.24/stereo_a.{json,log}` (git-ignored); audit work in `staging/stereo_a/` (git-ignored) |
 | Status | in `data/` (data PR after #97 and #98) |
@@ -30,7 +30,9 @@ Second mission of the full audit (docs/flight-audit-checklist.md; pilot: docs/au
 
 ### What the drawn path is now
 
-**Re-placed 2026-12-22 with automatic encounters** (`pull_horizons.py@7a731fb`, engine 0.26.0; user: one consistent rule for every craft). The live file now has **163 fixes** (burn 80, seam 44, drift 25, flyby 6, encounter 4, provisional 2, launch 1, end 1), 123 n-body coast legs, and 194 kicks (149 momentum dumps, 41 unlisted steps, 4 published manoeuvres). The fixes at the 1% gravity sphere and sphere of influence are gone, and each closest approach to Earth and the Moon has one. Two midway (provisional) fixes, 2006-11-24 and 2007-04-10, hold the phasing loops and the first months after them; no leg is over the bound. The paragraphs below describe the 161-fix placement it replaced.
+**Re-placed 2026-12-22 on engine 0.29.0** (`pull_horizons.py@bb7d6d18c3f8`), which models Earth's flattening; same command as the placement below. This is the live file: **146 fixes** (burn 74, seam 44, drift 13, flyby 6, encounter 4, provisional 3, launch 1, end 1), 119 n-body coast legs, and 196 kicks (149 momentum dumps, 41 unlisted steps, 6 manoeuvres). The three midway fixes are 2006-11-04, 2006-11-09, and 2007-04-10. Twelve drift fixes in the first days are gone, and two more early manoeuvres fly as kicks instead of between fixes. A2+ now fits as one kick of 46.06 m/s (published 46). P2, of 2006-11-17, went from 5.88 to 2.75 m/s and its fit error from 23.7 to 1.3 km; no size is published for it. No leg is over the bound; the worst coast is unchanged, 2021-06-15 to 2022-09-27 (1,926 km, 0.999 of it).
+
+**Re-placed 2026-12-22 with automatic encounters** (`pull_horizons.py@7a731fb`, engine 0.26.0; user: one consistent rule for every craft). That file had **163 fixes** (burn 80, seam 44, drift 25, flyby 6, encounter 4, provisional 2, launch 1, end 1), 123 n-body coast legs, and 194 kicks (149 momentum dumps, 41 unlisted steps, 4 published manoeuvres). The fixes at the 1% gravity sphere and sphere of influence are gone, and each closest approach to Earth and the Moon has one. Two midway (provisional) fixes, 2006-11-24 and 2007-04-10, hold the phasing loops and the first months after them; no leg is over the bound. The paragraphs below describe the 161-fix placement it replaced.
 
 161 Horizons fixes, Sun-centred, from the launch (2006-10-26 01:00 UTC) to 2027-03-31, 159 tracked and 2 predicted (after 2026-12-02). Between event fixes the engine flies **121 n-body coast legs** (planets, Earth and the Moon apart, 1PN, light pressure as a sphere, mass); the other 40 legs are two-body arcs at the launch, burn brackets and kernel seams. The Moon swing-by is a pass: a marker on the fix at closest approach, with coasts through it. Why each fix is there: burn 80, seam 45, drift 25, encounter 4, gravity 2, soi 2, launch 1, flyby 1, end 1. **0 provisional fixes.** The engine was run at all 31,715 Horizons samples (6-hourly; finer near events) under the bound "event" (beta, `docs/fit-reports/audit-bounds.md` §4): every leg is at 1.00 of the bound or less.
 
