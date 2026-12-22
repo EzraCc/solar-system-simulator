@@ -294,6 +294,10 @@ def main():
             for k in order:
                 a, b = info[k]["launch"], info[k]["arrival"]
                 q["flights"][k] = [a + i / 39 * (b - a) for i in range(40)]
+                if info[k]["tours"]:      # an audited flight may fly past on its Sun-centred path now: no planet-centred legs left
+                    with open(os.path.join(REPO_ROOT, "data", "flights", k + ".json")) as f:
+                        now = {l.get("primaryBody") for l in json.load(f).get("legs", []) if l.get("type") == "planetocentric"}
+                    info[k]["tours"] = {P: w for P, w in info[k]["tours"].items() if P in now}
                 if info[k]["tours"]:
                     q["tours"][k] = {P: interior(t0, t1, 20) for P, (t0, t1) in info[k]["tours"].items()}
                 if info[k]["orbits"]:
