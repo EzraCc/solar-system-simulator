@@ -5,6 +5,7 @@
 // parameters, planet_stay placeholders). See ./README.md.
 
 import { getRaw, registerCache } from './registry.js';
+import { coastElementsAt, isNbodyLeg } from './coastlegs.js';
 import { AU_KM, D2R, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { computeSmallBodyState, computeStateVector, solveKepler, solveKeplerHyperbolic, stateVectorToElements } from './kepler.js';
@@ -521,15 +522,17 @@ export function getCurrentOrbitElements(flightKey, daysSinceEpoch) {
       else if (nextGA) legLabel = `En route to ${nextGA} flyby`;
       else if (prevGA) legLabel = `Cruising after ${prevGA} flyby`;
       else legLabel = 'Interplanetary cruise';
-      return { elements: seg.elements, centerAU: [0, 0, 0], gmAU3Day2: GM_SUN_AU3_DAY2, legType: 'lambert_ga', legLabel };
+      const elements = isNbodyLeg(cur) ? coastElementsAt(flightKey, seg.legIndex, daysSinceEpoch) : seg.elements;
+      return { elements, centerAU: [0, 0, 0], gmAU3Day2: GM_SUN_AU3_DAY2, legType: 'lambert_ga', legLabel };
     }
   } else {
     for (const { leg, i } of lambertEntries) {
-      const solved = getSolvedLeg(flightKey, i);
-      if (daysSinceEpoch >= solved.launchDays && daysSinceEpoch <= solved.arrivalDays) {
+      const b = getLegBoundaries(flightKey).find((x) => x.index === i);
+      if (b && daysSinceEpoch >= b.dDays && daysSinceEpoch <= b.aDays) {
         const bodyLabel = (b) => (typeof b === 'string' ? b : 'deep space');
         return {
-          elements: solved.elements, centerAU: [0, 0, 0], gmAU3Day2: GM_SUN_AU3_DAY2,
+          elements: isNbodyLeg(leg) ? coastElementsAt(flightKey, i, daysSinceEpoch) : getSolvedLeg(flightKey, i).elements,
+          centerAU: [0, 0, 0], gmAU3Day2: GM_SUN_AU3_DAY2,
           legType: 'lambert', legLabel: `${bodyLabel(leg.fromBody)} → ${bodyLabel(leg.toBody)}`,
         };
       }

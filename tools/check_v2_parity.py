@@ -94,6 +94,10 @@ PLANET_FIX_PATCHED_KM = {
 # refit rule until v1 adopted it (PR #52).
 DIVERGE_0_6_0 = set()  # empty since v1 PR #52 adopted the same rule
 
+# Asteroids and comets drawn by n-body: v1 pulls them with the giant planets alone, the engine (0.25.0)
+# with the planets and their moons, up to 19 km apart over Lucy's mission.
+SMALL_BODY_TOL_KM = 25.0
+
 V1_INFO_JS = """(order) => {
   const V = window.__VERIFY__, info = {};
   for (const k of order) {
@@ -447,8 +451,11 @@ def main():
         rows.append(row)
 
     body_worst = {}
+    with open(os.path.join(REPO_ROOT, "data", "bodies", "small_body_fixes.json")) as f:
+        small_body_fixes = json.load(f)["bodies"]
     for b, a in r2["bodies"].items():
-        body_worst[b] = cmp_pos("body", b, a, r1["bodies"].get(b, []))[0]
+        body_worst[b] = cmp_pos("body", b, a, r1["bodies"].get(b, []),
+                                tol=SMALL_BODY_TOL_KM if b in small_body_fixes else POS_TOL_KM)[0]
     for P, moons in r2["moons"].items():
         for m, (a, c) in enumerate(zip(moons, r1["moons"][P])):
             body_worst[f"{P} moon {m}"] = cmp_pos("moon", f"{P} moon {m}", a, c)[0]

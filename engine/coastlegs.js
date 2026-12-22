@@ -118,13 +118,13 @@
 // that spans a leap second keeps its timing; samples are stored in the
 // engine's UTC days.
 
-import { getRaw, registerCache } from './registry.js';
+import { getRaw } from './registry.js';
 import { AU_KM, GM_SUN_AU3_DAY2 } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { makeSystem, integrate, keplerDrift, accelerations } from './nbody.js';
 import { PLANET_PERTURBERS } from './smallbodyfixes.js';
 import { PLANET_ELEMENTS } from './bodies.js';
-import { computeStateVectorAnalytic } from './kepler.js';
+import { computeStateVectorAnalytic, stateVectorToElements } from './kepler.js';
 import { ttMinusUtcSeconds } from './planetfixes.js';
 import { moonGeocentricKm } from './lunar.js';
 import { GM_MOON_KM3_S2 } from './bodies.js';
@@ -443,15 +443,18 @@ const stateOf = (b, what) => {
 
 // The solved leg: {tStart, tEnd, ts, P, V (UTC days, AU, AU/day), missKm:
 // [forward miss at the end fix, backward miss at the start fix], dvMs,
-// steps, ms, forces}. Integrated once per leg and kept.
-const _coastLegCache = registerCache({});
+// steps, ms, forces}. Integrated once per leg and kept while the leg and
+// the flight's craft and ephemeris blocks are the same objects: not a
+// registry cache, since those are cleared whenever any planet, moon or
+// info file loads, and a coast depends on none of them (engine 0.25.0).
+const _coastLegCache = {};
 export function getNbodyLeg(flightKey, legIndex) {
   const ck = flightKey + ':' + legIndex;
-  if (_coastLegCache[ck]) return _coastLegCache[ck];
-  const raw = getRaw(flightKey), leg = raw.legs[legIndex];
+  const raw = getRaw(flightKey), leg = raw.legs[legIndex], hit = _coastLegCache[ck];
+  if (hit && hit.leg === leg && hit.physical === raw.physical && hit.ephemeris === raw.ephemeris) return hit.solved;
   if (!isNbodyLeg(leg)) throw new Error('getNbodyLeg: leg ' + legIndex + ' of "' + flightKey + '" is not an nbody leg');
   const solved = solveCoast(leg, coastForces(raw, leg));
-  _coastLegCache[ck] = solved;
+  _coastLegCache[ck] = { leg, physical: raw.physical, ephemeris: raw.ephemeris, solved };
   return solved;
 }
 
@@ -490,7 +493,7 @@ export function solveCoast(leg, forces, opts = {}) {
     P[0] = a.pos.slice(); V[0] = a.vel.slice(); P[ts.length - 1] = b.pos.slice(); V[ts.length - 1] = b.vel.slice();
   } else if (join !== 'forward') throw new Error('coast legs: join is blend or forward, not ' + join);
   const tsU = ts.map((t, k) => (k === 0 ? d0 : k === ts.length - 1 ? d1 : toUTC(t)));
-  return { tStart: d0, tEnd: d1, ts: tsU, P, V, A, near, join, missKm: [missF, missB], dvMs: dvF,
+  return { tStart: d0, tEnd: d1, ts: tsU, tt: ts, P, V, A, near, join, missKm: [missF, missB], dvMs: dvF,
     steps, ms: performance.now() - t0, forces };
 }
 
@@ -538,7 +541,18 @@ export function coastSample(seg, t, side = 0) {
 // Position and velocity on a solved leg at t (UTC days; clamped to the leg).
 export function nbodyLegState(solved, t) {
   const tc = Math.min(solved.tEnd, Math.max(solved.tStart, t));
-  return coastSample(solved, tc);
+  // Read in TT, the integration's own time: in UTC, a step across a leap
+  // second would be a second too short (up to ~30 km).
+  return coastSample({ ...solved, ts: solved.tt }, toTT(tc));
+}
+
+// The Sun-centred two-body orbit a coast is on at t (UTC days): its
+// osculating elements, from the coast's own state. The Lambert solve
+// between a coast's two fixes is another orbit altogether once the coast is
+// longer than about one revolution (STEREO-A: e 0.986 for a true 0.007).
+export function coastElementsAt(flightKey, legIndex, t) {
+  const s = nbodyLegState(getNbodyLeg(flightKey, legIndex), t), o = stateVectorToElements(s.pos, s.vel);
+  return { a: o.a, e: o.e, i: o.i, Om: o.Om, w: o.w, M0: o.M, epochDays: t };
 }
 
 // Every nbody leg of a loaded flight solved (a tool's or check's helper;

@@ -31,7 +31,7 @@ index.html at the same date and camera (v1-*.png) for a visual comparison.
 
     tools/.venv/bin/python tools/check_v2_render.py
 """
-import json, os, socket, subprocess, sys, time
+import argparse, concurrent.futures, json, os, socket, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -621,7 +621,36 @@ def canvas_stats(page):
     }""")
 
 
+# The parts are independent and run side by side, each in its own process and browser.
+PARTS = [f"{k}-{w}" for k in ("solar", "system") for (w, h) in VIEWPORTS] + ["earth", "rest"]
+
+
+def run_all(jobs):
+    def one(part):
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), "--part", part], capture_output=True, text=True)
+        return part, r
+    bad = []
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        for part, r in pool.map(one, PARTS):
+            print(f"==== {part}\n{r.stdout}{r.stderr}", end="", flush=True)
+            fails = [ln for ln in r.stdout.splitlines() if ln.startswith("  FAIL ")]
+            if r.returncode and not fails:
+                fails = [f"  FAIL {part} stopped early (exit {r.returncode})"]
+            bad += fails
+    print(f"\nall parts: {len(bad)} failures")
+    print("\n".join(bad))
+    return 1 if bad else 0
+
+
 def main():
+    ap = argparse.ArgumentParser(description="Headless check of the v2 solar view")
+    ap.add_argument("--part", choices=PARTS, help="run one part (default: all, side by side)")
+    ap.add_argument("--jobs", type=int, default=min(len(PARTS), max(1, (os.cpu_count() or 2) // 4)))
+    args = ap.parse_args()
+    if not args.part:
+        sys.exit(run_all(max(1, args.jobs)))
+    kind = args.part.split("-")[0]
+    views = [v for v in VIEWPORTS if kind == "earth" or args.part.endswith(f"-{v[0]}")]
     os.makedirs(OUT, exist_ok=True)
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
     srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"], cwd=REPO,
@@ -633,12 +662,18 @@ def main():
         if not ok: failures.append(msg)
         return ok
 
+    def finish():
+        print("screenshots:\n  " + "\n  ".join(os.path.relpath(x, REPO) for x in shots))
+        print(f"failures: {len(failures)}")
+        for f in failures: print("  -", f)
+        sys.exit(1 if failures else 0)
+
     try:
         time.sleep(1.0)
         base = f"http://127.0.0.1:{port}"
         with sync_playwright() as p:
             b = p.chromium.launch(headless=True, args=["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"])
-            for (w, h) in VIEWPORTS:
+            for (w, h) in (views if kind == "solar" else []):
                 for name, q2, q1, chk in CASES:
                     tag = f"{name}-{w}x{h}"
                     print(f"[{tag}]")
@@ -765,7 +800,7 @@ def main():
                         v1.screenshot(path=path); shots.append(path)
                         v1.close()
             # ---- system scope (P3.1)
-            for (w, h) in VIEWPORTS:
+            for (w, h) in (views if kind == "system" else []):
                 for name, q2, q1, primary, moons, craft in SYSTEM_CASES:
                     tag = f"{name}-{w}x{h}"
                     print(f"[{tag}]")
@@ -796,7 +831,7 @@ def main():
                         v1.screenshot(path=path); shots.append(path)
                         v1.close()
             # ---- Earth system (P3.1b): no v1 counterpart
-            for (w, h) in VIEWPORTS:
+            for (w, h) in (views if kind == "earth" else []):
                 for name, q2, craft, where, zoom_out in EARTH_CASES:
                     tag = f"{name}-{w}x{h}"
                     print(f"[{tag}]")
@@ -816,6 +851,9 @@ def main():
                     rt_err = page.evaluate("__RT__.errors")
                     check(not errs and not rt_err, f"no console/page errors ({errs[:3]} {rt_err[:3]})")
                     page.close()
+            if kind != "rest":
+                b.close()
+                return finish()
             # ---- Display toggles and engine velocity (P4a)
             print("[display toggles]")
             page = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
@@ -912,10 +950,7 @@ def main():
             b.close()
     finally:
         srv.terminate(); srv.wait()
-    print("screenshots:\n  " + "\n  ".join(os.path.relpath(x, REPO) for x in shots))
-    print(f"failures: {len(failures)}")
-    for f in failures: print("  -", f)
-    sys.exit(1 if failures else 0)
+    finish()
 
 
 if __name__ == "__main__":

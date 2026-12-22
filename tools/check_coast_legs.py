@@ -24,7 +24,7 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      within 1e-6 of the analytic planets solved at every stage (Earth
      flyby-free coast near 1 AU).
   6. Cache: a leg is integrated once (same object back); re-registering
-     the flight clears it.
+     the flight with new legs clears it.
   7. v2 drawing: drawMultiLegArcs strokes a coast leg from its kept
      samples (the whole path, and a window as a slice with exact ends),
      without solving it again.
@@ -55,17 +55,23 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      area by distance ({byR}) and flat plates (one tilted by a time series
      in degrees, one mirrored pair) gives the same path as nbody.js with the
      equivalent particle srp; plates without a mass are refused.
+ 14-15. (engine 0.25.0) On the audited flights in data/: the orbit readout at both
+     ends of every coast over an hour long is the orbit of the Horizons fix there; a solved
+     coast is kept when other data loads and dropped when its craft changes.
+ 16. A coast across a leap second reads the integrated path on both sides.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
+import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from check_planets_horizons import run_engine_js  # noqa: E402
 
-JS = r"""async () => {
+JS = r"""async (FLIGHTS) => {
   const E = await import('/engine/index.js');
   const out = [];
   const check = (name, ok, detail) => out.push({ name, ok: !!ok, detail });
@@ -171,9 +177,9 @@ JS = r"""async () => {
           worst === 0 && vErr < 1e-6 && differs < 1 && before === 0 && caOk,
           `position ${worst}, velocity vs derivative ${vErr.toExponential(1)}; Lambert vs coast mid-leg ${differs.toFixed(3)} km (two-body orbit); lambert leg ${before}; coast after path a ${ca && ca.elements.a.toFixed(6)}`);
     const again = E.getNbodyLeg('coast_check', 1) === s;
-    E.registerFlight('coast_check', flight(legs, { key: 'coast_check' }));
+    E.registerFlight('coast_check', flight(legs.map((l) => ({ ...l })), { key: 'coast_check' }));
     const fresh = E.getNbodyLeg('coast_check', 1) !== s;
-    check('cache: integrated once per leg; re-registering the flight clears it', again && fresh, `same object ${again}, cleared ${fresh}`);
+    check('cache: integrated once per leg; re-registering the flight with new legs clears it', again && fresh, `same object ${again}, cleared ${fresh}`);
     // 7. v2 drawing: drawMultiLegArcs strokes the coast from its samples (whole path and a window)
     const D = await import('/v2/src/render/draw.js');
     const cv = document.createElement('canvas'); cv.width = cv.height = 1000;
@@ -397,12 +403,52 @@ JS = r"""async () => {
           nearA > 50 && mA < 1 && mB < 10 && mB0 > 50 * mB && two && backTwo && mC < 0.01 && mC2 < 1,
           `Earth's well ${mA.toFixed(3)} km (${nearA} of ${segA.ts.length} samples near); thrust ${mB.toFixed(3)} km (${mB0.toFixed(0)} km without the acceleration term); kick: two samples ${two}/${backTwo} backward, just before it ${mC.toExponential(1)} km, between samples ${mC2.toFixed(3)} km`);
   }
+  // 14-16. the audited flights' own coasts (engine 0.25.0)
+  for (const [key, rec] of Object.entries(FLIGHTS)) {
+    E.registerFlight(key, rec);
+    const raw = E.getRaw(key), idx = raw.legs.map((l, i) => i).filter((i) => E.isNbodyLeg(raw.legs[i]));
+    let worstE = 0, worstA = 0, at = '';
+    for (const i of idx.filter((k) => Date.parse(raw.legs[k].arrivalDate) - Date.parse(raw.legs[k].departDate) > 36e5))   // not the 10-minute bridges over jumps in Horizons' own record (3,000 km: data issue H4)
+      for (const [b, date, off] of [['fromBody', 'departDate', 1e-6], ['toBody', 'arrivalDate', -1e-6]]) {
+      const l = raw.legs[i], t = E.daysSinceJ2000(E.parseFlightDate(l[date])), o = E.stateVectorToElements(l[b].fixedPos, l[b].fixedVel);
+      const got = E.getCurrentOrbitElements(key, t + off);
+      if (!got) continue;               // bound to a body, or a stay
+      const de = Math.abs(got.elements.e - o.e), da = Math.abs(got.elements.a - o.a);
+      if (de > worstE) { worstE = de; at = `leg ${i} ${l[date]}`; }
+      worstA = Math.max(worstA, da);
+    }
+    check(`${key}: the orbit readout on a coast is the orbit of its Horizons fixes`, idx.length > 0 && worstE < 1e-4 && worstA < 1e-4,
+          `${idx.length} coasts, both ends: worst e ${worstE.toExponential(1)}, a ${worstA.toExponential(1)} AU ${at}`);
+    const i0 = idx[idx.length - 1], s1 = E.getNbodyLeg(key, i0);
+    E.setMoonFixes && E.clearCaches(); E.mergeFlightPart(key, 'info', { note: 'x' });
+    const same = E.getNbodyLeg(key, i0) === s1;
+    E.registerFlight(key, { ...raw, physical: { ...raw.physical } });
+    check(`${key}: a solved coast outlives other data loading, not a change to its craft`, same && E.getNbodyLeg(key, i0) !== s1, `kept ${same}`);
+  }
+  {
+    // a coast across the leap second at the end of 2016-12-31, read between its samples, against a direct integration
+    const d = E.daysSinceJ2000(new Date('2017-01-01T00:00:00Z')), leg = coast({ forces: { planets: false, relativity: false, srp: false }, join: 'forward' });
+    const la = d - 40, lb = d + 40, X = E.keplerDrift(E.GM_SUN_AU3_DAY2, s0.pos, s0.vel, lb - la + 1 / 86400);
+    const l2 = { ...leg, departDate: iso(la), arrivalDate: iso(lb), fromBody: { fixedPos: s0.pos, fixedVel: s0.vel }, toBody: { fixedPos: X.pos, fixedVel: X.vel } };
+    const s = E.solveCoast(l2, E.coastForces(flight([]), l2));
+    let w = 0;
+    for (let t = d - 6; t <= d + 6; t += 0.05) {
+      const dt = t - la + (t >= d ? 1 / 86400 : 0);
+      w = Math.max(w, dist(E.nbodyLegState(s, t).pos, E.keplerDrift(E.GM_SUN_AU3_DAY2, s0.pos, s0.vel, dt).pos) * AU);
+    }
+    check('a coast across a leap second reads the integrated path on both sides', w < 0.5, `worst ${w.toFixed(3)} km`);
+  }
   return out;
 }"""
 
 
 def main():
-    res = run_engine_js(JS, None)
+    # Flights whose coasts are in data/ (their fixes are Horizons states).
+    flights = {}
+    for key in ("stereo_a",):
+        with open(os.path.join(ROOT, "data", "flights", key + ".json")) as f:
+            flights[key] = json.load(f)
+    res = run_engine_js(JS, flights)
     fails = 0
     for r in res:
         print(f"{'PASS' if r['ok'] else 'FAIL'}  {r['name']}: {r['detail']}")

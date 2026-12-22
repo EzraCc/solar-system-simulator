@@ -5,6 +5,7 @@
 // parameters, planet_stay placeholders). See ./README.md.
 
 import { getRaw, registerCache } from './registry.js';
+import { coastElementsAt, isNbodyLeg } from './coastlegs.js';
 import { AU_KM, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { solveKepler, solveKeplerHyperbolic, stateVectorToElements } from './kepler.js';
@@ -368,7 +369,7 @@ function fixLegSoiState(flightKey, legs, body, tGA, soiAU, dir) {
       const lg = legs[k];
       if (lg.type !== 'lambert') continue;
       const d = daysSinceJ2000(parseFlightDate(lg.departDate)), a = daysSinceJ2000(parseFlightDate(lg.arrivalDate));
-      if (t >= d && t <= a) return getSolvedLeg(flightKey, k).elements;
+      if (t >= d && t <= a) return isNbodyLeg(lg) ? coastElementsAt(flightKey, k, t) : getSolvedLeg(flightKey, k).elements;
     }
     return null;
   };
@@ -422,6 +423,16 @@ export function getGAChain(flightKey) {
       const tArrive = daysSinceJ2000(parseFlightDate(leg.arrivalDate));
       let elements, isPatched;
 
+      if (isNbodyLeg(leg)) {
+        // A coast is drawn by integration (coastlegs.js) and starts at a
+        // measured fix: no Lambert solve. Anything that asks for its orbit
+        // gets the osculating one, computed only then.
+        segs.push({ legIndex: i, tStart: tDepart, tEnd: tArrive, isPatched: postGA !== null, coast: true,
+          get elements() { return coastElementsAt(flightKey, i, tDepart); } });
+        postGA = null;
+        pendingGaEvent = null; // speeds come from the SOI crossings (below) or stay unset
+        continue;
+      }
       if (postGA === null) {
         // No prior GA: standard Lambert solve.
         elements  = getSolvedLeg(flightKey, i).elements;
@@ -564,7 +575,8 @@ export function getGAChain(flightKey) {
       if (segs.length === 0) continue;  // GA before any Lambert — skip
 
       // Spacecraft arrival velocity from the preceding segment.
-      const prevEl  = segs[segs.length - 1].elements;
+      const prev    = segs[segs.length - 1];
+      const prevEl  = prev.coast ? coastElementsAt(flightKey, prev.legIndex, tGA) : prev.elements;
       const velArr  = computeFlightVelocity(prevEl, tGA);
 
       // Flyby body's state at flyby time (a planet, or -- e.g. Nozomi's
