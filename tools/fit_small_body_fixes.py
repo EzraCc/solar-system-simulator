@@ -267,6 +267,8 @@ def flight_events(flight):
         if l.get("type") == "gravity_assist" and l.get("date"):
             ev.append(days(l["date"]))
     for e in flight.get("timeline", []):
+        if e.get("kind") == "observation":  # seen from afar: not a place on the way
+            continue
         if e.get("start"):
             ev.append(days(e["start"]))
     end = None

@@ -49,8 +49,8 @@ export function bodyFacts(name) {
   if (outer) f.push(['Orbit radius', km(outer.elements.aKm)], ['Orbit period', `${outer.elements.periodSiderealDays.toFixed(2)} days`]);
   const sb = smallBody(name);
   if (sb) {
-    if (sb.dimensionsKm) f.push(['Size', sb.dimensionsKm.map((x) => +x.toPrecision(3)).join(' × ') + ' km']);
-    else if (sb.radiusKm) f.push(['Radius', km(sb.radiusKm)]);
+    if (sb.meta && sb.meta.dimensionsKm) f.push(['Size', sb.meta.dimensionsKm.map((x) => +x.toPrecision(3)).join(' × ') + ' km']);
+    else if (sb.meta && sb.meta.radiusKm) f.push(['Radius', km(sb.meta.radiusKm)]);
     const e = sb.elements;
     if (e && e.a) f.push(['Average distance from the Sun', `${e.a.toFixed(2)} AU`], ['Year', `${(e.a ** 1.5).toFixed(1)} Earth years`]);
   }
