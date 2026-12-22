@@ -204,9 +204,10 @@ PLANS = {
                        "Fixes after fitThrough are kind 'predicted' (drawn as projected)."),
         "speedRelaxedIn": "burn windows, first 3 days after launch",
         "cruise": {
-            # Launch 2006-10-26 00:52 UT (Wikipedia, as cited in the flight file; the audit
-            # record explains the NASA-window conflict with the Horizons header time).
-            "launchBody": "Earth", "launch": "2006-10-26T00:52:00Z", "launchSrc": "wikipedia-stereo",
+            # Launch 2006-10-26 00:52 UTC (APL release of 2006-10-25, 8:52 p.m. EDT; the flight file's
+            # launch.source also lists NASA HQ, the STEREO Science Center and the NASA launch status
+            # report). The audit record explains the conflict with the Horizons header time.
+            "launchBody": "Earth", "launch": "2006-10-26T00:52:00Z", "launchSrc": "apl-launch-2006",
             "start": "2006-10-26T01:00:00Z",
             "stop": "2027-03-31T00:00:00Z",
             # No Moon zone (user, 2026-12-22): with Earth and the Moon apart in coast legs (engine 0.23.0)
