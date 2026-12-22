@@ -50,7 +50,9 @@ Flyby zones, the launch window and bracketed burns keep two-body fix chains.
 Burns as kicks (default with --coast; --no-kicks for the old brackets; user
 2026-12-21, "model burns as physics"): every burn (the detector's impulsive
 steps, the plan's published manoeuvres `burnsAt`, the entries of
---kick-list, an operator's dated list such as STEREO-A's MOC dump list) is
+--kick-list, an operator's dated list such as STEREO-A's MOC dump list, cited
+by its source id with --kick-list-source; --sources brings in an audited
+flight's sources[]) is
 fitted as an instantaneous delta-v against the engine's own coast
 (tools/coast_kicks.py: time from the list or the residuals, dv by least
 squares on the Horizons positions either side) and written to
@@ -948,7 +950,7 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                     f"{args.kick_window:g} d, within max({args.kick_tol_km:g} km, {args.kick_tol:g} of the bound) "
                     "(fitKm: the largest miss)"),
             "windowDays": args.kick_window, "tolKm": args.kick_tol_km, "tolOfBound": args.kick_tol, "count": len(new),
-            **({"list": os.path.relpath(os.path.abspath(args.kick_list), ROOT)} if getattr(args, "kick_list", None) else {}),
+            **({"list": args.kick_list_source} if getattr(args, "kick_list", None) else {}),
             **({"isp": args.kick_isp, "ispSrc": args.kick_isp_src} if getattr(args, "kick_isp", None) else
                {"mass": "no step at kicks (no Isp given): physical.mass as it is"})}
     return kicks, fails
@@ -1019,6 +1021,18 @@ def raw_pos(pull, d):
 
 def raw_vel(pull, d):
     return list(pull.rows[round((d - hf.EPOCH).total_seconds() * 1000)][3])
+
+
+def merged_sources(own, files):
+    """The flight's sources[] plus those of the audited flight files (--sources), except their Horizons
+    pulls (this run records its own). An id the flight already has keeps the flight's entry."""
+    out = list(own)
+    for path in files:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        have = {s.get("id") for s in out}
+        out += [s for s in doc.get("sources", []) if s.get("type") != "horizons" and s.get("id") not in have]
+    return out
 
 
 def make_bounds(args):
@@ -1396,6 +1410,12 @@ def main():
     ap.add_argument("--kick-list", metavar="FILE",
                     help="an operator's dated burn list (e.g. staging/stereo_a/dumps.json: date, hhmm, n): times for the "
                          "kicks it names, and kicks of its own where the data show a step")
+    ap.add_argument("--kick-list-source", metavar="KEY",
+                    help="with --kick-list: the sources[] id that cites the list (e.g. stereo-moc-status); written as "
+                         "physical.thrust.kickFit.list")
+    ap.add_argument("--sources", metavar="FILE", action="append", default=[],
+                    help="the audited flight file (e.g. staging/psp/psp.json) whose sources[] the output keeps: every "
+                         "entry but its Horizons pulls, added to the flight's own (repeatable)")
     ap.add_argument("--kick-window", type=float, default=10.0,
                     help="days of samples either side a kick is fitted (least squares on positions) and checked over")
     ap.add_argument("--kick-lsq", type=int, default=3, help="Gauss-Newton iterations of a kick's delta-v (0: the velocity step only)")
@@ -1415,6 +1435,8 @@ def main():
                     help="the flight's craft properties for coast legs: a JSON `physical` block (srp law, mass, thrust; "
                          "or a file with a top-level `physical`), written into the flight")
     args = ap.parse_args()
+    if bool(args.kick_list) != bool(args.kick_list_source):
+        ap.error("--kick-list and --kick-list-source go together: the flight file cites the list by its source id")
     if args.physical:
         doc = json.load(open(args.physical))
         PHYSICAL.update(doc.get("physical", doc))
@@ -1435,7 +1457,14 @@ def main():
     parts = ["cruise", "subcraft", "tour-measure"] if args.part == "all" else [args.part]
     out = json.loads(json.dumps(flight))
     now = dt.datetime.now(UTC).replace(microsecond=0)
-    sources = [s for s in out.get("sources", [])]
+    sources = merged_sources(out.get("sources", []), args.sources)
+    if args.coast and args.kicks and "cruise" in parts:     # before the long run: every id a kick cites must resolve
+        cited = [m["src"] for m in plan.get("cruise", {}).get("burnsAt", []) if m.get("src")]
+        cited += [args.kick_list_source] if args.kick_list_source else []
+        missing = sorted(set(cited) - {s.get("id") for s in sources})
+        if missing and args.write:
+            sys.exit(f"refusing --write: kicks cite {', '.join(missing)}, not in sources[] (give the audited flight "
+                     "file with --sources)")
     fixes_old = hf.unpack_fixes(out)
     # `calculated` is rewritten whole: it is derived, and reproducible.
     calc = {}

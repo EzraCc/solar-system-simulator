@@ -10,8 +10,9 @@ tool asks, for each such fix, whether it is still needed:
      starts at it into one coast leg (same forces, blend join);
   2. draw the flight with the current engine (headless, the call the apps
      use) at every held Horizons sample inside the joined coast;
-  3. compare with those samples on the pull's bounds (position 1e-5 r,
-     timing 60 s, as tools/pull_horizons.py scores coast legs).
+  3. compare with those samples on the bound the flight file records
+     (`calculated.tolerances`: "event", or the earlier position 1e-5 r +
+     timing 60 s), as tools/pull_horizons.py scores coast legs.
 
 Verdict per fix: "still needed" (the joined coast misses: worst sample
 over the bound, with its miss), or "physics covers it now" (remove it in
@@ -25,7 +26,7 @@ and the flight source's revision). No new pulls.
 Re-examination policy (TODO §0): run over every audited flight at each
 engine minor version bump.
 
-    tools/.venv/bin/python tools/check_provisional_fixes.py [--flights-dir DIR] [flight ...] [--json OUT]
+    tools/.venv/bin/python tools/check_provisional_fixes.py [--flights-dir DIR] [flight ...] [--file FLIGHT.json] [--json OUT]
 """
 import argparse
 import copy
@@ -103,6 +104,17 @@ def joined(rec, a, b):
     return out
 
 
+def recorded_bounds(rec):
+    """The bound the flight was placed with (calculated.tolerances), so the retest matches the pull."""
+    t = (rec.get("calculated") or {}).get("tolerances")
+    if not t:
+        return hf.Bounds()
+    if t.get("mode") == "event":
+        return hf.Bounds(mode="event", rel_vel=t["relVel"], timing_s=t["timingS"], shape_km=t["shapeKm"],
+                         enc_frac=t["encounter"]["fracOfBodyDistance"], enc_floor_km=t["encounter"]["floorKm"])
+    return hf.Bounds(rel_pos=t["relPos"], timing_s=t["timingS"], rel_vel=t["relVel"], floor_km=t.get("floorKm", 1.0))
+
+
 def score(key, rec, t0, t1, samples, bounds):
     os.makedirs(CAND_DIR, exist_ok=True)
     path = os.path.join(CAND_DIR, key + "-provisional.json")
@@ -128,12 +140,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("flights", nargs="*", help="flight keys (default: every flight in the folder with provisional fixes)")
     ap.add_argument("--flights-dir", default=os.path.join(ROOT, "data", "flights"))
+    ap.add_argument("--file", action="append", default=[], help="a staged flight file to retest (repeatable)")
     ap.add_argument("--json")
     args = ap.parse_args()
     files = ([os.path.join(args.flights_dir, k + ".json") for k in args.flights] if args.flights
-             else sorted(glob.glob(os.path.join(args.flights_dir, "*.json"))))
+             else [] if args.file else sorted(glob.glob(os.path.join(args.flights_dir, "*.json")))) + args.file
     report, engine = [], hf.engine_version()
-    bounds = hf.Bounds()
     for f in files:
         rec = json.load(open(f))
         prov = (rec.get("calculated") or {}).get("provisional") or []
@@ -145,7 +157,9 @@ def main():
         src = {s["id"]: s for s in rec.get("sources", [])}
         end_at, start_at = coast_pairs(rec)
         cache = {}
-        print(f"{key}: {len(prov)} provisional fix(es), engine {engine}")
+        bounds = recorded_bounds(rec)
+        print(f"{key} ({os.path.relpath(f, ROOT)}): {len(prov)} provisional fix(es), engine {engine}, "
+              f"{bounds.mode} bound")
         for p in prov:
             fid = p["fix"]
             row = {"flight": key, "fix": fid, "addedWithEngine": p.get("engine"), "missKmThen": p.get("missKm")}
@@ -175,7 +189,7 @@ def main():
         json.dump({"engine": engine, "run": hf.iso(dt.datetime.now(dt.timezone.utc).replace(microsecond=0)), "fixes": report},
                   open(args.json, "w"), indent=1)
     if not report:
-        print("no provisional fixes in", args.flights_dir)
+        print("no provisional fixes in", ", ".join(args.file) or args.flights_dir)
 
 
 if __name__ == "__main__":
