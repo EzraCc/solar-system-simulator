@@ -1,13 +1,15 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-21 (late). **#78-#87 merged** (#86 engine 0.21.0, radiation pressure on real craft; #87 coast placement, provisional fixes and their checker, beta bound "event"). No open pull requests. **New order (user, 2026-12-21): lock down Parker, BepiColombo and STEREO-A first, then full Dawn and Psyche audits** (Vesta and Ceres positions and gravity, shadow there). Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21 (night). **#78-#90 merged** (#89 engine 0.22.0: sub-craft orbit phases, per-craft mass, Mio calculated track; #90 burns as kicks in coast placement). **#91 (STEREO-A Earth zone) left unmerged: the user turned down the stopgap; fix the physics first** (`docs/fit-reports/earth-moon-coasts.md`). **New order (user, 2026-12-21): lock down Parker, BepiColombo and STEREO-A first, then full Dawn and Psyche audits** (Vesta and Ceres positions and gravity, shadow there). Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
 |---|---|
-| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#87 merged 2026-12-21 |
+| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#90 merged 2026-12-21 |
+| `tools/stereo-a-earth-zone` | PR #91, open, **not to merge** (stopgap); keep for its `cruise_truth` fix (bc6d957: drop rows before the plan's start), to cherry-pick into the physics branch |
+| `v2/subcraft-short-labels`, `tools/kick-sources-provisional` | in progress 2026-12-21 (sunshield question and short labels; Parker/STEREO-A sources, operations-report citation, provisional retest at engine 0.22.0) |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
-| `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
+| `docs/data-issues` | local only, unpushed: public register of outside-source errors (H1-H4; H4 = STEREO-A position jumps at 31 velocity steps); ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
 
 ## Coast placement (2026-12-21; #87)
@@ -15,7 +17,9 @@ Updated 2026-12-21 (late). **#78-#87 merged** (#86 engine 0.21.0, radiation pres
 - Parker trial (`staging/coast/psp.json`, not a data PR yet): 204 fixes = 55 perihelia, 54 burn brackets (13 manoeuvres from Vaquero et al. 2023 plus detected steps), 63 in Venus zones, 11 seams, 16 zone/launch chain, 4 provisional (1.00-1.13 of the bound, all 2027-2030 planning prediction); 114 coast legs, every leg inside the bound. Coasts over one orbit pass; over two or more perihelia they drift along-track past the 69 km bound.
 - Fixed on the way: per-fix reasons were written for the last fix only since ba05200 (schema check added); the engine diagnostic took coast-leg velocity from two-body elements (7 km/s for 188 at perihelion).
 - **Bound "event" adopted as a beta (user, 2026-12-21):** timing 60 s, shape 1,000 km, encounters 2% of the body distance (>= 10 km), predictions get event fixes only; reconsider if paths drift too far out of position (`docs/fit-reports/audit-bounds.md` §4). Parker: 0 provisional (was 4). STEREO-A: same 20 provisional, all in the 2006 Earth-Moon loops (needs an Earth zone). Test only on audited craft (user).
-- Next: Earth zone for STEREO-A's 2006 loops; burns and unloads as kicks (2 fixes each now; STEREO-A has 408), STEREO-A unloads as kicks, BepiColombo (thrust model, separations, sub-craft phases), then the three data PRs.
+- **Kicks (#90, 2026-12-21):** burns fit as instantaneous kicks need no fixes (tolerance a quarter of the bound, user OK). Parker 201 -> 150 fixes, 0 burn fixes, 16 kicks (published manoeuvres within 0.005 m/s); STEREO-A 505 -> 175, 190 kicks, 39 burns keep fixes (31 have position jumps in the Horizons record: data issue H4). No mass step at kicks: no published Isp; derive where possible, best effort (user).
+- **STEREO-A 2006-07 loops: physics first** (user turned down the Earth-zone stopgap). Coast legs model Earth and Moon as one point at the analytic barycentre; Earth and Moon apart fixes the test (12,000-450,000 km down to 1-700 km). Plus ten manoeuvres from the operations reports. All in `docs/fit-reports/earth-moon-coasts.md`; the user starts it.
+- Earlier next list (superseded by the items above): Earth zone for STEREO-A's 2006 loops; burns and unloads as kicks (2 fixes each now; STEREO-A has 408), STEREO-A unloads as kicks, BepiColombo (thrust model, separations, sub-craft phases), then the three data PRs.
 
 ## Ion engines (2026-12-21; `docs/fit-reports/ion-thrust.md`)
 - BepiColombo: 776 ion days in 39 spans, 3,100 m/s, 289 kg xenon at Isp 4,300 s (245-301 kg over the Isp range); thrust tops out at ESA's 250 mN on 2021-2024 arcs and falls after the April 2024 power fault, unprompted. Every span flown with the derived thrust stays within 0.26 of the bound.
@@ -46,7 +50,7 @@ Updated 2026-12-21 (late). **#78-#87 merged** (#86 engine 0.21.0, radiation pres
 - **v1 frozen** on a data snapshot (#81).
 
 ## Next
-1. **Lock down Parker, BepiColombo and STEREO-A** (user, 2026-12-21): coast placement (open branch) -> burns and momentum dumps as kicks (Parker's automatic dumps from residuals, STEREO-A's unloads from `staging/stereo_a/unloads.json`) -> BepiColombo per-craft mass at separations, sub-craft orbit phases, Mio's track, thrust model flown in coasts -> rerun each audit from committed tools (each records its light law: Parker rPoly, BepiColombo stack rPoly with the derived mass, STEREO-A sphere) -> one data PR per mission.
+1. **Lock down Parker, BepiColombo and STEREO-A** (user, 2026-12-21): done: coast placement (#87), kicks (#90), BepiColombo sub-craft phases, per-craft mass and Mio's calculated track (#89; Horizons replaces it when it has Mio). Now: **Earth and Moon apart in coast legs** (physics branch; user) -> STEREO-A rerun -> sources and operations-report citation, provisional retest (in progress) -> BepiColombo sunshield and short labels (in progress) -> BepiColombo thrust model flown in coasts -> rerun each audit from committed tools (each records its light law: Parker rPoly, BepiColombo stack rPoly with the derived mass, STEREO-A sphere) -> one data PR per mission.
 2. **Then full Dawn and Psyche audits** (thrust physics done in #84: `staging/psyche/`, `staging/dawn/`): Vesta and Ceres positions and gravity, shadow at both, Dawn's Vesta and Ceres orbits, Psyche's Mars flyby; §1 identity, §2 launch, §5 narrative, §6 chapters, §8 provenance, §9 checks. Then Deep Space 1 and Hayabusa2 as further ion tests. The active-first rule is suspended for the audit (CLAUDE.md, Source archives).
 3. v2 dotted predicted paths.
 - **After the batch:** Solar Orbiter (Venus flyby 2026-12-24: record as flown), Hera arrival, Mars orbiters, Mio, MMX, Tianwen-2, then ended craft with Horizons data. STEREO-B after the active ones. (Order is a guide while the active-first rule is suspended: physics-test craft can go earlier.)
