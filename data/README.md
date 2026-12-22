@@ -174,7 +174,7 @@ A coast between event fixes (launch, burns, gravity-sphere crossings, the end) i
   "join": "blend" }         // blend (default): exact at both fixes | forward: from the start fix only
 ```
 
-- The engine integrates the craft from the start fix with the Sun (1PN), the eight planets and the terms switched on, and (with `blend`) back from the end fix, blending the two. `srp: true` uses the flight's `physical.srp`; an object overrides it for the leg (`{"beta": …}` from a fit, or `{"cr", "areaM2", "massKg"}`). `thermal: true` uses `physical.thermal`; it is off unless a leg turns it on. `thrust` (engine 0.19.0) is on when the flight has `physical.thrust` and off with `"thrust": false`; a leg carries no thrust list of its own.
+- The engine integrates the craft from the start fix with the Sun (1PN), the eight planets and the terms switched on, and (with `blend`) back from the end fix, blending the two. `srp: true` uses the flight's `physical.srp`; an object overrides it for the leg (`{"beta": …}` from a fit, or `{"cr", "areaM2", "massKg"}`). `thermal: true` uses `physical.thermal`; it is off unless a leg turns it on or the flight has `physical.thermal.own` (engine 0.29.0: the craft's own heat, an acceleration in m/s^2 along R, T, and N that doesn't depend on sunlight, each value held until the next). `thrust` (engine 0.19.0) is on when the flight has `physical.thrust` and off with `"thrust": false`; a leg carries no thrust list of its own.
 - **Earth and the Moon** (engine 0.23.0) are two bodies in a coast (the Moon from `engine/lunar.js`), and `"moon": false` in `forces` makes them one point at the barycentre again (for comparisons). The planets are the drawn ones, from `data/bodies/planet_fixes.json` (engine 0.26.0): within 2 km of Horizons around every meeting with a catalog craft (its mission waypoints, `bodies[name].missionFixes`: `{"<jdUt>": ["<flight> <event> <date>", …]}`, never dropped by a refit), within 1e-5 of the distance from the Sun elsewhere. A flight file carries no planet positions of its own.
 - `tools/pull_horizons.py` still ends coasts at a flyby's gravity sphere (the 1% sphere) and keeps fixes inside it. The engine no longer needs that: it flies Parker and BepiColombo through their flybys to within 78 km at Venus and Earth and 265 km at Mercury (`tools/check_encounters.py`). Chemical burns stay fixes too. Ion thrust arcs no longer stop a coast once the flight has `physical.thrust`.
 - **Craft properties**, flight level:
@@ -190,7 +190,8 @@ A coast between event fixes (launch, burns, gravity-sphere crossings, the end) i
   //   or { "rPoly": [ c0, c1, … ] }; and/or flat plates (with physical.mass):
   //   "plates": [ { "areaM2": 21, "specular": 0.05, "diffuse": 0.2, "tiltDeg": [ { "t", "deg" }, … ] or { "byR": … }, "axis": "N", "mirror": true }, … ],
   //   "shadow": true
-  "thermal": { "absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0] },  // optional
+  "thermal": { "absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0],     // optional; and/or, engine 0.29.0, the craft's own heat:
+               "own": [ { "t": "2006-01-19T19:00:00Z", "accMs2": [ -1.23e-9, 0, 0 ], "kind": "calculated" } ] },
   "thrust": { "frame": "rtn",                    // or "inertial" (ecliptic J2000 axes)
               "arcs": [ { "tRef": "2025-08-21T11:58:51Z",                       // the physics: one engine arc
                           "on": [ [ "2025-08-21T16:01:00Z", "2025-10-09T17:27:00Z" ], … ],   // firing intervals; the gaps are pauses

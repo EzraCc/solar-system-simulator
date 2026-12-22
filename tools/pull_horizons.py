@@ -209,6 +209,25 @@ PLANS = {
         },
     },
     # ---- first audit batch (2026-12-20): STEREO-A, Parker Solar Probe, BepiColombo ----
+    "new_horizons": {
+        "target": "-98",
+        "sourceNote": ("Horizons record 'New Horizons Spacecraft' (-98), revised 2026-09-01: nine navigation-team trajectory files "
+                       "(KinetX) joined by Horizons, tracking data to 2026-07-20, prediction after; fixes after fitThrough are kind "
+                       "'predicted' (drawn as projected). The joins of 2007-01-01 and 2021-10-01 move the craft 1,205 and 4,719 km in "
+                       "one step. The header gives the second file's start as 2007-Dec-31, after its own stop: read as 2006-Dec-31, "
+                       "where the first file ends and the track jumps. Asked Sun-centred."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2006-01-19T19:00:00Z", "launchSrc": "hz-header",
+            "start": "2006-01-19T19:52:00Z",      # Horizons' record starts at 19:52
+            "stop": "2026-12-01T00:00:00Z",
+            "zones": {},
+            "anchorsAt": [
+                {"t": "2006-06-13T09:06:00Z", "why": "encounter"},  # asteroid 132524 APL (2002 JF56), Horizons header 04:06 CT
+                {"t": "2019-01-01T05:33:00Z", "why": "encounter"},  # Arrokoth, Horizons header
+            ],
+        },
+    },
     "stereo_a": {
         "target": "-234",
         "sourceNote": ("Horizons record 'STEREO-A_merged' (Sun-centred, source DE441): navigation-team reference trajectory "
@@ -522,8 +541,13 @@ def closest_approaches(ds, pos, zones, vel=None):
                 dmin = y1 - 0.25 * (y0 - y2) * off
         # In orbit about the body (STEREO-A's phasing loops, an arrival spiralling in): a perigee, not a flyby.
         k = pidx[ds[i]]
-        bound = vel is not None and (np.linalg.norm(np.subtract(vel[i], pvel[k])) * hf.AU_KM / hf.SEC_PER_DAY) ** 2 / 2 < hf.GM_KM3_S2[z["body"]] / dmin
-        out.append({"body": z["body"], "bound": bool(bound), "idx": i, "t": tmin, "tGrid": ds[i], "distKm": dmin,
+        gm = hf.GM_KM3_S2[z["body"]]
+        v2 = None if vel is None else (np.linalg.norm(np.subtract(vel[i], pvel[k])) * hf.AU_KM / hf.SEC_PER_DAY) ** 2   # at closest approach
+        bound = v2 is not None and v2 / 2 < gm / dmin
+        # how much the body turned the craft: 2 v_inf / e, e = 1 + r v_inf^2 / GM
+        inf2 = 0 if v2 is None or bound else v2 - 2 * gm / dmin
+        turned = None if v2 is None or bound else 2000 * math.sqrt(inf2) / (1 + dmin * inf2 / gm)
+        out.append({"body": z["body"], "bound": bool(bound), "turnedMs": turned, "idx": i, "t": tmin, "tGrid": ds[i], "distKm": dmin,
                     "altKm": dmin - hf.RADIUS_KM[z["body"]], "zone": z,
                     "soiKm": hf.soi_km(z["body"], float(np.linalg.norm(ppos[pidx[ds[i]]])) * hf.AU_KM)})
     return out
@@ -1152,6 +1176,8 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
         if a in ca_at and ca_at[a]["distKm"] > ca_at[a].get("soiKm", math.inf):
             log(f"  no gravity_assist marker: {ca_at[a]['body']} pass at {hf.iso(ca_at[a]['t'])} "
                 f"is {ca_at[a]['distKm']:,.0f} km out, beyond its {ca_at[a]['soiKm']:,.0f} km SOI")
+        elif a in ca_at and (ca_at[a].get("turnedMs") or math.inf) < ASSIST_MIN_MS:
+            log(f"  no gravity_assist marker: {ca_at[a]['body']} at {hf.iso(ca_at[a]['t'])} turned the craft by {ca_at[a]['turnedMs']:.0f} m/s only (a flyby)")
         elif a in ca_at and ca_at[a].get("bound"):
             log(f"  no gravity_assist marker: in orbit about {ca_at[a]['body']} at {hf.iso(ca_at[a]['t'])}")
         elif a in ca_at:
@@ -1177,6 +1203,7 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
     return out
 
 
+ASSIST_MIN_MS = 50   # a pass that changes the velocity by less is a flyby, not a gravity assist (New Horizons at Pluto: about 10)
 PHYSICAL = {}     # --physical: the flight's craft properties for coast legs (srp law, mass, thrust)
 
 

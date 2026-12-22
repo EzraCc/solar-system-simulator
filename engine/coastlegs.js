@@ -36,7 +36,8 @@
 //     "mass": [{"t": "2018-10-20T01:45:00Z", "kg": 4074, "kind": "known", "source": "..."},
 //              {"t": "2026-06-15T13:24:00Z", "kg": 3684, "kind": "calculated", "how": "..."}, ...],
 //     "srp": {"cr": 1.3, "areaM2": 30.2},            // or areaM2: [{"t", "m2"}, ...]
-//     "thermal": {"absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0]},
+//     "thermal": {"absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0],
+//                 "own": [{"t": "2006-01-19T19:00:00Z", "accMs2": [-1.23e-9, 0, 0]}]},
 //     "thrust": {"frame": "rtn",
 //                "arcs": [{"tRef": "...Z", "on": [["...Z", "...Z"], ...], "thrustMn": [c0, c1, ...],
 //                          "alphaDeg": [...], "betaDeg": [...]}, ...],          // laws (the physics)
@@ -48,7 +49,8 @@
 // points at the same time are a step (a module jettisoned). `kind` is
 // `known` (published) or `calculated` (ours: from burns and an Isp).
 // srp is the cannonball area form, beta = cr A(t) / m(t) x L / (4 pi c
-// GM_sun); thermal is nbody.js's plate and RTN form, off unless a leg
+// GM_sun); thermal is nbody.js's plate and RTN form (its `own`, the craft's own
+// heat, turns it on for the whole flight), off unless a leg
 // turns it on. thrust (engine 0.19.0): arcs are laws, each an engine
 // arc's thrust in mN (a polynomial in days from tRef: a level and its
 // drift) and steering (alpha from T toward R, beta toward N, degrees,
@@ -202,7 +204,7 @@ export function massSchedule(raw, craftKey = null) {
 // The force terms of one leg, resolved to nbody particle specs:
 // {planets, relativity, srp: spec | null, thermal: spec | null}.
 export function coastForces(raw, leg) {
-  const f = { ...TERM_DEFAULTS, srp: !!(raw.physical && raw.physical.srp), ...(leg.forces || {}) };
+  const f = { ...TERM_DEFAULTS, srp: !!(raw.physical && raw.physical.srp), thermal: !!(raw.physical && raw.physical.thermal && raw.physical.thermal.own), ...(leg.forces || {}) };
   const phys = raw.physical || {};
   if (!('thrust' in f)) f.thrust = !!phys.thrust;
   for (const k of Object.keys(f)) if (!['planets', 'moon', 'relativity', 'srp', 'thermal', 'thrust'].includes(k)) throw new Error('coast legs: unknown force ' + k);
@@ -234,6 +236,12 @@ export function coastForces(raw, leg) {
     const t = typeof f.thermal === 'object' ? f.thermal : phys.thermal;
     if (!t) throw new Error('coast legs: thermal is on but the flight has no physical.thermal');
     thermal = { ...t };
+    // the craft's own heat: [{t, accMs2: [R, T, N]}], each held to the next -> AU/day^2 at TT (engine 0.29.0)
+    if (t.own) {
+      if (!Array.isArray(t.own) || !t.own.length || t.own.some((q) => typeof q.t !== 'string' || !Array.isArray(q.accMs2) || q.accMs2.length !== 3))
+        throw new Error('coast legs: physical.thermal.own points are {t, accMs2: [R, T, N]}');
+      thermal.own = t.own.map((q) => [toTT(utcDays(q.t)), q.accMs2.map((a) => a * SEC_PER_DAY * SEC_PER_DAY / (AU_KM * 1000))]);
+    }
     if (t.absorptance != null && t.areaM2 == null && (!srp || srp.beta != null)) {
       // the plate's area and mass: the srp area form's, or the flight's
       const s = phys.srp || {};

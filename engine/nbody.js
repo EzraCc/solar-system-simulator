@@ -582,12 +582,25 @@ function srpAccelerations(sys, x, v, out, t) {
 //    everything adds 2/3 to cr = 1: navigation's cr = 1.667 for Parker's
 //    shield (a "perfectly diffuse reflector" in Jones et al. 2017, p. 5,
 //    chosen for its emission out of the front).
+//  - {own: [aR, aT, aN]} or {own: [[t, [aR, aT, aN]], ...]} (engine 0.29.0):
+//    the craft's own heat (a nuclear generator's, radiated unevenly), an
+//    acceleration in system units that has nothing to do with the star's
+//    light: no 1/r^2, no shadow. Each value holds from its t to the next (the
+//    first one before it too). Adds to the other forms.
 // Off unless a particle carries it; switched off per run with
 // off: ['thermal']; rkf78 only.
+function ownHeat(own) {
+  const rows = Array.isArray(own) && Array.isArray(own[0]) ? own : [[-Infinity, own]];
+  rows.forEach(([t, a], i) => {
+    if (!Array.isArray(a) || a.length !== 3 || a.some((q) => !Number.isFinite(q)) || !(typeof t === 'number') || (i && !(t > rows[i - 1][0])))
+      throw new Error('nbody thermal: own is [aR, aT, aN] or [[t, [aR, aT, aN]], ...] in time order');
+  });
+  return rows;
+}
 function thermalEntry(th, srp, star, units) {
   const k = th.k || [0, 0, 0];
   if (k.length !== 3 || k.some((q) => !Number.isFinite(q))) throw new Error('nbody thermal: k is [kr, kt, kn]');
-  const e = { kr: k[0], kt: k[1], kn: k[2], plate: 0, area: null, mass: null };
+  const e = { kr: k[0], kt: k[1], kn: k[2], plate: 0, area: null, mass: null, own: th.own ? ownHeat(th.own) : null };
   if (th.absorptance != null) {
     const { absorptance: a, emitFront: f, emitBack: b = 0 } = th;
     if (!(a >= 0 && a <= 1) || !(f >= 0) || !(b >= 0) || !(f + b > 0)) throw new Error('nbody thermal: plate needs 0 <= absorptance <= 1 and emissivities >= 0');
@@ -610,17 +623,20 @@ function thermalAccelerations(sys, x, v, out, t) {
     const q = 3 * e.k;
     const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2];
     const sf = e.sh ? shadowFactor(sys, e.sh, q, x) : 1;
-    if (!(sf > 0)) continue;
+    if (!(sf > 0) && !e.own) continue;
     const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), s = sf * g0 / r2;
     const kr = e.kr + (e.plate ? e.plate * lightAt(e.area, t, r) / scheduleAt(e.mass, t) : 0);
-    let ax = s * kr * rx / r, ay = s * kr * ry / r, az = s * kr * rz / r;
-    if (e.kt || e.kn) {
+    let oR = 0, oT = 0, oN = 0;
+    if (e.own) { let i = e.own.length - 1; while (i > 0 && t < e.own[i][0]) i--; [oR, oT, oN] = e.own[i][1]; }
+    const aR = s * kr + oR, aT = s * e.kt + oT, aN = s * e.kn + oN;
+    let ax = aR * rx / r, ay = aR * ry / r, az = aR * rz / r;
+    if (aT || aN) {
       const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
       let nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux;
       const nn = Math.hypot(nx, ny, nz);
       nx /= nn; ny /= nn; nz /= nn;
       const tx = (ny * rz - nz * ry) / r, ty = (nz * rx - nx * rz) / r, tz = (nx * ry - ny * rx) / r;   // T = N x R
-      ax += s * (e.kt * tx + e.kn * nx); ay += s * (e.kt * ty + e.kn * ny); az += s * (e.kt * tz + e.kn * nz);
+      ax += aT * tx + aN * nx; ay += aT * ty + aN * ny; az += aT * tz + aN * nz;
     }
     out[q] += ax; out[q + 1] += ay; out[q + 2] += az;
   }
