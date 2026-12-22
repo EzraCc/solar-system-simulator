@@ -9,7 +9,7 @@ Updated 2026-12-21 (night, before a context clear). **#78-#93 merged** (#92 find
 |---|---|
 | `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#93 merged 2026-12-21; engine 0.22.0 |
 | `tools/stereo-a-earth-zone` | PR #91, open, **not to merge** (stopgap); keep for its `cruise_truth` fix (bc6d957: drop rows before the plan's start), to cherry-pick into the physics branch |
-| `v2/subcraft-short-labels` | PR #94 (open, needs the user's go-ahead): short pane labels ("Transfer module", "MPO", "Mio", "Sunshield"; full names in captions), sunshield release marked failed (no mass step). Staged data: `staging/bepicolombo/bepicolombo-sunshield.json` |
+| `v2/subcraft-short-labels` | an agent was still running at the clear (2026-12-21): did MPO drop the sunshield (MOSIF, planned 2026-12-16), why Horizons' predicted descent makes sense, short pane labels "MPO"/"Mio" (full names in descriptions; user). Check the branch's commits and `staging/bepicolombo/audit-record.md` for its section; if it never pushed, redo from there. Mass hint: MPO ends about 1,228 kg without the shield vs ESA's 1,230 kg in Mercury orbit |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors (H1-H4; H4 = STEREO-A position jumps at 31 velocity steps); ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
@@ -50,11 +50,6 @@ Updated 2026-12-21 (night, before a context clear). **#78-#93 merged** (#92 find
 - **Fix placement:** event dates as anchors, physics coasts between, midway fixes only when needed. `pull_horizons.py` to place against coast legs. TODO §0.
 - **Mass changes at events per craft** (separations, landers). TODO §0.
 - **v1 frozen** on a data snapshot (#81).
-
-## BepiColombo sunshield (2026-12-21)
-- **Not released.** Planned 2026-12-16 (ESA, JAXA); ESA Operations said on 12-18 it is still attached (read via press quotes: digg, Starlust; SpaceNews 12-18), update due mid-January. The 125 kg stays on MPO. Recheck after ESA's update; refit MPO's orbit when Horizons revises (still the 12-15 revision, tracked to 12-14).
-- Horizons' predicted descent (ESA's pre-failure plan): 11 burns, 615 m/s, from Mio's 590 x 11,640 km to 481 x 1,500 km on 2027-03-04; fuel allows it with the shield on (about 175 kg chemical left). MPO ends about 1,329 kg with the shield (about 1,228 kg without, matching ESA's 1,230 kg).
-- Open: the Mio track leaves out the planned 0.13 m/s separation push (MPO's tracked step at separation is 0.19 m/s, mostly unexplained); the pane lists "Cruise -> Sun" before the transfer module's separation (its body is recorded as Sun).
 
 ## Next
 1. **Lock down Parker, BepiColombo and STEREO-A** (user, 2026-12-21): done: coast placement (#87), kicks (#90), BepiColombo sub-craft phases, per-craft mass and Mio's calculated track (#89; Horizons replaces it when it has Mio). sources and operations-report citation, provisional retest (#93). Now: **Earth and Moon apart in coast legs** (physics branch) -> STEREO-A rerun -> BepiColombo sunshield and short labels (see branch map) -> BepiColombo thrust model flown in coasts -> rerun each audit from committed tools (each records its light law: Parker rPoly, BepiColombo stack rPoly with the derived mass, STEREO-A sphere) -> one data PR per mission.
