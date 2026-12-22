@@ -138,7 +138,7 @@ DEPARTURE_CASES = [
     ("mom_mangalyaan", "geo", "assumed", "inferred"),
     ("roman", "lpoint", "given", "inferred"),
     ("isee3", "lpoint", "given", "inferred"),
-    ("psp", "soi", "assumed", "inferred"),
+    ("psp", "fix", "assumed", "given"),
     ("juno", "soi", "assumed", "inferred"),
     ("mariner_4", "soi", "given", "given"),
     ("kepler", "fix", "given", "given"),

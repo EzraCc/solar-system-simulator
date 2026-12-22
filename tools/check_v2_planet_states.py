@@ -34,6 +34,9 @@ from check_planets_horizons import run_engine_js  # noqa: E402
 
 AU_KM = 149597870.7
 TOL_AU = 1e-9
+# The chunks round the planet fixes to 1e-11 AU; a coast flown on them carries that 1.2 m through flybys
+# and perihelia (Parker: 0.35 km by December 2019, 2026-12-22; the coasts' own bound is 1,000 km).
+COAST_TOL_AU = 1.0 / AU_KM
 
 JS = """async (only) => {
   const E = await import('/engine/index.js');
@@ -74,7 +77,7 @@ JS = """async (only) => {
         // query of that day comes first (often a loiter sample, which
         // follows the planet continuously): listed apart.
         const lg = raw.legs[l.index] || {}, lp = (x) => typeof x === 'string' && /_L[1245]$/.test(x);
-        return l.type === 'lambert' && (lp(lg.fromBody) || lp(lg.toBody)) ? 'lambert (L-point end)' : l.type;
+        return l.type === 'lambert' && (lp(lg.fromBody) || lp(lg.toBody)) ? 'lambert (L-point end)' : lg.model === 'nbody' ? 'coast' : l.type;
       };
       const sample = () => ts.map((t) => { const p = E.flightPositionAt(key, t); return p ? [p[0], p[1], p[2]] : null; });
       E.setPlanetFixes(whole); const A = sample();
@@ -112,7 +115,7 @@ def main():
             worst_b = max(worst_b, v["B"])
             worst_d = max(worst_d, v["D"])
             over = {k: x for k, x in v["cByKind"].items() if x > TOL_AU}
-            exact_bad = {k: x for k, x in over.items() if k in EXACT_KINDS}
+            exact_bad = {k: x for k, x in over.items() if k in EXACT_KINDS or (k == "coast" and x > COAST_TOL_AU)}
             worst_c_exact = max([worst_c_exact] + [x for k, x in v["cByKind"].items() if k in EXACT_KINDS])
             if v["B"] > TOL_AU:
                 fails.append(f"{key} ({vname}): states change the all-chunks path by {v['B'] * AU_KM:.3g} km")
