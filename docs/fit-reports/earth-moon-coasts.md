@@ -38,11 +38,13 @@ From the mission's weekly operations status reports (Ahead; archived in `sources
 | Nov 2 | 306 | engineering burn 2 | not stated |
 | Nov 14 | 318 | A2+ (40 minutes) | 46 m/s |
 | Nov 17 | 321 | P2, just before perigee | not stated |
-| Dec 6 | 340 | A4+ | 0.201 m/s |
+| Dec 6 | 340 | A4+ (STEREO-B's) | 0.201 m/s |
 | Dec 13 | 347 | first momentum dump | about 0.08 m/s |
-| Dec 21 | 355 | S1+ | 11.065 m/s |
-| Jan 8 | 008 | A5+ | not stated |
+| Dec 21 | 355 | S1+ (STEREO-B's) | 11.065 m/s |
+| Jan 8 | 008 | A5+ (STEREO-B's) | not stated |
 | Jan 18 | 018 | momentum dump | about 0.08 m/s |
+
+**Correction (2026-12-22):** A4+, S1+, and A5+ are STEREO-B's burns. Each report has an Ahead and a Behind section, and these three stand only under Behind (reports of 2006 day 344, 2006 day 358, and 2007 day 014; A5+ is 0.786 m/s there). They were listed for STEREO-A by mistake, which is why its trajectory shows no S1+ and a 10 mm/s fit for A5+. Read what is said about them below in that light. STEREO-B's own trajectory shows all three: 0.205, 11.068, and 0.790 m/s. The plan now lists five manoeuvres for STEREO-A.
 
 Also open: the dumps of 2007-03-01, 04-05 and 04-12 sit in the remaining "continuous" span. With kicks (#90), 03-01 and 04-12 were fitted (list times); recheck after the physics change. The 2007-09-25 kick got its fixes back only because of a loop-era coast over the bound: rerun after the change.
 
