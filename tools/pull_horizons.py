@@ -209,6 +209,25 @@ PLANS = {
         },
     },
     # ---- first audit batch (2026-12-20): STEREO-A, Parker Solar Probe, BepiColombo ----
+    "new_horizons": {
+        "target": "-98",
+        "sourceNote": ("Horizons record 'New Horizons Spacecraft' (-98), revised 2026-09-01: nine navigation-team trajectory files "
+                       "(KinetX) joined by Horizons, tracking data to 2026-07-20, prediction after; fixes after fitThrough are kind "
+                       "'predicted' (drawn as projected). The joins of 2007-01-01 and 2021-10-01 move the craft 1,205 and 4,719 km in "
+                       "one step. The header gives the second file's start as 2007-Dec-31, after its own stop: read as 2006-Dec-31, "
+                       "where the first file ends and the track jumps. Asked Sun-centred."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2006-01-19T19:00:00Z", "launchSrc": "hz-header",
+            "start": "2006-01-19T19:52:00Z",      # Horizons' record starts at 19:52
+            "stop": "2026-12-01T00:00:00Z",
+            "zones": {},
+            "anchorsAt": [
+                {"t": "2006-06-13T09:06:00Z", "why": "encounter"},  # asteroid 132524 APL (2002 JF56), Horizons header 04:06 CT
+                {"t": "2019-01-01T05:33:00Z", "why": "encounter"},  # Arrokoth, Horizons header
+            ],
+        },
+    },
     "stereo_a": {
         "target": "-234",
         "sourceNote": ("Horizons record 'STEREO-A_merged' (Sun-centred, source DE441): navigation-team reference trajectory "
