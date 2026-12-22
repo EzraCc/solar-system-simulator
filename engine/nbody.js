@@ -325,6 +325,8 @@ export function scheduleAt(q, t) {
 //    star or fold behind a shield near it (Parker's flap angle, which its
 //    navigation team fits as a power series in distance: Jones et al.
 //    2017, AAS 17-576, p. 5) give a push that is radial but not 1/r^2.
+//    {byR, scale: [[t, k], ...]} (engine 0.27.0) multiplies it by k at
+//    time t: a step where a module with its arrays leaves (BepiColombo).
 //  - plates: [{areaM2, specular, diffuse, tiltDeg, axis, mirror}]: flat
 //    plates (arrays, a sunshade) on a craft that points at the star. Each
 //    plate's lit face starts facing the star and is turned by tiltDeg
@@ -395,7 +397,7 @@ function lightLaw(q, what, allowNeg = false) {
   if (q && q.byR) {
     const tab = checkTable(q.byR, what + ' byR', allowNeg);
     for (let i = 1; i < tab.length; i++) if (!(tab[i][0] > tab[i - 1][0])) throw new Error('nbody: ' + what + ' byR distances must increase strictly');
-    return { r: smoothTable(tab) };
+    return { r: smoothTable(tab), ...(q.scale ? { k: checkTable(q.scale, what + ' scale') } : {}) };   // scale (0.27.0): times k(t)
   }
   if (q && q.rPoly) {
     if (!Array.isArray(q.rPoly) || !q.rPoly.length || q.rPoly.some((c) => !Number.isFinite(c))) throw new Error('nbody: ' + what + ' rPoly is [c0, c1, ...]');
@@ -409,7 +411,7 @@ function polyAt(L, r) {
   for (let k = L.p.length - 1; k >= 0; k--) y = y * x + L.p[k];
   return Math.max(L.floor, y);
 }
-const lightAt = (L, t, r) => (L.c != null ? L.c : L.t ? scheduleAt(L.t, t) : L.r ? smoothAt(L.r, r) : polyAt(L, r));
+const lightAt = (L, t, r) => (L.c != null ? L.c : L.t ? scheduleAt(L.t, t) : L.r ? smoothAt(L.r, r) * (L.k ? scheduleAt(L.k, t) : 1) : polyAt(L, r));
 function needsReal(srp) { return srp.plates != null || srp.shadow || (srp.areaM2 && typeof srp.areaM2 === 'object' && !Array.isArray(srp.areaM2)); }
 // The 0.21.0 forms: {unit, real: true, ball: {cr, area law} | null, plates, mass, shadow}.
 function realEntry(srp, star, units) {
