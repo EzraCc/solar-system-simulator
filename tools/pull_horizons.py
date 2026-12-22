@@ -541,8 +541,13 @@ def closest_approaches(ds, pos, zones, vel=None):
                 dmin = y1 - 0.25 * (y0 - y2) * off
         # In orbit about the body (STEREO-A's phasing loops, an arrival spiralling in): a perigee, not a flyby.
         k = pidx[ds[i]]
-        bound = vel is not None and (np.linalg.norm(np.subtract(vel[i], pvel[k])) * hf.AU_KM / hf.SEC_PER_DAY) ** 2 / 2 < hf.GM_KM3_S2[z["body"]] / dmin
-        out.append({"body": z["body"], "bound": bool(bound), "idx": i, "t": tmin, "tGrid": ds[i], "distKm": dmin,
+        gm = hf.GM_KM3_S2[z["body"]]
+        v2 = None if vel is None else (np.linalg.norm(np.subtract(vel[i], pvel[k])) * hf.AU_KM / hf.SEC_PER_DAY) ** 2   # at closest approach
+        bound = v2 is not None and v2 / 2 < gm / dmin
+        # how much the body turned the craft: 2 v_inf / e, e = 1 + r v_inf^2 / GM
+        inf2 = 0 if v2 is None or bound else v2 - 2 * gm / dmin
+        turned = None if v2 is None or bound else 2000 * math.sqrt(inf2) / (1 + dmin * inf2 / gm)
+        out.append({"body": z["body"], "bound": bool(bound), "turnedMs": turned, "idx": i, "t": tmin, "tGrid": ds[i], "distKm": dmin,
                     "altKm": dmin - hf.RADIUS_KM[z["body"]], "zone": z,
                     "soiKm": hf.soi_km(z["body"], float(np.linalg.norm(ppos[pidx[ds[i]]])) * hf.AU_KM)})
     return out
@@ -1171,6 +1176,8 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
         if a in ca_at and ca_at[a]["distKm"] > ca_at[a].get("soiKm", math.inf):
             log(f"  no gravity_assist marker: {ca_at[a]['body']} pass at {hf.iso(ca_at[a]['t'])} "
                 f"is {ca_at[a]['distKm']:,.0f} km out, beyond its {ca_at[a]['soiKm']:,.0f} km SOI")
+        elif a in ca_at and (ca_at[a].get("turnedMs") or math.inf) < ASSIST_MIN_MS:
+            log(f"  no gravity_assist marker: {ca_at[a]['body']} at {hf.iso(ca_at[a]['t'])} turned the craft by {ca_at[a]['turnedMs']:.0f} m/s only (a flyby)")
         elif a in ca_at and ca_at[a].get("bound"):
             log(f"  no gravity_assist marker: in orbit about {ca_at[a]['body']} at {hf.iso(ca_at[a]['t'])}")
         elif a in ca_at:
@@ -1196,6 +1203,7 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
     return out
 
 
+ASSIST_MIN_MS = 50   # a pass that changes the velocity by less is a flyby, not a gravity assist (New Horizons at Pluto: about 10)
 PHYSICAL = {}     # --physical: the flight's craft properties for coast legs (srp law, mass, thrust)
 
 
