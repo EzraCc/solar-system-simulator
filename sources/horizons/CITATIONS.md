@@ -35,7 +35,7 @@ Each response is written once, when fetched, so a file's write time is
 its access date. Per-folder first and last access:
 
 <!-- access-table:start -->
-Table rebuilt 2026-12-21 by `tools/source_store.py --citations` (dates are file write times, UTC).
+Table rebuilt 2026-12-22 by `tools/source_store.py --citations` (dates are file write times, UTC).
 
 | Folder | Written by | Files | Size | First accessed | Last accessed |
 |---|---|---:|---:|---|---|
@@ -48,10 +48,10 @@ Table rebuilt 2026-12-21 by `tools/source_store.py --citations` (dates are file 
 | `event_points/` | ? | 423 | 68.9 MB | 2026-12-19 | 2026-12-20 |
 | `extend_path/` | extend_path.py (vector tables past a path's end) | 94 | 80.3 MB | 2026-11-29 | 2026-11-29 |
 | `fit_belt_rings/` | fit_belt_rings.py (asteroid elements for the belt rings) | 2 | 0.6 MB | 2026-12-14 | 2026-12-14 |
-| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3811 | 3331.8 MB | 2026-12-11 | 2026-12-21 |
+| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3875 | 3336.3 MB | 2026-12-11 | 2026-12-22 |
 | `fit_small_body_fixes/` | ? | 66 | 5.4 MB | 2026-12-19 | 2026-12-19 |
 | `moon_passes/` | moon_passes.py (lunar flyby passes) | 0 | 0.0 MB | - | - |
-| `pull_horizons_psp/` | ? | 143 | 14.5 MB | 2026-12-20 | 2026-12-20 |
+| `pull_horizons_psp/` | ? | 149 | 14.7 MB | 2026-12-20 | 2026-12-22 |
 <!-- access-table:end -->
 
 Before 2026-12-16 these folders were `tools/.horizons_cache/` and

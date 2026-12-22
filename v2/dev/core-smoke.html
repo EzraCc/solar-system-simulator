@@ -107,8 +107,8 @@ async function main() {
   const cur = core.flightPositionAt('curiosity', day('2012-01-15'));
   check('Curiosity between Earth and Mars orbit in cruise', cur && norm(cur) > 0.98 && norm(cur) < 1.67, cur && norm(cur).toFixed(3));
   const psp = core.getGAChain('psp');
-  const peri = Math.min(...samples.psp.filter(([, p]) => p).map(([, p]) => norm(p)));
-  check('PSP GA chain built, perihelion < 0.1 AU among samples', psp.length > 0 && peri < 0.2, `${psp.length} segments, min r ${peri.toFixed(3)} AU`);
+  const peri = norm(core.flightPositionAt('psp', day('2024-12-24') + 0.5));   // perihelion 22, 11:41 UTC: 9.86 solar radii
+  check('PSP chain built, 0.0459 AU from the Sun at its closest perihelion', psp.length > 0 && Math.abs(peri - 0.0459) < 0.0002, `${psp.length} segments, r ${peri.toFixed(3)} AU`);
 
   // ---- planetocentric / system view
   const tours = core.getPlanetTours('Jupiter');
