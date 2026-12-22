@@ -655,6 +655,17 @@ JS = r"""async () => {
                         N.bodyState(N.integrate(mk({}), 100, { tol: 1e-13 }), 'c').pos);
     let whRefuses = false;
     try { N.integrate(mk({ thermal: { k: [kr, 0, 0] } }), 10, { method: 'wh', step: 1 }); } catch (err) { whRefuses = /thermal/.test(err.message); }
+    // the craft's own heat: no light, no 1/r^2, stepped by time, equals an independent constant force
+    const rtnForce = (f) => (t, x, v, o) => {
+      const r = [0, 1, 2].map((j) => x[3 + j] - x[j]), u = [0, 1, 2].map((j) => v[3 + j] - v[j]), a = f(t), rn = Math.hypot(...r);
+      const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h);
+      const R = r.map((q) => q / rn), W = h.map((q) => q / hn), T = [W[1] * R[2] - W[2] * R[1], W[2] * R[0] - W[0] * R[2], W[0] * R[1] - W[1] * R[0]];
+      for (let j = 0; j < 3; j++) o[3 + j] += a[0] * R[j] + a[1] * T[j] + a[2] * W[j];
+    };
+    const o1 = [-3e-9, 1e-9, 2e-9], o2 = [-6e-9, 0, 0], tS = 40;
+    const own = run(mk({ thermal: { own: [[-10, o1], [tS, o2]] } })), ownRef = run(mk({}), { forces: [rtnForce((t) => (t < tS ? o1 : o2))] });
+    check('thermal: own heat (steps by time) equals an independent force', dist(own, ownRef) < 1e-6 * dist(own, none) && dist(own, none) > 0,
+          `${(dist(own, ownRef) / dist(own, none)).toExponential(1)} of what it moves`);
     const krPlate = N.thermalPlateKr({ absorptance: 1, emitFront: 1, emitBack: 0 }, { cr: 1, areaM2: area, massKg: mass }, sun, 0);
     const want = (2 / 3) * N.srpBeta({ cr: 1, areaM2: area, massKg: mass }, sun);
     check('thermal: plate on cr 1 equals cr 5/3; k = [kr,0,0] equals beta kr; RTN equals an independent force; off equals none; wh refuses',
