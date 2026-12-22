@@ -36,7 +36,10 @@ AU_KM = 149597870.7
 TOL_AU = 1e-9
 # The chunks round the planet fixes to 1e-11 AU; a coast flown on them carries that 1.2 m through flybys
 # and perihelia (Parker: 0.35 km by December 2019, 2026-12-22; the coasts' own bound is 1,000 km).
-COAST_TOL_AU = 1.0 / AU_KM
+# BepiColombo's coasts start at closest approach, 165-236 km above Mercury, where 1.2 m counts for more: 23.9 km at the
+# end of the 443 days from 2023-06-19. Rounding the whole planet table the same way gives 24.1 km there (2026-12-22),
+# so it is the rounding, not a missing chunk (that would be thousands of km).
+COAST_TOL_KM = {"bepicolombo": 30.0}
 
 JS = """async (only) => {
   const E = await import('/engine/index.js');
@@ -115,7 +118,7 @@ def main():
             worst_b = max(worst_b, v["B"])
             worst_d = max(worst_d, v["D"])
             over = {k: x for k, x in v["cByKind"].items() if x > TOL_AU}
-            exact_bad = {k: x for k, x in over.items() if k in EXACT_KINDS or (k == "coast" and x > COAST_TOL_AU)}
+            exact_bad = {k: x for k, x in over.items() if k in EXACT_KINDS or (k == "coast" and x > COAST_TOL_KM.get(key, 1.0) / AU_KM)}
             worst_c_exact = max([worst_c_exact] + [x for k, x in v["cByKind"].items() if k in EXACT_KINDS])
             if v["B"] > TOL_AU:
                 fails.append(f"{key} ({vname}): states change the all-chunks path by {v['B'] * AU_KM:.3g} km")
