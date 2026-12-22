@@ -210,6 +210,13 @@ PLANS = {
             "start": "2006-10-26T01:00:00Z",
             "stop": "2027-03-31T00:00:00Z",
             "zones": {"Moon": 0.0008},
+            # Published manoeuvres of the 2006-07 phasing loops (the mission's weekly operations status
+            # reports, Ahead; days only, the time comes from the residuals): with Earth and the Moon apart
+            # in coast legs (engine 0.23.0) they are fitted as kicks (docs/fit-reports/earth-moon-coasts.md).
+            # The momentum dumps of 2006-12-13 and 2007-01-18 come from --kick-list.
+            "burnsAt": [{"t": f"{d}T12:00:00Z", "name": n, "src": "stereo-moc-status"} for d, n in [
+                ("2006-10-28", "engineering burn 1"), ("2006-10-30", "A1 perigee raising"), ("2006-11-02", "engineering burn 2"),
+                ("2006-11-14", "A2+"), ("2006-11-17", "P2"), ("2006-12-06", "A4+"), ("2006-12-21", "S1+"), ("2007-01-08", "A5+")]],
             "anchorsAt": [
                 {"t": "2006-12-15T03:39:38Z", "why": "soi"},        # Moon SOI in (Laplace about Earth)
                 {"t": "2006-12-16T15:05:04Z", "why": "soi"},        # Moon SOI out
@@ -438,6 +445,12 @@ def cruise_truth(plan, target):
         pp.fetch(best[1] - dt.timedelta(hours=span), best[1] + dt.timedelta(hours=span), "2 m")
         planet_fine[z["body"] + z["d0"].isoformat()] = pp
         z["planetPull"] = pp
+    # A zone that holds the launch (an Earth zone) fetches around its closest approach,
+    # the first sample, so before the plan's start: Horizons' record can begin before the
+    # launch (STEREO-A: 00:02 against launch 00:52), and a fix there would put the first
+    # leg's arrival before its departure. The truth starts at the plan's start.
+    for k in [k for k, row in pull.rows.items() if row[0] < t0]:
+        del pull.rows[k]
     return pull, zones, t_h
 
 
@@ -493,6 +506,16 @@ def cruise(args, plan, flight):
     ds, jd, pos, vel = pull.arrays(until=t_h)
     tr = hf.Track(ds, pos, vel, "AU-D", "Sun")
     cas = closest_approaches(ds, pos, zones)
+    # Coast mode (engine 0.23.0): Earth and the Moon apart in coast legs, on Horizons' barycentre
+    # wherever the craft comes within 0.05 AU of Earth (tools/emb_ephemeris.py).
+    if getattr(args, "coast", False) and not EPHEMERIS:
+        import emb_ephemeris as ee
+        saved = h1.CACHE
+        blk = ee.emb_block(ds, pos, log=log)
+        h1.CACHE = saved
+        if blk:
+            EPHEMERIS["emb"] = blk
+            log(f"ephemeris.emb: {len(blk['points'])} barycentre correction points")
 
     zone_mask = np.zeros(tr.n, bool)
     for z in zones:
@@ -805,17 +828,34 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
 
     cands = [{"i0": idx(b["jd0"]), "i1": idx(b["jd1"]), "b": b, "kind": "step", "timeFrom": "residuals"}
              for b in burns if b["kind"] == "impulsive" and b["dv_ms"] >= thr_ms]
+    pub_jd = [t_jd(m["t"]) for m in c.get("burnsAt", [])]
     for m in c.get("burnsAt", []):
         j = t_jd(m["t"])
-        near = [x for x in cands if x["b"]["jd0"] - 1 <= j <= x["b"]["jd1"] + 1]
+        # a detected step near the date takes its name; another published manoeuvre's candidate never does
+        near = [x for x in cands if x["b"]["jd0"] - 1 <= j <= x["b"]["jd1"] + 1 and x["kind"] != "manoeuvre"]
         for x in near:
             x.update(kind="manoeuvre", name=m["name"], src=m["src"], timeFrom="published", pubT=m["t"])
         if near:
             continue
         other = [b for b in burns if b["kind"] not in ("seam", "impulsive") and b["jd0"] - 1 <= j <= b["jd1"] + 1]
-        j0, j1 = (min(b["jd0"] for b in other), max(b["jd1"] for b in other)) if other else (j - 0.25, j + 0.25)
+        # A detected span over 2 days brackets nothing (the two-body residuals read a craft in Earth's well
+        # as one "continuous" burn for weeks: STEREO-A, 2006-10-29 .. 12-14): the published day is the bracket,
+        # half a day wider either side (a published date can be a local one: Parker's TCM-01, "2018-08-19",
+        # burned 2018-08-20 06:09 UTC), less where another published date is within 2 days (STEREO-A's
+        # engineering burn 1 and A1, two days apart), so no two brackets meet.
+        wide = [b for b in other if b["jd1"] - b["jd0"] > 2.0]
+        other = [b for b in other if b["jd1"] - b["jd0"] <= 2.0]
+        if other:
+            j0, j1 = min(b["jd0"] for b in other), max(b["jd1"] for b in other)
+        elif wide:
+            d0 = dt.datetime.combine(hf.utc(m["t"]).date(), dt.time(), UTC)
+            gap = min([abs(q - j) for q in pub_jd if abs(q - j) > 1e-6] + [9.0])
+            w = max(0.0, min(0.5, (gap - 1) / 2 - 0.25))
+            j0, j1 = hf.jd_utc(d0) - w, hf.jd_utc(d0 + dt.timedelta(days=1)) + w
+        else:
+            j0, j1 = j - 0.25, j + 0.25
         cands.append({"i0": max(0, idx(j0) - 1), "i1": min(n - 1, idx(j1) + 1), "kind": "manoeuvre", "name": m["name"],
-                      "src": m["src"], "timeFrom": "published", "day": hf.utc(m["t"]).date() if other else None,
+                      "src": m["src"], "timeFrom": "published", "day": hf.utc(m["t"]).date() if other or wide else None,
                       "b": {"kind": "published", **m, "jd0": j0, "jd1": j1, "dv_ms": float(sum(b["dv_ms"] for b in other)),
                             "detected": len(other)}})
     # bad[k]: the interval (k, k+1) can't be crossed by a check (zone, launch, seam jump, a burn)
@@ -910,7 +950,7 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                     tries.append(([(a, b, None)], checks(a, b, own=(i0, i1))))
             res, why, best = None, None, None
             for pairs, chk in tries:
-                r = eng.fit({"physical": phys_in, "checks": chk, "lsq": args.kick_lsq,
+                r = eng.fit({"physical": phys_in, "ephemeris": EPHEMERIS or None, "checks": chk, "lsq": args.kick_lsq,
                              "pairs": [{"A": state(a), "B": state(b), "tHint": h} for a, b, h in pairs]})
                 win = max([e for _, e in r["fwd"] + r["bwd"]], default=None)
                 gap = max(k["gapKm"] for k in r["kicks"])
@@ -1040,10 +1080,13 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
     out["legs"] = legs + legs_after
     if PHYSICAL:
         out["physical"] = PHYSICAL
+    if EPHEMERIS:
+        out["ephemeris"] = EPHEMERIS
     return out
 
 
 PHYSICAL = {}     # --physical: the flight's craft properties for coast legs (srp law, mass, thrust)
+EPHEMERIS = {}    # coast mode near Earth: {"emb": Horizons' barycentre correction} (engine 0.23.0, tools/emb_ephemeris.py)
 
 
 PULL_ROWS = {}
@@ -1573,6 +1616,8 @@ def main():
         if R["coast"] or R["provisional"]:
             if PHYSICAL:
                 out["physical"] = PHYSICAL
+            if EPHEMERIS:
+                out["ephemeris"] = EPHEMERIS
             ev = hf.engine_version()
             calc["provisional"] = [
                 {"fix": ids[k], "reason": "the n-body coast from " + ids[v["coast"][0]] + " to " + ids[v["coast"][1]]

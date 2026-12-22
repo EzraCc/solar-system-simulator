@@ -175,6 +175,14 @@ A coast between event fixes (launch, burns, gravity-sphere crossings, the end) i
 ```
 
 - The engine integrates the craft from the start fix with the Sun (1PN), the eight planets and the terms switched on, and (with `blend`) back from the end fix, blending the two. `srp: true` uses the flight's `physical.srp`; an object overrides it for the leg (`{"beta": …}` from a fit, or `{"cr", "areaM2", "massKg"}`). `thermal: true` uses `physical.thermal`; it is off unless a leg turns it on. `thrust` (engine 0.19.0) is on when the flight has `physical.thrust` and off with `"thrust": false`; a leg carries no thrust list of its own.
+- **Earth and the Moon** (engine 0.23.0) are two bodies in a coast (the Moon from `engine/lunar.js`), and `"moon": false` in `forces` makes them one point at the barycentre again (for comparisons). A flight that comes within 0.05 AU of Earth carries Horizons' barycentre at flight level, since the engine's analytic one is 1,000-6,000 km off:
+
+```jsonc
+"ephemeris": { "emb": { "source": "JPL Horizons body 3 (Earth-Moon barycentre, DE441) minus the engine's analytic elements, every 5 d within 0.05 AU of Earth (tools/emb_ephemeris.py)",
+                        "points": [ [ "2006-10-21T00:00:00Z", dx, dy, dz, dvx, dvy, dvz ], … ] } }   // km and km/s, time order
+```
+
+  Every coast leg of the flight reads it (cubic Hermite between points, held at the end values outside them). `tools/pull_horizons.py --coast` writes it from held Horizons responses, fetching only what isn't held.
 - Coasts stop at a flyby's gravity sphere (the 1% sphere): inside it the flight keeps its fixes (the planets are analytic in the integration, and their ephemeris error is amplified at a flyby). Chemical burns stay fixes too. Ion thrust arcs no longer stop a coast once the flight has `physical.thrust`.
 - **Craft properties**, flight level:
 

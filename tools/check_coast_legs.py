@@ -41,6 +41,16 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      arcs giving a throttle equal nbody.js's powerN law (the craft's own
      distance from the Sun); a throttle without power, and an arc with both
      thrustMn and throttle, are refused.
+ 12. Earth and the Moon apart (engine 0.23.0): the force table's Earth and
+     Moon are EMB - mu m and EMB + (1 - mu) m (lunar.js; with ephemeris.emb's
+     correction on the barycentre); moon off is one point at the barycentre;
+     the correction is exact at its points and held outside; bad points refused.
+ 13. Reading between samples (engine 0.23.0): a coast in Earth's well (cubic
+     Hermite near a body), under a strong push (each sample's held
+     acceleration, linear between samples; without it the read misses by far more), and across a kick
+     (two samples at its time, forward and backward) match direct integrations
+     within 1 km (the push: within 10 km, its displacement under the Sun's
+     gravity gradient over 4-day steps near a 0.28 AU perihelion).
  11. Radiation pressure on real craft (engine 0.21.0): physical.srp with an
      area by distance ({byR}) and flat plates (one tilted by a time series
      in degrees, one mirrored pair) gives the same path as nbody.js with the
@@ -185,9 +195,12 @@ JS = r"""async () => {
     const e2 = { a: 1.15, e: 0.12, i: 0.02, Om: 0.1, w: 0.3, M: 2.2 };
     const p0 = E.elementsToState(K, e2), tA = 8000, tB = 8120;
     const tab = E.planetTable(tA, tB);
-    const exact = (t, x, v, o) => {
-      for (const [n, gm] of E.PLANET_PERTURBERS) {
-        const p = E.computeStateVectorAnalytic(E.PLANET_ELEMENTS[n], t).pos;
+    const mu = 4902.800118 / (3.986004418e5 + 4902.800118);
+    const exact = (t, x, v, o) => {   // engine 0.23.0: Earth and the Moon apart (lunar.js at every stage)
+      const m = E.moonGeocentricKm(t).map((q) => q / AU);
+      for (const [n, gm] of E.COAST_BODIES) {
+        const b = E.computeStateVectorAnalytic(E.PLANET_ELEMENTS[n === 'Moon' || n === 'Earth' ? 'Earth' : n], t).pos;
+        const p = n === 'Earth' ? b.map((q, j) => q - mu * m[j]) : n === 'Moon' ? b.map((q, j) => q + (1 - mu) * m[j]) : b;
         const dx = p[0] - x[3], dy = p[1] - x[4], dz = p[2] - x[5], d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, q3 = (p[0] ** 2 + p[1] ** 2 + p[2] ** 2) ** 1.5;
         o[3] += gm * (dx / d3 - p[0] / q3); o[4] += gm * (dy / d3 - p[1] / q3); o[5] += gm * (dz / d3 - p[2] / q3);
       }
@@ -197,7 +210,7 @@ JS = r"""async () => {
     const seg = E.integrateCoast({ t0: tA, pos: p0.pos, vel: p0.vel, t1: tB, relativity: false, tol: 1e-13, table: tab });
     const n = seg.ts.length - 1, d = dist(seg.P[n], [ex.x[3], ex.x[4], ex.x[5]]) * AU;
     const kep = dist(seg.P[n], E.keplerDrift(K, p0.pos, p0.vel, tB - tA).pos) * AU;
-    check('planets: the per-leg table pulls as the analytic planets do (120 d near 1 AU)', d < 1e-6 * kep && kep > 1000,
+    check('planets: the per-leg table pulls as the analytic planets and lunar.js do (120 d near 1 AU)', d < 1e-6 * kep && kep > 1000,
           `table vs every-stage analytic ${d.toFixed(4)} km; planets move it ${kep.toFixed(0)} km`);
   }
   // 8. thrust
@@ -310,6 +323,79 @@ JS = r"""async () => {
     check('srp on real craft: physical.srp {byR} area and plates (time-series tilt, a mirrored pair) equal nbody.js; refusals',
           dd < 0.01 && effect > 1e3 && r1,
           `vs nbody.js ${dd.toFixed(4)} km, vs nbody.js at tol 1e-15 ${ddFine.toFixed(4)} km (nbody.js tol 1e-13 vs 1e-15: ${noise.toFixed(4)} km; light moves it ${effect.toFixed(0)} km); refused plates without mass ${r1}`);
+  }
+
+  // 12. Earth and the Moon apart (engine 0.23.0): the table's Earth and Moon, the barycentre correction, refusals
+  {
+    const mu = 4902.800118 / (3.986004418e5 + 4902.800118), ta = 2500, tb = 2540;
+    const pts = [[iso(2490), 3000, -1500, 800, 1e-4, -2e-4, 5e-5], [iso(2520), 3500, -1000, 700, 2e-4, -1e-4, 0], [iso(2550), 4100, -600, 650, 1e-4, 0, -5e-5]];
+    const emb = E.embSpec({ points: pts });
+    const tab = E.planetTable(ta, tb, E.PLANET_TABLE_DAYS, emb), tab1 = E.planetTable(ta, tb, E.PLANET_TABLE_DAYS, null, false);
+    const iE = E.COAST_BODIES.findIndex((q) => q[0] === 'Earth'), iM = E.COAST_BODIES.length - 1;
+    let worst = 0, worstC = 0, one = 0;
+    for (let k = 0; k <= 40; k++) {
+      const t = ta + k * 0.973, b = E.tableBodies(tab, t), b1 = E.tableBodies(tab1, t);
+      const c = E.embCorrection(emb, t), m = E.moonGeocentricKm(t).map((q) => q / AU);
+      const B = E.computeStateVectorAnalytic(E.PLANET_ELEMENTS.Earth, t).pos.map((q, j) => q + c[j]);
+      worst = Math.max(worst, dist([b[iE * 3], b[iE * 3 + 1], b[iE * 3 + 2]], B.map((q, j) => q - mu * m[j])) * AU,
+                       dist([b[iM * 3], b[iM * 3 + 1], b[iM * 3 + 2]], B.map((q, j) => q + (1 - mu) * m[j])) * AU);
+      one = Math.max(one, dist([b1[iE * 3], b1[iE * 3 + 1], b1[iE * 3 + 2]], E.computeStateVectorAnalytic(E.PLANET_ELEMENTS.Earth, t).pos) * AU);
+    }
+    // the correction is exact at its points (position, and the velocity as its slope) and held outside
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
+    for (const q of pts) {
+      const t = tt(E.daysSinceJ2000(new Date(q[0]))), c = E.embCorrection(emb, t).map((x) => x * AU);
+      const h = 1e-4, sl = E.embCorrection(emb, t + h).map((x, j) => (x - E.embCorrection(emb, t - h)[j]) * AU / (2 * h) / 86400);
+      if (q !== pts[0] && q !== pts[2]) worstC = Math.max(worstC, dist(c, q.slice(1, 4)), dist(sl, q.slice(4, 7)) * 1e4);
+      else worstC = Math.max(worstC, dist(c, q.slice(1, 4)));
+    }
+    const held = dist(E.embCorrection(emb, 2400), pts[0].slice(1, 4).map((x) => x / AU)) * AU;
+    const bad = (pp) => { try { E.embSpec({ points: pp }); return false; } catch (e) { return true; } };
+    const refused = bad([[iso(2490), 1, 2, 3]]) && bad([pts[1], pts[0]]) && bad([]);
+    const fl = flight([], { ephemeris: { emb: { source: 'x', points: pts } } });
+    const fe = E.coastForces(fl, coast({}));
+    const refMoon = (() => { try { E.coastForces(fl, coast({ forces: { moonz: true } })); return false; } catch (e) { return true; } })();
+    check('earth and moon apart: the table puts Earth at EMB - mu m and the Moon at EMB + (1 - mu) m (corrected barycentre); moon off is one point; the correction is exact at its points and held outside; refusals',
+          worst < 1 && one < 0.5 && worstC < 1e-3 && held < 1e-6 && refused && fe.emb && fe.moon && refMoon,
+          `table vs lunar.js at every stage ${worst.toFixed(3)} km, one point vs barycentre ${one.toFixed(3)} km (the 1-day table); correction at points ${worstC.toExponential(1)}; held ${held.toExponential(1)} km; refused ${refused}, ${refMoon}`);
+  }
+  // 13. reading between samples (engine 0.23.0): near Earth (Hermite), under thrust (acceleration linear between samples), across a kick
+  {
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
+    const cmp = (seg, run) => {   // coastSample at the midpoint of every sample interval vs a direct integration there
+      let worst = 0;
+      for (let k = 0; k + 1 < seg.ts.length; k += Math.max(1, Math.floor(seg.ts.length / 60))) {
+        if (seg.ts[k + 1] === seg.ts[k]) continue;
+        const tm = 0.5 * (seg.ts[k] + seg.ts[k + 1]), q = E.integrateCoast({ ...run, t1: tm }), n = q.ts.length - 1;
+        worst = Math.max(worst, dist(E.coastSample(seg, tm).pos, q.P[n]) * AU);
+      }
+      return worst;
+    };
+    // a. 30 days in Earth's well: an orbit of 60,000 x 400,000 km about Earth
+    const ta = 2500, E0 = E.computeStateVectorAnalytic(E.PLANET_ELEMENTS.Earth, ta);
+    const rp = 60000, ra = 400000, a = (rp + ra) / 2, vp = Math.sqrt(398600.4 * (2 / rp - 1 / a)) * 86400 / AU;
+    const pos = [E0.pos[0] + rp / AU, E0.pos[1], E0.pos[2]], vel = [E0.vel[0], E0.vel[1] + vp, E0.vel[2] + 0.1 * vp];
+    const runA = { t0: ta, pos, vel, relativity: false, tol: 1e-13 };
+    const segA = E.integrateCoast({ ...runA, t1: ta + 30 });
+    const nearA = segA.near.filter((x) => x >= 0).length, mA = cmp(segA, runA);
+    // b. a strong push (BepiColombo's: 6e-5 m/s^2) over 120 days on an orbit to 0.28 AU, steps to 4 days: what is
+    //    left (~6 km) is the push's displacement under the Sun's gravity gradient (fourth order), not the term
+    const k = 86400 / (AU * 1000), rows = [{ t0: tt(d0), t1: tt(d0 + 120), acc: [0, 6e-5 * 86400 * k, 0] }];
+    const runB = { t0: tt(d0), pos: s0.pos, vel: s0.vel, relativity: false, planets: false, tol: 1e-13, thrust: { frame: 'rtn', spans: rows, kicks: [] } };
+    const segB = E.integrateCoast({ ...runB, t1: tt(d0 + 120) }), mB = cmp(segB, runB);
+    const segB0 = { ...segB, A: null }, mB0 = cmp(segB0, runB);
+    // c. a 10 m/s kick at day 40: two samples at its time; the read just before it is the coast before it
+    const tk = tt(d0 + 40), dv = [0, 10 * k, 0];
+    const runC = { t0: tt(d0), pos: s0.pos, vel: s0.vel, relativity: false, planets: false, tol: 1e-13, thrust: { frame: 'rtn', spans: [], kicks: [{ t: tk, dv }] } };
+    const segC = E.integrateCoast({ ...runC, t1: tt(d0 + 80) });
+    const iK = segC.ts.findIndex((t) => t === tk), two = iK >= 0 && segC.ts[iK + 1] === tk;
+    const before = tk - 1e-3, q = E.integrateCoast({ ...runC, t1: before, thrust: null });
+    const mC = dist(E.coastSample(segC, before).pos, q.P[q.ts.length - 1]) * AU, mC2 = cmp(segC, runC);
+    const segCb = E.integrateCoast({ ...runC, t0: tt(d0 + 80), pos: segC.P[segC.ts.length - 1], vel: segC.V[segC.ts.length - 1], t1: tt(d0) });
+    const backTwo = segCb.ts.filter((t) => t === tk).length === 2;
+    check('reading between samples: near Earth (Hermite), under thrust (acceleration linear between samples), across a kick (two samples)',
+          nearA > 50 && mA < 1 && mB < 10 && mB0 > 50 * mB && two && backTwo && mC < 0.01 && mC2 < 1,
+          `Earth's well ${mA.toFixed(3)} km (${nearA} of ${segA.ts.length} samples near); thrust ${mB.toFixed(3)} km (${mB0.toFixed(0)} km without the acceleration term); kick: two samples ${two}/${backTwo} backward, just before it ${mC.toExponential(1)} km, between samples ${mC2.toFixed(3)} km`);
   }
   return out;
 }"""

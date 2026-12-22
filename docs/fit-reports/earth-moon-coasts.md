@@ -1,6 +1,6 @@
 # Earth and Moon in coast legs (findings, 2026-12-21)
 
-Written so the physics work doesn't have to repeat the diagnosis. Status: **open**. The user turned down a stopgap (an Earth zone of fix chains for STEREO-A, PR #91, left unmerged): "Let's not do a stopgap. Let's fix the physics before updating STEREO-A." Test the physics change on its own branch first.
+Written so the physics work doesn't have to repeat the diagnosis. Status: **fixed in engine 0.23.0** (branch `engine/earth-moon-coasts`; results at the end). The user turned down a stopgap (an Earth zone of fix chains for STEREO-A, PR #91, left unmerged): "Let's not do a stopgap. Let's fix the physics before updating STEREO-A." Test the physics change on its own branch first.
 
 ## The problem
 
@@ -59,3 +59,43 @@ Also open: the dumps of 2007-03-01, 04-05 and 04-12 sit in the remaining "contin
 1. Measure the engine's Moon and Earth positions against Horizons over 2006-10 to 2007-05.
 2. Put Earth and the Moon apart in the coast force model (`engine/coastlegs.js`, `engine/nbody.js`), bump the engine version, rerun the engine checks.
 3. Rerun STEREO-A coast placement with kicks on a new staging file. Compare with the stopgap's numbers above and the 19 provisional fixes in `pull-kicks.log`. Then Parker, BepiColombo and Lucy for regressions (test only on audited craft).
+
+## Result (engine 0.23.0, 2026-12-22)
+
+**The engine** (`engine/README.md` 0.23.0):
+- The Moon from Meeus ch. 47 (`engine/lunar.js`): 15.6 km max, 5.8 km rms from Horizons' Moon minus Earth, hourly over 2006-10-27 to 2007-06-01 (the Almanac's low-precision Moon: 1,754 km). That answers "where to start" step 1: the engine had no Moon good enough. Its mean elements are off by thousands of km, so a lunar theory replaced them.
+- Earth = EMB - mu m and the Moon = EMB + (1 - mu) m in the coast's force table. The analytic barycentre is 1,240-4,141 km from Horizons' over the span, so a flight near Earth carries Horizons' correction, `ephemeris.emb`: points every 5 days within 0.05 AU of Earth (`tools/emb_ephemeris.py`, held responses first). A cubic Hermite through points 10 days apart leaves 0.2 km; 20 days apart, 0.9 km.
+- Reading between samples. Near a body, steps are capped by speed over distance (an escape is near radial, so the turn alone undercounts) and read by a cubic Hermite. Everywhere, the craft's non-solar acceleration is added to the arcs about the Sun. Without that term the arcs missed about 300 km over 4-day steps 0.03 AU from Earth: the 2007-01-19 to 03-01 stretch read 424 km, 115 km with it, the same as 0.25-day steps. Under ion thrust the read missed 896 km over 4-day steps, 6.5 km with the term.
+- A kick keeps a sample on each side (`nbody.js`). The arc read back from the post-kick velocity was wrong before the kick.
+
+**The test above, through the engine** (`tools/check_earth_moon_coasts.py`). Same stretches, worst miss in km; the engine's own coast with its planets (analytic), 1PN and a sphere's light (beta 1.18e-5):
+
+| Stretch (UTC) | one point, analytic barycentre (engine 0.22) | one point, Horizons' barycentre | apart, analytic | apart, Horizons' barycentre (0.23) | the diagnosis (Horizons ephemerides) |
+|---|---|---|---|---|---|
+| 2006-11-03 to 11-14 | 20,948 | 19,885 | 2,075 | 686 | 696 |
+| 2006-11-18 to 12-06 | 326,342 | 452,926 | 161,202 | 304 | 301 |
+| 2006-12-07 to 12-13 | 3,405 | 12,364 | 10,145 | 74 | 76 |
+| 2006-12-17 to 12-21 | 5,040 | 4,799 | 488 | 0.8 | 0.9 |
+| 2006-12-22 to 2007-01-08 | 733 | 663 | 1,323 | 12 | 18 |
+| 2007-01-09 to 01-18 | 81 | 28 | 75 | 8.5 | 11 |
+| 2007-01-19 to 03-01 | 588 | 143 | 577 | 115 | 157 |
+
+Both halves are needed: the Moon apart, and Horizons' barycentre near Earth.
+
+**Coast placement** (bound "event", kicks; staged in `staging/coast/engine-0.23/`):
+
+| STEREO-A | fixes | provisional |
+|---|---|---|
+| engine 0.22 (baseline, `engine-0.22/stereo_a-kicks.json`) | 172 | 16 |
+| rejected stopgap (Earth zone 0.02 AU) | 639 | 0 |
+| engine 0.23, plan as before (`stereo_a-kicks.json`) | 154 | 3 (all 2006-10-29 to 11-29, across the unlisted manoeuvres) |
+| engine 0.23 with the published manoeuvres (`stereo_a-burns.json`) | **169** | **0** |
+
+- The plan now lists the eight published manoeuvres of the loops (`burnsAt`, days only, from the operations reports). Five fly as kicks: engineering burn 1 0.19 m/s; **A1 11.709 m/s (published 11.7)**; P2 6.20 m/s (not published); A5+ 0.010 m/s ("a delta V of 0.?" in the report, truncated in the text); S1+ shows no step against the coast (4 mm/s), though the report gives 11.065 m/s. Open: the operations reports may date S1+ differently from the burn in the trajectory. Three keep their fixes: A2+ (46 m/s in a 40-minute burn, so not instantaneous: a kick misses by 543 km), engineering burn 2 (553 km) and A4+ (254 km against a tolerance of 250).
+- Two pull fixes on the way: a published date inside a detected span over 2 days takes its own day as its bracket. The two-body detector reads the whole loop period as one "continuous" burn, which had made A4+ a 46-day burn. The day bracket is half a day wider either side (Parker's TCM-01 is dated 2018-08-19 and burned 2018-08-20 06:09 UTC), less beside another published date, and a published manoeuvre never takes over another's candidate.
+- A narrower bracket (the bare day) gave 162 fixes but loses Parker's TCM-01; the 7 extra fixes are the wider brackets of the three manoeuvres that keep fixes.
+- The 2006-12-13 dump fits as 0.37 m/s, against the list's 0.08 m/s: it sits beside the Moon zone. Recheck if the Moon zone goes.
+
+**Parker (regression):** 150 fixes, 0 provisional, as at 0.22. Five barycentre points cover the launch weeks. TCM-01 is now timed from the residuals inside its day bracket: 2018-08-20 07:43, 10.26 m/s (0.22: 06:09 from the detected step, 10.42 m/s; Vaquero et al. 2023 give the date only).
+
+**Not done here:** BepiColombo (no coast placement yet; its thrust model is flown in coasts next) and Lucy (no coast legs), so no regression run. Not yet decided: whether STEREO-A's Moon zone can go now that the Moon is in the physics, and whether coasts should run through flyby spheres generally. The checks on held samples (`check_provisional_fixes.py`, branch `tools/kick-sources-provisional`) still need a rerun on the new staged files.

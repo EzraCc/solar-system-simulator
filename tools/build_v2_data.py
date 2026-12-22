@@ -77,7 +77,8 @@ FIXEDPOS_DECIMALS = None
 
 # Top-level flight fields that leave the index record for their own tier.
 TIERED_FIELDS = {"legs", "planetOrbit", "heliospherePath",
-                 "physical"}   # engine 0.18.0: craft mass/area for coast legs, in the path file with the legs
+                 "physical",    # engine 0.18.0: craft mass/area for coast legs, in the path file with the legs
+                 "ephemeris"}   # engine 0.23.0: Horizons' Earth-Moon barycentre for coast legs near Earth, likewise
 # Schema 2 provenance (data/README.md): source states, published values and
 # our derived fit values. Never in the boot index; one lazy file per flight.
 PROV_FIELDS = ("sources", "fixColumns", "fixes", "fixExtras", "calculated", "frame",
@@ -449,8 +450,9 @@ def build(derived_override=None, run_derive=True):
             if rebuild_legs(copy.deepcopy(path_legs), copy.deepcopy(sys_runs)) != legs:
                 raise SystemExit(f"build_v2_data: SELF-CHECK FAILED, {key} legs don't rebuild")
             pending_paths[key] = {"key": key, "legs": path_legs}  # written after the planet states (PL1b)
-            if "physical" in raw:   # coast legs (engine 0.18.0) read it when they are solved
-                pending_paths[key]["physical"] = raw["physical"]
+            for f in ("physical", "ephemeris"):   # coast legs (engine 0.18.0, 0.23.0) read them when they are solved
+                if f in raw:
+                    pending_paths[key][f] = raw[f]
             state_variants[key] = [dict(raw, legs=path_legs), raw]
             for prim, runs in sys_runs.items():
                 rel = w.add(f"sys/{prim}/{key}", {"key": key, "primaryBody": prim, "runs": runs})
