@@ -36,7 +36,8 @@ function systemScopeFor(rec, body) {
   if (!p) return null;
   const sys = (rec.files && rec.files.sys) || {};
   const prim = (rec.derived && rec.derived.primaries) || [];
-  return sys[p] || prim.includes(p) ? 'system:' + p : null;
+  const passes = (rec.derived && rec.derived.passes) || {}; // flybys on the Sun-centred path
+  return sys[p] || prim.includes(p) || passes[p] ? 'system:' + p : null;
 }
 
 // [{title, kind, body, start, end, at, scope}] in time order. `at` is where a

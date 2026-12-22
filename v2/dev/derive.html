@@ -48,6 +48,7 @@ async function main() {
       span: [span[0], span[1] === Infinity ? null : span[1]],
       colorIndex,
       primaries: primaries(raw),
+      ...(Object.keys(core.flightPasses(raw)).length ? { passes: core.flightPasses(raw) } : {}), // flybys on the Sun-centred path
       destinations: core.getFlightDestinations(k),
       endpoints: { launchBody: ep.launchBody, launchDate: ep.launchDate, destinationBody: ep.destinationBody, arrival: ep.arrival },
     };

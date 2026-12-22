@@ -79,6 +79,7 @@ export function relevantSystems(s, index) {
   const rec = s.selectedFlight && index && index.flights[s.selectedFlight];
   if (rec) {
     for (const p of (rec.derived && rec.derived.primaries) || []) add(p);
+    for (const p of Object.keys((rec.derived && rec.derived.passes) || {})) add(p); // flybys on the Sun-centred path
     for (const p of Object.keys((rec.files && rec.files.sys) || {})) add(p);
   }
   if (s.scope.startsWith('system:')) add(s.scope.slice(7));
