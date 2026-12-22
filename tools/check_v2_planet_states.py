@@ -8,7 +8,8 @@ placeholders, and v1's full legs), the v2 engine samples the drawn path
 
   A  all planet fixes loaded (the whole file = every chunk), no states
   B  all fixes + the flight's states            must equal A to 1e-9 AU
-  C  no chunks, only the flight's states        equals A where the path
+  C  no chunks (but those its coasts need,
+     index coastPlanets), only its states       equals A where the path
                                                 depends only on leg ends
                                                 and flyby states
   D  no chunks, no states                       the jump PL1b removes
@@ -40,6 +41,11 @@ JS = """async (only) => {
   const index = await (await fetch('/v2/data/' + man.index)).json();
   const whole = await (await fetch('/data/bodies/planet_fixes.json')).json();
   const table = index.planets.chunks;
+  // a coast is flown on the planet fixes: the loader brings its chunks with the path (engine 0.26.0)
+  const chunks = {};
+  const coastChunks = async (rec) => { for (const id of rec.coastPlanets || []) {
+    chunks[id] = chunks[id] || await (await fetch('/v2/data/' + table.find((c) => c.id === id).file)).json();
+    E.addPlanetFixChunk(chunks[id]); } };
   const res = {};
   for (const key of index.order) {
     if (only && !only.includes(key)) continue;
@@ -73,8 +79,8 @@ JS = """async (only) => {
       const sample = () => ts.map((t) => { const p = E.flightPositionAt(key, t); return p ? [p[0], p[1], p[2]] : null; });
       E.setPlanetFixes(whole); const A = sample();
       E.addPlanetStates(states); const B = sample();
-      E.declarePlanetFixChunks(table); E.addPlanetStates(states); const C = sample();
-      E.declarePlanetFixChunks(table); const D = sample();
+      E.declarePlanetFixChunks(table); await coastChunks(rec); E.addPlanetStates(states); const C = sample();
+      E.declarePlanetFixChunks(table); await coastChunks(rec); const D = sample();
       const d = (x, y) => (x && y) ? Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) : ((x == null) === (y == null) ? 0 : Infinity);
       const out = { n: ts.length, B: 0, C: 0, D: 0, cByKind: {} };
       ts.forEach((t, i) => {

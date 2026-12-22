@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Planets in the right place when a craft meets them, and flybys flown by
+physics (engine 0.26.0).
+
+1. **Mission waypoints:** every meeting in the catalog
+   (tools/planet_encounters.py) has its own marked fixes just before and
+   after closest approach in
+   data/bodies/planet_fixes.json, and no fix is marked that isn't there.
+   Fails when a refit or a new flight leaves one out: rerun
+   tools/fit_planet_fixes.py --write.
+2. **Flybys:** the coast engine flies straight through real flybys (1.5 days
+   before closest approach to 1.5 after, one Horizons state at the start, no
+   fixes between) and is compared with Horizons at every archived sample.
+   What is left is not the planets: flown on Horizons' own hourly planet the
+   misses are the same to a few km (2026-12-22). It is point-mass gravity,
+   and the craft's record not being on quite the same planet as DE441 (1 km
+   there is ~80 km for Parker a day and a half after its closest pass).
+   Needs the local archive (sources/horizons, no network); skipped without it.
+
+    tools/.venv/bin/python tools/check_encounters.py [--fixes FILE] [--waypoints-only]
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import planet_encounters as pe  # noqa: E402
+import horizons_fit as hf  # noqa: E402
+import source_store  # noqa: E402
+from check_planets_horizons import run_engine_js  # noqa: E402
+
+HALF_DAYS = 1.5
+# craft, Horizons id, body, closest approach (UTC, to the hour). Closest approaches: the flights' own flyby legs.
+LIMIT_KM = {"Venus": 100, "Earth": 100, "Mercury": 300}     # measured: 78, 77 and 265 km at most
+PASSES = [("psp", "-96", "Venus", d) for d in ("2018-10-03T08", "2019-12-26T18", "2020-07-11T03", "2021-02-20T20",
+                                                   "2021-10-16T09", "2023-08-21T12", "2024-11-06T18")] + [
+          ("psp", "-96", "Venus", "2026-02-02T12")] + [
+          ("bepicolombo", "-121", b, d) for b, d in (("Earth", "2020-04-10T04"), ("Venus", "2020-10-15T04"), ("Venus", "2021-08-10T14"),
+                                                        ("Mercury", "2021-10-01T23"), ("Mercury", "2022-06-23T09"), ("Mercury", "2023-06-19T19"),
+                                                        ("Mercury", "2024-09-04T21"), ("Mercury", "2024-12-01T14"), ("Mercury", "2025-01-08T06"))]
+EPOCH = dt.datetime(2000, 1, 1, 12)
+
+JS = r"""async ({ fixes, runs }) => {
+  const E = await import('/engine/index.js');
+  E.setPlanetFixes(fixes);
+  return runs.map((r) => {
+    const s = r.rows[0], end = r.rows[r.rows.length - 1];
+    const seg = E.integrateCoast({ t0: s[0], pos: s[1], vel: s[2], t1: end[0] });
+    let worst = 0, last = 0;
+    for (const q of r.rows) {
+      const p = E.coastSample(seg, q[0]).pos;
+      last = Math.hypot(p[0] - q[1][0], p[1] - q[1][1], p[2] - q[1][2]) * E.AU_KM;
+      worst = Math.max(worst, last);
+    }
+    return { worst, last };
+  });
+}"""
+
+
+def archive(targets):
+    """{target: {TT days: (pos, vel)}}: archived Sun-centred states (AU, AU/day), hourly tables or finer."""
+    out = {t: {} for t in targets}
+    base = os.path.join(source_store.HORIZONS, "event_points")
+    for f in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        if not f.endswith(".txt"):
+            continue
+        with open(os.path.join(base, f), errors="replace") as fh:
+            text = fh.read()
+        head = text.split("$$SOE")[0]
+        t = re.search(r"Target body name:.*?\((-?\d+)\)", head)
+        if "$$SOE" not in text or not t or t.group(1) not in out or not re.search(r"Center body name: Sun \(10\)", head):
+            continue
+        scale = re.search(r"Start time.*(UT|TDB)\s*$", head, re.M)
+        if not scale or "AU-D" not in head or not re.search(r"Step-size\s*:\s*(60|1) minutes", head):
+            continue
+        for line in text.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines():
+            p = [x.strip() for x in line.split(",")]
+            d = dt.datetime.strptime(p[1].replace("A.D. ", "").split(".")[0], "%Y-%b-%d %H:%M:%S")
+            v = [float(x) for x in p[2:8]]
+            tt = (d - EPOCH).total_seconds() / 86400 if scale.group(1) == "TDB" else hf.tdb_jd(d.replace(tzinfo=dt.timezone.utc)) - 2451545.0
+            out[t.group(1)][round(tt, 7)] = (v[:3], v[3:])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fixes", default=os.path.join(ROOT, "data", "bodies", "planet_fixes.json"))
+    ap.add_argument("--waypoints-only", action="store_true")
+    a = ap.parse_args()
+    with open(a.fixes) as f:
+        data = json.load(f)
+    fails = 0
+
+    enc = pe.encounters()
+    for planet, rows in enc.items():
+        b = data["bodies"][planet]
+        have = {repr(float(r[0])) for r in b["fixes"]}
+        marked = b.get("missionFixes") or {}
+        stray = [j for j in marked if j not in have]
+        ts = sorted(float(j) - 2451545.0 for j in have)
+        rows = [e for e in rows if ts[0] <= e["at"] <= ts[-1]]
+        grid = {"Mercury": 1, "Venus": 2, "Earth": 2, "Mars": 2, "Pluto": 20}.get(planet, 10)
+        def bracketed(e):
+            own = [float(j) - 2451545.0 for j, who in marked.items() if any(w.split(" ")[0] == e["flight"] for w in who)]
+            return (any(e["at"] - grid - 0.01 <= t <= e["at"] + 0.01 for t in own)
+                    and any(e["at"] + e["day"] - 0.01 <= t <= e["at"] + e["day"] + grid + 0.01 for t in own))
+        lost = [e for e in rows if not bracketed(e)]
+        ok = not stray and not lost
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  {planet}: {len(rows)} encounters, {len(marked)} mission waypoints of {len(have)}"
+              + (f"; without one at closest approach: {[(e['flight'], pe.iso(e['at'])) for e in lost[:6]]}" if lost else "")
+              + (f"; marked but missing: {stray[:4]}" if stray else ""))
+
+    if not a.waypoints_only:
+        held = archive({p[1] for p in PASSES})
+        runs, names = [], []
+        for craft, hid, body, at in PASSES:
+            lim = LIMIT_KM[body]
+            t = (dt.datetime.strptime(at, "%Y-%m-%dT%H") - EPOCH).total_seconds() / 86400
+            rows = [[k, *v] for k, v in sorted(held[hid].items()) if abs(k - t) <= HALF_DAYS]
+            if len(rows) < 24 or rows[-1][0] - rows[0][0] < 2 * HALF_DAYS - 0.2:
+                print(f"skip  {craft} at {body} {at[:10]}: {len(rows)} archived samples")
+                continue
+            runs.append({"rows": rows}); names.append((craft, body, at, lim, len(rows)))
+        for (craft, body, at, lim, n), r in zip(names, run_engine_js(JS, {"fixes": data, "runs": runs}) if runs else []):
+            ok = r["worst"] <= lim
+            fails += not ok
+            print(f"{'PASS' if ok else 'FAIL'}  {craft} flown through {body} {at[:10]}: worst {r['worst']:,.1f} km, "
+                  f"{r['last']:,.1f} at the end ({n} samples; limit {lim})")
+    print(f"failed: {fails}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

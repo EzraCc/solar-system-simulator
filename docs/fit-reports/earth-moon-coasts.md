@@ -62,6 +62,8 @@ Also open: the dumps of 2007-03-01, 04-05 and 04-12 sit in the remaining "contin
 
 ## Result (engine 0.23.0, 2026-12-22)
 
+**Since engine 0.26.0** the barycentre near Earth comes from the shared mission waypoints in `data/bodies/planet_fixes.json`, and `ephemeris.emb` and `tools/emb_ephemeris.py` are gone. The same test gives 695 km at worst.
+
 **The engine** (`engine/README.md` 0.23.0):
 - The Moon from Meeus ch. 47 (`engine/lunar.js`): 15.6 km max, 5.8 km rms from Horizons' Moon minus Earth, hourly over 2006-10-27 to 2007-06-01 (the Almanac's low-precision Moon: 1,754 km). That answers "where to start" step 1: the engine had no Moon good enough. Its mean elements are off by thousands of km, so a lunar theory replaced them.
 - Earth = EMB - mu m and the Moon = EMB + (1 - mu) m in the coast's force table. The analytic barycentre is 1,240-4,141 km from Horizons' over the span, so a flight near Earth carries Horizons' correction, `ephemeris.emb`: points every 5 days within 0.05 AU of Earth (`tools/emb_ephemeris.py`, held responses first). A cubic Hermite through points 10 days apart leaves 0.2 km; 20 days apart, 0.9 km.

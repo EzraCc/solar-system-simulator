@@ -1157,10 +1157,16 @@ def run_plain_boot(p, base, ck):
         pg.wait_for_timeout(2500)
         info = [u.rsplit("/", 1)[-1] for u in urls if "/data/info/" in u]
         ck.check("plain", f"boot fetches no info/ files ({vp})", not info, f"{len(urls)} requests; info: {', '.join(info[:5])}")
-        # PL1: planet fixes are lazy: only the chunk(s) around today (±365 d).
+        # PL1: planet fixes are lazy: only the chunk(s) around today (±365 d), and
+        # those the coasts of the flights on screen are flown on (engine 0.26.0).
+        coast = set(pg.evaluate("""async () => {
+          const man = await (await fetch('data/manifest.json')).json(), index = await (await fetch('data/' + man.index)).json();
+          return Object.values(index.flights).flatMap((f) => f.coastPlanets || []);
+        }"""))
         pch = [u.rsplit("/", 1)[-1] for u in urls if "/data/planets/" in u]
+        pch = [f for f in pch if f.split(".")[0] not in coast] or pch[:1]
         whole = [u for u in urls if "/data/bodies/planet_fixes" in u]
-        ck.check("plain", f"boot fetches one or two planet chunks ({vp})", 1 <= len(pch) <= 2 and not whole,
+        ck.check("plain", f"boot fetches one or two planet chunks beside the coasts' ({vp})", 1 <= len(pch) <= 2 and not whole,
                  f"{', '.join(pch) or 'none'}{'; whole file!' if whole else ''}")
         ctx.close()
     b.close()

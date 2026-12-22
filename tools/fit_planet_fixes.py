@@ -18,6 +18,18 @@ The engine interpolates exactly the same way (engine/planetfixes.js), so
 fixes chosen here meet the bounds there; check_planets_horizons.py --fixes
 verifies it on an independent 5-day grid.
 
+Mission waypoints (engine 0.26.0, user 2026-12-22): around every meeting
+between a catalog craft and the planet (tools/planet_encounters.py) the
+bound is MISSION_KM instead, and the two samples either side of closest
+approach are always fixes: a flyby turns a planet's position error into a
+miss hundreds of times bigger (2 km at Mercury: 400 km a day and a half
+later), and between two neighbouring samples the error is metres. Every fix inside such a window is marked with the missions it
+serves (bodies[name].missionFixes: {jdUt: ["<flight> <event> <date>", ...]}).
+A refit starts from the mission waypoints already in the file and never
+drops one, then places the general fixes only where the gaps between need
+them; tools/check_encounters.py fails if a meeting has lost its own.
+Positions and spacing are in TT, as the engine interpolates.
+
 Also reports, per planet, the forward horizon of plain two-body motion
 from a Horizons state (the alternative of plan §7.2): how long a Kepler
 arc from a fix stays within the bounds.
@@ -43,8 +55,10 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from check_planets_horizons import hz_vectors, run_engine_js, J2000_JD, AU_KM, SEC_PER_DAY  # noqa: E402
 from fit_horizons_path import kepler_states  # noqa: E402
+import planet_encounters as pe  # noqa: E402
 
 REL_POS, TIMING_S = 1e-5, 60.0
+MISSION_KM = 2.0      # the bound inside an encounter window
 # PL1c (engine 0.8.0): the Sol layer fixes the system barycentres
 # (Horizons 1..9; 1 and 2 equal Mercury's and Venus's centres, 3 is the
 # Earth-Moon barycentre). Position bound only: the 60 s timing bound was
@@ -62,9 +76,16 @@ OUT = os.path.join(ROOT, "data", "bodies", "planet_fixes.json")
 # Hermite correction elsewhere (Mars 266 vs 300, outer planets and Pluto
 # 25-73 vs 110-232).
 METHOD = {"Mercury": "kepler", "Venus": "kepler", "Earth": "kepler"}
+# On short gaps the Hermite correction is far closer than the arcs (Earth over 20 days: 1.2 km against 27,
+# medians; arcs ignore the other planets, an error that grows with the square of the gap, the correction's with
+# its fourth power). So a two-body planet uses it for gaps up to this many days (2026-12-22, engine 0.26.0:
+# where the two cross). Both are exact at every fix, position and velocity, so they join smoothly.
+HERMITE_DAYS = {"Mercury": 10, "Venus": 30, "Earth": 60}
 # A little past check_planets_horizons.py's 1955-2040 span on both sides,
 # so its every sample lies between two fixes.
 FIT_START, FIT_STOP = dt.datetime(1954, 12, 1), dt.datetime(2041, 2, 1)
+
+TT_JS = """async (ts) => { const E = await import('/engine/index.js'); return ts.map((t) => E.ttMinusUtcSeconds(t) / 86400); }"""
 
 BASE_JS = """async ({ jobs }) => {
   const E = await import('/engine/index.js');
@@ -88,19 +109,24 @@ def hermite(t0, t1, p0, v0, p1, v1, t):
 
 
 class Fit:
-    def __init__(self, jd, tp, tv, bp, bv, margin, method="hermite", bound=BOUND):
+    def __init__(self, jd, tp, tv, bp, bv, margin, method="hermite", bound=BOUND, tt=0.0, windows=(), hermite_days=0):
+        self.hermite_days = hermite_days
         self.method, self.bound = method, bound
-        self.t = jd - J2000_JD
+        self.t = jd - J2000_JD + tt      # TT days, as the engine interpolates
         self.tp, self.tv = tp, tv
         self.dp, self.dv = tp - bp, tv - bv
         self.r = np.linalg.norm(tp, axis=1)
         self.speed = np.linalg.norm(tv, axis=1)
         self.vhat = tv / self.speed[:, None]
         self.margin = margin
+        self.lim = REL_POS * self.margin * self.r                  # AU, per sample
+        for a, b in windows:                                       # encounter windows (UTC days)
+            k = (jd - J2000_JD >= a) & (jd - J2000_JD <= b)
+            self.lim[k] = np.minimum(self.lim[k], MISSION_KM / AU_KM)
 
     def interp(self, i, j, k):
         """Model minus truth (AU) at samples k between fixes i and j."""
-        if self.method == "kepler":
+        if self.method == "kepler" and self.t[j] - self.t[i] > self.hermite_days:
             # two-body arcs from both fixes' Horizons states, smoothstep-blended
             pl, _ = kepler_states(self.tp[i], self.tv[i], self.t[k] - self.t[i])
             pr, _ = kepler_states(self.tp[j], self.tv[j], self.t[k] - self.t[j])
@@ -116,7 +142,7 @@ class Fit:
             return 0.0, None
         k = np.arange(i + 1, j)
         res = self.interp(i, j, k)                                 # AU, model minus truth
-        tot = np.linalg.norm(res, axis=1) / (REL_POS * self.margin * self.r[k])
+        tot = np.linalg.norm(res, axis=1) / self.lim[k]
         along = np.abs(np.einsum("ij,ij->i", res, self.vhat[k])) / self.speed[k] * SEC_PER_DAY / (TIMING_S * self.margin)
         q = tot if self.bound == "rel" else along if self.bound == "timing" else np.maximum(tot, along)
         m = int(np.argmax(q))
@@ -134,10 +160,12 @@ class Fit:
         timing = np.einsum("ij,ij->i", res, self.vhat) / (self.speed * AU_KM / SEC_PER_DAY)
         return tot, tot / (self.r * AU_KM), timing
 
-    def place(self):
+    def place(self, keep=()):
+        """Fix indices: the ends and `keep` (never dropped), then the worst sample until every bound holds, then thinned."""
         n = len(self.t)
-        fixes = [0, n - 1]
-        worst = {(0, n - 1): self.ratio(0, n - 1)}
+        keep = set(keep) | {0, n - 1}
+        fixes = sorted(keep)
+        worst = {(i, j): self.ratio(i, j) for i, j in zip(fixes[:-1], fixes[1:])}
         while True:
             (i, j), (q, k) = max(worst.items(), key=lambda kv: kv[1][0])
             if q <= 1.0:
@@ -148,13 +176,13 @@ class Fit:
             worst[(k, j)] = self.ratio(k, j)
         fixes.sort()
         # thin: drop a fix when the merged interval still meets the bounds
-        changed = True
-        while changed:
-            changed = False
-            for idx in range(1, len(fixes) - 1):
-                if self.ratio(fixes[idx - 1], fixes[idx + 1])[0] <= 1.0:
-                    del fixes[idx]; changed = True
-                    break
+        idx = 1
+        while idx < len(fixes) - 1:
+            if fixes[idx] not in keep and self.ratio(fixes[idx - 1], fixes[idx + 1])[0] <= 1.0:
+                del fixes[idx]
+                idx = max(1, idx - 1)      # the neighbour before may go now
+            else:
+                idx += 1
         return fixes
 
     def forward_horizon_days(self, starts):
@@ -226,7 +254,10 @@ def main():
     ap.add_argument("--out", default=OUT, help="with --write: a scratch path skips the clean-tree rule (stamped 'uncommitted')")
     ap.add_argument("--compare", action="store_true", help="also cost the alternatives (bounds alone; two-body arcs)")
     ap.add_argument("--closure", action="store_true", help="check the planet centres against the barycentres (system layer) and exit")
+    ap.add_argument("--mission-km", type=float, help=f"try another bound inside the encounter windows (default {MISSION_KM:g})")
     a = ap.parse_args()
+    if a.mission_km:
+        globals()["MISSION_KM"] = a.mission_km
     if a.closure:
         closure([b for b in BODIES if not a.only or b[0] in a.only.split(",")])
         return
@@ -244,17 +275,35 @@ def main():
         jobs.append({"id": name, "name": name, "ts": [r[0] - J2000_JD for r in truth[name]]})
         print(f"  {name}: {len(truth[name])} Horizons rows ({step})", file=sys.stderr)
     base = run_engine_js(BASE_JS, {"jobs": jobs})
+    enc = pe.encounters()
+    held = {}
+    if os.path.exists(OUT):
+        with open(OUT) as f:
+            held = {n: b.get("missionFixes") or {} for n, b in json.load(f)["bodies"].items()}
     out_bodies, summary = {}, {}
     print("| Body | Fixes | Mean spacing (d) | Max km after | Max / r | Max timing | Two-body horizon median / min (d) | Before: max km |")
     print("|---|---|---|---|---|---|---|---|")
     for name, hid, step in bodies:
         rows = truth[name]
         jd = np.array([r[0] for r in rows]); tp = np.array([r[1] for r in rows]); tv = np.array([r[2] for r in rows])
-        fit = Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin)
         method = METHOD.get(name, "hermite")
-        if method != "hermite":
-            fit = Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, method=method)
-        fixes = fit.place()
+        tt = np.array(run_engine_js(TT_JS, (jd - J2000_JD).tolist()))
+        meet = [e for e in enc[name] if e["to"] >= jd[0] - J2000_JD and e["from"] <= jd[-1] - J2000_JD]
+        fit = Fit(jd, tp, tv, np.array(base[name]["pos"]), np.array(base[name]["vel"]), a.margin, method=method, tt=tt, hermite_days=HERMITE_DAYS.get(name, 0),
+                  windows=[(e["from"], e["to"]) for e in meet])
+        near = lambda t: int(np.argmin(np.abs(jd - J2000_JD - t)))
+        around = lambda e: {max(0, int(np.searchsorted(jd - J2000_JD, e["at"] + 1e-6)) - 1),
+                            min(len(jd) - 1, int(np.searchsorted(jd - J2000_JD, e["at"] + e["day"] - 1e-6)))}
+        old = {near(float(j) - J2000_JD) for j in held.get(name, {})}
+        fixes = fit.place(keep=old.union(*(around(e) for e in meet)))
+        mission = {}
+        for i in fixes:
+            t = jd[i] - J2000_JD
+            who = [f"{e['flight']} {e['event']} {pe.iso(e['at'])}" for e in meet
+                   if e["from"] <= t <= e["to"] or i in around(e)]
+            who += [w for w in held.get(name, {}).get(repr(float(jd[i])), []) if w not in who]
+            if who:
+                mission[repr(float(jd[i]))] = who
         if a.compare:
             alt = {}
             for bound in ("rel", "timing"):
@@ -266,9 +315,15 @@ def main():
         before = np.linalg.norm(fit.dp, axis=1) * AU_KM
         hz_med, hz_min = fit.forward_horizon_days(np.linspace(0, len(jd) - 2, 40).astype(int))
         spacing = (jd[-1] - jd[0]) / max(1, len(fixes) - 1)
+        inside = np.zeros(len(jd), bool)
+        for e in meet:
+            inside |= (jd - J2000_JD >= e["from"]) & (jd - J2000_JD <= e["to"])
+        print(f"  {name}: {len(meet)} encounters, {len(mission)} mission waypoints, {len(fixes) - len(mission)} general; "
+              f"worst inside the encounter windows {tot[inside].max() if inside.any() else 0:.1f} km", file=sys.stderr)
         print(f"| {name} | {len(fixes)} | {spacing:,.0f} | {tot.max():,.0f} | {rel.max():.1e} | {np.abs(timing).max():.0f} s | "
               f"{hz_med:,.0f} / {hz_min:,.0f} | {before.max():,.0f} |")
-        summary[name] = {"fixes": len(fixes), "meanSpacingDays": round(spacing, 1),
+        summary[name] = {"fixes": len(fixes), "missionFixes": len(mission), "encounters": len(meet),
+                         "encounterMaxKm": round(float(tot[inside].max()), 1) if inside.any() else None, "meanSpacingDays": round(spacing, 1),
                          "maxKm": round(float(tot.max()), 1), "maxRel": float(f"{rel.max():.3g}"),
                          "maxTimingS": round(float(np.abs(timing).max()), 1),
                          "baseMaxKm": round(float(before.max()), 1),
@@ -279,7 +334,9 @@ def main():
         summary[name]["byDecadeKm"] = {str(d): {"before": round(float(before[dec == d].max()), 1), "after": round(float(tot[dec == d].max()), 2)}
                                        for d in sorted(set(dec)) if 1950 <= d <= 2040}
         out_bodies[name] = {"target": hid, "source": f"hz-{hid}", "method": method,
+                            **({"hermiteDays": HERMITE_DAYS[name]} if name in HERMITE_DAYS else {}),
                             "bound": {"relPos": REL_POS, "of": "the barycentre's distance from the Sun", "maxKm": summary[name]["maxKm"]}, "byDecadeKm": summary[name]["byDecadeKm"],
+                            "missionFixes": mission,
                             "fixes": [[jd[i], *rows[i][1], *rows[i][2]] for i in fixes]}
     if not a.write:
         return
@@ -290,7 +347,8 @@ def main():
                  "planets to (engine/planetfixes.js). Between fixes the engine adds a cubic Hermite of (Horizons - base model) to the base "
                  "model; the planet centre is the barycentre plus the offset its moons give (planetCentreOffset). "
                  "Without this file every planet is the analytic model, as in v1. Close, not definitive: each barycentre is within 1e-5 of "
-                 "its distance from the Sun of JPL Horizons (bodies[name].bound; target, centre and ephemeris in sources). For definitive "
+                 "its distance from the Sun of JPL Horizons (bodies[name].bound; around every craft's meeting with it, within a few km: the mission waypoints, bodies[name].missionFixes, "
+                 "which a refit never drops; target, centre and ephemeris in sources). For definitive "
                  "positions use Horizons: https://ssd.jpl.nasa.gov/horizons/",
         "sources": [{"id": f"hz-{hid}", "type": "horizons", "target": hid, "centre": "500@10",
                      "ephemeris": hz_ephemeris(texts[name]), "fetched": now, "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
@@ -303,8 +361,8 @@ def main():
         "bodies": out_bodies,
         "calculated": {
             "engine": base["version"], "tool": f"fit_planet_fixes.py@{head}", "generated": now,
-            "model": "hermite: base (analytic elements at TDB = the system barycentre) plus a cubic Hermite of Horizons - base through the fixes. kepler: two-body arcs from the two neighbouring fixes, smoothstep-blended. Outside the fixes: base plus the end correction, held. Planet centre = barycentre + planetCentreOffset (moons).",
-            "tolerances": {"relPos": REL_POS, "margin": a.margin, "timing": "none (dropped for planets, 2026-12-13)", "floor": "Horizons (DE441), below the bound"},
+            "model": "hermite: base (analytic elements at TDB = the system barycentre) plus a cubic Hermite of Horizons - base through the fixes. kepler: two-body arcs from the two neighbouring fixes, smoothstep-blended; where the two are at most hermiteDays apart, the hermite form. Time in TT. Outside the fixes: base plus the end correction, held. Planet centre = barycentre + planetCentreOffset (moons).",
+            "tolerances": {"relPos": REL_POS, "margin": a.margin, "missionKm": MISSION_KM, "aTolMs2": pe.A_TOL, "windowDays": pe.WINDOW_DAYS, "timing": "none (dropped for planets, 2026-12-13)", "floor": "Horizons (DE441), below the bound"},
             "bodies": summary,
         },
     }

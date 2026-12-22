@@ -516,17 +516,6 @@ def cruise(args, plan, flight):
     ds, jd, pos, vel = pull.arrays(until=t_h)
     tr = hf.Track(ds, pos, vel, "AU-D", "Sun")
     cas = closest_approaches(ds, pos, zones)
-    # Coast mode (engine 0.23.0): Earth and the Moon apart in coast legs, on Horizons' barycentre
-    # wherever the craft comes within 0.05 AU of Earth (tools/emb_ephemeris.py).
-    if getattr(args, "coast", False) and not EPHEMERIS:
-        import emb_ephemeris as ee
-        saved = h1.CACHE
-        blk = ee.emb_block(ds, pos, log=log)
-        h1.CACHE = saved
-        if blk:
-            EPHEMERIS["emb"] = blk
-            log(f"ephemeris.emb: {len(blk['points'])} barycentre correction points")
-
     zone_mask = np.zeros(tr.n, bool)
     for z in zones:
         if not z["pass"]:
@@ -964,7 +953,7 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                     tries.append(([(a, b, None)], checks(a, b, own=(i0, i1))))
             res, why, best = None, None, None
             for pairs, chk in tries:
-                r = eng.fit({"physical": phys_in, "ephemeris": EPHEMERIS or None, "checks": chk, "lsq": args.kick_lsq,
+                r = eng.fit({"physical": phys_in, "checks": chk, "lsq": args.kick_lsq,
                              "pairs": [{"A": state(a), "B": state(b), "tHint": h} for a, b, h in pairs]})
                 win = max([e for _, e in r["fwd"] + r["bwd"]], default=None)
                 gap = max(k["gapKm"] for k in r["kicks"])
@@ -1094,13 +1083,10 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
     out["legs"] = legs + legs_after
     if PHYSICAL:
         out["physical"] = PHYSICAL
-    if EPHEMERIS:
-        out["ephemeris"] = EPHEMERIS
     return out
 
 
 PHYSICAL = {}     # --physical: the flight's craft properties for coast legs (srp law, mass, thrust)
-EPHEMERIS = {}    # coast mode near Earth: {"emb": Horizons' barycentre correction} (engine 0.23.0, tools/emb_ephemeris.py)
 
 
 PULL_ROWS = {}
@@ -1630,8 +1616,6 @@ def main():
         if R["coast"] or R["provisional"]:
             if PHYSICAL:
                 out["physical"] = PHYSICAL
-            if EPHEMERIS:
-                out["ephemeris"] = EPHEMERIS
             ev = hf.engine_version()
             calc["provisional"] = [
                 {"fix": ids[k], "reason": "the n-body coast from " + ids[v["coast"][0]] + " to " + ids[v["coast"][1]]

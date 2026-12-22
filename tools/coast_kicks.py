@@ -96,8 +96,7 @@ async (a) => {
     return x;
   };
   const phys = a.physical || {};
-  // engine 0.23.0: the flight's barycentre correction near Earth (ephemeris.emb), as its coast legs use
-  const base = C.coastForces({ physical: phys, ephemeris: a.ephemeris || null }, { type: 'lambert', model: 'nbody' });
+  const base = C.coastForces({ physical: phys }, { type: 'lambert', model: 'nbody' });
   const mass = C.massSchedule({ physical: phys });
   const forcesWith = (extra) => {
     if (!extra.length) return base;
@@ -109,7 +108,7 @@ async (a) => {
   const pairs = a.pairs.map((p) => ({ A: st(p.A), B: st(p.B), hint: p.tHint || null }));
   const checks = (a.checks || []).map((c) => ({ iso: c.t, t: toTT(utc(c.t)), pos: c.pos }));
   const all = [...pairs.flatMap((p) => [p.A.t, p.B.t]), ...checks.map((c) => c.t)];
-  const table = base.planets ? C.planetTable(Math.min(...all) - 1, Math.max(...all) + 1, C.PLANET_TABLE_DAYS, base.emb) : null;
+  const table = base.planets ? C.planetTable(Math.min(...all) - 1, Math.max(...all) + 1, C.PLANET_TABLE_DAYS) : null;
   const at = (S, t, F) => {
     if (t === S.t) return { pos: S.pos, vel: S.vel };
     const r = C.integrateCoast({ ...F, t0: S.t, pos: S.pos, vel: S.vel, t1: t, table });
@@ -198,6 +197,8 @@ class Engine:
         self.errors = []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.page.goto(f"http://127.0.0.1:{port}/engine/README.md")
+        # coasts fly on the planet fixes, as in the app (engine 0.26.0)
+        self.page.evaluate("async () => { const E = await import('/engine/index.js'); E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json()); }")
         return self
 
     def __exit__(self, *exc):

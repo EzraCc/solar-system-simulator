@@ -29,6 +29,7 @@ QUICK = {
     "check_engine_nbody": "n-body integrator",
     "check_v2_parity": "built v2 data against data/",
     "check_earth_moon_coasts": "coasts near Earth against Horizons",
+    "check_encounters": "planets at every encounter; flybys flown against Horizons",
     "check_coast_legs": "coast legs",
     "check_frames": "frame and sign conventions",
     "check_v2_core": "engine smoke test",

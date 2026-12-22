@@ -23,6 +23,15 @@
 // elements are in TDB and the catalog's dates are UTC.
 // Before the first fix and after the last, the correction is held at its
 // end value.
+//
+// Mission waypoints (engine 0.26.0): most fixes are general, placed where
+// the model between its neighbours drifts out of the 1e-5 r bound. Around
+// every craft's meeting with a planet (tools/planet_encounters.py) they are
+// placed to a few km instead and marked as that mission's (missionFixes in
+// the data file), so a refit can't drop them. Coast legs read the same
+// barycentres (planetBarycentreAt), so the planet that is drawn is the
+// planet that pulls. Interpolation runs in TT: a leap second between two
+// fixes moves nothing.
 
 import { DAYS_PER_CENTURY, D2R, AU_KM, GM_SYSTEM_KM3_S2 } from './constants.js';
 import { computeStateVectorAnalytic, computeSmallBodyStateAnalytic, computeSatelliteOffsetAnalytic, stateVectorToElements } from './kepler.js';
@@ -121,17 +130,18 @@ const MOON_GM = { Io: 5959.9, Europa: 3202.7, Ganymede: 9887.8, Callisto: 7179.3
 function elementsOf(name) {
   return name === 'Pluto' ? SMALL_BODIES.pluto.elements : PLANET_ELEMENTS[name];
 }
-function basePos(name, t) {
-  const tdb = t + ttMinusUtcSeconds(t) / 86400;
+const toTT = (t) => t + ttMinusUtcSeconds(t) / 86400;
+function basePosTT(name, tdb) {
   return name === 'Pluto' ? computeSmallBodyStateAnalytic(SMALL_BODIES.pluto.elements, tdb).pos
     : computeStateVectorAnalytic(PLANET_ELEMENTS[name], tdb).pos;
 }
 const BASE_DT = 0.01; // days; central difference, ~1e-9 relative even for Mercury
 // The base model's state at t (the system barycentre): position (AU) and
 // its time derivative (AU/day).
-export function planetBaseState(name, t) {
-  const a = basePos(name, t - BASE_DT), b = basePos(name, t + BASE_DT);
-  return { pos: basePos(name, t), vel: [0, 1, 2].map((j) => (b[j] - a[j]) / (2 * BASE_DT)) };
+export function planetBaseState(name, t) { return baseStateTT(name, toTT(t)); }
+function baseStateTT(name, tt) {
+  const a = basePosTT(name, tt - BASE_DT), b = basePosTT(name, tt + BASE_DT);
+  return { pos: basePosTT(name, tt), vel: [0, 1, 2].map((j) => (b[j] - a[j]) / (2 * BASE_DT)) };
 }
 // The planet centre minus its system barycentre at t: {pos (AU), vel (AU/day)}.
 export function planetCentreOffset(name, t) {
@@ -173,7 +183,9 @@ function makeCorrection(ts, dp, dv) {
 // two-body arcs from the two neighbouring fixes' Horizons states,
 // smoothstep-blended, so the path is exact at each fix and its velocity
 // equals the fix's there (the blend weight's slope is zero at both ends).
-function makeKeplerArcs(ts, fx) {
+// Null between two fixes at most hermiteDays apart: there the Hermite
+// correction is closer (engine 0.26.0; tools/fit_planet_fixes.py HERMITE_DAYS).
+function makeKeplerArcs(ts, fx, hermiteDays) {
   const els = fx.map((f, k) => {
     const e = stateVectorToElements(f.pos, f.vel);
     return { a: e.a, e: e.e, i: e.i, Om: e.Om, w: e.w, M0: e.M, epochDays: ts[k] };
@@ -182,7 +194,9 @@ function makeKeplerArcs(ts, fx) {
   return (t) => {
     let lo = 0, hi = n - 1;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
-    const h = ts[hi] - ts[lo], s = (t - ts[lo]) / h, w = s * s * (3 - 2 * s), dw = 6 * s * (1 - s) / h;
+    const h = ts[hi] - ts[lo];
+    if (h <= hermiteDays) return null;
+    const s = (t - ts[lo]) / h, w = s * s * (3 - 2 * s), dw = 6 * s * (1 - s) / h;
     const pl = computeFlightPosition({ elements: els[lo] }, t), pr = computeFlightPosition({ elements: els[hi] }, t);
     const vl = computeFlightVelocity(els[lo], t), vr = computeFlightVelocity(els[hi], t);
     return { pos: [0, 1, 2].map((j) => (1 - w) * pl[j] + w * pr[j]),
@@ -202,6 +216,8 @@ function makeKeplerArcs(ts, fx) {
 const _installed = {}; // name -> { count, first, last, method }
 const _fixRows = {};   // name -> Map(jdUt -> row)
 const _method = {};    // name -> 'hermite' | 'kepler'
+const _hermiteDays = {}; // name -> gaps up to this many days use the Hermite correction (method 'kepler')
+const _bary = {};      // name -> barycentre state from the loaded fixes, by TT days
 let _covered = [];     // loaded [from, to) in days since J2000 (UT)
 let _declared = [];    // chunk table: {id, from, to} (from/to null = open)
 const _loadedIds = new Set();
@@ -223,18 +239,26 @@ function rebuild(name) {
   const el = elementsOf(name);
   const fx = [...(_fixRows[name] || new Map()).values()].sort((a, b) => a[0] - b[0])
     .map((r) => ({ jdUt: r[0], pos: [r[1], r[2], r[3]], vel: [r[4], r[5], r[6]] }));
-  const ts = fx.map((f) => f.jdUt - 2451545.0);
+  const ts = fx.map((f) => toTT(f.jdUt - 2451545.0));
   const dp = [], dv = [];
   fx.forEach((f, k) => {
-    const b = planetBaseState(name, ts[k]);
+    const b = baseStateTT(name, ts[k]);
     dp.push([0, 1, 2].map((j) => f.pos[j] - b.pos[j]));
     dv.push([0, 1, 2].map((j) => f.vel[j] - b.vel[j]));
   });
   const corr = fx.length ? makeCorrection(ts, dp, dv) : null; // hermite; outside the fixes (both methods): held correction
-  const arcs = fx.length && _method[name] === 'kepler' ? makeKeplerArcs(ts, fx) : null;
+  const arcs = fx.length && _method[name] === 'kepler' ? makeKeplerArcs(ts, fx, _hermiteDays[name] || 0) : null;
   const t0 = ts[0], t1 = ts[ts.length - 1];
   const analytic = name === 'Pluto' ? computeSmallBodyStateAnalytic : computeStateVectorAnalytic;
   const exact = _exact[name];
+  // the system barycentre at tt (TT days)
+  const bary = corr && ((tt) => {
+    const s = arcs && tt > t0 && tt < t1 ? arcs(tt) : null;   // null: a short gap
+    if (s) return s;
+    const b = baseStateTT(name, tt), c = corr(tt);
+    return { pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j]) };
+  });
+  if (bary) _bary[name] = bary; else delete _bary[name];
   el._fix = (t) => {
     if (_rec) return recorded(name, t, stateAt(t));
     return stateAt(t);
@@ -246,15 +270,10 @@ function rebuild(name) {
       if (!x) return s;
       return { ...s, pos: [0, 1, 2].map((j) => s.pos[j] + x[j]), vel: x.length > 3 ? [0, 1, 2].map((j) => s.vel[j] + x[3 + j]) : s.vel };
     }
-    const o = planetCentreOffset(name, t);
-    if (arcs && t > t0 && t < t1) {
-      const s = arcs(t);
-      return { ...analytic(el, t), pos: [0, 1, 2].map((j) => s.pos[j] + o.pos[j]), vel: [0, 1, 2].map((j) => s.vel[j] + o.vel[j]) };
-    }
-    const b = planetBaseState(name, t), c = corr(t);
-    return { ...analytic(el, t), pos: [0, 1, 2].map((j) => b.pos[j] + c.p[j] + o.pos[j]), vel: [0, 1, 2].map((j) => b.vel[j] + c.v[j] + o.vel[j]) };
+    const o = planetCentreOffset(name, t), s = bary(toTT(t));
+    return { ...analytic(el, t), pos: [0, 1, 2].map((j) => s.pos[j] + o.pos[j]), vel: [0, 1, 2].map((j) => s.vel[j] + o.vel[j]) };
   }
-  if (fx.length) _installed[name] = { count: fx.length, first: t0, last: t1, method: _method[name] || 'hermite' };
+  if (fx.length) _installed[name] = { count: fx.length, first: fx[0].jdUt - 2451545.0, last: fx[fx.length - 1].jdUt - 2451545.0, method: _method[name] || 'hermite' };
 }
 
 // Recording (build time): note the query, and whether its velocity is read.
@@ -275,6 +294,7 @@ function addBodies(bodies) {
     // rows [jdUt, x, y, z, vx, vy, vz] ("fixColumns")
     for (const r of body.fixes) _fixRows[name].set(r[0], r);
     _method[name] = body.method || 'hermite';
+    _hermiteDays[name] = body.hermiteDays || 0;
     touched.push(name);
   }
   for (const name of touched) rebuild(name);
@@ -282,10 +302,34 @@ function addBodies(bodies) {
 
 function resetFixes() {
   for (const name of PLANET_FIX_BODIES) { const el = elementsOf(name); if (el) delete el._fix; delete _installed[name]; }
-  for (const name of Object.keys(_fixRows)) { delete _fixRows[name]; delete _method[name]; }
+  for (const name of Object.keys(_fixRows)) { delete _fixRows[name]; delete _method[name]; delete _hermiteDays[name]; }
   for (const name of Object.keys(_exact)) delete _exact[name];
+  for (const name of Object.keys(_bary)) delete _bary[name];
+  _epoch++;
   _covered = []; _declared = []; _loadedIds.clear(); _source = null;
 }
+
+// ---- the planets for coast legs (engine 0.26.0)
+// A system's barycentre at tt (TT days since J2000), heliocentric ecliptic
+// J2000, AU: from the fixes. The analytic elements only when no fixes were
+// ever given (an engine without this data set). When they were declared but
+// the chunk isn't loaded this throws: a path flown on the rough planets
+// would be thousands of km out near one, so the caller loads
+// planetFixChunksFor(from, to) first.
+export function planetBarycentreAt(name, tt) {
+  const t = tt - ttMinusUtcSeconds(tt - 69.184 / 86400) / 86400;
+  if (_bary[name] && covers(t)) return _bary[name](tt).pos;
+  if (_declared.length) throw new Error('planet fixes: ' + name + ' at day ' + t.toFixed(1) + ' is in a chunk that is not loaded');
+  return basePosTT(name, tt);
+}
+export const COAST_PLANET_MARGIN_DAYS = 4;   // the planets are tabulated a little past both ends of a coast
+export function planetFixChunksFor(from, to) {
+  return _declared.filter((c) => c.to > from - COAST_PLANET_MARGIN_DAYS && c.from <= to + COAST_PLANET_MARGIN_DAYS).map((c) => c.id);
+}
+// Changes when the fixes are replaced, not when another chunk joins them (a
+// chunk never changes a date that was already covered).
+let _epoch = 0;
+export function planetFixesEpoch() { return _epoch; }
 
 let _generation = 0;
 // Bumped whenever the planets change (fixes set, chunk added): for caches
