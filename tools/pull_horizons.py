@@ -39,13 +39,32 @@ position and timing bounds apply everywhere.
 ## Coast placement (--coast, --physical FILE)
 
 Fixes at events only (launch, ends, kernel seams, flyby zones and their
-closest approaches, event points, bracketed burns) and the engine's n-body
-coast legs between them (engine 0.18.0+: planets, 1PN, the flight's light
-law, thrust and mass from `--physical`). A coast that misses the position
+closest approaches, event points, burns that aren't kicks) and the engine's
+n-body coast legs between them (engine 0.18.0+: planets, 1PN, the flight's
+light law, thrust and mass from `--physical`). A coast that misses the position
 or timing bound gets a midway fix at its worst sample, `why: provisional`,
 listed in `calculated.provisional` with its miss and the engine version, so
 tools/check_provisional_fixes.py can drop it once the physics covers it.
 Flyby zones, the launch window and bracketed burns keep two-body fix chains.
+
+Burns as kicks (default with --coast; --no-kicks for the old brackets; user
+2026-12-21, "model burns as physics"): every burn (the detector's impulsive
+steps, the plan's published manoeuvres `burnsAt`, the entries of
+--kick-list, an operator's dated list such as STEREO-A's MOC dump list) is
+fitted as an instantaneous delta-v against the engine's own coast
+(tools/coast_kicks.py: time from the list or the residuals, dv by least
+squares on the Horizons positions either side) and written to
+physical.thrust.kicks with its provenance (kind, timeFrom, name/src or list
+number, fitKm) and physical.thrust.kickFit (tool, commit, engine, Horizons
+source). A burn needs no fixes when its kick fits within max(--kick-tol-km,
+--kick-tol of the bound) and the coast legs across it pass the engine pass;
+otherwise it keeps a fix either side (a coast over the bound gives back the
+kick in it whose fit left the largest miss, if at least --kick-demote of the
+bound). A step the engine's coast explains (fitted under --kick-min-ms) is
+no burn: no kick, no fixes. Kernel seams are not burns (the detector marks
+steps within 6 h of one). Burns already in physical.thrust (another tool's
+kicks or arcs, e.g. tools/thrust_model.py for BepiColombo's ion arcs) are
+left to it. --kick-isp adds the mass step at each kick to physical.mass.
 
 ## Writing
 
@@ -549,18 +568,35 @@ def cruise(args, plan, flight):
                 anchors.setdefault(k, "seam")
             seam_fix.append((i0, i1))
     burn_fix = []
-    for b in big:
+    kicks, kick_fail = [], []
+    use_kicks = getattr(args, "coast", False) and getattr(args, "kicks", True)
+    for b in ([] if use_kicks else big):
         i0 = int(np.searchsorted(jd, b["jd0"] - 1e-9))
         i1 = int(np.searchsorted(jd, b["jd1"] - 1e-9))
         for k in (i0, i1):
             anchors[k] = "burn"
         speed_on[i0:i1 + 1] = False
         burn_fix.append((i0, i1, b))
+    # Coast mode with kicks (default; user 2026-12-21: "model burns as physics"):
+    # every burn is fitted as an instantaneous kick against the engine's own coast
+    # (tools/coast_kicks.py); one that fits needs no fixes, one that doesn't keeps
+    # its bracket below.
+    if use_kicks:
+        kicks, kick_fail = burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, launch_win,
+                                      seam_fix, bounds)
+        for f in kick_fail:
+            i0, i1 = f["i0"], f["i1"]
+            for k in (i0, i1):
+                anchors[k] = "burn"
+            speed_on[i0:i1 + 1] = False
+            burn_fix.append((i0, i1, f["b"]))
+        for q in kicks:
+            speed_on[q["_i0"]:q["_i1"] + 1] = False
     # Coast mode: a coast cannot absorb a burn it does not model, so every burn is an
     # event. Detected impulsive steps over the detector's threshold (no finer refetch
     # below --burn-anchor-ms), and published manoeuvre dates (plan "burnsAt": [{t, src,
     # name}]) bracketed by the detected step of any kind within a day, or +-6 h.
-    if getattr(args, "coast", False):
+    if getattr(args, "coast", False) and not use_kicks:
         spans = [(b["jd0"], b["jd1"], b) for b in burns if b["kind"] == "impulsive" and thr_ms <= b["dv_ms"] < args.burn_anchor_ms]
         for m in c.get("burnsAt", []):
             j = hf.jd_utc(hf.utc(m["t"]))
@@ -625,26 +661,62 @@ def cruise(args, plan, flight):
     # truth time, add a fix at the worst sample of any leg over a bound.
     legs_after = flight["legs"][tour_start(flight, plan):]
     res = None
-    for it in range(args.max_engine_iter):
+    # A pass that only gives kicks their fixes back doesn't count against --max-engine-iter (up to 3x it).
+    it = spent = 0
+    while spent < args.max_engine_iter and it < 3 * args.max_engine_iter:
         cand = build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, cas=cas, coast=coast)
         res = engine_errors(args.flight, cand, tr, bounds, speed_on, pts)
         over = [lg for lg in res["legs"] if lg["ratio"] > 1 and lg["kind"] != "launch"
                 and not any(m["from"] == lg["from"] for m in predicted_miss)]
-        log(f"engine pass {it + 1}: {len(pts)} fixes ({len(coast)} coast legs), {len(over)} legs over a bound")
+        it += 1
+        log(f"engine pass {it}: {len(pts)} fixes ({len(coast)} coast legs), {len(over)} legs over a bound")
         if not over:
             break
+        spent += 0 if all(lg["kind"] == "coast" and kicks and any(
+            lg["pair"][0] <= q["_i0"] and q["_i1"] <= lg["pair"][1] and q["fitKm"] >= args.kick_demote * q["_lb"]
+            for q in kicks) for lg in over) else 1
         for lg in over:
             k = lg["worstIdx"]
             if k in pts:
                 continue
-            pts.append(k)
-            hz[k] = tr.horizon(k, bounds, speed_on)[1]
+            # a planning prediction keeps its event fixes only: the miss is reported, no fix added
             if lg["kind"] == "coast" and fit_end is not None and ds[k] >= fit_end:
                 predicted_miss.append({"from": lg["from"], "to": lg["to"], "maxKm": round(lg["maxKm"], 1),
                                        "timingS": round(lg["timingS"], 1), "ofBound": round(lg["ratioPosTiming"], 3)})
                 log(f"  predicted coast {lg['from']} .. {lg['to']} misses by {lg['maxKm']:,.1f} km "
                     f"({lg['ratioPosTiming']:.2f} of the bound, timing {lg['timingS']:+.1f} s): kept, no fix (planning prediction)")
                 continue
+            # A coast over the bound with a kick in it whose fit left a miss of at least --kick-demote
+            # of the bound: that burn is not modelled within the bound, so it gets its fixes back
+            # (the kick with the largest miss first; other causes get a provisional fix as before).
+            if lg["kind"] == "coast" and kicks:
+                a, b = lg["pair"]
+                kin = [q for q in kicks if a <= q["_i0"] and q["_i1"] <= b and q["fitKm"] >= args.kick_demote * q["_lb"]]
+                if kin:
+                    grp = max(kin, key=lambda q: q["fitKm"])["_grp"]
+                    qs = [q for q in kicks if q["_grp"] == grp]
+                    i0, i1 = min(q["_i0"] for q in qs), max(q["_i1"] for q in qs)
+                    for q in qs:
+                        kicks.remove(q)
+                    gone = {q["t"] for q in qs}
+                    th = PHYSICAL["thrust"]
+                    th["kicks"] = [q for q in th["kicks"] if q["t"] not in gone]
+                    th["kickFit"]["count"] = sum(1 for q in th["kicks"] if "timeFrom" in q)
+                    q = qs[0]
+                    kick_fail.append({"i0": i0, "i1": i1, "b": q["_b"], "kind": q["kind"], "name": q.get("name"), "n": q.get("n"),
+                                      "why": f"the coast {hf.iso(ds[a])} .. {hf.iso(ds[b])} misses by {lg['maxKm']:,.1f} km "
+                                             f"({lg['ratioPosTiming']:.2f} of the bound) with it; its fit left {q['fitKm']:,.1f} km"})
+                    log(f"  kick {', '.join(sorted(gone))} back to fixes: coast {hf.iso(ds[a])} .. {hf.iso(ds[b])} missed by "
+                        f"{lg['maxKm']:,.1f} km ({lg['ratioPosTiming']:.2f} of the bound); the kick's fit left {q['fitKm']:,.1f} km")
+                    anchors[i0] = anchors[i1] = "burn"
+                    burn_fix.append((i0, i1, q["_b"]))
+                    blocked[i0 + 1:i1] = True
+                    pts += [i for i in (i0, i1) if i not in pts]
+                    coast.discard((a, b))
+                    coast |= {(u, v) for u, v in ((a, i0), (i1, b)) if u < v}
+                    continue
+            pts.append(k)
+            hz[k] = tr.horizon(k, bounds, speed_on)[1]
             if lg["kind"] == "coast":
                 a, b = lg["pair"]
                 coast.discard((a, b))
@@ -663,7 +735,223 @@ def cruise(args, plan, flight):
     return {"pull": pull, "track": tr, "pts": pts, "horizons": hz, "why": why, "zones": zones, "cas": cas, "tH": t_h,
             "burns": burns, "bigBurns": burn_fix, "floorMs": floor_ms, "thrMs": thr_ms, "engine": res,
             "candidate": cand, "bounds": bounds, "speedOn": speed_on, "ds": ds, "coast": coast, "provisional": provisional,
-            "predictedMiss": predicted_miss}
+            "predictedMiss": predicted_miss, "kicks": kicks, "kickFail": kick_fail}
+
+
+NOSTEP = []      # burns the engine's coast explains (no step left to fit): reported, no kick, no fixes
+
+
+def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, launch_win, seam_fix, bounds):
+    """Every burn the coast placement would bracket, fitted as a kick (tools/coast_kicks.py).
+
+    Candidates: the detector's impulsive steps (any size over its threshold), the plan's
+    published manoeuvres (burnsAt: they name the step within a day, or get a span of their
+    own), and the entries of --kick-list (an operator's dated list: they name the step they
+    fall on, or get a span of their own when the data show a step there). A burn already
+    modelled by physical.thrust (a kick or arc from another tool, e.g. tools/thrust_model.py)
+    is left to it. Returns (kicks, failures); the kicks go into PHYSICAL["thrust"]["kicks"]
+    with provenance, the failures keep their fixes."""
+    import copy
+    import coast_kicks as ck
+    n = tr.n
+    blocked = zone_mask | launch_win
+    th0 = PHYSICAL.get("thrust")
+    if th0 and th0.get("frame", "rtn") != "rtn":
+        sys.exit("pull_horizons: kicks are fitted in the rtn frame; physical.thrust.frame is " + th0["frame"])
+    if th0:     # kicks a previous run of this tool fitted are fitted again; others (another tool's) are kept
+        th0["kicks"] = [q for q in th0.get("kicks", []) if "timeFrom" not in q]
+    phys_in = copy.deepcopy(PHYSICAL)
+    t_jd = lambda iso: hf.jd_utc(hf.utc(iso))
+    have = [t_jd(q["t"]) for q in (th0 or {}).get("kicks", [])]
+    have_arcs = [(t_jd(a), t_jd(b)) for arc in (th0 or {}).get("arcs", []) for a, b in arc["on"]]
+    idx = lambda j: int(np.searchsorted(jd, j - 1e-9))
+
+    cands = [{"i0": idx(b["jd0"]), "i1": idx(b["jd1"]), "b": b, "kind": "step", "timeFrom": "residuals"}
+             for b in burns if b["kind"] == "impulsive" and b["dv_ms"] >= thr_ms]
+    for m in c.get("burnsAt", []):
+        j = t_jd(m["t"])
+        near = [x for x in cands if x["b"]["jd0"] - 1 <= j <= x["b"]["jd1"] + 1]
+        for x in near:
+            x.update(kind="manoeuvre", name=m["name"], src=m["src"], timeFrom="published", pubT=m["t"])
+        if near:
+            continue
+        other = [b for b in burns if b["kind"] not in ("seam", "impulsive") and b["jd0"] - 1 <= j <= b["jd1"] + 1]
+        j0, j1 = (min(b["jd0"] for b in other), max(b["jd1"] for b in other)) if other else (j - 0.25, j + 0.25)
+        cands.append({"i0": max(0, idx(j0) - 1), "i1": min(n - 1, idx(j1) + 1), "kind": "manoeuvre", "name": m["name"],
+                      "src": m["src"], "timeFrom": "published", "day": hf.utc(m["t"]).date() if other else None,
+                      "b": {"kind": "published", **m, "jd0": j0, "jd1": j1, "dv_ms": float(sum(b["dv_ms"] for b in other)),
+                            "detected": len(other)}})
+    # bad[k]: the interval (k, k+1) can't be crossed by a check (zone, launch, seam jump, a burn)
+    bad = np.zeros(max(n - 1, 0), bool)
+    bad |= blocked[:-1] | blocked[1:]
+    for s0, s1 in seam_fix:
+        bad[s0:max(s1, s0 + 1)] = True
+    for x in cands:
+        bad[x["i0"]:max(x["i1"], x["i0"] + 1)] = True
+    listed = ck.read_list(args.kick_list) if getattr(args, "kick_list", None) else []
+    list_min = args.kick_min_ms if args.kick_min_ms is not None else max(0.01, 3 * floor_ms)
+    for e in listed:
+        j = hf.jd_utc(e["t"])
+        near = [x for x in cands if jd[x["i0"]] - 1 <= j <= jd[x["i1"]] + 1 and x["kind"] != "manoeuvre" and "n" not in x]
+        if near:
+            x = min(near, key=lambda x: abs(j - 0.5 * (jd[x["i0"]] + jd[x["i1"]])))
+            inside = e["minute"] and jd[x["i0"]] <= j <= jd[x["i1"]]
+            x.update(kind="unload", n=e["n"], timeFrom="list" if inside else ("list-day" if not e["minute"] else "residuals"))
+            if inside:
+                x["hint"] = hf.iso(e["t"])
+            elif e["minute"]:
+                x["listT"] = hf.iso(e["t"])
+            continue
+        if e["minute"]:
+            i0 = int(np.searchsorted(jd, j, "right")) - 1
+            i1 = i0 + 1
+        else:
+            d0 = e["t"].replace(hour=0, minute=0)
+            i0 = int(np.searchsorted(jd, hf.jd_utc(d0), "right")) - 1
+            i1 = idx(hf.jd_utc(d0 + dt.timedelta(days=1)))
+        if i0 < 0 or i1 >= n or blocked[i0:i1 + 1].any() or bad[i0:i1].any():
+            log(f"  listed burn {hf.iso(e['t'])} (n {e['n']}): no quiet span around it (zone, launch, seam or another burn); skipped")
+            continue
+        x = {"i0": i0, "i1": i1, "kind": "unload", "n": e["n"], "timeFrom": "list" if e["minute"] else "list-day",
+             "listOnly": True, "b": {"kind": "listed", "jd0": float(jd[i0]), "jd1": float(jd[i1]), "dv_ms": 0.0}}
+        if e["minute"]:
+            x["hint"] = hf.iso(e["t"])
+        cands.append(x)
+        bad[i0:i1] = True
+    cands.sort(key=lambda x: x["i0"])
+
+    def state(i):
+        return {"t": hf.iso(ds[i]), "pos": raw_pos(pull, ds[i]), "vel": raw_vel(pull, ds[i])}
+
+    def checks(i0, i1, own=None):
+        W, out, bd = args.kick_window, [], bad
+        if own:          # a try inside the candidate's own span: its other intervals may be crossed
+            bd = bad.copy()
+            bd[own[0]:own[1]] = False
+            bd[i0:i1] = True
+        j = i1 + 1
+        while j < n and tr.t[j] - tr.t[i1] <= W and not bd[j - 1]:
+            out.append(j)
+            j += 1
+        j = i0 - 1
+        while j >= 0 and tr.t[i0] - tr.t[j] <= W and not bd[j]:
+            out.append(j)
+            j -= 1
+        # at most 12 a side, evenly spread, the farthest kept (6-hourly grids, 10-minute ones around big burns)
+        fw, bw = sorted(k for k in out if k > i1), sorted((k for k in out if k < i0), reverse=True)
+        thin = lambda s: s if len(s) <= 12 else [s[round(q * (len(s) - 1) / 11)] for q in range(12)]
+        return [{"t": hf.iso(ds[k]), "pos": raw_pos(pull, ds[k])} for k in thin(fw) + thin(bw)]
+
+    def local_bound(i):      # km: the smaller of the shape (or position) bound and the timing bound at sample i
+        v = float(np.linalg.norm(tr.v[i]))
+        return (min(bounds.shape_km, bounds.timing_s * v) if bounds.mode == "event"
+                else min(max(bounds.rel_pos * float(np.linalg.norm(tr.p[i])), bounds.floor_km), bounds.timing_s * v))
+
+    def local_tol(i):
+        return max(args.kick_tol_km, args.kick_tol * local_bound(i))
+
+    kicks, fails, skipped, nostep = [], [], 0, []
+    queue = list(cands)
+    with ck.Engine() as eng:
+        while queue:
+            x = queue.pop(0)
+            i0, i1 = x["i0"], x["i1"]
+            if any(jd[i0] - 0.25 <= h <= jd[i1] + 0.25 for h in have) or any(a < jd[i1] and jd[i0] < b for a, b in have_arcs):
+                skipped += 1
+                log(f"  burn {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: modelled by physical.thrust already")
+                continue
+            chk = checks(i0, i1, own=x.get("own"))
+            tol = local_tol(i0)
+            tries = [([(i0, i1, x.get("hint"))], chk)]
+            if 1 < i1 - i0 <= args.kick_max_steps:
+                tries.append(([(k, k + 1, None) for k in range(i0, i1)], chk))
+            if x.get("day"):     # a published date inside a wider detected span: one kick on that day
+                d0 = dt.datetime.combine(x["day"], dt.time(), UTC)
+                a = max(i0, int(np.searchsorted(jd, hf.jd_utc(d0), "right")) - 1)
+                b = min(i1, idx(hf.jd_utc(d0 + dt.timedelta(days=1))))
+                if a < b and (a, b) != (i0, i1):
+                    tries.append(([(a, b, None)], checks(a, b, own=(i0, i1))))
+            res, why, best = None, None, None
+            for pairs, chk in tries:
+                r = eng.fit({"physical": phys_in, "checks": chk, "lsq": args.kick_lsq,
+                             "pairs": [{"A": state(a), "B": state(b), "tHint": h} for a, b, h in pairs]})
+                win = max([e for _, e in r["fwd"] + r["bwd"]], default=None)
+                gap = max(k["gapKm"] for k in r["kicks"])
+                r["windowKm"], r["gapKm"], r["pairs"] = win, gap, pairs
+                if win is None:
+                    why = "no quiet samples either side to check it"
+                elif max(win, gap) <= tol:
+                    res = r
+                    break
+                elif best is None or max(win, gap) < best:
+                    best = max(win, gap)
+                    why = (f"a kick misses by {max(win, gap):,.1f} km (gap {gap:,.1f}, window {win:,.1f}), tolerance {tol:,.1f} km"
+                           + (f"; {len(pairs)} kicks, one per interval" if len(pairs) > 1 else ""))
+            label = x["kind"] + (f" {x['name']}" if x.get("name") else "") + (f" #{x['n']}" if x.get("n") else "")
+            if res is not None:
+                dv = max(math.hypot(*k["dvMs"]) for k in res["kicks"])
+                if dv < list_min:
+                    nostep.append({**x, "dvMs": dv})
+                    log(f"  {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])} ({x['b'].get('dv_ms', 0):.3f} m/s detected): no step "
+                        f"against the engine's coast ({dv * 1000:.1f} mm/s < {list_min * 1000:.0f}); no kick, no fixes")
+                    # a published manoeuvre named a step the engine explains: look for it over its whole day
+                    if x.get("pubT") and not x.get("dayTry"):
+                        d0 = dt.datetime.combine(hf.utc(x["pubT"]).date(), dt.time(), UTC)
+                        a = int(np.searchsorted(jd, hf.jd_utc(d0), "right")) - 1
+                        b = idx(hf.jd_utc(d0 + dt.timedelta(days=1)))
+                        if 0 <= a < b < n and (a, b) != (i0, i1) and not blocked[a:b + 1].any():
+                            nostep.pop()
+                            queue.insert(0, {**x, "i0": a, "i1": b, "dayTry": True, "hint": None, "own": (a, b),
+                                             "b": {**x["b"], "kind": "published", "jd0": float(jd[a]), "jd1": float(jd[b])}})
+                    continue
+            if res is None:
+                fails.append({**x, "why": why})
+                log(f"  burn NOT a kick: {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])} ({x['b'].get('dv_ms', 0):.3f} m/s "
+                    f"detected): {why}; keeps its fixes")
+                continue
+            for (a, b, _h), k in zip(res["pairs"], res["kicks"]):
+                q = {"t": k["t"], "dvMs": [round(v, 4) for v in k["dvMs"]], "kind": x["kind"], "timeFrom": x["timeFrom"]}
+                for f in ("name", "src", "n", "listT"):
+                    if x.get(f) is not None:
+                        q[f] = x[f]
+                q["fitKm"] = round(max(res["windowKm"], k["gapKm"]), 2)
+                q["_i0"], q["_i1"], q["_tol"], q["_det"] = a, b, tol, x["b"].get("dv_ms", 0.0)
+                q["_lb"], q["_grp"], q["_b"] = local_bound(i0), id(x), x["b"]
+                kicks.append(q)
+                log(f"  kick {k['t']} {label} ({x['timeFrom']}): dv R {k['dvMs'][0]:+.4f} T {k['dvMs'][1]:+.4f} "
+                    f"N {k['dvMs'][2]:+.4f} = {math.hypot(*k['dvMs']):.4f} m/s (detected {x['b'].get('dv_ms', 0):.3f}); "
+                    f"gap {k['gapKm']:.2f} km, window {res['windowKm']:.2f} km (tol {tol:.1f}); velocity step alone "
+                    f"{math.hypot(*k['dvMsStep']):.4f} m/s"
+                    + ("; time at the interval's end" if k["clamped"] else ""))
+        if eng.errors:
+            raise RuntimeError("engine page errors: " + "; ".join(eng.errors))
+    log(f"kicks: {len(kicks)} fitted from {len(cands)} burns ({skipped} modelled already, {len(nostep)} no step against "
+        f"the engine's coast, {len(fails)} keep fixes)")
+    NOSTEP[:] = [{"from": hf.iso(ds[x["i0"]]), "to": hf.iso(ds[x["i1"]]), "kind": x["kind"], "name": x.get("name"),
+                  "n": x.get("n"), "detectedMs": x["b"].get("dv_ms"), "fittedMs": round(x["dvMs"], 5)} for x in nostep]
+    if kicks:
+        th = PHYSICAL.setdefault("thrust", {"frame": "rtn"})
+        new = [{k: v for k, v in q.items() if not k.startswith("_")} for q in kicks]
+        if getattr(args, "kick_isp", None):
+            for q in new:
+                q["isp"] = args.kick_isp
+            if PHYSICAL.get("mass"):
+                PHYSICAL["mass"] = ck.mass_steps(PHYSICAL["mass"], new, args.kick_isp,
+                                                 f"kick at Isp {args.kick_isp:g} s ({args.kick_isp_src})")
+        th["kicks"] = sorted(th.get("kicks", []) + new, key=lambda q: q["t"])
+        th["kickFit"] = {
+            "tool": "pull_horizons.py --coast (tools/coast_kicks.py)", "engine": hf.engine_version(),
+            "how": ("each burn an instantaneous delta-v (R, T, N just before) fitted to the Horizons states either side "
+                    "against the engine's n-body coast (planets, 1PN, physical.srp and mass); time from timeFrom (list: "
+                    "an operator's list to the minute; list-day and published: the date from it, the time from the "
+                    "residuals; residuals: a detected step); checked from both sides over the samples within "
+                    f"{args.kick_window:g} d, within max({args.kick_tol_km:g} km, {args.kick_tol:g} of the bound) "
+                    "(fitKm: the largest miss)"),
+            "windowDays": args.kick_window, "tolKm": args.kick_tol_km, "tolOfBound": args.kick_tol, "count": len(new),
+            **({"list": os.path.relpath(os.path.abspath(args.kick_list), ROOT)} if getattr(args, "kick_list", None) else {}),
+            **({"isp": args.kick_isp, "ispSrc": args.kick_isp_src} if getattr(args, "kick_isp", None) else
+               {"mass": "no step at kicks (no Isp given): physical.mass as it is"})}
+    return kicks, fails
 
 
 def fix_id(prefix, n):
@@ -743,7 +1031,7 @@ def engine_errors(key, cand, tr, bounds, speed_on, pts):
     """Run the engine on a candidate flight; per-leg errors (km) over the
     lambert legs that cover the truth samples."""
     os.makedirs(CAND_DIR, exist_ok=True)
-    path = os.path.join(CAND_DIR, key + ".json")
+    path = os.path.join(CAND_DIR, f"{key}-{os.getpid()}.json")   # per process: runs of one flight in parallel
     hf.write_json(path, cand)
     rel = "/" + os.path.relpath(path, ROOT).replace(os.sep, "/")
     eng = h1.run_engine(key, tr.t, [], flight_url=rel)
@@ -856,7 +1144,7 @@ def engine_planeto_errors(key, cand, tr, bounds, speed_on, pts):
     speed_on = speed_on.copy()
     speed_on[list(pts)] = False
     os.makedirs(CAND_DIR, exist_ok=True)
-    path = os.path.join(CAND_DIR, key + ".json")
+    path = os.path.join(CAND_DIR, f"{key}-{os.getpid()}.json")   # per process: runs of one flight in parallel
     hf.write_json(path, cand)
     rel = "/" + os.path.relpath(path, ROOT).replace(os.sep, "/")
     res = run_tour_js(key, rel, tr.t)
@@ -1103,6 +1391,26 @@ def main():
                          "the body distance (>= 10 km), predictions get event fixes only; rel: the earlier "
                          "position 1e-5 r + timing 60 s")
     ap.add_argument("--shape-km", type=float, default=1000.0)
+    ap.add_argument("--no-kicks", dest="kicks", action="store_false",
+                    help="with --coast: bracket every burn with fixes instead of fitting it as a kick (the old placement)")
+    ap.add_argument("--kick-list", metavar="FILE",
+                    help="an operator's dated burn list (e.g. staging/stereo_a/dumps.json: date, hhmm, n): times for the "
+                         "kicks it names, and kicks of its own where the data show a step")
+    ap.add_argument("--kick-window", type=float, default=10.0,
+                    help="days of samples either side a kick is fitted (least squares on positions) and checked over")
+    ap.add_argument("--kick-lsq", type=int, default=3, help="Gauss-Newton iterations of a kick's delta-v (0: the velocity step only)")
+    ap.add_argument("--kick-tol-km", type=float, default=2.0, help="a kick's check passes within this (km) ...")
+    ap.add_argument("--kick-tol", type=float, default=0.25, help="... or this fraction of the local bound, if larger")
+    ap.add_argument("--kick-demote", type=float, default=0.1,
+                    help="a coast over the bound gives its kick its fixes back when the kick's fit left a miss of at least "
+                         "this fraction of the bound (otherwise a provisional fix, as before)")
+    ap.add_argument("--kick-max-steps", type=int, default=4,
+                    help="a burn over at most this many sample intervals may be one kick per interval")
+    ap.add_argument("--kick-min-ms", type=float, default=None,
+                    help="a fitted kick below this (m/s) is no burn: the engine's coast explains the step (default max(0.01, "
+                         "3 x the detector's residual floor))")
+    ap.add_argument("--kick-isp", type=float, help="Isp (s) of the kicks' thrusters: the mass steps at each kick")
+    ap.add_argument("--kick-isp-src", default="", help="where --kick-isp comes from (written with it)")
     ap.add_argument("--physical", metavar="FILE",
                     help="the flight's craft properties for coast legs: a JSON `physical` block (srp law, mass, thrust; "
                          "or a file with a top-level `physical`), written into the flight")
@@ -1152,6 +1460,23 @@ def main():
         if plan.get("sourceNote"):
             src["note"] = plan["sourceNote"]
         sources = [s for s in sources if s.get("id") != sid] + [src]
+        kf = (PHYSICAL.get("thrust") or {}).get("kickFit")
+        if kf is not None:
+            kf.update(source=sid, commit=head)
+        if R["kicks"] or R["kickFail"]:
+            dvs = sorted(math.hypot(*q["dvMs"]) for q in R["kicks"])
+            report["kicks"] = {
+                "count": len(R["kicks"]),
+                "byKind": {k: sum(1 for q in R["kicks"] if q["kind"] == k) for k in sorted({q["kind"] for q in R["kicks"]})},
+                "byTimeFrom": {k: sum(1 for q in R["kicks"] if q["timeFrom"] == k) for k in sorted({q["timeFrom"] for q in R["kicks"]})},
+                "dvMs": {"min": dvs[0], "median": dvs[len(dvs) // 2], "max": dvs[-1], "total": sum(dvs)} if dvs else None,
+                "fitKmMax": max((q["fitKm"] for q in R["kicks"]), default=None),
+                "kicks": [{k: v for k, v in q.items() if not k.startswith("_")} | {"detectedMs": q["_det"], "tolKm": q["_tol"]}
+                          for q in R["kicks"]],
+                "notKicks": [{"from": hf.iso(R["ds"][f["i0"]]), "to": hf.iso(R["ds"][f["i1"]]), "kind": f["kind"],
+                              "name": f.get("name"), "n": f.get("n"), "detectedMs": f["b"].get("dv_ms"), "why": f["why"]}
+                             for f in R["kickFail"]],
+                "noStep": NOSTEP}
         cumk = cum_km(tr, pts)
         idv = implied_dv(tr, pts)
         cum_dv = 0.0
@@ -1401,6 +1726,14 @@ def print_report(R):
     if "coast" in R:
         print(f"coast placement: {R['coast']['fixes']} fixes, {R['coast']['legs']} coast legs, {R['coast']['provisional']} provisional midway fixes, "
               f"{R['coast']['predictedMisses']} predicted coasts over the bound (kept); bound {R['coast']['bound']}")
+    if "kicks" in R:
+        k = R["kicks"]
+        d = k["dvMs"] or {}
+        print(f"kicks: {k['count']} ({k['byKind']}; time from {k['byTimeFrom']}); |dv| "
+              + (f"min {d['min']:.4f}, median {d['median']:.4f}, max {d['max']:.4f}, total {d['total']:.3f} m/s; " if d else "")
+              + f"largest check miss {k['fitKmMax']} km; {len(k['notKicks'])} burns keep fixes")
+        for f in k["notKicks"]:
+            print(f"  not a kick: {f['from']} .. {f['to']} {f['kind']} {f['name'] or ''}{f['n'] or ''}: {f['why']}")
     if "approach" in R:
         a = R["approach"]
         print(f"\n## Approach (Saturn-centred) from {a['handover']}: {a['samples']} samples, {a['fixes']} fixes")

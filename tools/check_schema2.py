@@ -31,7 +31,11 @@ calculated), checks:
     physical.thrust rows [from, to, dv1, dv2, dv3] in order, or arcs (laws:
     tRef, on intervals not overlapping, thrustMn (or throttle with
     power {f1Mn, fmaxMn, n})/alphaDeg/betaDeg polynomials) and kicks (t,
-    dvMs), derived ones
+    dvMs, isp > 0 if given; in time order); kicks fitted by pull_horizons.py
+    --coast carry timeFrom (list | list-day | published | residuals), fitKm,
+    name and src for a published one, and physical.thrust.kickFit names the
+    tool, commit, engine and Horizons source (in sources[]) with their count;
+    derived ones
     with tool and commit
     and kind known | calculated.
   - engine 0.22.0: mass points (the flight's and each craft[].physical.mass)
@@ -56,6 +60,7 @@ sys.path.insert(0, HERE)
 import horizons_fit as hf  # noqa: E402
 
 FLIGHTS = os.path.join(hf.ROOT, "data", "flights")
+KICK_TIME_FROM = ("list", "list-day", "published", "residuals")   # tools/coast_kicks.py
 ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
 
 
@@ -231,10 +236,34 @@ def check(key, raw):
             for x, y in zip(ivs, ivs[1:]):
                 if y[0] < x[1]:
                     errs.append(f"physical.thrust arcs: on intervals {x} and {y} overlap")
+            fitted = 0
             for q in th.get("kicks", []):
                 if not (isinstance(q.get("t"), str) and isinstance(q.get("dvMs"), list) and len(q["dvMs"]) == 3
                         and all(isinstance(x, (int, float)) for x in q["dvMs"])):
                     errs.append(f"physical.thrust kick {q}: t, dvMs [dR, dT, dN]")
+                    continue
+                if q.get("isp") is not None and not (isinstance(q["isp"], (int, float)) and q["isp"] > 0):
+                    errs.append(f"physical.thrust kick {q['t']}: isp > 0 (s)")
+                if "timeFrom" in q:     # fitted to Horizons by pull_horizons.py --coast (tools/coast_kicks.py)
+                    fitted += 1
+                    if q["timeFrom"] not in KICK_TIME_FROM:
+                        errs.append(f"physical.thrust kick {q['t']}: timeFrom {q['timeFrom']!r} ({' | '.join(KICK_TIME_FROM)})")
+                    if q["timeFrom"] == "published" and not (q.get("name") and q.get("src")):
+                        errs.append(f"physical.thrust kick {q['t']}: a published manoeuvre names itself (name) and its source (src)")
+                    if q.get("src") and q["src"] not in src_by:
+                        errs.append(f"physical.thrust kick {q['t']}: src {q['src']!r} is not in sources[]")
+                    if not isinstance(q.get("fitKm"), (int, float)):
+                        errs.append(f"physical.thrust kick {q['t']}: fitKm (the fit's largest miss, km)")
+            kicks_t = [q.get("t") for q in th.get("kicks", []) if isinstance(q.get("t"), str)]
+            if kicks_t != sorted(kicks_t):
+                errs.append("physical.thrust.kicks: not in time order")
+            kf = th.get("kickFit")
+            if fitted and not (isinstance(kf, dict) and kf.get("tool") and kf.get("commit") and kf.get("source") and kf.get("engine")):
+                errs.append("physical.thrust: fitted kicks need kickFit {tool, commit, source (the Horizons source), engine}")
+            elif kf and kf.get("source") not in src_by:
+                errs.append(f"physical.thrust.kickFit.source {kf.get('source')!r} is not in sources[]")
+            elif kf and kf.get("count") != fitted:
+                errs.append(f"physical.thrust.kickFit.count {kf.get('count')} but {fitted} fitted kicks")
     calc = raw.get("calculated")
     if calc is not None:
         for k in ("engine", "tool", "forceModel", "tolerances", "generated"):
