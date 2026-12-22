@@ -331,6 +331,19 @@ JS = r"""async ({ FLIGHTS, FIXES }) => {
           `vs nbody.js ${dd.toFixed(4)} km, vs nbody.js at tol 1e-15 ${ddFine.toFixed(4)} km (nbody.js tol 1e-13 vs 1e-15: ${noise.toFixed(4)} km; light moves it ${effect.toFixed(0)} km); refused plates without mass ${r1}`);
   }
 
+  // 11b. an area by distance that a leaving module scales (engine 0.27.0): a flat law with a step = the same step by time
+  {
+    const mass = [{ t: iso(d0), kg: 600, kind: 'known' }, { t: iso(d1), kg: 590, kind: 'calculated', how: 'test' }];
+    const step = (key, a, b) => [{ t: iso(d0), [key]: a }, { t: iso(d0 + 90), [key]: a }, { t: iso(d0 + 90), [key]: b }];
+    const end = (areaM2) => {
+      const f = flight([], { physical: { mass, srp: { cr: 1.5, areaM2 } } }), leg = coast({ forces: { planets: false, relativity: false }, join: 'forward' });
+      return E.nbodyLegState(E.solveCoast(leg, E.coastForces(f, leg), { tol: 1e-13 }), d1).pos;
+    };
+    const flat = [[0.2, 6], [1.3, 6]], scaled = end({ byR: flat, scale: step('k', 1, 0.5) }), timed = end(step('m2', 6, 3)), whole = end({ byR: flat });
+    const dd = dist(scaled, timed) * AU, effect = dist(scaled, whole) * AU;
+    check('srp: {byR, scale} steps an area when a module leaves', dd < 0.01 && effect > 100, `vs the same step by time ${dd.toFixed(4)} km (the step moves it ${effect.toFixed(0)} km)`);
+  }
+
   // 12. Earth and the Moon apart (engine 0.23.0): the table's Earth and Moon, the barycentre correction, refusals
   {
     const mu = 4902.800118 / (3.986004418e5 + 4902.800118), ta = 2500, tb = 2540;

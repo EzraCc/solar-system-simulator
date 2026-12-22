@@ -874,7 +874,8 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
     phys_in = copy.deepcopy(PHYSICAL)
     t_jd = lambda iso: hf.jd_utc(hf.utc(iso))
     have = [t_jd(q["t"]) for q in (th0 or {}).get("kicks", [])]
-    have_arcs = [(t_jd(a), t_jd(b)) for arc in (th0 or {}).get("arcs", []) for a, b in arc["on"]]
+    # half a day wider: arcs are fitted to daily positions, so a last short firing hours past an arc's end is in it already
+    have_arcs = [(t_jd(a) - 0.5, t_jd(b) + 0.5) for arc in (th0 or {}).get("arcs", []) for a, b in arc["on"]]
     idx = lambda j: int(np.searchsorted(jd, j - 1e-9))
 
     cands = [{"i0": idx(b["jd0"]), "i1": idx(b["jd1"]), "b": b, "kind": "step", "timeFrom": "residuals"}

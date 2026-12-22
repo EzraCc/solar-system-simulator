@@ -126,7 +126,7 @@ import { GM_EARTH_KM3_S2, GM_SUN_KM3_S2, SEC_PER_DAY } from './constants.js';
 
 export const COAST_TOL = 1e-12;       // rkf78 relative tolerance (1e-11: up to 67 km off near Venus passes; 1e-12: 32 km, +8% time)
 export const COAST_DTHETA = 0.05;     // rad turned about the Sun per sample (read by coastSample)
-export const PLANET_TABLE_DAYS = 1;
+export const PLANET_TABLE_DAYS = 0.5;  // days (1 until 0.27.0: Mercury near perihelion was off enough to turn a 160 km flyby by 1.8 m/s)
 export const COAST_MAX_STEP = 4;      // days, whatever the angular rate
 export const MOON_TABLE_DAYS = 0.25;  // the Moon's table step (4-point Lagrange: ~0.1 km)
 const KM3S2 = SEC_PER_DAY * SEC_PER_DAY / (AU_KM * AU_KM * AU_KM);
@@ -187,7 +187,8 @@ export function coastForces(raw, leg) {
     const s = phys.srp;
     if (!s) throw new Error('coast legs: srp is on but the flight has no physical.srp');
     // a value by time [{t, m2|deg}] -> nbody schedule; {byR} and numbers pass as they are
-    const law = (q, field, what) => (Array.isArray(q) ? schedule(q, field, what) : q);
+    // ({byR, scale: [{t, k}]}: the scale by time likewise, engine 0.27.0)
+    const law = (q, field, what) => (Array.isArray(q) ? schedule(q, field, what) : q && q.scale ? { ...q, scale: schedule(q.scale, 'k', what + '.scale') } : q);
     srp = s.beta != null ? { beta: s.beta } : {
       ...(s.cr != null ? { cr: s.cr } : {}),
       ...(s.areaM2 != null ? { areaM2: law(s.areaM2, 'm2', 'physical.srp.areaM2') } : {}),
@@ -279,7 +280,7 @@ export function planetTable(ta, tb, step = PLANET_TABLE_DAYS, moon = true) {
   for (let i = 0; i < mn; i++) { const g = moonGeocentricKm(m0 + i * ms); for (let j = 0; j < 3; j++) M[i * 3 + j] = g[j] / AU_KM; }
   return { t0, step, n, np, X, m0, ms, mn, M, moon };
 }
-// 6-point Lagrange weights at s, nodes 0..5 (Mercury at perihelion within ~0.5 km of its path; 4 points: ~150 km)
+// 6-point Lagrange weights at s, nodes 0..5 (half-day nodes; one a day left Mercury up to a few km off near perihelion)
 const lag6 = (s) => {
   const a = s, b = s - 1, c = s - 2, d = s - 3, e = s - 4, f = s - 5;
   return [-b * c * d * e * f / 120, a * c * d * e * f / 24, -a * b * d * e * f / 12, a * b * c * e * f / 12, -a * b * c * d * f / 24, a * b * c * d * e / 120];
@@ -387,7 +388,7 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
   // a jettison, or a change of slope), so no step straddles one
   const stops = new Set();
   const plateLaws = (srp && srp.plates || []).flatMap((pl) => [pl.areaM2, pl.tiltDeg]);
-  for (const q of [srp && srp.areaM2, srp && srp.massKg, thermal && thermal.areaM2, thermal && thermal.massKg, ...plateLaws])
+  for (const q of [srp && srp.areaM2, srp && srp.areaM2 && srp.areaM2.scale, srp && srp.massKg, thermal && thermal.areaM2, thermal && thermal.massKg, ...plateLaws])
     if (Array.isArray(q)) for (const p of q) if ((p[0] - t0) * (t1 - p[0]) > 0) stops.add(p[0]);
   const ends = [...stops].sort((a, b) => (t1 > t0 ? a - b : b - a));
   ends.push(t1);

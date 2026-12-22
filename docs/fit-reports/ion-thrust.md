@@ -116,3 +116,31 @@ tools/.venv/bin/python tools/thrust_model.py bepicolombo --detector staging/bepi
 - Steering: in-plane angles near 0 deg (accelerating) or about 180 deg (braking), as expected for a spiral toward Mercury, with out-of-plane components on some arcs (2023-08 +47 deg, 2023-11 +72 deg). These are untested against any published thrust-arc schedule, which has not been found (plan §4).
 - SRP: the mass is now derived. Re-fitting the coasting arcs' effective area with it moves A_eff by about 8% (to be done).
 - Placement against the app's own coast legs (analytic planets) before any data PR.
+
+## Refit inside the engine's coasts (engine 0.27.0, 2026-12-22)
+
+The model above was fitted span by span, each from Horizons' own state, on Horizons' planets. The app flies one coast from flyby to flyby through many spans. Flown that way it left the audit bound (60 s along the path, 1,000 km off it) by up to 109 times. Four causes, in the order found:
+
+1. **Light pressure was missing from the staged file.** The thrust was fitted with it on, and the coasts were flown without it. Adding it cut the midway fixes from 22 to 13.
+2. **The effective area depends on distance from the Sun.** One constant (30.2 m^2) missed by up to 2,587 km over a five-month gap near 1 AU. Fitted over 22 thrust-free gaps together: 46.2 m^2 at 1.05 AU, 32.4 at 0.65, 32.2 at 0.45, 27.7 at 0.33 (cr 1.3 assumed). That gap now misses by about 200 km. It fits arrays that tilt away from the Sun as the craft nears it (Airbus: up to 75 degrees). After the transfer module left: 13.7 m^2 at 0.45 AU, from two gaps.
+3. **Small leftovers added up.** `tools/thrust_refit.py` fits each span from the state the model has reached, over the span and the coast after it, and repeats with the new mass. The numbers are held near the first fit's.
+4. **The engine's planet table was too coarse for Mercury near perihelion** (one point a day). It turned the 2024-09-04 flyby wrongly by 1.8 m/s; with a point every half day, 0.2 m/s. Fixed for every craft in engine 0.27.0.
+
+```
+tools/.venv/bin/python tools/thrust_refit.py bepicolombo --physical staging/bepicolombo/thrust-model-physical.json \
+    --srp 1.3,30.2 --module-left 2026-09-03T12:20:00Z,1557.5 --fit-area 0.33,0.45,0.65,1.05 --kick 2026-09-24T13:05:00Z \
+    --out staging/bepicolombo/thrust-refit-physical.json --report staging/bepicolombo/thrust-refit.json
+```
+
+| | Before | Refitted |
+|---|---|---|
+| Worst miss flown forward, flyby to flyby | up to 37 times the bound | 0.51 of it (2020-04-23, after the Earth flyby) |
+| Fixes `pull_horizons.py` places (midway ones) | 46 (22) | **24 (4)** |
+| Legs flown by physics | 37 | 16, longer |
+| Numbers in the thrust model | 859 | 863 (one more burn, 2026-09-24, 11.9 m/s) |
+| Thrust level | | median change 0.04 mN, largest 4 mN; most thrust 253 mN |
+| Xenon / chemical propellant | 285.5 / 62.5 kg | 285.5 / 77.6 kg (the added burn) |
+
+**The four midway fixes** (2020-02-23, 2021-03-12, 2023-03-21, 2026-02-05) are on long coasts that end at a flyby. The drawn path blends a run forward from one fix with one backward from the next, and a small error in the turn at the flyby grows on the way back over hundreds of days. At Earth in 2020 that error is about 0.5 m/s, probably Earth's flattening, which coasts don't model. At Venus in 2021 it is 0.2-0.3 m/s; cause not found.
+
+**Burns that took up some of that error:** four short pushes changed by 0.2 to 0.8 m/s (2021-08-20, 2021-10-31, 2023-07-09, 2023-07-10), each the first push after a flyby. Read those as the push plus the flyby's leftover error, not as the burn alone.
