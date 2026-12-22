@@ -1,17 +1,16 @@
 # NOW: where things stand (one screen; rewrite at every pause)
 
-Updated 2026-12-21 (late). **#78-#86 merged** (#86 engine 0.21.0, radiation pressure on real craft). **New order (user, 2026-12-21): lock down Parker, BepiColombo and STEREO-A first, then full Dawn and Psyche audits** (Vesta and Ceres positions and gravity, shadow there). **Open: `tools/coast-placement`** (fix placement against the engine's coast legs, provisional midway fixes and their checker). Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
+Updated 2026-12-21 (late). **#78-#87 merged** (#86 engine 0.21.0, radiation pressure on real craft; #87 coast placement, provisional fixes and their checker, beta bound "event"). No open pull requests. **New order (user, 2026-12-21): lock down Parker, BepiColombo and STEREO-A first, then full Dawn and Psyche audits** (Vesta and Ceres positions and gravity, shadow there). Read this first; open plan sections (docs/v2-port-plan.md) only when a task needs them.
 
 ## Branch map
 | Branch | State |
 |---|---|
-| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#86 merged 2026-12-21 |
-| `tools/coast-placement` | open: `pull_horizons.py --coast --physical`, `check_provisional_fixes.py`, schema checks |
+| `main` | live: v1 (deprecated prototype) at the root, **v2 at /v2/**; #78-#87 merged 2026-12-21 |
 | `textured-spheres` | waiting on the user's real-GPU check (postponed); keep |
 | `docs/data-issues` | local only, unpushed: public register of outside-source errors; ask before pushing |
 | `v2/core-data` | behind main; branch off main instead |
 
-## Coast placement (2026-12-21; branch `tools/coast-placement`)
+## Coast placement (2026-12-21; #87)
 - `pull_horizons.py --coast --physical FILE`: fixes at events (launch, ends, seams on both sides of a jump, flyby zones, closest approaches, event points, every detected burn over ~0.1 m/s, published manoeuvres `burnsAt`, perihelia where a plan asks), engine n-body coasts between them with the light law and mass. A coast over the bound gets a midway fix, `why: provisional`, listed in `calculated.provisional`; `check_provisional_fixes.py` retests each with the current engine (reproduces the pull's misses to 0.1 km).
 - Parker trial (`staging/coast/psp.json`, not a data PR yet): 204 fixes = 55 perihelia, 54 burn brackets (13 manoeuvres from Vaquero et al. 2023 plus detected steps), 63 in Venus zones, 11 seams, 16 zone/launch chain, 4 provisional (1.00-1.13 of the bound, all 2027-2030 planning prediction); 114 coast legs, every leg inside the bound. Coasts over one orbit pass; over two or more perihelia they drift along-track past the 69 km bound.
 - Fixed on the way: per-fix reasons were written for the last fix only since ba05200 (schema check added); the engine diagnostic took coast-leg velocity from two-body elements (7 km/s for 188 at perihelion).
