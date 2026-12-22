@@ -67,7 +67,7 @@
         "source": "esa-fact-sheet",
         "note": "About 4,100 kg at launch (ESA fact sheet) or about 4,074 kg (Airbus, not re-readable); 1,400 kg of propellant (BR-335), 581 kg of it xenon (ESA image caption)."
       },
-      "track": "24 Horizons -121 fixes (Sun-centred) joined by n-body coast legs to 2026-11-15, then the flight-level planetOrbit phases (Mercury-centred, fitted 2026-12-20) to the separation",
+      "track": "23 Horizons -121 fixes (Sun-centred) joined by n-body coast legs to 2026-11-15, then the flight-level planetOrbit phases (Mercury-centred, fitted 2026-12-20) to the separation",
       "end": {
         "type": "separation",
         "t": "2026-12-09T22:47:00Z",
@@ -114,7 +114,7 @@
             "t": "2026-09-03T12:20:00Z",
             "kg": 1557.5,
             "kind": "calculated",
-            "how": "mtm leaves: its launch mass 1843 kg (airbus-fact-2018) less the 285.5 kg of xenon its ion engines burned (thrust-refit-physical.json massSummary)"
+            "how": "mtm leaves: its launch mass 1843 kg (airbus-fact-2018) less the 285.5 kg of xenon its ion engines burned (thrust-refit-physical-0.29.json massSummary)"
           }
         ]
       },
@@ -889,139 +889,139 @@
         "mass": [
           {
             "t": "2026-12-09T22:47:00Z",
-            "kg": 1625.1,
+            "kg": 1625.2,
             "kind": "calculated",
-            "how": "the stack's about 1880.1 kg at the separation less mio about 255 kg; mosif (125 kg) is still attached (release failed, 2026-12-16): no step"
+            "how": "the stack's about 1880.2 kg at the separation less mio about 255 kg; mosif (125 kg) is still attached (release failed, 2026-12-16): no step"
           },
           {
             "t": "2026-12-13T12:21:59Z",
-            "kg": 1625.1,
+            "kg": 1625.2,
             "kind": "calculated",
             "how": "burn 2026-12-13T12:21-12:36 UTC, 30.8 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 16.9 kg"
           },
           {
             "t": "2026-12-13T12:36:59Z",
-            "kg": 1608.2,
+            "kg": 1608.3,
             "kind": "calculated",
             "how": "burn 2026-12-13T12:21-12:36 UTC, 30.8 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 16.9 kg"
           },
           {
             "t": "2027-01-09T04:49:59Z",
-            "kg": 1608.2,
+            "kg": 1608.3,
             "kind": "calculated",
             "how": "burn 2027-01-09T04:49-05:32 UTC, 48.6 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 26.3 kg"
           },
           {
             "t": "2027-01-09T05:32:59Z",
-            "kg": 1581.9,
+            "kg": 1582.0,
             "kind": "calculated",
             "how": "burn 2027-01-09T04:49-05:32 UTC, 48.6 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 26.3 kg"
           },
           {
             "t": "2027-01-12T10:09:59Z",
-            "kg": 1581.9,
+            "kg": 1582.0,
             "kind": "calculated",
             "how": "burn 2027-01-12T10:09-10:32 UTC, 57.5 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 30.6 kg"
           },
           {
             "t": "2027-01-12T10:32:59Z",
-            "kg": 1551.2,
+            "kg": 1551.3,
             "kind": "calculated",
             "how": "burn 2027-01-12T10:09-10:32 UTC, 57.5 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 30.6 kg"
           },
           {
             "t": "2027-01-15T15:06:59Z",
-            "kg": 1551.2,
+            "kg": 1551.3,
             "kind": "calculated",
             "how": "burn 2027-01-15T15:06-15:29 UTC, 62.3 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 32.5 kg"
           },
           {
             "t": "2027-01-15T15:29:59Z",
-            "kg": 1518.7,
+            "kg": 1518.8,
             "kind": "calculated",
             "how": "burn 2027-01-15T15:06-15:29 UTC, 62.3 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 32.5 kg"
           },
           {
             "t": "2027-01-18T18:31:59Z",
-            "kg": 1518.7,
+            "kg": 1518.8,
             "kind": "calculated",
             "how": "burn 2027-01-18T18:31-18:57 UTC, 61.6 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 31.5 kg"
           },
           {
             "t": "2027-01-18T18:57:59Z",
-            "kg": 1487.3,
+            "kg": 1487.4,
             "kind": "calculated",
             "how": "burn 2027-01-18T18:31-18:57 UTC, 61.6 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 31.5 kg"
           },
           {
             "t": "2027-02-16T14:45:59Z",
-            "kg": 1487.3,
+            "kg": 1487.4,
             "kind": "calculated",
             "how": "burn 2027-02-16T14:45-15:11 UTC, 70.7 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 35.3 kg"
           },
           {
             "t": "2027-02-16T15:11:59Z",
-            "kg": 1451.9,
+            "kg": 1452.0,
             "kind": "calculated",
             "how": "burn 2027-02-16T14:45-15:11 UTC, 70.7 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 35.3 kg"
           },
           {
             "t": "2027-02-19T17:42:59Z",
-            "kg": 1451.9,
+            "kg": 1452.0,
             "kind": "calculated",
             "how": "burn 2027-02-19T17:42-18:06 UTC, 64.6 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 31.5 kg"
           },
           {
             "t": "2027-02-19T18:06:59Z",
-            "kg": 1420.4,
+            "kg": 1420.5,
             "kind": "calculated",
             "how": "burn 2027-02-19T17:42-18:06 UTC, 64.6 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 31.5 kg"
           },
           {
             "t": "2027-02-22T18:49:59Z",
-            "kg": 1420.4,
+            "kg": 1420.5,
             "kind": "calculated",
             "how": "burn 2027-02-22T18:49-19:10 UTC, 55.9 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 26.7 kg"
           },
           {
             "t": "2027-02-22T19:10:59Z",
-            "kg": 1393.7,
+            "kg": 1393.8,
             "kind": "calculated",
             "how": "burn 2027-02-22T18:49-19:10 UTC, 55.9 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 26.7 kg"
           },
           {
             "t": "2027-02-25T19:09:59Z",
-            "kg": 1393.7,
+            "kg": 1393.8,
             "kind": "calculated",
             "how": "burn 2027-02-25T19:09-19:29 UTC, 51.8 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 24.3 kg"
           },
           {
             "t": "2027-02-25T19:29:59Z",
-            "kg": 1369.4,
+            "kg": 1369.5,
             "kind": "calculated",
             "how": "burn 2027-02-25T19:09-19:29 UTC, 51.8 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 24.3 kg"
           },
           {
             "t": "2027-02-28T22:05:59Z",
-            "kg": 1369.4,
+            "kg": 1369.5,
             "kind": "calculated",
             "how": "burn 2027-02-28T22:05-22:24 UTC, 51.1 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 23.6 kg"
           },
           {
             "t": "2027-02-28T22:24:59Z",
-            "kg": 1345.8,
+            "kg": 1345.9,
             "kind": "calculated",
             "how": "burn 2027-02-28T22:05-22:24 UTC, 51.1 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 23.6 kg"
           },
           {
             "t": "2027-03-04T00:50:59Z",
-            "kg": 1345.8,
+            "kg": 1345.9,
             "kind": "calculated",
             "how": "burn 2027-03-04T00:50-01:11 UTC, 60.3 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 27.3 kg"
           },
           {
             "t": "2027-03-04T01:11:59Z",
-            "kg": 1318.4,
+            "kg": 1318.5,
             "kind": "calculated",
             "how": "burn 2027-03-04T00:50-01:11 UTC, 60.3 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 27.3 kg"
           }
@@ -1105,7 +1105,7 @@
         "primaryBody": "Mercury",
         "timeScale": "UTC",
         "calculated": true,
-        "_comment": "CALCULATED, not data: mio integrated by tools/subcraft_track.py (engine 0.27.0) from craft[mio].separation.state (2026-12-09T22:47:00Z), Sun + 8 planets, Mercury J2, light as a sphere (assumed area); the separation push is unpublished and not added. Cut at 2027-03-04T03:47:00Z (timing drift -60.0 s > 60 s against bc_mmo_jlp_20261209_20271210_v01.bsp). 43 phases, worst fit 9.0 km against the integration.",
+        "_comment": "CALCULATED, not data: mio integrated by tools/subcraft_track.py (engine 0.29.0) from craft[mio].separation.state (2026-12-09T22:47:00Z), Sun + 8 planets, Mercury J2, light as a sphere (assumed area); the separation push is unpublished and not added. Cut at 2027-03-04T03:47:00Z (timing drift -60.0 s > 60 s against bc_mmo_jlp_20261209_20271210_v01.bsp). 43 phases, worst fit 9.0 km against the integration.",
         "phases": [
           {
             "start": "2026-12-09T22:47:00Z",
@@ -1950,7 +1950,7 @@
       "source": ["esa-ops-mosif-2026-12-18", "starlust-mosif-2026-12", "spacenews-mosif-2026-12-18"]
     }
   ],
-  "modelNote": "Drawn from 24 Horizons fixes (Sun-centred): launch and its first three days, each closest approach to Earth, Venus, and Mercury, the end of the cruise, and 4 midway fixes where the physics alone drifts out of bound. Between them the engine flies the stack with physics (planets, relativity, sunlight on the arrays, falling mass, and the ion engines' thrust) on 16 legs. The thrust, 65 engine arcs and 33 short firings, is fitted to Horizons, because ESA's thrust schedule is not published in what we read. Every fitted leg stays within 60 seconds along the path and 1,000 km to the side of Horizons' positions. From 14 November 2026 orbit phases fitted to Horizons take over, and the stack ends at the separation of 9 December 2026, 22:47 UTC. The Mercury Planetary Orbiter continues on Horizons' record: tracked to 14 December, ESA's prediction after. Mio's path is calculated, not data: Horizons has no record for it, and the push at separation is not published. Horizons will replace it when it has one.",
+  "modelNote": "Drawn from 23 Horizons fixes (Sun-centred): launch and its first three days, each closest approach to Earth, Venus, and Mercury, the end of the cruise, and 3 midway fixes where the physics alone drifts out of bound. Between them the engine flies the stack with physics (planets, relativity, sunlight on the arrays, falling mass, and the ion engines' thrust) on 15 legs. The thrust, 65 engine arcs and 33 short firings, is fitted to Horizons, because ESA's thrust schedule is not published in what we read. Every fitted leg stays within 60 seconds along the path and 1,000 km to the side of Horizons' positions. From 14 November 2026 orbit phases fitted to Horizons take over, and the stack ends at the separation of 9 December 2026, 22:47 UTC. The Mercury Planetary Orbiter continues on Horizons' record: tracked to 14 December, ESA's prediction after. Mio's path is calculated, not data: Horizons has no record for it, and the push at separation is not published. Horizons will replace it when it has one.",
   "milestones": [
     {
       "date": "2018-10-20",
@@ -2249,20 +2249,20 @@
         "fix": "f008"
       },
       "toBody": {
-        "fixedPos": [-0.768220594281929, 0.4688004643160716, 0.01186623036335735],
-        "fixedVel": [-0.01123682018831887, -0.01568297701277365, -0.0001766373945744543],
+        "fixedPos": [1.030708669727559, -0.5069331369634995, -0.01206616821774615],
+        "fixedVel": [0.005217498642604774, 0.01428661927876028, 0.0001436510898327272],
         "fix": "f009"
       },
       "departDate": "2018-10-23T06:00:00Z",
-      "arrivalDate": "2020-02-23T12:00:00Z",
+      "arrivalDate": "2019-09-11T06:00:00Z",
       "join": "blend"
     },
     {
       "type": "lambert",
       "model": "nbody",
       "fromBody": {
-        "fixedPos": [-0.768220594281929, 0.4688004643160716, 0.01186623036335735],
-        "fixedVel": [-0.01123682018831887, -0.01568297701277365, -0.0001766373945744543],
+        "fixedPos": [1.030708669727559, -0.5069331369634995, -0.01206616821774615],
+        "fixedVel": [0.005217498642604774, 0.01428661927876028, 0.0001436510898327272],
         "fix": "f009"
       },
       "toBody": {
@@ -2270,7 +2270,7 @@
         "fixedVel": [0.001504848285392203, -0.01539101334605484, -0.0008427404237607474],
         "fix": "f010"
       },
-      "departDate": "2020-02-23T12:00:00Z",
+      "departDate": "2019-09-11T06:00:00Z",
       "arrivalDate": "2020-04-10T04:24:00Z",
       "join": "blend"
     },
@@ -2316,20 +2316,20 @@
         "fix": "f011"
       },
       "toBody": {
-        "fixedPos": [0.4938927891537878, -0.1604166198778485, -0.03059927993401004],
-        "fixedVel": [0.007698287515238662, 0.02531466151534619, -9.669855236007997e-05],
+        "fixedPos": [0.4919358229539865, -0.1667346113553608, -0.03057309621319626],
+        "fixedVel": [0.00795723817939085, 0.02522872790305029, -0.0001127668957424979],
         "fix": "f012"
       },
       "departDate": "2020-10-15T03:58:00Z",
-      "arrivalDate": "2021-03-12T18:00:00Z",
+      "arrivalDate": "2021-03-12T12:00:00Z",
       "join": "blend"
     },
     {
       "type": "lambert",
       "model": "nbody",
       "fromBody": {
-        "fixedPos": [0.4938927891537878, -0.1604166198778485, -0.03059927993401004],
-        "fixedVel": [0.007698287515238662, 0.02531466151534619, -9.669855236007997e-05],
+        "fixedPos": [0.4919358229539865, -0.1667346113553608, -0.03057309621319626],
+        "fixedVel": [0.00795723817939085, 0.02522872790305029, -0.0001127668957424979],
         "fix": "f012"
       },
       "toBody": {
@@ -2337,7 +2337,7 @@
         "fixedVel": [0.01491931582271256, -0.006591786390495233, -0.001804025174244789],
         "fix": "f013"
       },
-      "departDate": "2021-03-12T18:00:00Z",
+      "departDate": "2021-03-12T12:00:00Z",
       "arrivalDate": "2021-08-10T13:52:00Z",
       "join": "blend"
     },
@@ -2408,28 +2408,11 @@
         "fix": "f015"
       },
       "toBody": {
-        "fixedPos": [-0.4673900002650004, 0.07755947157872913, 0.0489272929838639],
-        "fixedVel": [-0.0122656362646591, -0.02151925102166634, -0.0006185612306805687],
+        "fixedPos": [0.2849647660568078, 0.1584623975307716, -0.01318243604386846],
+        "fixedVel": [-0.02163595004457178, 0.02777252447581354, 0.003762360733053663],
         "fix": "f016"
       },
       "departDate": "2022-06-23T09:44:00Z",
-      "arrivalDate": "2023-03-21T12:00:00Z",
-      "join": "blend"
-    },
-    {
-      "type": "lambert",
-      "model": "nbody",
-      "fromBody": {
-        "fixedPos": [-0.4673900002650004, 0.07755947157872913, 0.0489272929838639],
-        "fixedVel": [-0.0122656362646591, -0.02151925102166634, -0.0006185612306805687],
-        "fix": "f016"
-      },
-      "toBody": {
-        "fixedPos": [0.2849647660568078, 0.1584623975307716, -0.01318243604386846],
-        "fixedVel": [-0.02163595004457178, 0.02777252447581354, 0.003762360733053663],
-        "fix": "f017"
-      },
-      "departDate": "2023-03-21T12:00:00Z",
       "arrivalDate": "2023-06-19T19:34:00Z",
       "join": "blend"
     },
@@ -2438,7 +2421,7 @@
       "body": "Mercury",
       "date": "2023-06-19T19:34:25Z",
       "periapsisKm": 236.0,
-      "fix": "f017",
+      "fix": "f016",
       "source": "hz-121-sun-2026-12-22"
     },
     {
@@ -2447,12 +2430,12 @@
       "fromBody": {
         "fixedPos": [0.2849647660568078, 0.1584623975307716, -0.01318243604386846],
         "fixedVel": [-0.02163595004457178, 0.02777252447581354, 0.003762360733053663],
-        "fix": "f017"
+        "fix": "f016"
       },
       "toBody": {
         "fixedPos": [0.2104830613196825, 0.2336206087611788, -0.0002038830369323466],
         "fixedVel": [-0.02821513531403368, 0.02075724580378204, 0.001912874335932309],
-        "fix": "f018"
+        "fix": "f017"
       },
       "departDate": "2023-06-19T19:34:00Z",
       "arrivalDate": "2024-09-04T21:48:00Z",
@@ -2463,7 +2446,7 @@
       "body": "Mercury",
       "date": "2024-09-04T21:48:49Z",
       "periapsisKm": 164.6,
-      "fix": "f018",
+      "fix": "f017",
       "source": "hz-121-sun-2026-12-22"
     },
     {
@@ -2472,12 +2455,12 @@
       "fromBody": {
         "fixedPos": [0.2104830613196825, 0.2336206087611788, -0.0002038830369323466],
         "fixedVel": [-0.02821513531403368, 0.02075724580378204, 0.001912874335932309],
-        "fix": "f018"
+        "fix": "f017"
       },
       "toBody": {
         "fixedPos": [-0.2995380167532573, -0.3374919519482689, 0.0002123839553993108],
         "fixedVel": [0.01527106381152086, -0.01762961934343327, -0.001732435306960068],
-        "fix": "f019"
+        "fix": "f018"
       },
       "departDate": "2024-09-04T21:48:00Z",
       "arrivalDate": "2024-10-12T20:06:00Z",
@@ -2489,12 +2472,12 @@
       "fromBody": {
         "fixedPos": [-0.2995380167532573, -0.3374919519482689, 0.0002123839553993108],
         "fixedVel": [0.01527106381152086, -0.01762961934343327, -0.001732435306960068],
-        "fix": "f019"
+        "fix": "f018"
       },
       "toBody": {
         "fixedPos": [0.2175905250753694, 0.2277737907630486, -0.001326608207988481],
         "fixedVel": [-0.02611907818497699, 0.02065463781829434, 0.00242212315110878],
-        "fix": "f020"
+        "fix": "f019"
       },
       "departDate": "2024-10-12T20:06:00Z",
       "arrivalDate": "2024-12-01T14:24:00Z",
@@ -2505,7 +2488,7 @@
       "body": "Mercury",
       "date": "2024-12-01T14:23:41Z",
       "periapsisKm": 37626.7,
-      "fix": "f020",
+      "fix": "f019",
       "source": "hz-121-sun-2026-12-22"
     },
     {
@@ -2514,12 +2497,12 @@
       "fromBody": {
         "fixedPos": [0.2175905250753694, 0.2277737907630486, -0.001326608207988481],
         "fixedVel": [-0.02611907818497699, 0.02065463781829434, 0.00242212315110878],
-        "fix": "f020"
+        "fix": "f019"
       },
       "toBody": {
         "fixedPos": [-0.3149014043626265, -0.3200432389503861, 0.002740765576114784],
         "fixedVel": [0.01557134029049167, -0.01722463694639566, -0.0009564630120068272],
-        "fix": "f021"
+        "fix": "f020"
       },
       "departDate": "2024-12-01T14:24:00Z",
       "arrivalDate": "2025-01-08T05:58:00Z",
@@ -2530,7 +2513,7 @@
       "body": "Mercury",
       "date": "2025-01-08T05:58:52Z",
       "periapsisKm": 296.2,
-      "fix": "f021",
+      "fix": "f020",
       "source": "hz-121-sun-2026-12-22"
     },
     {
@@ -2539,12 +2522,12 @@
       "fromBody": {
         "fixedPos": [-0.3149014043626265, -0.3200432389503861, 0.002740765576114784],
         "fixedVel": [0.01557134029049167, -0.01722463694639566, -0.0009564630120068272],
-        "fix": "f021"
+        "fix": "f020"
       },
       "toBody": {
         "fixedPos": [0.2904488854328941, 0.1551822641481112, -0.01394111106559729],
         "fixedVel": [-0.01820590179844002, 0.02628940000488558, 0.003800829244978758],
-        "fix": "f022"
+        "fix": "f021"
       },
       "departDate": "2025-01-08T05:58:00Z",
       "arrivalDate": "2026-02-05T06:00:00Z",
@@ -2556,12 +2539,12 @@
       "fromBody": {
         "fixedPos": [0.2904488854328941, 0.1551822641481112, -0.01394111106559729],
         "fixedVel": [-0.01820590179844002, 0.02628940000488558, 0.003800829244978758],
-        "fix": "f022"
+        "fix": "f021"
       },
       "toBody": {
         "fixedPos": [0.3581128503809607, -0.03600623754810541, -0.03586948357963526],
         "fixedVel": [-0.002755871819335423, 0.02891651282082006, 0.002641096730450808],
-        "fix": "f023"
+        "fix": "f022"
       },
       "departDate": "2026-02-05T06:00:00Z",
       "arrivalDate": "2026-10-26T12:56:00Z",
@@ -2573,12 +2556,12 @@
       "fromBody": {
         "fixedPos": [0.3581128503809607, -0.03600623754810541, -0.03586948357963526],
         "fixedVel": [-0.002755871819335423, 0.02891651282082006, 0.002641096730450808],
-        "fix": "f023"
+        "fix": "f022"
       },
       "toBody": {
         "fixedPos": [-0.08819196136605181, 0.2986471501890853, 0.03255241663167868],
         "fixedVel": [-0.03270027002913401, -0.006851330499364676, 0.00239956248077391],
-        "fix": "f024"
+        "fix": "f023"
       },
       "departDate": "2026-10-26T12:56:00Z",
       "arrivalDate": "2026-11-15T00:00:00Z",
@@ -2588,7 +2571,7 @@
       "type": "lambert",
       "fromBody": {
         "fixedPos": [-0.08819196136605181, 0.2986471501890853, 0.03255241663167868],
-        "fix": "f024"
+        "fix": "f023"
       },
       "toBody": "Mercury",
       "departDate": "2026-11-15T00:00:00Z",
@@ -2687,7 +2670,7 @@
       "distanceFrom": "centre",
       "altitudeKm": 235.9,
       "relSpeedKms": 5.448,
-      "fix": "f017",
+      "fix": "f016",
       "source": "hz-121-sun-2026-12-22",
       "published": {
         "altitudeKm": 236,
@@ -2703,7 +2686,7 @@
       "distanceFrom": "centre",
       "altitudeKm": 164.5,
       "relSpeedKms": 4.969,
-      "fix": "f018",
+      "fix": "f017",
       "source": "hz-121-sun-2026-12-22",
       "published": {
         "altitudeKm": 165,
@@ -2719,7 +2702,7 @@
       "distanceFrom": "centre",
       "altitudeKm": 37626.7,
       "relSpeedKms": 2.861,
-      "fix": "f020",
+      "fix": "f019",
       "source": "hz-121-sun-2026-12-22",
       "published": {
         "altitudeKm": 37626,
@@ -2735,7 +2718,7 @@
       "distanceFrom": "centre",
       "altitudeKm": 296.1,
       "relSpeedKms": 4.426,
-      "fix": "f021",
+      "fix": "f020",
       "source": "hz-121-sun-2026-12-22",
       "published": {
         "altitudeKm": 295,
@@ -3079,7 +3062,7 @@
       "revision": "2026-12-15",
       "fitThrough": "2026-12-14",
       "kernels": ["bc_mpo_fcp_00253_20181020_20270411_v02"],
-      "fetched": "2026-12-22T18:03:15Z",
+      "fetched": "2026-12-22T18:20:49Z",
       "query": {
         "COMMAND": "-121",
         "EPHEM_TYPE": "VECTORS",
@@ -4224,272 +4207,272 @@
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2020-04-22T10:56:45Z",
+        "t": "2020-04-22T23:17:25Z",
         "kg": 4036.06,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2020-04-23T06:43:28Z",
-        "kg": 4035.91,
+        "t": "2020-04-23T16:08:12Z",
+        "kg": 4035.93,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2020-07-31T22:32:58Z",
-        "kg": 4035.91,
+        "t": "2020-07-31T22:29:49Z",
+        "kg": 4035.93,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2020-08-02T01:14:27Z",
-        "kg": 4035.34,
+        "t": "2020-08-02T01:24:23Z",
+        "kg": 4035.36,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2020-10-22T20:31:55Z",
-        "kg": 4035.34,
+        "t": "2020-10-22T20:31:59Z",
+        "kg": 4035.36,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2020-10-24T11:52:35Z",
-        "kg": 4034.5,
+        "t": "2020-10-24T11:52:38Z",
+        "kg": 4034.52,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2021-05-11T13:21:19Z",
-        "kg": 4034.5,
+        "t": "2021-05-11T13:21:18Z",
+        "kg": 4034.52,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2021-05-14T22:49:30Z",
-        "kg": 4032.76,
+        "kg": 4032.78,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2021-05-15T08:33:36Z",
-        "kg": 4032.76,
+        "kg": 4032.78,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2021-05-17T07:41:16Z",
-        "kg": 4031.76,
+        "kg": 4031.78,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2021-12-03T00:24:10Z",
-        "kg": 4031.76,
+        "t": "2021-12-02T23:38:35Z",
+        "kg": 4031.78,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2021-12-11T03:21:42Z",
-        "kg": 4027.58,
+        "t": "2021-12-11T03:13:08Z",
+        "kg": 4027.59,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-02-15T02:28:26Z",
-        "kg": 4027.58,
+        "t": "2022-02-15T02:28:40Z",
+        "kg": 4027.59,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2022-02-19T23:58:51Z",
-        "kg": 4025.06,
+        "kg": 4025.08,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-02-25T01:53:46Z",
-        "kg": 4022.46,
+        "t": "2022-02-25T01:53:37Z",
+        "kg": 4022.47,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-04-08T14:29:24Z",
-        "kg": 4022.46,
+        "t": "2022-04-08T14:29:31Z",
+        "kg": 4022.47,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-04-10T06:44:11Z",
-        "kg": 4021.59,
+        "t": "2022-04-10T06:44:13Z",
+        "kg": 4021.61,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-07-01T05:46:47Z",
-        "kg": 4021.59,
+        "t": "2022-07-01T05:58:40Z",
+        "kg": 4021.61,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-07-04T15:16:52Z",
-        "kg": 4019.85,
+        "t": "2022-07-04T15:11:48Z",
+        "kg": 4019.86,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-08-18T21:18:52Z",
-        "kg": 4019.85,
+        "t": "2022-08-18T21:16:25Z",
+        "kg": 4019.86,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-08-27T06:21:28Z",
-        "kg": 4015.53,
+        "t": "2022-08-27T06:20:52Z",
+        "kg": 4015.55,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-12-02T08:33:58Z",
-        "kg": 4015.53,
+        "t": "2022-12-02T08:34:44Z",
+        "kg": 4015.55,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-12-06T19:11:16Z",
-        "kg": 4013.3,
+        "t": "2022-12-06T19:11:28Z",
+        "kg": 4013.32,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2022-12-15T08:03:45Z",
-        "kg": 4013.3,
+        "t": "2022-12-15T08:03:54Z",
+        "kg": 4013.32,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-01-02T13:14:59Z",
-        "kg": 4003.92,
+        "t": "2023-01-02T13:14:58Z",
+        "kg": 4003.94,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-01-03T23:03:02Z",
-        "kg": 4003.92,
+        "t": "2023-01-03T23:03:00Z",
+        "kg": 4003.94,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-01-11T13:16:39Z",
-        "kg": 4000.1,
+        "kg": 4000.12,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-03-17T17:50:25Z",
-        "kg": 4000.1,
+        "t": "2023-03-17T17:50:24Z",
+        "kg": 4000.12,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-03-17T18:39:23Z",
-        "kg": 4000.09,
+        "kg": 4000.1,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-03-18T09:02:37Z",
-        "kg": 4000.09,
+        "kg": 4000.1,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-03-26T23:58:51Z",
-        "kg": 3995.65,
+        "kg": 3995.67,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-02T22:48:31Z",
-        "kg": 3992.08,
+        "kg": 3992.1,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-04-05T11:46:21Z",
-        "kg": 3992.08,
+        "t": "2023-04-05T11:46:20Z",
+        "kg": 3992.1,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-09T23:54:35Z",
-        "kg": 3989.76,
+        "kg": 3989.78,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-11T16:03:08Z",
-        "kg": 3989.76,
+        "kg": 3989.78,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-11T18:18:57Z",
-        "kg": 3989.71,
+        "kg": 3989.73,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-12T04:33:14Z",
-        "kg": 3989.71,
+        "kg": 3989.73,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-20T07:20:12Z",
-        "kg": 3985.55,
+        "kg": 3985.57,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-21T11:40:21Z",
-        "kg": 3985.55,
+        "kg": 3985.57,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-23T12:07:23Z",
-        "kg": 3984.51,
+        "kg": 3984.53,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-04-23T21:30:19Z",
-        "kg": 3984.51,
+        "kg": 3984.53,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-05-03T18:29:17Z",
-        "kg": 3979.45,
+        "kg": 3979.47,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-05-19T03:51:48Z",
-        "kg": 3979.45,
+        "kg": 3979.47,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2023-05-19T03:51:48Z",
-        "kg": 3970.32,
+        "kg": 3970.34,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-08-04T07:04:49Z",
-        "kg": 3970.32,
+        "t": "2023-08-04T06:31:52Z",
+        "kg": 3970.34,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -4500,31 +4483,31 @@
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-08-31T04:41:22Z",
-        "kg": 3956.46,
+        "t": "2023-08-31T04:41:26Z",
+        "kg": 3956.47,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-09-01T02:24:25Z",
-        "kg": 3956.46,
+        "t": "2023-09-01T02:24:22Z",
+        "kg": 3956.47,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-09-17T20:22:46Z",
-        "kg": 3947.84,
+        "t": "2023-09-17T20:22:45Z",
+        "kg": 3947.85,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-11-23T00:29:14Z",
-        "kg": 3947.84,
+        "t": "2023-11-23T00:28:57Z",
+        "kg": 3947.85,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-11-23T16:14:07Z",
+        "t": "2023-11-23T16:13:50Z",
         "kg": 3947.51,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
@@ -4536,7 +4519,7 @@
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2023-11-26T00:04:17Z",
+        "t": "2023-11-26T00:04:16Z",
         "kg": 3946.82,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
@@ -4549,7 +4532,7 @@
       },
       {
         "t": "2024-01-17T23:58:51Z",
-        "kg": 3940.72,
+        "kg": 3940.73,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -4579,31 +4562,31 @@
       },
       {
         "t": "2024-02-02T23:58:51Z",
-        "kg": 3933.14,
+        "kg": 3933.15,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-02-07T23:58:51Z",
-        "kg": 3930.57,
+        "kg": 3930.58,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-02-12T23:58:51Z",
-        "kg": 3928.01,
+        "kg": 3928.02,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-02-14T16:45:28Z",
-        "kg": 3927.14,
+        "kg": 3927.15,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-05-07T05:10:11Z",
-        "kg": 3927.14,
+        "kg": 3927.15,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -4614,20 +4597,20 @@
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-05-20T00:37:46Z",
+        "t": "2024-05-20T00:37:47Z",
         "kg": 3921.4,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-05-20T23:04:14Z",
-        "kg": 3920.97,
+        "kg": 3920.98,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-05-21T01:29:17Z",
-        "kg": 3920.97,
+        "kg": 3920.98,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -4650,26 +4633,26 @@
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-05-23T00:52:03Z",
+        "t": "2024-05-23T00:52:04Z",
         "kg": 3920.12,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-05-23T23:12:45Z",
-        "kg": 3919.69,
+        "kg": 3919.7,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-05-24T01:12:48Z",
-        "kg": 3919.69,
+        "kg": 3919.7,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-05-28T23:58:51Z",
-        "kg": 3917.44,
+        "kg": 3917.45,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -4705,325 +4688,325 @@
       },
       {
         "t": "2024-07-21T21:01:04Z",
-        "kg": 3902.58,
+        "kg": 3902.59,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-07-31T21:47:16Z",
-        "kg": 3902.58,
+        "kg": 3902.59,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2024-07-31T21:47:16Z",
-        "kg": 3861.69,
+        "kg": 3861.7,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-09-13T04:03:21Z",
-        "kg": 3861.69,
+        "t": "2024-09-13T04:09:25Z",
+        "kg": 3861.7,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-09-15T13:13:21Z",
-        "kg": 3860.64,
+        "t": "2024-09-15T12:29:33Z",
+        "kg": 3860.66,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-09-15T16:42:40Z",
-        "kg": 3860.64,
+        "t": "2024-09-15T15:57:25Z",
+        "kg": 3860.66,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-09-25T11:09:26Z",
+        "t": "2024-09-25T11:10:30Z",
         "kg": 3856.31,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-09-26T13:50:53Z",
+        "t": "2024-09-26T13:51:35Z",
         "kg": 3856.31,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-09-27T00:07:15Z",
-        "kg": 3856.12,
+        "t": "2024-09-27T00:06:34Z",
+        "kg": 3856.13,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-10-10T01:01:51Z",
-        "kg": 3856.12,
+        "t": "2024-10-10T01:01:41Z",
+        "kg": 3856.13,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-10-13T19:11:01Z",
-        "kg": 3854.54,
+        "t": "2024-10-13T19:14:56Z",
+        "kg": 3854.55,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-10-13T23:49:22Z",
-        "kg": 3854.54,
+        "t": "2024-10-13T23:53:17Z",
+        "kg": 3854.55,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2024-10-27T04:02:31Z",
-        "kg": 3849.02,
+        "t": "2024-10-27T04:02:36Z",
+        "kg": 3849.03,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-19T12:28:14Z",
-        "kg": 3849.02,
+        "t": "2025-01-19T12:25:50Z",
+        "kg": 3849.03,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-20T00:16:10Z",
-        "kg": 3848.82,
+        "t": "2025-01-19T23:59:08Z",
+        "kg": 3848.83,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-20T01:25:17Z",
-        "kg": 3848.82,
+        "t": "2025-01-20T01:08:10Z",
+        "kg": 3848.83,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-24T22:39:55Z",
-        "kg": 3846.79,
+        "t": "2025-01-24T22:37:36Z",
+        "kg": 3846.8,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-25T01:16:51Z",
-        "kg": 3846.79,
+        "t": "2025-01-25T01:17:16Z",
+        "kg": 3846.8,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-26T00:10:53Z",
+        "t": "2025-01-26T00:23:46Z",
         "kg": 3846.4,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-26T01:00:27Z",
+        "t": "2025-01-26T00:47:16Z",
         "kg": 3846.4,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-26T23:33:27Z",
-        "kg": 3846.01,
+        "t": "2025-01-26T23:06:17Z",
+        "kg": 3846.02,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-27T00:43:00Z",
-        "kg": 3846.01,
+        "t": "2025-01-27T00:35:24Z",
+        "kg": 3846.02,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-27T23:26:32Z",
-        "kg": 3845.62,
+        "t": "2025-01-27T23:18:21Z",
+        "kg": 3845.63,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-28T00:39:08Z",
-        "kg": 3845.62,
+        "t": "2025-01-28T00:38:21Z",
+        "kg": 3845.63,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-28T23:22:24Z",
-        "kg": 3845.23,
+        "t": "2025-01-28T23:21:11Z",
+        "kg": 3845.24,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-29T00:40:08Z",
-        "kg": 3845.23,
+        "t": "2025-01-29T00:40:47Z",
+        "kg": 3845.24,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-29T23:23:40Z",
+        "t": "2025-01-29T23:23:58Z",
         "kg": 3844.84,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-30T00:42:01Z",
+        "t": "2025-01-30T00:39:58Z",
         "kg": 3844.84,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-30T23:25:01Z",
-        "kg": 3844.44,
+        "t": "2025-01-30T23:22:40Z",
+        "kg": 3844.45,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-31T00:40:56Z",
-        "kg": 3844.44,
+        "t": "2025-01-31T00:31:21Z",
+        "kg": 3844.45,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-01-31T23:23:53Z",
-        "kg": 3844.05,
+        "t": "2025-01-31T23:14:07Z",
+        "kg": 3844.06,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-01T00:33:13Z",
-        "kg": 3844.05,
+        "t": "2025-02-01T00:11:08Z",
+        "kg": 3844.06,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-01T23:16:39Z",
-        "kg": 3843.66,
+        "t": "2025-02-01T22:43:17Z",
+        "kg": 3843.67,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-01T23:58:10Z",
-        "kg": 3843.66,
+        "t": "2025-02-01T23:48:39Z",
+        "kg": 3843.67,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-02T22:29:03Z",
-        "kg": 3843.27,
+        "t": "2025-02-02T22:28:37Z",
+        "kg": 3843.28,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-02T23:47:31Z",
-        "kg": 3843.27,
+        "t": "2025-02-02T23:45:26Z",
+        "kg": 3843.28,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-03T13:14:27Z",
-        "kg": 3843.04,
+        "t": "2025-02-03T13:13:50Z",
+        "kg": 3843.05,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-14T19:11:46Z",
-        "kg": 3843.04,
+        "t": "2025-02-14T19:12:11Z",
+        "kg": 3843.05,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-19T21:31:31Z",
-        "kg": 3841.05,
+        "t": "2025-02-19T21:30:56Z",
+        "kg": 3841.06,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-20T05:10:32Z",
-        "kg": 3841.05,
+        "t": "2025-02-20T05:10:01Z",
+        "kg": 3841.06,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-02-23T04:20:16Z",
+        "t": "2025-02-23T04:20:00Z",
         "kg": 3839.89,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-03-02T10:21:37Z",
+        "t": "2025-03-02T10:21:32Z",
         "kg": 3839.89,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-03-08T23:58:51Z",
-        "kg": 3837.26,
+        "kg": 3837.27,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-03-21T21:56:46Z",
-        "kg": 3832.15,
+        "kg": 3832.16,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-03-22T00:42:07Z",
-        "kg": 3832.15,
+        "t": "2025-03-22T00:39:59Z",
+        "kg": 3832.16,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-03-22T17:43:19Z",
-        "kg": 3831.88,
+        "t": "2025-03-22T17:41:12Z",
+        "kg": 3831.89,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-03-25T13:30:00Z",
-        "kg": 3831.88,
+        "t": "2025-03-25T13:29:58Z",
+        "kg": 3831.89,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-04-03T22:08:42Z",
-        "kg": 3828.25,
+        "t": "2025-04-03T22:08:39Z",
+        "kg": 3828.26,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-04-21T15:44:59Z",
-        "kg": 3828.25,
+        "t": "2025-04-21T15:44:57Z",
+        "kg": 3828.26,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-05-02T23:58:51Z",
-        "kg": 3823.87,
+        "kg": 3823.88,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-05-14T20:14:01Z",
-        "kg": 3819.44,
+        "t": "2025-05-14T20:14:00Z",
+        "kg": 3819.45,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-06-09T01:57:53Z",
-        "kg": 3819.44,
+        "kg": 3819.45,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-06-19T19:54:24Z",
-        "kg": 3815.57,
+        "kg": 3815.58,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-06-20T02:51:11Z",
-        "kg": 3815.57,
+        "kg": 3815.58,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -5041,25 +5024,25 @@
       },
       {
         "t": "2025-06-21T22:33:38Z",
-        "kg": 3814.94,
+        "kg": 3814.95,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-06-22T00:01:32Z",
-        "kg": 3814.94,
+        "kg": 3814.95,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-06-22T10:45:02Z",
-        "kg": 3814.78,
+        "kg": 3814.79,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-06-26T03:07:03Z",
-        "kg": 3814.78,
+        "kg": 3814.79,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -5077,13 +5060,13 @@
       },
       {
         "t": "2025-07-21T22:07:52Z",
-        "kg": 3807.92,
+        "kg": 3807.93,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-07-22T01:27:02Z",
-        "kg": 3807.92,
+        "kg": 3807.93,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -5101,67 +5084,67 @@
       },
       {
         "t": "2025-08-04T05:25:21Z",
-        "kg": 3806.38,
+        "kg": 3806.39,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-08-07T12:57:15Z",
-        "kg": 3806.38,
+        "kg": 3806.39,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-08-20T23:58:51Z",
-        "kg": 3801.62,
+        "kg": 3801.63,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-08-30T23:58:51Z",
-        "kg": 3798.07,
+        "kg": 3798.08,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2025-10-09T19:02:21Z",
-        "kg": 3784.48,
+        "t": "2025-10-09T19:02:20Z",
+        "kg": 3784.49,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-11-13T09:25:30Z",
-        "kg": 3784.48,
+        "kg": 3784.49,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-11-24T23:58:51Z",
-        "kg": 3780.3,
+        "kg": 3780.31,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2025-12-23T10:13:30Z",
-        "kg": 3770.35,
+        "kg": 3770.36,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-01-29T09:04:03Z",
-        "kg": 3770.35,
+        "kg": 3770.36,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-02-12T23:58:51Z",
-        "kg": 3765.27,
+        "kg": 3765.28,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-02-22T23:58:51Z",
-        "kg": 3761.77,
+        "kg": 3761.78,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -5173,103 +5156,103 @@
       },
       {
         "t": "2026-03-23T23:58:51Z",
-        "kg": 3752.12,
+        "kg": 3752.13,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-03-27T20:09:51Z",
-        "kg": 3750.87,
+        "kg": 3750.88,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-12T00:40:44Z",
-        "kg": 3750.87,
+        "kg": 3750.88,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-25T23:00:36Z",
-        "kg": 3746.9,
+        "kg": 3746.91,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-26T01:08:44Z",
-        "kg": 3746.9,
+        "kg": 3746.91,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-26T23:24:17Z",
-        "kg": 3746.64,
+        "kg": 3746.65,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-27T00:59:10Z",
-        "kg": 3746.64,
+        "kg": 3746.65,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-27T23:10:02Z",
-        "kg": 3746.37,
+        "kg": 3746.38,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-28T00:57:23Z",
-        "kg": 3746.37,
+        "kg": 3746.38,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-28T23:09:47Z",
-        "kg": 3746.11,
+        "kg": 3746.12,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2026-04-29T00:53:38Z",
-        "kg": 3746.11,
+        "t": "2026-04-29T00:53:39Z",
+        "kg": 3746.12,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
-        "t": "2026-04-29T23:08:25Z",
-        "kg": 3745.85,
+        "t": "2026-04-29T23:08:26Z",
+        "kg": 3745.86,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-30T00:47:49Z",
-        "kg": 3745.85,
+        "kg": 3745.86,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-04-30T23:04:44Z",
-        "kg": 3745.59,
+        "kg": 3745.6,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-05-01T00:32:28Z",
-        "kg": 3745.59,
+        "kg": 3745.6,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-05-01T22:50:40Z",
-        "kg": 3745.33,
+        "kg": 3745.34,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-05-02T00:08:47Z",
-        "kg": 3745.33,
+        "kg": 3745.34,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
@@ -5287,79 +5270,79 @@
       },
       {
         "t": "2026-06-05T23:58:51Z",
-        "kg": 3740.8,
+        "kg": 3740.81,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-06-15T13:43:01Z",
-        "kg": 3738.49,
+        "kg": 3738.5,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-07-24T00:16:59Z",
-        "kg": 3738.49,
+        "kg": 3738.5,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-07-24T00:16:59Z",
-        "kg": 3731.04,
+        "kg": 3731.05,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-08-12T00:13:28Z",
-        "kg": 3731.04,
+        "kg": 3731.05,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-08-12T00:13:28Z",
-        "kg": 3725.99,
+        "kg": 3726.0,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-09-03T12:20:00Z",
-        "kg": 3725.99,
+        "kg": 3726.0,
         "kind": "calculated",
-        "how": "before mtm leaves: its launch mass 1843 kg (airbus-fact-2018) less the 285.5 kg of xenon its ion engines burned (thrust-refit-physical.json massSummary)"
+        "how": "before mtm leaves: its launch mass 1843 kg (airbus-fact-2018) less the 285.5 kg of xenon its ion engines burned (thrust-refit-physical-0.29.json massSummary)"
       },
       {
         "t": "2026-09-03T12:20:00Z",
-        "kg": 2168.49,
+        "kg": 2168.5,
         "kind": "calculated",
-        "how": "mtm leaves: its launch mass 1843 kg (airbus-fact-2018) less the 285.5 kg of xenon its ion engines burned (thrust-refit-physical.json massSummary)"
+        "how": "mtm leaves: its launch mass 1843 kg (airbus-fact-2018) less the 285.5 kg of xenon its ion engines burned (thrust-refit-physical-0.29.json massSummary)"
       },
       {
         "t": "2026-09-24T13:05:00Z",
-        "kg": 2168.49,
+        "kg": 2168.5,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-09-24T13:05:00Z",
-        "kg": 2153.45,
+        "kg": 2153.46,
         "kind": "calculated",
         "how": "from 4074 kg at 2018-10-20T01:45: xenon |F| dt / (Isp g0) per arc at 4300 s, chemical kicks by the rocket equation at 300 s (Jehn et al. 2011 (ISSFD): 32 m/s needs 40 kg; xenon Isp 14 times the chemical); short kicks (engine unknown) take none"
       },
       {
         "t": "2026-11-21T17:46:35Z",
-        "kg": 2153.4,
+        "kg": 2153.5,
         "kind": "calculated",
         "how": "burn 2026-11-21T17:46-19:39 UTC, 89.7 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 64.7 kg"
       },
       {
         "t": "2026-11-21T19:39:14Z",
-        "kg": 2088.7,
+        "kg": 2088.8,
         "kind": "calculated",
         "how": "burn 2026-11-21T17:46-19:39 UTC, 89.7 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 64.7 kg"
       },
       {
         "t": "2026-11-27T21:39:51Z",
-        "kg": 2088.7,
+        "kg": 2088.8,
         "kind": "calculated",
         "how": "burn 2026-11-27T21:39-00:40 UTC, 86.5 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 60.5 kg"
       },
@@ -5377,13 +5360,13 @@
       },
       {
         "t": "2026-12-01T14:25:56Z",
-        "kg": 1982.5,
+        "kg": 1982.6,
         "kind": "calculated",
         "how": "burn 2026-12-01T12:17-14:25 UTC, 67.0 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 45.7 kg"
       },
       {
         "t": "2026-12-04T14:29:23Z",
-        "kg": 1982.5,
+        "kg": 1982.6,
         "kind": "calculated",
         "how": "burn 2026-12-04T14:29-16:18 UTC, 69.6 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 46.3 kg"
       },
@@ -5401,20 +5384,20 @@
       },
       {
         "t": "2026-12-07T09:48:37Z",
-        "kg": 1880.1,
+        "kg": 1880.2,
         "kind": "calculated",
         "how": "burn 2026-12-07T07:15-09:48 UTC, 86.4 m/s found in the archived Horizons -121 states (two-body residuals about 199); rocket equation at Isp 300 s: 56.1 kg"
       },
       {
         "t": "2026-12-09T22:47:00Z",
-        "kg": 1880.1,
+        "kg": 1880.2,
         "kind": "calculated",
         "how": "at the separation (the primary ends)"
       }
     ],
     "massSummary": {
       "startKg": 4074.0,
-      "endKg": 2153.45,
+      "endKg": 2153.46,
       "xenonKg": 285.5,
       "chemicalKg": 77.6
     },
@@ -5455,7 +5438,7 @@
             ["2018-12-02T04:58:59Z", "2018-12-02T23:51:52Z"]
           ],
           "thrustMn": [57.7145],
-          "alphaDeg": [157.942947, -1.273389],
+          "alphaDeg": [157.942946, -1.273389],
           "betaDeg": [8.669083, -4.484746]
         },
         {
@@ -5508,7 +5491,7 @@
             ["2019-02-28T23:30:55Z", "2019-03-05T21:42:07Z"]
           ],
           "thrustMn": [179.693],
-          "alphaDeg": [18.995938, -0.012947],
+          "alphaDeg": [18.995937, -0.012947],
           "betaDeg": [-38.241361, -0.616237]
         },
         {
@@ -5563,158 +5546,158 @@
         {
           "tRef": "2020-04-23T11:58:51Z",
           "on": [
-            ["2020-04-22T10:56:45Z", "2020-04-23T06:43:28Z"]
+            ["2020-04-22T23:17:25Z", "2020-04-23T16:08:12Z"]
           ],
-          "thrustMn": [89.5906],
-          "alphaDeg": [-19.752978],
-          "betaDeg": [45.252573]
+          "thrustMn": [87.4144],
+          "alphaDeg": [6.726257],
+          "betaDeg": [42.06632]
         },
         {
           "tRef": "2020-07-31T11:58:51Z",
           "on": [
-            ["2020-07-31T22:32:58Z", "2020-08-02T01:14:27Z"]
+            ["2020-07-31T22:29:49Z", "2020-08-02T01:24:23Z"]
           ],
-          "thrustMn": [247.8951],
-          "alphaDeg": [4.818101],
-          "betaDeg": [-13.877636]
+          "thrustMn": [249.1318],
+          "alphaDeg": [5.933205],
+          "betaDeg": [-13.979683]
         },
         {
           "tRef": "2020-10-22T11:58:51Z",
           "on": [
-            ["2020-10-22T20:31:55Z", "2020-10-24T11:52:35Z"]
+            ["2020-10-22T20:31:59Z", "2020-10-24T11:52:38Z"]
           ],
-          "thrustMn": [249.8088],
-          "alphaDeg": [180.678363],
-          "betaDeg": [8.337857]
+          "thrustMn": [249.8076],
+          "alphaDeg": [180.67578],
+          "betaDeg": [8.330538]
         },
         {
           "tRef": "2021-05-11T11:58:51Z",
           "on": [
-            ["2021-05-11T13:21:19Z", "2021-05-14T22:49:30Z"],
+            ["2021-05-11T13:21:18Z", "2021-05-14T22:49:30Z"],
             ["2021-05-15T08:33:36Z", "2021-05-17T07:41:16Z"]
           ],
-          "thrustMn": [249.9361],
-          "alphaDeg": [174.137313, 0.033773],
-          "betaDeg": [8.362347, -0.4165]
+          "thrustMn": [249.9373],
+          "alphaDeg": [174.137312, 0.033774],
+          "betaDeg": [8.364302, -0.41701]
         },
         {
           "tRef": "2021-12-02T11:58:51Z",
           "on": [
-            ["2021-12-03T00:24:10Z", "2021-12-11T03:21:42Z"]
+            ["2021-12-02T23:38:35Z", "2021-12-11T03:13:08Z"]
           ],
-          "thrustMn": [252.7299, -0.3233],
-          "alphaDeg": [2.902586, 0.767516, -0.03434],
-          "betaDeg": [17.749988, 1.300569, 0.005478]
+          "thrustMn": [249.7497, 0.2059],
+          "alphaDeg": [3.1018, 0.716594, -0.031816],
+          "betaDeg": [17.815987, 1.279873, 0.00682]
         },
         {
           "tRef": "2022-02-15T11:58:51Z",
           "on": [
-            ["2022-02-15T02:28:26Z", "2022-02-19T23:58:51Z"]
+            ["2022-02-15T02:28:40Z", "2022-02-19T23:58:51Z"]
           ],
-          "thrustMn": [249.6632, 0.3738],
-          "alphaDeg": [174.048562, 1.8431],
-          "betaDeg": [1.90048, -2.685532]
+          "thrustMn": [249.6822, 0.3682],
+          "alphaDeg": [174.033689, 1.848096],
+          "betaDeg": [1.894573, -2.682832]
         },
         {
           "tRef": "2022-02-20T11:58:51Z",
           "on": [
-            ["2022-02-19T23:58:51Z", "2022-02-25T01:53:46Z"]
+            ["2022-02-19T23:58:51Z", "2022-02-25T01:53:37Z"]
           ],
-          "thrustMn": [250.7378, -0.1123],
-          "alphaDeg": [188.277342, 0.966083],
-          "betaDeg": [-11.166494, -3.004371]
+          "thrustMn": [250.7385, -0.114],
+          "alphaDeg": [188.273402, 0.968021],
+          "betaDeg": [-11.168343, -3.002904]
         },
         {
           "tRef": "2022-04-08T11:58:51Z",
           "on": [
-            ["2022-04-08T14:29:24Z", "2022-04-10T06:44:11Z"]
+            ["2022-04-08T14:29:31Z", "2022-04-10T06:44:13Z"]
           ],
-          "thrustMn": [250.905],
-          "alphaDeg": [-175.781388],
-          "betaDeg": [-43.687764]
+          "thrustMn": [250.9097],
+          "alphaDeg": [-175.783574],
+          "betaDeg": [-43.687477]
         },
         {
           "tRef": "2022-07-01T11:58:51Z",
           "on": [
-            ["2022-07-01T05:46:47Z", "2022-07-04T15:16:52Z"]
+            ["2022-07-01T05:58:40Z", "2022-07-04T15:11:48Z"]
           ],
-          "thrustMn": [251.3013],
-          "alphaDeg": [175.845323, 3.825206],
-          "betaDeg": [0.790822, -2.129062]
+          "thrustMn": [251.5793],
+          "alphaDeg": [175.187484, 4.143167],
+          "betaDeg": [-0.362942, -1.369107]
         },
         {
           "tRef": "2022-08-18T11:58:51Z",
           "on": [
-            ["2022-08-18T21:18:52Z", "2022-08-27T06:21:28Z"]
+            ["2022-08-18T21:16:25Z", "2022-08-27T06:20:52Z"]
           ],
-          "thrustMn": [251.3716, 0.0214],
-          "alphaDeg": [3.232657, 0.454105, -0.021948],
-          "betaDeg": [3.523728, 0.615107, 0.004118]
+          "thrustMn": [251.3593, 0.0202],
+          "alphaDeg": [3.300109, 0.450996, -0.023535],
+          "betaDeg": [3.690903, 0.584711, 0.003294]
         },
         {
           "tRef": "2022-12-02T11:58:51Z",
           "on": [
-            ["2022-12-02T08:33:58Z", "2022-12-06T19:11:16Z"]
+            ["2022-12-02T08:34:44Z", "2022-12-06T19:11:28Z"]
           ],
-          "thrustMn": [245.1101],
-          "alphaDeg": [-10.679343, 0.236124],
-          "betaDeg": [-5.18754, 0.90862]
+          "thrustMn": [245.1189],
+          "alphaDeg": [-10.666031, 0.23141],
+          "betaDeg": [-5.149214, 0.892166]
         },
         {
           "tRef": "2022-12-15T11:58:51Z",
           "on": [
-            ["2022-12-15T08:03:45Z", "2023-01-02T13:14:59Z"]
+            ["2022-12-15T08:03:54Z", "2023-01-02T13:14:58Z"]
           ],
-          "thrustMn": [251.5881, -0.0318],
-          "alphaDeg": [6.198127, -0.011783, 0.001231],
-          "betaDeg": [1.640023, 0.282373, 0.019946]
+          "thrustMn": [251.5939, -0.0321],
+          "alphaDeg": [6.199039, -0.011926, 0.001236],
+          "betaDeg": [1.642683, 0.281544, 0.019985]
         },
         {
           "tRef": "2023-01-03T11:58:51Z",
           "on": [
-            ["2023-01-03T23:03:02Z", "2023-01-11T13:16:39Z"]
+            ["2023-01-03T23:03:00Z", "2023-01-11T13:16:39Z"]
           ],
-          "thrustMn": [245.4752, -0.0548],
-          "alphaDeg": [6.140987, 0.047104],
-          "betaDeg": [4.984665, 1.627741]
+          "thrustMn": [245.4751, -0.0545],
+          "alphaDeg": [6.141173, 0.047075],
+          "betaDeg": [4.984392, 1.627625]
         },
         {
           "tRef": "2023-03-17T11:58:51Z",
           "on": [
-            ["2023-03-17T17:50:25Z", "2023-03-17T18:39:23Z"],
+            ["2023-03-17T17:50:24Z", "2023-03-17T18:39:23Z"],
             ["2023-03-18T09:02:37Z", "2023-03-26T23:58:51Z"]
           ],
-          "thrustMn": [251.0266, -0.0174],
-          "alphaDeg": [-19.001285, 2.233429, -0.152543],
-          "betaDeg": [-62.506525, 11.100865, -0.514233]
+          "thrustMn": [251.0272, -0.0174],
+          "alphaDeg": [-19.001436, 2.233465, -0.152545],
+          "betaDeg": [-62.506582, 11.100883, -0.514234]
         },
         {
           "tRef": "2023-03-27T11:58:51Z",
           "on": [
             ["2023-03-26T23:58:51Z", "2023-04-02T22:48:31Z"]
           ],
-          "thrustMn": [250.6874, 0.0591],
-          "alphaDeg": [-10.815598, -0.021689],
-          "betaDeg": [-0.391128, 1.465454]
+          "thrustMn": [250.6887, 0.0591],
+          "alphaDeg": [-10.815605, -0.021687],
+          "betaDeg": [-0.391127, 1.465455]
         },
         {
           "tRef": "2023-04-05T11:58:51Z",
           "on": [
-            ["2023-04-05T11:46:21Z", "2023-04-09T23:54:35Z"],
+            ["2023-04-05T11:46:20Z", "2023-04-09T23:54:35Z"],
             ["2023-04-11T16:03:08Z", "2023-04-11T18:18:57Z"]
           ],
-          "thrustMn": [251.1335, -0.072],
-          "alphaDeg": [-10.736136, -0.014799],
-          "betaDeg": [0.904209, 0.925645]
+          "thrustMn": [251.1343, -0.0719],
+          "alphaDeg": [-10.736173, -0.014786],
+          "betaDeg": [0.904186, 0.925654]
         },
         {
           "tRef": "2023-04-12T11:58:51Z",
           "on": [
             ["2023-04-12T04:33:14Z", "2023-04-20T07:20:12Z"]
           ],
-          "thrustMn": [250.2784, 0.038],
-          "alphaDeg": [-10.830355, 0.017634],
-          "betaDeg": [2.644884, 0.256695]
+          "thrustMn": [250.2792, 0.0381],
+          "alphaDeg": [-10.830356, 0.017635],
+          "betaDeg": [2.644886, 0.256695]
         },
         {
           "tRef": "2023-04-21T11:58:51Z",
@@ -5722,65 +5705,65 @@
             ["2023-04-21T11:40:21Z", "2023-04-23T12:07:23Z"],
             ["2023-04-23T21:30:19Z", "2023-05-03T18:29:17Z"]
           ],
-          "thrustMn": [250.5506, -0.0211],
+          "thrustMn": [250.5517, -0.021],
           "alphaDeg": [-7.327742, 0.260177, -0.000976],
-          "betaDeg": [-0.778, 0.323145, -0.002521]
+          "betaDeg": [-0.777998, 0.323144, -0.002521]
         },
         {
           "tRef": "2023-08-04T11:58:51Z",
           "on": [
-            ["2023-08-04T07:04:49Z", "2023-08-28T23:58:51Z"]
+            ["2023-08-04T06:31:52Z", "2023-08-28T23:58:51Z"]
           ],
-          "thrustMn": [251.2149, 0.0118],
-          "alphaDeg": [5.883474, 0.161079, 0.001611],
-          "betaDeg": [13.689885, 2.56105, -0.037017]
+          "thrustMn": [251.1779, 0.0142],
+          "alphaDeg": [6.132848, 0.117174, 0.003227],
+          "betaDeg": [13.524724, 2.589943, -0.038073]
         },
         {
           "tRef": "2023-08-29T11:58:51Z",
           "on": [
-            ["2023-08-28T23:58:51Z", "2023-08-31T04:41:22Z"],
-            ["2023-09-01T02:24:25Z", "2023-09-17T20:22:46Z"]
+            ["2023-08-28T23:58:51Z", "2023-08-31T04:41:26Z"],
+            ["2023-09-01T02:24:22Z", "2023-09-17T20:22:45Z"]
           ],
-          "thrustMn": [251.6483, -0.0375],
-          "alphaDeg": [11.255715, 0.050543, 0.006433],
-          "betaDeg": [56.579079, 0.279331, 0.006005]
+          "thrustMn": [251.6434, -0.0367],
+          "alphaDeg": [11.16411, 0.069503, 0.005581],
+          "betaDeg": [56.644317, 0.265312, 0.006627]
         },
         {
           "tRef": "2023-11-23T11:58:51Z",
           "on": [
-            ["2023-11-23T00:29:14Z", "2023-11-23T16:14:07Z"],
-            ["2023-11-24T15:33:21Z", "2023-11-26T00:04:17Z"]
+            ["2023-11-23T00:28:57Z", "2023-11-23T16:13:50Z"],
+            ["2023-11-24T15:33:21Z", "2023-11-26T00:04:16Z"]
           ],
-          "thrustMn": [248.9566],
-          "alphaDeg": [11.397208, 2.897616],
-          "betaDeg": [71.891482, 0.445582]
+          "thrustMn": [248.9563],
+          "alphaDeg": [11.389477, 2.900373],
+          "betaDeg": [71.89321, 0.444419]
         },
         {
           "tRef": "2024-01-06T11:58:51Z",
           "on": [
             ["2024-01-06T02:41:38Z", "2024-01-17T23:58:51Z"]
           ],
-          "thrustMn": [250.3631, -0.0205],
-          "alphaDeg": [140.095793, 4.91857, -0.215554],
-          "betaDeg": [80.230644, -1.281583, -0.097571]
+          "thrustMn": [250.3635, -0.0205],
+          "alphaDeg": [140.096024, 4.918651, -0.215565],
+          "betaDeg": [80.230537, -1.281576, -0.09757]
         },
         {
           "tRef": "2024-01-18T11:58:51Z",
           "on": [
             ["2024-01-17T23:58:51Z", "2024-01-27T23:58:51Z"]
           ],
-          "thrustMn": [250.1965, -0.0206],
-          "alphaDeg": [170.007867, 0.772415, -0.041665],
-          "betaDeg": [50.811363, -3.973699, -0.054612]
+          "thrustMn": [250.1967, -0.0206],
+          "alphaDeg": [170.007816, 0.772433, -0.041665],
+          "betaDeg": [50.811355, -3.973698, -0.054612]
         },
         {
           "tRef": "2024-01-28T11:58:51Z",
           "on": [
             ["2024-01-27T23:58:51Z", "2024-01-31T23:58:51Z"]
           ],
-          "thrustMn": [250.2384],
-          "alphaDeg": [173.51383, 0.37185],
-          "betaDeg": [6.298869, -4.173431]
+          "thrustMn": [250.2386],
+          "alphaDeg": [173.5138, 0.371853],
+          "betaDeg": [6.298869, -4.173435]
         },
         {
           "tRef": "2024-02-01T11:58:51Z",
@@ -5788,58 +5771,58 @@
             ["2024-01-31T23:58:51Z", "2024-02-01T14:44:50Z"],
             ["2024-02-02T18:12:39Z", "2024-02-02T23:58:51Z"]
           ],
-          "thrustMn": [231.6149],
-          "alphaDeg": [178.516974],
-          "betaDeg": [-13.733428]
+          "thrustMn": [231.6155],
+          "alphaDeg": [178.516896],
+          "betaDeg": [-13.733547]
         },
         {
           "tRef": "2024-02-03T11:58:51Z",
           "on": [
             ["2024-02-02T23:58:51Z", "2024-02-07T23:58:51Z"]
           ],
-          "thrustMn": [251.095, -0.3018],
-          "alphaDeg": [182.979733, 0.183088],
-          "betaDeg": [-29.268376, -1.411203]
+          "thrustMn": [251.0952, -0.3016],
+          "alphaDeg": [182.979717, 0.183088],
+          "betaDeg": [-29.268377, -1.411204]
         },
         {
           "tRef": "2024-02-08T11:58:51Z",
           "on": [
             ["2024-02-07T23:58:51Z", "2024-02-12T23:58:51Z"]
           ],
-          "thrustMn": [250.5658, -0.1449],
-          "alphaDeg": [190.013824, 1.420741],
-          "betaDeg": [-36.417205, -1.554104]
+          "thrustMn": [250.5661, -0.1448],
+          "alphaDeg": [190.013825, 1.420743],
+          "betaDeg": [-36.417207, -1.554101]
         },
         {
           "tRef": "2024-02-13T11:58:51Z",
           "on": [
             ["2024-02-12T23:58:51Z", "2024-02-14T16:45:28Z"]
           ],
-          "thrustMn": [250.0738],
-          "alphaDeg": [194.686808],
-          "betaDeg": [-45.684987]
+          "thrustMn": [250.0743],
+          "alphaDeg": [194.686825],
+          "betaDeg": [-45.684979]
         },
         {
           "tRef": "2024-05-07T11:58:51Z",
           "on": [
             ["2024-05-07T05:10:11Z", "2024-05-19T19:41:19Z"],
-            ["2024-05-20T00:37:46Z", "2024-05-20T23:04:14Z"]
+            ["2024-05-20T00:37:47Z", "2024-05-20T23:04:14Z"]
           ],
-          "thrustMn": [222.2404, 0.0202],
-          "alphaDeg": [174.028795, -0.146688, 0.016081],
-          "betaDeg": [5.013708, -0.788572, 0.014734]
+          "thrustMn": [222.2406, 0.0203],
+          "alphaDeg": [174.028797, -0.146686, 0.016081],
+          "betaDeg": [5.013705, -0.788571, 0.014733]
         },
         {
           "tRef": "2024-05-21T11:58:51Z",
           "on": [
             ["2024-05-21T01:29:17Z", "2024-05-21T23:58:27Z"],
             ["2024-05-22T01:29:57Z", "2024-05-23T00:09:23Z"],
-            ["2024-05-23T00:52:03Z", "2024-05-23T23:12:45Z"],
+            ["2024-05-23T00:52:04Z", "2024-05-23T23:12:45Z"],
             ["2024-05-24T01:12:48Z", "2024-05-28T23:58:51Z"]
           ],
-          "thrustMn": [221.8379, 0.014],
-          "alphaDeg": [176.655711, 2.018822],
-          "betaDeg": [-3.268068, -0.360642]
+          "thrustMn": [221.838, 0.014],
+          "alphaDeg": [176.655702, 2.018824],
+          "betaDeg": [-3.268067, -0.360642]
         },
         {
           "tRef": "2024-05-29T11:58:51Z",
@@ -5847,9 +5830,9 @@
             ["2024-05-28T23:58:51Z", "2024-06-06T02:17:26Z"],
             ["2024-06-07T20:13:51Z", "2024-06-07T23:58:51Z"]
           ],
-          "thrustMn": [222.2537, -0.0166],
-          "alphaDeg": [189.866239, 0.448159, -0.041265],
-          "betaDeg": [-5.86191, -0.464091, 0.036191]
+          "thrustMn": [222.2541, -0.0167],
+          "alphaDeg": [189.866239, 0.44816, -0.041265],
+          "betaDeg": [-5.86191, -0.46409, 0.036191]
         },
         {
           "tRef": "2024-06-08T11:58:51Z",
@@ -5865,106 +5848,106 @@
           "on": [
             ["2024-07-16T03:12:12Z", "2024-07-21T21:01:04Z"]
           ],
-          "thrustMn": [198.3918],
-          "alphaDeg": [1.443425, -1.037211],
-          "betaDeg": [42.54538, 0.024111]
+          "thrustMn": [198.3921],
+          "alphaDeg": [1.443427, -1.037212],
+          "betaDeg": [42.545381, 0.02411]
         },
         {
           "tRef": "2024-09-13T11:58:51Z",
           "on": [
-            ["2024-09-13T04:03:21Z", "2024-09-15T13:13:21Z"],
-            ["2024-09-15T16:42:40Z", "2024-09-25T11:09:26Z"],
-            ["2024-09-26T13:50:53Z", "2024-09-27T00:07:15Z"]
+            ["2024-09-13T04:09:25Z", "2024-09-15T12:29:33Z"],
+            ["2024-09-15T15:57:25Z", "2024-09-25T11:10:30Z"],
+            ["2024-09-26T13:51:35Z", "2024-09-27T00:06:34Z"]
           ],
-          "thrustMn": [216.9523, -0.089],
-          "alphaDeg": [-167.81355, -0.33341, 0.016496],
-          "betaDeg": [-0.630663, 0.162917, -0.030123]
+          "thrustMn": [216.9645, -0.0974],
+          "alphaDeg": [-168.050148, -0.269636, 0.01261],
+          "betaDeg": [-0.610258, 0.15639, -0.029743]
         },
         {
           "tRef": "2024-10-10T11:58:51Z",
           "on": [
-            ["2024-10-10T01:01:51Z", "2024-10-13T19:11:01Z"],
-            ["2024-10-13T23:49:22Z", "2024-10-27T04:02:31Z"]
+            ["2024-10-10T01:01:41Z", "2024-10-13T19:14:56Z"],
+            ["2024-10-13T23:53:17Z", "2024-10-27T04:02:36Z"]
           ],
-          "thrustMn": [204.6437, -0.0054],
-          "alphaDeg": [-27.370498, -0.299661, 0.000583],
-          "betaDeg": [-66.375406, -0.122038, -0.003455]
+          "thrustMn": [204.6529, -0.0061],
+          "alphaDeg": [-27.350238, -0.303886, 0.000795],
+          "betaDeg": [-66.368652, -0.12329, -0.003396]
         },
         {
           "tRef": "2025-01-19T11:58:51Z",
           "on": [
-            ["2025-01-19T12:28:14Z", "2025-01-20T00:16:10Z"],
-            ["2025-01-20T01:25:17Z", "2025-01-24T22:39:55Z"],
-            ["2025-01-25T01:16:51Z", "2025-01-26T00:10:53Z"],
-            ["2025-01-26T01:00:27Z", "2025-01-26T23:33:27Z"],
-            ["2025-01-27T00:43:00Z", "2025-01-27T23:26:32Z"],
-            ["2025-01-28T00:39:08Z", "2025-01-28T23:22:24Z"],
-            ["2025-01-29T00:40:08Z", "2025-01-29T23:23:40Z"],
-            ["2025-01-30T00:42:01Z", "2025-01-30T23:25:01Z"],
-            ["2025-01-31T00:40:56Z", "2025-01-31T23:23:53Z"],
-            ["2025-02-01T00:33:13Z", "2025-02-01T23:16:39Z"],
-            ["2025-02-01T23:58:10Z", "2025-02-02T22:29:03Z"],
-            ["2025-02-02T23:47:31Z", "2025-02-03T13:14:27Z"]
+            ["2025-01-19T12:25:50Z", "2025-01-19T23:59:08Z"],
+            ["2025-01-20T01:08:10Z", "2025-01-24T22:37:36Z"],
+            ["2025-01-25T01:17:16Z", "2025-01-26T00:23:46Z"],
+            ["2025-01-26T00:47:16Z", "2025-01-26T23:06:17Z"],
+            ["2025-01-27T00:35:24Z", "2025-01-27T23:18:21Z"],
+            ["2025-01-28T00:38:21Z", "2025-01-28T23:21:11Z"],
+            ["2025-01-29T00:40:47Z", "2025-01-29T23:23:58Z"],
+            ["2025-01-30T00:39:58Z", "2025-01-30T23:22:40Z"],
+            ["2025-01-31T00:31:21Z", "2025-01-31T23:14:07Z"],
+            ["2025-02-01T00:11:08Z", "2025-02-01T22:43:17Z"],
+            ["2025-02-01T23:48:39Z", "2025-02-02T22:28:37Z"],
+            ["2025-02-02T23:45:26Z", "2025-02-03T13:13:50Z"]
           ],
-          "thrustMn": [201.9241],
-          "alphaDeg": [173.406247, 0.062302, -0.0017],
-          "betaDeg": [1.525432, -0.452757, 0.018746]
+          "thrustMn": [201.9601],
+          "alphaDeg": [173.102332, 0.13822, -0.005952],
+          "betaDeg": [0.758204, -0.250891, 0.008298]
         },
         {
           "tRef": "2025-02-14T11:58:51Z",
           "on": [
-            ["2025-02-14T19:11:46Z", "2025-02-19T21:31:31Z"],
-            ["2025-02-20T05:10:32Z", "2025-02-23T04:20:16Z"]
+            ["2025-02-14T19:12:11Z", "2025-02-19T21:30:56Z"],
+            ["2025-02-20T05:10:01Z", "2025-02-23T04:20:00Z"]
           ],
-          "thrustMn": [190.8294, 0.0415],
-          "alphaDeg": [-169.760065, 0.20821, -0.018838],
-          "betaDeg": [-0.488425, 0.176799, -0.028008]
+          "thrustMn": [190.8395, 0.035],
+          "alphaDeg": [-169.794954, 0.219534, -0.019655],
+          "betaDeg": [-0.32637, 0.123049, -0.022986]
         },
         {
           "tRef": "2025-03-02T11:58:51Z",
           "on": [
-            ["2025-03-02T10:21:37Z", "2025-03-08T23:58:51Z"]
+            ["2025-03-02T10:21:32Z", "2025-03-08T23:58:51Z"]
           ],
-          "thrustMn": [196.2656, -0.2617],
-          "alphaDeg": [-10.756741, 0.100959],
-          "betaDeg": [-0.310627, 0.039947]
+          "thrustMn": [196.2864, -0.2653],
+          "alphaDeg": [-10.767554, 0.103091],
+          "betaDeg": [-0.292927, 0.038193]
         },
         {
           "tRef": "2025-03-09T11:58:51Z",
           "on": [
             ["2025-03-08T23:58:51Z", "2025-03-21T21:56:46Z"],
-            ["2025-03-22T00:42:07Z", "2025-03-22T17:43:19Z"]
+            ["2025-03-22T00:39:59Z", "2025-03-22T17:41:12Z"]
           ],
-          "thrustMn": [194.6023, -0.298],
-          "alphaDeg": [-7.297646, 2.936962, -0.155617],
-          "betaDeg": [-0.068934, 0.032088, -0.001149]
+          "thrustMn": [194.6029, -0.2983],
+          "alphaDeg": [-7.300424, 2.937749, -0.155675],
+          "betaDeg": [-0.061226, 0.031287, -0.001108]
         },
         {
           "tRef": "2025-03-25T11:58:51Z",
           "on": [
-            ["2025-03-25T13:30:00Z", "2025-04-03T22:08:42Z"]
+            ["2025-03-25T13:29:58Z", "2025-04-03T22:08:39Z"]
           ],
-          "thrustMn": [189.9787, -0.2065],
-          "alphaDeg": [6.442765, -0.087838, 0.006642],
-          "betaDeg": [0.179354, 0.025469, 0.00345]
+          "thrustMn": [189.9773, -0.2063],
+          "alphaDeg": [6.439029, -0.086553, 0.006546],
+          "betaDeg": [0.171866, 0.028197, 0.003298]
         },
         {
           "tRef": "2025-04-21T11:58:51Z",
           "on": [
-            ["2025-04-21T15:44:59Z", "2025-05-02T23:58:51Z"]
+            ["2025-04-21T15:44:57Z", "2025-05-02T23:58:51Z"]
           ],
-          "thrustMn": [188.744, -0.0473],
-          "alphaDeg": [174.076228, -0.186189, 0.025447],
-          "betaDeg": [-0.220258, -0.117257, 0.00299]
+          "thrustMn": [188.7444, -0.0473],
+          "alphaDeg": [174.076456, -0.186248, 0.025451],
+          "betaDeg": [-0.216952, -0.118263, 0.003061]
         },
         {
           "tRef": "2025-05-03T11:58:51Z",
           "on": [
-            ["2025-05-02T23:58:51Z", "2025-05-14T20:14:01Z"]
+            ["2025-05-02T23:58:51Z", "2025-05-14T20:14:00Z"]
           ],
-          "thrustMn": [183.1667, -0.0997],
-          "alphaDeg": [176.470771, 3.691294, -0.226528],
-          "betaDeg": [-1.275905, -0.029483, -0.008373]
+          "thrustMn": [183.167, -0.0997],
+          "alphaDeg": [176.470779, 3.691286, -0.226528],
+          "betaDeg": [-1.275949, -0.029471, -0.008372]
         },
         {
           "tRef": "2025-06-09T11:58:51Z",
@@ -5975,9 +5958,9 @@
             ["2025-06-22T00:01:32Z", "2025-06-22T10:45:02Z"],
             ["2025-06-26T03:07:03Z", "2025-07-14T18:48:17Z"]
           ],
-          "thrustMn": [176.5004, -0.151],
-          "alphaDeg": [5.949642, 0.017887, -0.000534],
-          "betaDeg": [-0.348513, 0.039143, -0.000713]
+          "thrustMn": [176.5008, -0.151],
+          "alphaDeg": [5.949651, 0.017886, -0.000534],
+          "betaDeg": [-0.348482, 0.039139, -0.000713]
         },
         {
           "tRef": "2025-07-21T11:58:51Z",
@@ -5985,9 +5968,9 @@
             ["2025-07-21T00:30:31Z", "2025-07-21T22:07:52Z"],
             ["2025-07-22T01:27:02Z", "2025-07-25T00:06:18Z"]
           ],
-          "thrustMn": [143.4795],
-          "alphaDeg": [-8.800716, -0.103168],
-          "betaDeg": [1.1916, 0.044077]
+          "thrustMn": [143.4799],
+          "alphaDeg": [-8.800713, -0.103168],
+          "betaDeg": [1.191572, 0.044089]
         },
         {
           "tRef": "2025-08-02T11:58:51Z",
@@ -5995,45 +5978,45 @@
             ["2025-08-02T07:01:07Z", "2025-08-04T05:25:21Z"],
             ["2025-08-07T12:57:15Z", "2025-08-20T23:58:51Z"]
           ],
-          "thrustMn": [170.2909, 0.1996],
-          "alphaDeg": [-10.765736, -0.064816, 0.004171],
-          "betaDeg": [1.051788, -0.14903, 0.004586]
+          "thrustMn": [170.291, 0.1997],
+          "alphaDeg": [-10.76574, -0.064818, 0.004171],
+          "betaDeg": [1.051788, -0.149031, 0.004586]
         },
         {
           "tRef": "2025-08-21T11:58:51Z",
           "on": [
             ["2025-08-20T23:58:51Z", "2025-08-30T23:58:51Z"]
           ],
-          "thrustMn": [172.4974, 0.1347],
-          "alphaDeg": [-10.857814, 2.330003, -0.075744],
+          "thrustMn": [172.4977, 0.1347],
+          "alphaDeg": [-10.857775, 2.329995, -0.075746],
           "betaDeg": [-0.297694, 0.01331, -0.003745]
         },
         {
           "tRef": "2025-08-31T11:58:51Z",
           "on": [
-            ["2025-08-30T23:58:51Z", "2025-10-09T19:02:21Z"]
+            ["2025-08-30T23:58:51Z", "2025-10-09T19:02:20Z"]
           ],
-          "thrustMn": [170.1328, -0.1749],
-          "alphaDeg": [5.75626, 0.055514, -0.001022],
-          "betaDeg": [-0.325038, -0.030636, 0.001001]
+          "thrustMn": [170.133, -0.1749],
+          "alphaDeg": [5.756283, 0.055515, -0.001022],
+          "betaDeg": [-0.325037, -0.030636, 0.001001]
         },
         {
           "tRef": "2025-11-13T11:58:51Z",
           "on": [
             ["2025-11-13T09:25:30Z", "2025-11-24T23:58:51Z"]
           ],
-          "thrustMn": [175.6182, 0.013],
-          "alphaDeg": [-10.57709, -0.54314, 0.160702],
-          "betaDeg": [-0.263217, 0.016908, -0.002169]
+          "thrustMn": [175.6183, 0.0131],
+          "alphaDeg": [-10.577023, -0.543143, 0.1607],
+          "betaDeg": [-0.263215, 0.016907, -0.002169]
         },
         {
           "tRef": "2025-11-25T11:58:51Z",
           "on": [
             ["2025-11-24T23:58:51Z", "2025-12-23T10:13:30Z"]
           ],
-          "thrustMn": [174.4839, -0.2643],
-          "alphaDeg": [4.74241, 0.136707, -0.003949],
-          "betaDeg": [-0.293308, -0.013387, -0.000286]
+          "thrustMn": [174.4842, -0.2643],
+          "alphaDeg": [4.742422, 0.136709, -0.003949],
+          "betaDeg": [-0.293309, -0.013387, -0.000286]
         },
         {
           "tRef": "2026-01-29T11:58:51Z",
@@ -6041,7 +6024,7 @@
             ["2026-01-29T09:04:03Z", "2026-02-12T23:58:51Z"]
           ],
           "thrustMn": [166.6028, 0.4162],
-          "alphaDeg": [-10.327949, -0.210911, 0.015032],
+          "alphaDeg": [-10.32793, -0.210912, 0.015032],
           "betaDeg": [1.470337, -0.063856, -3.1e-05]
         },
         {
@@ -6049,17 +6032,17 @@
           "on": [
             ["2026-02-12T23:58:51Z", "2026-02-22T23:58:51Z"]
           ],
-          "thrustMn": [171.5869, -0.2012],
-          "alphaDeg": [-10.993924, 2.778215, -0.105381],
-          "betaDeg": [0.564658, -0.075741, 0.002659]
+          "thrustMn": [171.587, -0.2012],
+          "alphaDeg": [-10.99394, 2.778215, -0.105381],
+          "betaDeg": [0.564654, -0.075739, 0.002658]
         },
         {
           "tRef": "2026-02-23T11:58:51Z",
           "on": [
             ["2026-02-22T23:58:51Z", "2026-03-17T23:58:51Z"]
           ],
-          "thrustMn": [167.7965, -0.4111],
-          "alphaDeg": [5.521325, 0.068709, -0.002529],
+          "thrustMn": [167.7969, -0.4111],
+          "alphaDeg": [5.521326, 0.068709, -0.002529],
           "betaDeg": [-0.242785, -0.025582, -0.005608]
         },
         {
@@ -6067,18 +6050,18 @@
           "on": [
             ["2026-03-17T23:58:51Z", "2026-03-23T23:58:51Z"]
           ],
-          "thrustMn": [160.1787, -0.3579],
-          "alphaDeg": [6.080104, -0.045317],
-          "betaDeg": [-3.939433, -0.826514]
+          "thrustMn": [160.179, -0.3579],
+          "alphaDeg": [6.0801, -0.045315],
+          "betaDeg": [-3.939434, -0.826514]
         },
         {
           "tRef": "2026-03-24T11:58:51Z",
           "on": [
             ["2026-03-23T23:58:51Z", "2026-03-27T20:09:51Z"]
           ],
-          "thrustMn": [158.6627],
-          "alphaDeg": [5.925854, 0.128855],
-          "betaDeg": [-9.242488, -4.172974]
+          "thrustMn": [158.6629],
+          "alphaDeg": [5.925849, 0.128858],
+          "betaDeg": [-9.242491, -4.172972]
         },
         {
           "tRef": "2026-04-12T11:58:51Z",
@@ -6087,13 +6070,13 @@
             ["2026-04-26T01:08:44Z", "2026-04-26T23:24:17Z"],
             ["2026-04-27T00:59:10Z", "2026-04-27T23:10:02Z"],
             ["2026-04-28T00:57:23Z", "2026-04-28T23:09:47Z"],
-            ["2026-04-29T00:53:38Z", "2026-04-29T23:08:25Z"],
+            ["2026-04-29T00:53:39Z", "2026-04-29T23:08:26Z"],
             ["2026-04-30T00:47:49Z", "2026-04-30T23:04:44Z"],
             ["2026-05-01T00:32:28Z", "2026-05-01T22:50:40Z"],
             ["2026-05-02T00:08:47Z", "2026-05-02T03:42:32Z"]
           ],
-          "thrustMn": [139.8547, -0.1198],
-          "alphaDeg": [-177.320312, 0.086544, -0.003141],
+          "thrustMn": [139.855, -0.1198],
+          "alphaDeg": [-177.320318, 0.086545, -0.003141],
           "betaDeg": [0.222027, -0.014237, 0.003556]
         },
         {
@@ -6101,17 +6084,17 @@
           "on": [
             ["2026-05-18T11:42:58Z", "2026-06-05T23:58:51Z"]
           ],
-          "thrustMn": [118.2795, -0.0073],
-          "alphaDeg": [-2.479932, -0.063439, 0.002517],
-          "betaDeg": [-0.188725, -0.046545, 0.014222]
+          "thrustMn": [118.2797, -0.0072],
+          "alphaDeg": [-2.479946, -0.063438, 0.002517],
+          "betaDeg": [-0.188724, -0.046545, 0.014222]
         },
         {
           "tRef": "2026-06-06T11:58:51Z",
           "on": [
             ["2026-06-05T23:58:51Z", "2026-06-15T13:43:01Z"]
           ],
-          "thrustMn": [118.1307, -0.0302],
-          "alphaDeg": [-2.865665, 0.041012, -0.0141],
+          "thrustMn": [118.1308, -0.0302],
+          "alphaDeg": [-2.865682, 0.041013, -0.0141],
           "betaDeg": [5.434435, 0.03267, 0.275684]
         }
       ],
@@ -6133,17 +6116,17 @@
         },
         {
           "t": "2020-02-26T11:52:43Z",
-          "dvMs": [-0.3091, 0.1855, 0.0265],
+          "dvMs": [-0.3093, 0.1858, 0.0271],
           "kind": "short"
         },
         {
           "t": "2021-01-27T10:28:33Z",
-          "dvMs": [-0.0119, 0.2932, -0.1778],
+          "dvMs": [-0.0118, 0.2932, -0.1776],
           "kind": "short"
         },
         {
           "t": "2021-04-07T14:02:22Z",
-          "dvMs": [0.0695, -0.2892, -0.1798],
+          "dvMs": [0.0696, -0.2892, -0.18],
           "kind": "short"
         },
         {
@@ -6178,17 +6161,17 @@
         },
         {
           "t": "2021-08-20T02:50:00Z",
-          "dvMs": [0.0952, -0.5026, 0.4317],
+          "dvMs": [0.0655, -0.5038, 0.4349],
           "kind": "short"
         },
         {
           "t": "2021-10-31T20:31:38Z",
-          "dvMs": [-0.4203, 0.5916, -0.6231],
+          "dvMs": [-0.3378, 0.5482, -0.5914],
           "kind": "short"
         },
         {
           "t": "2022-05-19T21:05:06Z",
-          "dvMs": [-0.1178, 0.7742, 0.2818],
+          "dvMs": [-0.1179, 0.7743, 0.2817],
           "kind": "short"
         },
         {
@@ -6198,27 +6181,27 @@
         },
         {
           "t": "2023-01-28T00:03:41Z",
-          "dvMs": [0.1618, 0.7274, 0.0142],
+          "dvMs": [0.1618, 0.7274, 0.0141],
           "kind": "short"
         },
         {
           "t": "2023-02-16T23:58:52Z",
-          "dvMs": [0.0009, 0.0061, 0.0225],
+          "dvMs": [0.0009, 0.0061, 0.0224],
           "kind": "short"
         },
         {
           "t": "2023-05-19T03:51:48Z",
-          "dvMs": [1.5173, 6.559, -0.5694],
+          "dvMs": [1.5173, 6.559, -0.5695],
           "kind": "chemical"
         },
         {
           "t": "2023-07-09T12:30:59Z",
-          "dvMs": [-1.6959, -0.8334, -4.9704],
+          "dvMs": [-1.3351, -1.0822, -4.9574],
           "kind": "short"
         },
         {
           "t": "2023-07-10T00:45:42Z",
-          "dvMs": [-0.0878, -0.2773, -0.2152],
+          "dvMs": [-0.0823, -0.1472, -0.2323],
           "kind": "short"
         },
         {
@@ -6248,22 +6231,22 @@
         },
         {
           "t": "2024-08-23T00:07:08Z",
-          "dvMs": [0.0083, -0.1728, 0.0001],
+          "dvMs": [0.0082, -0.1727, -0.0],
           "kind": "short"
         },
         {
           "t": "2024-11-08T01:50:36Z",
-          "dvMs": [1.544, 0.2237, 0.3419],
+          "dvMs": [1.5437, 0.2237, 0.3419],
           "kind": "short"
         },
         {
           "t": "2024-11-22T05:57:06Z",
-          "dvMs": [0.0212, -0.0156, -0.0409],
+          "dvMs": [0.0209, -0.0156, -0.041],
           "kind": "short"
         },
         {
           "t": "2024-12-20T03:02:57Z",
-          "dvMs": [-0.0364, 0.0301, 0.0011],
+          "dvMs": [-0.0364, 0.03, 0.0011],
           "kind": "short"
         },
         {
@@ -6286,8 +6269,8 @@
       "ispChem": 300.0,
       "source": "derived",
       "tool": "tools/thrust_refit.py",
-      "commit": "c562c68ce044",
-      "command": "tools/.venv/bin/python tools/thrust_refit.py bepicolombo --physical staging/bepicolombo/thrust-model-physical.json --srp 1.3,30.2 --module-left 2026-09-03T12:20:00Z,1557.5 --fit-area 0.33,0.45,0.65,1.05 --kick 2026-09-24T13:05:00Z --out staging/bepicolombo/thrust-refit-physical.json --report staging/bepicolombo/thrust-refit.json",
+      "commit": "7241e85f038a",
+      "command": "tools/.venv/bin/python tools/thrust_refit.py bepicolombo --physical staging/bepicolombo/thrust-model-physical.json --srp 1.3,30.2 --module-left 2026-09-03T12:20:00Z,1557.5 --fit-area 0.33,0.45,0.65,1.05 --kick 2026-09-24T13:05:00Z --out staging/bepicolombo/thrust-refit-physical-0.29.json --report staging/bepicolombo/thrust-refit-0.29.json",
       "how": "engine arcs and kicks refitted in flight order inside the engine's own coasts, each from the state the model had reached; first fit: tools/thrust_model.py at 05b538938cb9"
     }
   },
@@ -6301,27 +6284,26 @@
     ["f006", "2018-10-21T03:44:00Z", 2458412.656356278, 0.8811023563670342, 0.457843032718443, 0.0001952601211866966, -0.01017847001017962, 0.0143164639685309, 0.0002291176299801834, "hz-121-sun-2026-12-22", "tracked"],
     ["f007", "2018-10-22T00:14:00Z", 2458413.5105229444, 0.8723417080852167, 0.4700328122548806, 0.0003880845601265053, -0.0103447931408176, 0.01422074249848301, 0.0002232702205116647, "hz-121-sun-2026-12-22", "tracked"],
     ["f008", "2018-10-23T06:00:00Z", 2458414.7508007223, 0.8593311851579801, 0.4875685744965192, 0.0006624004120614378, -0.0106399961819774, 0.01405302888599111, 0.0002196017721827149, "hz-121-sun-2026-12-22", "tracked"],
-    ["f009", "2020-02-23T12:00:00Z", 2458903.0008007553, -0.768220594281929, 0.4688004643160716, 0.01186623036335735, -0.01123682018831887, -0.01568297701277365, -0.0001766373945744543, "hz-121-sun-2026-12-22", "tracked"],
+    ["f009", "2019-09-11T06:00:00Z", 2458737.750800723, 1.030708669727559, -0.5069331369634995, -0.01206616821774615, 0.005217498642604774, 0.01428661927876028, 0.0001436510898327272, "hz-121-sun-2026-12-22", "tracked"],
     ["f010", "2020-04-10T04:24:00Z", 2458949.684134093, -0.9385056043617507, -0.3508780390607729, 2.489435887009262e-05, 0.001504848285392203, -0.01539101334605484, -0.0008427404237607474, "hz-121-sun-2026-12-22", "tracked"],
     ["f011", "2020-10-15T03:58:00Z", 2459137.6660784995, -0.1986944421184934, 0.6905702406720827, 0.02088872753077133, -0.02083094365968795, -4.772461730900755e-05, 0.0005071307839702449, "hz-121-sun-2026-12-22", "tracked"],
-    ["f012", "2021-03-12T18:00:00Z", 2459286.2508007586, 0.4938927891537878, -0.1604166198778485, -0.03059927993401004, 0.007698287515238662, 0.02531466151534619, -9.669855236007997e-05, "hz-121-sun-2026-12-22", "tracked"],
+    ["f012", "2021-03-12T12:00:00Z", 2459286.0008007586, 0.4919358229539865, -0.1667346113553608, -0.03057309621319626, 0.00795723817939085, 0.02522872790305029, -0.0001127668957424979, "hz-121-sun-2026-12-22", "tracked"],
     ["f013", "2021-08-10T13:52:00Z", 2459437.0785785075, -0.493881727725518, -0.5285587301879424, 0.02125601901642926, 0.01491931582271256, -0.006591786390495233, -0.001804025174244789, "hz-121-sun-2026-12-22", "tracked"],
     ["f014", "2021-10-01T23:34:00Z", 2459489.4827451664, 0.3561112822062832, -0.1278833521272714, -0.04312247543564893, 0.002375520520962375, 0.03190878452263615, 0.001614739823756306, "hz-121-sun-2026-12-22", "tracked"],
     ["f015", "2022-06-23T09:44:00Z", 2459753.9063563, 0.3579288384307692, -0.1134811395848409, -0.042110110314894, 0.0003043071350072732, 0.03145624697523104, 0.002284286362659603, "hz-121-sun-2026-12-22", "tracked"],
-    ["f016", "2023-03-21T12:00:00Z", 2460025.0008007595, -0.4673900002650004, 0.07755947157872913, 0.0489272929838639, -0.0122656362646591, -0.02151925102166634, -0.0006185612306805687, "hz-121-sun-2026-12-22", "tracked"],
-    ["f017", "2023-06-19T19:34:00Z", 2460115.3160785236, 0.2849647660568078, 0.1584623975307716, -0.01318243604386846, -0.02163595004457178, 0.02777252447581354, 0.003762360733053663, "hz-121-sun-2026-12-22", "tracked"],
-    ["f018", "2024-09-04T21:48:00Z", 2460558.4091340574, 0.2104830613196825, 0.2336206087611788, -0.0002038830369323466, -0.02821513531403368, 0.02075724580378204, 0.001912874335932309, "hz-121-sun-2026-12-22", "tracked"],
-    ["f019", "2024-10-12T20:06:00Z", 2460596.3383007217, -0.2995380167532573, -0.3374919519482689, 0.0002123839553993108, 0.01527106381152086, -0.01762961934343327, -0.001732435306960068, "hz-121-sun-2026-12-22", "tracked"],
-    ["f020", "2024-12-01T14:24:00Z", 2460646.1008007303, 0.2175905250753694, 0.2277737907630486, -0.001326608207988481, -0.02611907818497699, 0.02065463781829434, 0.00242212315110878, "hz-121-sun-2026-12-22", "tracked"],
-    ["f021", "2025-01-08T05:58:00Z", 2460683.7494118535, -0.3149014043626265, -0.3200432389503861, 0.002740765576114784, 0.01557134029049167, -0.01722463694639566, -0.0009564630120068272, "hz-121-sun-2026-12-22", "tracked"],
-    ["f022", "2026-02-05T06:00:00Z", 2461076.750800751, 0.2904488854328941, 0.1551822641481112, -0.01394111106559729, -0.01820590179844002, 0.02628940000488558, 0.003800829244978758, "hz-121-sun-2026-12-22", "tracked"],
-    ["f023", "2026-10-26T12:56:00Z", 2461340.0396896116, 0.3581128503809607, -0.03600623754810541, -0.03586948357963526, -0.002755871819335423, 0.02891651282082006, 0.002641096730450808, "hz-121-sun-2026-12-22", "tracked"],
-    ["f024", "2026-11-15T00:00:00Z", 2461359.500800726, -0.08819196136605181, 0.2986471501890853, 0.03255241663167868, -0.03270027002913401, -0.006851330499364676, 0.00239956248077391, "hz-121-sun-2026-12-22", "tracked"]
+    ["f016", "2023-06-19T19:34:00Z", 2460115.3160785236, 0.2849647660568078, 0.1584623975307716, -0.01318243604386846, -0.02163595004457178, 0.02777252447581354, 0.003762360733053663, "hz-121-sun-2026-12-22", "tracked"],
+    ["f017", "2024-09-04T21:48:00Z", 2460558.4091340574, 0.2104830613196825, 0.2336206087611788, -0.0002038830369323466, -0.02821513531403368, 0.02075724580378204, 0.001912874335932309, "hz-121-sun-2026-12-22", "tracked"],
+    ["f018", "2024-10-12T20:06:00Z", 2460596.3383007217, -0.2995380167532573, -0.3374919519482689, 0.0002123839553993108, 0.01527106381152086, -0.01762961934343327, -0.001732435306960068, "hz-121-sun-2026-12-22", "tracked"],
+    ["f019", "2024-12-01T14:24:00Z", 2460646.1008007303, 0.2175905250753694, 0.2277737907630486, -0.001326608207988481, -0.02611907818497699, 0.02065463781829434, 0.00242212315110878, "hz-121-sun-2026-12-22", "tracked"],
+    ["f020", "2025-01-08T05:58:00Z", 2460683.7494118535, -0.3149014043626265, -0.3200432389503861, 0.002740765576114784, 0.01557134029049167, -0.01722463694639566, -0.0009564630120068272, "hz-121-sun-2026-12-22", "tracked"],
+    ["f021", "2026-02-05T06:00:00Z", 2461076.750800751, 0.2904488854328941, 0.1551822641481112, -0.01394111106559729, -0.01820590179844002, 0.02628940000488558, 0.003800829244978758, "hz-121-sun-2026-12-22", "tracked"],
+    ["f022", "2026-10-26T12:56:00Z", 2461340.0396896116, 0.3581128503809607, -0.03600623754810541, -0.03586948357963526, -0.002755871819335423, 0.02891651282082006, 0.002641096730450808, "hz-121-sun-2026-12-22", "tracked"],
+    ["f023", "2026-11-15T00:00:00Z", 2461359.500800726, -0.08819196136605181, 0.2986471501890853, 0.03255241663167868, -0.03270027002913401, -0.006851330499364676, 0.00239956248077391, "hz-121-sun-2026-12-22", "tracked"]
   ],
   "calculated": {
-    "engine": "0.27.0",
-    "tool": "pull_horizons.py@451771b60555",
-    "generated": "2026-12-22T18:03:15Z",
+    "engine": "0.29.0",
+    "tool": "pull_horizons.py@38ad5392b8da",
+    "generated": "2026-12-22T18:20:49Z",
     "forceModel": "two-body between fixes; n-body coast legs (planets, 1PN, physical.srp/thrust/mass) between event fixes",
     "tolerances": {
       "mode": "event",
@@ -6348,22 +6330,21 @@
       ["f006", "drift", 0.3611],
       ["f007", "drift", 0.5972],
       ["f008", "drift", 1.0],
-      ["f009", "provisional", 16.75],
+      ["f009", "provisional", 5.75],
       ["f010", "flyby", 0.0014],
       ["f011", "flyby", 0.0014],
-      ["f012", "provisional", 31.5],
+      ["f012", "provisional", 31.4167],
       ["f013", "flyby", 0.0014],
       ["f014", "flyby", 0.0014],
       ["f015", "flyby", 0.0014],
-      ["f016", "provisional", 3.0],
+      ["f016", "flyby", 0.0014],
       ["f017", "flyby", 0.0014],
-      ["f018", "flyby", 0.0014],
-      ["f019", "flyby", 2.6625],
-      ["f020", "flyby", 0.0514],
-      ["f021", "flyby", 0.0014],
-      ["f022", "provisional", 4.75],
-      ["f023", "flyby", 0.2111],
-      ["f024", "end", 800.0]
+      ["f018", "flyby", 2.6625],
+      ["f019", "flyby", 0.0514],
+      ["f020", "flyby", 0.0014],
+      ["f021", "provisional", 4.75],
+      ["f022", "flyby", 0.2111],
+      ["f023", "end", 800.0]
     ],
     "burns": [],
     "legColumns": ["leg", "maxKm", "timingS", "ratio"],
@@ -6376,66 +6357,54 @@
       [5, 1022.4, -8.6, 0.988],
       [6, 1021.0, -8.0, 0.992],
       [7, 811.1, -6.4, 0.788],
-      [8, 205.7, 8.1, 0.135],
-      [9, 541.2, 8.0, 0.499],
-      [11, 538.4, -17.7, 0.518],
-      [13, 66.5, 2.1, 0.035],
-      [14, 788.3, -17.4, 0.655],
-      [16, 105.5, 1.2, 0.104],
-      [18, 641.3, 20.8, 0.346],
-      [20, 202.2, -5.6, 0.094],
-      [21, 587.7, 14.7, 0.425],
-      [23, 3209.4, 57.7, 0.962],
-      [25, 88.4, 0.9, 0.081],
-      [26, 23.1, -0.4, 0.022],
-      [28, 87.8, 1.2, 0.068],
-      [30, 808.2, 15.5, 0.258],
-      [31, 1955.4, 35.4, 0.59],
-      [32, 4.7, -0.1, 0.004]
+      [8, 401.1, 11.9, 0.235],
+      [9, 881.6, -24.8, 0.413],
+      [11, 389.5, -11.3, 0.191],
+      [13, 67.2, 2.1, 0.036],
+      [14, 719.6, -15.9, 0.594],
+      [16, 81.7, -0.8, 0.079],
+      [18, 586.1, 18.8, 0.314],
+      [20, 2218.2, 41.0, 0.684],
+      [22, 1559.0, 29.0, 0.483],
+      [24, 92.3, 1.0, 0.084],
+      [25, 23.2, -0.4, 0.022],
+      [27, 84.0, 1.1, 0.069],
+      [29, 815.1, 15.6, 0.26],
+      [30, 1954.6, 35.4, 0.589],
+      [31, 4.7, -0.1, 0.004]
     ],
     "provisional": [
       {
         "fix": "f009",
         "reason": "the n-body coast from f008 to f010 misses the bound without it (light law, thrust and mass as in physical)",
-        "missKm": 18762.8,
-        "alongKm": -18191.1,
-        "crossKm": -98.6,
-        "timingS": -699.8,
-        "ofBound": 11.663,
-        "engine": "0.27.0",
+        "missKm": 2594.2,
+        "alongKm": -2545.3,
+        "crossKm": -84.4,
+        "timingS": -96.6,
+        "ofBound": 1.611,
+        "engine": "0.29.0",
         "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"
       },
       {
         "fix": "f012",
         "reason": "the n-body coast from f011 to f013 misses the bound without it (light law, thrust and mass as in physical)",
-        "missKm": 4493.9,
-        "alongKm": -4442.1,
-        "crossKm": 109.8,
-        "timingS": -96.9,
-        "ofBound": 1.615,
-        "engine": "0.27.0",
+        "missKm": 4080.3,
+        "alongKm": -4032.4,
+        "crossKm": 77.5,
+        "timingS": -88.0,
+        "ofBound": 1.467,
+        "engine": "0.29.0",
         "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"
       },
       {
-        "fix": "f016",
-        "reason": "the n-body coast from f015 to f017 misses the bound without it (light law, thrust and mass as in physical)",
-        "missKm": 3727.2,
-        "alongKm": 3727.0,
-        "crossKm": 82.6,
-        "timingS": 67.8,
-        "ofBound": 1.13,
-        "engine": "0.27.0",
-        "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"
-      },
-      {
-        "fix": "f022",
-        "reason": "the n-body coast from f021 to f023 misses the bound without it (light law, thrust and mass as in physical)",
-        "missKm": 6744.6,
-        "alongKm": 6739.9,
+        "fix": "f021",
+        "reason": "the n-body coast from f020 to f022 misses the bound without it (light law, thrust and mass as in physical)",
+        "missKm": 6737.1,
+        "alongKm": 6732.4,
         "crossKm": -130.0,
-        "timingS": 117.3,
-        "ofBound": 1.955,
-        "engine": "0.27.0",
+        "timingS": 117.2,
+        "ofBound": 1.953,
+        "engine": "0.29.0",
         "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"
       }
     ]
