@@ -18,6 +18,9 @@ in the staged audit file, engine 0.22.0):
   5. the v2 phase bar (v2/src/ui/chapters.js buildChapters) has a
      separation phase, and a landing phase when a sub-craft lands (an
      orbiter such as BepiColombo's MPO or Mio has no landing to show);
+     separation titles use craft[].shortName where given, their captions
+     the full name, and a planned or failed release is not titled
+     "separates";
   6. orbit phases (craft[].planetOrbit, engine 0.22.0): the sub-craft's
      position at its recorded separation state's time against that state
      (fail over 2,000 km, the phase fitter's tolerance scale), against the
@@ -151,7 +154,14 @@ JS = """async ({ key, given }) => {
   }
   try {
     const ch = await import('/v2/src/ui/chapters.js');
-    out.phases = ch.buildChapters(key, raw).map((c) => ({ title: c.title, kind: c.kind, scope: c.scope,
+    const chs = ch.buildChapters(key, raw);
+    out.labels = core.listSubcraft(key).filter((c) => c.separation && c.separation.t).map((c) => {
+      const short = c.shortName || c.name || c.key, st = c.separation.status;
+      const what = st === 'failed' ? 'release failed' : st === 'planned' ? 'release planned' : 'separates';
+      const hit = chs.find((p) => p.kind === 'separation' && p.title === short + ' ' + what);
+      return { title: short + ' ' + what, ok: !!hit && hit.caption.includes(c.name || c.key) };
+    });
+    out.phases = chs.map((c) => ({ title: c.title, kind: c.kind, scope: c.scope,
       start: core.dateFromDaysSinceJ2000(c.start).toISOString().slice(0, 16), end: Number.isFinite(c.end) ? core.dateFromDaysSinceJ2000(c.end).toISOString().slice(0, 16) : 'now' }));
   } catch (e) { out.phaseError = String(e); }
   return out;
@@ -248,6 +258,9 @@ def main():
                     fails += not ok
                     what = "separation and landing" if r["anyLanded"] else "separation (no sub-craft lands: no landing required)"
                     print(f"  [{'ok' if ok else 'FAIL'}] phases include {what} ({len(kinds)} phases):")
+                    for lb in r["labels"]:
+                        fails += not lb["ok"]
+                        print(f"  [{'ok' if lb['ok'] else 'FAIL'}] phase title '{lb['title']}', full name in its caption")
                     for c in r["phases"]:
                         print(f"      {c['start']} .. {c['end']}  {c['title']}  [{c['kind']}, {c['scope']}]")
             b.close()

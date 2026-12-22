@@ -42,6 +42,8 @@ calculated), checks:
     in time order with a source (known) or how (calculated); a sub-craft's
     planetOrbit has primaryBody, contiguous phases with elements, starts at
     its separation, and `calculated` (if given) is a boolean.
+  - craft[].shortName (if given) is 1-24 characters; separation.status (if
+    given) is flown, planned or failed.
 
     tools/.venv/bin/python tools/check_schema2.py            # every flight
     tools/.venv/bin/python tools/check_schema2.py cassini psp
@@ -336,6 +338,12 @@ def check(key, raw):
         if "source" in e:
             need(e["source"], f"timeline {e.get('start')}")
     for c in raw.get("craft", []):
+        # craft[].shortName: the label titles and map markers use
+        if "shortName" in c and not (isinstance(c["shortName"], str) and 0 < len(c["shortName"]) <= 24):
+            errs.append(f"craft {c.get('key')} shortName: a label of 1-24 characters")
+        st = (c.get("separation") or {}).get("status")
+        if st not in (None, "flown", "planned", "failed"):
+            errs.append(f"craft {c.get('key')} separation status {st!r} (flown | planned | failed)")
         for part in ("separation", "landed", "end"):
             if isinstance(c.get(part), dict) and "source" in c[part]:
                 need(c[part]["source"], f"craft {c.get('key')} {part}")

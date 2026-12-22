@@ -24,8 +24,10 @@ builds them from:
      chemical Isp of the summary (ispChem);
   4. the separation where the primary ends: each sub-craft's share is its
      sourced mass (`craft[k].massKg.launch`, e.g. Mio 255 kg from JAXA) and
-     the craft named by `--remainder KEY` takes the rest (MPO, with the
-     sunshield still on it), then its own orbit burns as in 3.
+     the craft named by `--remainder KEY` takes the rest, then its own orbit
+     burns as in 3. A release marked planned or failed (BepiColombo's
+     sunshield MOSIF, still on MPO) takes no step: its mass stays with the
+     remainder.
 
     tools/.venv/bin/python tools/craft_mass.py staging/bepicolombo/bepicolombo-mio.json \\
         --mass-from staging/bepicolombo/thrust-model-physical.json --burned-by mtm=xenon \\
@@ -213,7 +215,7 @@ def main():
     m = series[-1]["kg"]
     for c in raw["craft"]:
         sep = c.get("separation") or {}
-        if c["role"] != "sub-craft" or not sep.get("t") or sep["t"] == t_end or sep.get("status") == "planned":
+        if c["role"] != "sub-craft" or not sep.get("t") or sep["t"] == t_end or sep.get("status") in ("planned", "failed"):
             continue
         if sep["t"] < series[-1]["t"]:
             raise SystemExit(f"craft_mass: {c['key']} leaves inside the cruise history; split that history first")
@@ -237,11 +239,15 @@ def main():
     fixed = {c["key"]: c["massKg"]["launch"] for c in subs if c["key"] != args.remainder}
     rest = round(m - sum(fixed.values()), 1)
     report["split"] = {"t": t_end, "primaryKg": round(m, 1), "shares": dict(fixed, **{args.remainder: rest})}
+    held = "".join(f"; {c['key']} ({c['massKg']['launch']} kg) is still attached "
+                   f"(release {c['separation']['status']}, {c['separation']['t'][:10]}): no step"
+                   for c in raw["craft"] if (c.get("separation") or {}).get("status") in ("planned", "failed")
+                   and c["key"] != args.remainder)
     for c in subs:
         if c["key"] == args.remainder:
             p0 = {"t": t_end, "kg": rest, "kind": "calculated",
-                  "how": f"the stack's {m:.1f} kg at the separation less " + ", ".join(f"{k} {v} kg" for k, v in fixed.items())
-                         + " (the sunshield MOSIF stays on MPO until its release, planned 2026-12-16, outcome unconfirmed: no step)"}
+                  "how": f"the stack's about {m:.1f} kg at the separation less " + ", ".join(f"{k} about {v} kg" for k, v in fixed.items())
+                         + held}
             pts, m_end = burn_points(utc_jd(t_end), utc_jd(c["planetOrbit"]["phases"][-1]["end"]) if c.get("planetOrbit") else utc_jd(t_end), rest, c["key"])
             c.setdefault("physical", {})["mass"] = [p0] + pts
             report["remainderEndKg"] = round(m_end, 1)
