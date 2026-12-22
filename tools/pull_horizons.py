@@ -250,12 +250,11 @@ PLANS = {
             # Published manoeuvres of the 2006-07 phasing loops (the mission's weekly operations status
             # reports, Ahead; days only, the time comes from the residuals): with Earth and the Moon apart
             # in coast legs (engine 0.23.0) they are fitted as kicks (docs/fit-reports/earth-moon-coasts.md).
-            # The momentum dumps of 2006-12-13 and 2007-01-18 come from --kick-list. S1+ (day 355, 11.065 m/s
-            # in the reports) is left out: the Horizons trajectory shows no step that day, and Horizons is
-            # trusted (user, 2026-12-22: a real burn would put everything downstream off, flybys included).
+            # The momentum dumps of 2006-12-13 and 2007-01-18 come from --kick-list. A4+, S1+, and A5+ are STEREO-B's
+            # (the reports' Behind section only; listed for A by mistake until 2026-12-22).
             "burnsAt": [{"t": f"{d}T12:00:00Z", "name": n, "src": "stereo-moc-status"} for d, n in [
                 ("2006-10-28", "engineering burn 1"), ("2006-10-30", "A1 perigee raising"), ("2006-11-02", "engineering burn 2"),
-                ("2006-11-14", "A2+"), ("2006-11-17", "P2"), ("2006-12-06", "A4+"), ("2007-01-08", "A5+")]],
+                ("2006-11-14", "A2+"), ("2006-11-17", "P2")]],
             "anchorsAt": [
                 {"t": "2006-12-15T03:39:38Z", "why": "soi"},        # Moon SOI in (Laplace about Earth)
                 {"t": "2006-12-16T15:05:04Z", "why": "soi"},        # Moon SOI out
