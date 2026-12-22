@@ -42,7 +42,8 @@ Fixes at events only (launch, ends, kernel seams, flyby zones and their
 closest approaches, event points, burns that aren't kicks) and the engine's
 n-body coast legs between them (engine 0.18.0+: planets, 1PN, the flight's
 light law, thrust and mass from `--physical`). A coast that misses the position
-or timing bound gets a midway fix at its worst sample, `why: provisional`,
+or timing bound gets a midway fix at its worst sample, `why: provisional`
+(dropped again at the end of the run if the other fixes leave it unneeded),
 listed in `calculated.provisional` with its miss and the engine version, so
 tools/check_provisional_fixes.py can drop it once the physics covers it.
 Flyby zones, the launch window and bracketed burns keep two-body fix chains.
@@ -729,6 +730,40 @@ def cruise(args, plan, flight):
                 log(f"  provisional fix {hf.iso(ds[k])}: coast {hf.iso(ds[a])} .. {hf.iso(ds[b])} missed by "
                     f"{lg['maxKm']:,.1f} km ({lg['ratioPosTiming']:.2f} of the bound, timing {lg['timingS']:+.1f} s)")
         pts = sorted(pts)
+
+    # Midway fixes are added one at a time and never taken back, so a later fix, or a kick given back
+    # its fixes, can leave an earlier one unneeded: drop each in turn (join its two coasts) and keep it
+    # out when no leg goes over the bound, until nothing changes. The kept ones record the miss of the
+    # joined coast, which is what tools/check_provisional_fixes.py retests.
+    def over_legs(r):
+        return {(lg["from"], lg["to"]) for lg in r["legs"] if lg["ratio"] > 1 and lg["kind"] != "launch"}
+
+    changed = bool(provisional)
+    while changed:
+        changed = False
+        base = over_legs(engine_errors(args.flight, build_cruise_flight(
+            flight, plan, tr, pts, ds, legs_after, anchors, cas=cas, coast=coast), tr, bounds, speed_on, pts))
+        for k in sorted(provisional):
+            a = next((u for u, v in coast if v == k), None)
+            b = next((v for u, v in coast if u == k), None)
+            if a is None or b is None:
+                continue
+            t_pts = [i for i in pts if i != k]
+            t_coast = (coast - {(a, k), (k, b)}) | {(a, b)}
+            r = engine_errors(args.flight, build_cruise_flight(
+                flight, plan, tr, t_pts, ds, legs_after, anchors, cas=cas, coast=t_coast), tr, bounds, speed_on, t_pts)
+            lg = next(lg for lg in r["legs"] if lg["kind"] == "coast" and tuple(lg["pair"]) == (a, b))
+            joined = (lg["from"], lg["to"])
+            if lg["ratio"] <= 1 and not (over_legs(r) - base):
+                log(f"  provisional fix {hf.iso(ds[k])} no longer needed: coast {hf.iso(ds[a])} .. {hf.iso(ds[b])} "
+                    f"is {lg['ratioPosTiming']:.2f} of the bound without it")
+                pts, coast, changed = t_pts, t_coast, True
+                del provisional[k]
+                base -= {joined}
+            else:
+                provisional[k] = {"missKm": round(lg["maxKm"], 1), "alongKm": round(lg["alongKm"], 1),
+                                  "crossKm": round(lg["crossKm"], 1), "timingS": round(lg["timingS"], 1),
+                                  "ratio": round(lg["ratioPosTiming"], 3), "coast": [a, b]}
     for i in pts:
         if i not in anchors:
             why[i] = "provisional" if i in provisional else ("drift" if hz.get(i, 0) < 60 else "fit")
