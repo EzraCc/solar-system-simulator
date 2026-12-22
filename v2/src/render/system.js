@@ -625,7 +625,7 @@ export function drawSystemFrame(c, camera, opts) {
       const st = subcraftStateKm(tour.key, sc.key, t);
       if (!st || st.primary !== primary || st.phase === 'orbit') continue; // engine 0.22.0: orbit phases are drawn with the orbiters
       const dim = dimOf(tour.key);
-      const name = sc.name || sc.key;
+      const name = sc.shortName || sc.name || sc.key; // v2: the craft's short label
       const landedMs = sc.landed ? Date.parse(sc.landed.t) : Infinity;
       if (st.phase !== 'landed' || dateFromDaysSinceJ2000(t).getTime() < landedMs + 86400000) {
         const pts = subcraftPathKm(tour.key, sc.key).filter((p) => p[0] <= t).map((p) => svProject([p[1], p[2], p[3]]));
