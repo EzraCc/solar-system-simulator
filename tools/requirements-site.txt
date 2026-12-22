@@ -1,0 +1,5 @@
+# What the Pages deploy needs (.github/workflows/pages.yml): the minifiers for
+# tools/build_site.py, and Playwright for tools/check_v2_ui.py.
+rjsmin==1.3.0
+rcssmin==1.3.0
+playwright==1.65.2
