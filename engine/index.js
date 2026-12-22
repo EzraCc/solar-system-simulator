@@ -21,4 +21,5 @@ export * from './moonfixes.js';
 export * from './smallbodyfixes.js';
 export * from './nbody.js';
 export * from './subcraft.js';
+export * from './lunar.js';
 export * from './coastlegs.js';

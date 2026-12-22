@@ -853,6 +853,7 @@ function thrustAccelerations(sys, x, v, out, t) {
   }
 }
 // Kicks at exactly time t: sign +1 applies (forward), -1 takes off (backward).
+const kickAt = (s, t) => s.thrust.some((e) => e.kt.includes(t));
 function applyKicks(s, t, sign) {
   for (const e of s.thrust) for (let i = 0; i < e.kt.length; i++) {
     if (e.kt[i] !== t) continue;
@@ -1449,11 +1450,18 @@ function rkf78(sys, t1, opts) {
       const e = nextEdge(edges, s.t, dir);
       if (e != null && dir * (s.t + h - e) >= 0) { h = e - s.t; land = e; }
     }
-    if (edges && dir < 0 && kickedAt !== s.t) { applyKicks(s, s.t, -1); kickedAt = s.t; }   // leaving a kick backward: take it off
+    if (edges && dir < 0 && kickedAt !== s.t) {   // leaving a kick backward: take it off (onStep sees both sides, engine 0.23.0)
+      const k = onStep && kickAt(s, s.t);
+      applyKicks(s, s.t, -1); kickedAt = s.t;
+      if (k) onStep(s);
+    }
     const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch, s.t, forces);
     if (r.err <= 1 || opts.fixed) {
       s.x = r.x; s.v = r.v; s.t = land ?? s.t + h; steps++;
-      if (edges && dir > 0) applyKicks(s, s.t, 1);   // arriving at a kick forward: apply it
+      if (edges && dir > 0) {   // arriving at a kick forward: apply it (onStep sees both sides, engine 0.23.0)
+        if (onStep && kickAt(s, s.t)) onStep(s);
+        applyKicks(s, s.t, 1);
+      }
       if (onStep) onStep(s);
     } else rejected++;
     if (opts.fixed) { h = dir * Math.abs(opts.fixed); continue; }
