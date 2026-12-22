@@ -415,6 +415,10 @@ def main():
     ffile = args.flight_file or os.path.join(ROOT, "data", "flights", args.flight + ".json")
     flight = json.load(open(ffile))
     sb = small_bodies()
+    # Pluto is in SMALL_BODIES, but its waypoints are the planets' (tools/fit_planet_fixes.py)
+    pf = os.path.join(ROOT, "data", "bodies", "planet_fixes.json")
+    for n in json.load(open(pf))["bodies"] if os.path.exists(pf) else []:
+        sb.pop(n.lower(), None)
     # 1. interactions
     inter = {}
     for e in flight.get("timeline", []):

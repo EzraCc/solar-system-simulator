@@ -245,6 +245,11 @@ def parse_header(text):
     if m:
         out["fitThrough"] = f"{m.group(2)}-{MONTHS[m.group(3).upper()]:02d}-{int(m.group(4)):02d}"
         out["fitLine"] = " ".join(m.group(1).split())
+    else:                                             # New Horizons: "tracking data cut-off July 20, 2026 19:11:55 TDB"
+        m = re.search(r"(tracking\s+data\s+cut-off\s+([A-Z][a-z]{2})[a-z]*\s+(\d{1,2}),\s*(\d{4})[^).]*)", text)
+        if m:
+            out["fitThrough"] = f"{m.group(4)}-{MONTHS[m.group(2).upper()]:02d}-{int(m.group(3)):02d}"
+            out["fitLine"] = " ".join(m.group(1).split())
     # Rows are "name start stop"; the clock is optional ("ahead_*.depm" of
     # STEREO-A, -234, lists dates only) and "to" may sit between the dates.
     for km in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s+(?:to\s+)?"

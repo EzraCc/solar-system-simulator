@@ -218,12 +218,12 @@ PLANS = {
                        "where the first file ends and the track jumps. Asked Sun-centred."),
         "speedRelaxedIn": "burn windows, first 3 days after launch",
         "cruise": {
-            "launchBody": "Earth", "launch": "2006-01-19T19:00:00Z", "launchSrc": "hz-header",
+            "launchBody": "Earth", "launch": "2006-01-19T19:00:00Z", "launchSrc": "guo2008",
             "start": "2006-01-19T19:52:00Z",      # Horizons' record starts at 19:52
             "stop": "2026-12-01T00:00:00Z",
             "zones": {},
             "anchorsAt": [
-                {"t": "2006-06-13T09:06:00Z", "why": "encounter"},  # asteroid 132524 APL (2002 JF56), Horizons header 04:06 CT
+                {"t": "2006-06-13T04:05:00Z", "why": "encounter"},  # asteroid 132524 APL (2002 JF56), 102,171 km; the header's 04:06 CT is coordinate time
                 {"t": "2019-01-01T05:33:00Z", "why": "encounter"},  # Arrokoth, Horizons header
             ],
         },

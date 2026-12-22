@@ -1,4 +1,7 @@
 {
+  "smallBodies": {
+    "arrokoth": "2486958"
+  },
   "_comment": "JPL Horizons spacecraft target IDs per flight key, for tools/check_horizons.py. Looked up 2026-11-17 via Horizons name search (COMMAND='<name>'). A flight absent here, or with id null, has no Horizons ephemeris known to this repo.",
   "psp": {
     "id": "-96"
