@@ -519,5 +519,11 @@
         "localImage": "images/bodies/giacobini_zinner.jpg"
       }
     }
+  },
+  "APL (132524)": {
+    "significance": "132524 APL is a main-belt asteroid about 2.5 km across. New Horizons passed about 102,000 km from it on 2006-06-13, by chance rather than by design, and used it to practice: the team followed the moving target with the Ralph color camera and measured its color, shape, and size. It was known as 2002 JF56 at the time, and is now named for the Johns Hopkins Applied Physics Laboratory, which built and operates the spacecraft."
+  },
+  "Arrokoth (486958)": {
+    "significance": "Arrokoth is a small, dark red body in the Kuiper Belt, about 36 km long, and the most distant object a spacecraft has visited up close. Astronomers found it with the Hubble Space Telescope in 2014 while looking for somewhere New Horizons could go after Pluto. The flyby on 2019-01-01 passed about 3,540 km away and showed two flattened lobes joined at a narrow neck, with little damage where they touch. They seem to have come together slowly, which supports the idea that the first building blocks of planets formed from collapsing clouds of small particles. No moons or rings were found."
   }
 }

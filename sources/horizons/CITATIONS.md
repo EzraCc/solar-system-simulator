@@ -39,17 +39,17 @@ Table rebuilt 2026-12-22 by `tools/source_store.py --citations` (dates are file 
 
 | Folder | Written by | Files | Size | First accessed | Last accessed |
 |---|---|---:|---:|---|---|
-| `arc_fit/` | ? | 748 | 193.9 MB | 2026-12-19 | 2026-12-22 |
+| `arc_fit/` | ? | 774 | 221.4 MB | 2026-12-19 | 2026-12-22 |
 | `bepicolombo_audit/` | ? | 11 | 0.1 MB | 2026-12-20 | 2026-12-22 |
 | `build_heliosphere_path/` | build_heliosphere_path.py (outer-craft vectors) | 5 | 0.2 MB | 2026-11-28 | 2026-11-29 |
 | `build_solar_orbit/` | build_solar_orbit.py, build_solar_orbit_h.py (heliocentric craft) | 9 | 0.0 MB | 2026-11-27 | 2026-11-29 |
 | `build_voyager/` | build_voyager.py (Voyager 1/2 vectors) | 163 | 5.7 MB | 2026-11-28 | 2026-11-28 |
 | `check_horizons/` | check_horizons.py, build_planet_tour.py, build_orbit_phases.py (JSON, keyed by query hash) | 76587 | 6721.3 MB | 2026-11-17 | 2026-12-20 |
-| `event_points/` | ? | 423 | 68.9 MB | 2026-12-19 | 2026-12-20 |
+| `event_points/` | ? | 433 | 69.7 MB | 2026-12-19 | 2026-12-22 |
 | `extend_path/` | extend_path.py (vector tables past a path's end) | 94 | 80.3 MB | 2026-11-29 | 2026-11-29 |
 | `fit_belt_rings/` | fit_belt_rings.py (asteroid elements for the belt rings) | 2 | 0.6 MB | 2026-12-14 | 2026-12-14 |
-| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3875 | 3336.3 MB | 2026-12-11 | 2026-12-22 |
-| `fit_small_body_fixes/` | ? | 66 | 5.4 MB | 2026-12-19 | 2026-12-19 |
+| `fit_horizons_path/` | fit_horizons_path.py (vector tables for flight path fits) | 3959 | 3354.2 MB | 2026-12-11 | 2026-12-22 |
+| `fit_small_body_fixes/` | ? | 78 | 7.7 MB | 2026-12-19 | 2026-12-22 |
 | `moon_passes/` | moon_passes.py (lunar flyby passes) | 0 | 0.0 MB | - | - |
 | `pull_horizons_psp/` | ? | 149 | 14.7 MB | 2026-12-20 | 2026-12-22 |
 <!-- access-table:end -->

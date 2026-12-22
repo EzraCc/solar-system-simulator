@@ -147,6 +147,46 @@
       "archived": ["arc_fit/6951c8dc13e9ab6dc03ecb5fbc6ea8e5787ccba0.txt", "event_points/48eb4687c49a6339624d426405a81002cbf0b999.txt", "event_points/562c443c3c1f3e2347eec728e64328ce15bb66e8.txt", "event_points/59acab97cc69ac8dd9160b876c93ac3d70207d55.txt", "event_points/6cf23eb78bcc39d9ab5b6ecf81ded5b1fc5f28c1.txt", "event_points/894cf0e9af20ae0084851c7520f9eb7940a9c82d.txt", "event_points/ca285b2fb16bf2b69a50e05be6aae4ea51da0516.txt", "event_points/d9c478d0df947bf70905d8626c942cdfa4bcb15a.txt", "fit_small_body_fixes/59acab97cc69ac8dd9160b876c93ac3d70207d55.txt", "fit_small_body_fixes/60594cbcd0b82f5cb7c30bb71b93ff244275b3bf.txt", "fit_small_body_fixes/6cf23eb78bcc39d9ab5b6ecf81ded5b1fc5f28c1.txt", "fit_small_body_fixes/8f194ff38bf9b16cc7fa505529f39950273bf12a.txt", "fit_small_body_fixes/cff2855c866964e19d90fd2d1a36ac9e0fccb0a9.txt", "fit_small_body_fixes/d9c478d0df947bf70905d8626c942cdfa4bcb15a.txt"],
       "fetchedNow": 0,
       "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
+    },
+    {
+      "id": "hz-132524-2026-12-22",
+      "type": "horizons",
+      "target": "132524;",
+      "centre": "500@10",
+      "solution": "JPL#71",
+      "fetched": "2026-12-22T18:26:53Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "ec96c04d83ed39deaae9f563e15b487a6f0ece07f874daceaf2dc158d2f449c8",
+      "archived": ["event_points/11d702aeb3a45d441a25511721e764f0dfb46fbd.txt", "event_points/948381d9315f6020ad8bff969d938b94da3dc14c.txt", "event_points/cf82c3a802a42dd0cfdfa453fce9ba5de8948fa7.txt", "fit_small_body_fixes/4a012a1664909c437b44d864451c4f2135f86c58.txt", "fit_small_body_fixes/8c7ae83cfa522e22263f7c9bff4cadacfb9e454c.txt", "fit_small_body_fixes/948381d9315f6020ad8bff969d938b94da3dc14c.txt", "fit_small_body_fixes/f39a54e027b5d5a7c5061fe512a003f6b52a182f.txt"],
+      "fetchedNow": 1,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
+    },
+    {
+      "id": "hz-2486958-2026-12-22",
+      "type": "horizons",
+      "target": "2486958",
+      "centre": "500@10",
+      "solution": "NH_merged",
+      "fetched": "2026-12-22T18:27:10Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "eb1bc0bbc898b4e5e7f651449aa77d62d1fc47f603ead9b2c117a4cba07622f4",
+      "archived": ["event_points/28595dba4fc384a9322a232d0622a732e3a25c08.txt", "event_points/c450336171969ccde646b91e16dbf3ce592cd8b9.txt", "fit_small_body_fixes/85b80690db0de9ea4b835ff1a9b5cc615a495b02.txt", "fit_small_body_fixes/aabc58eff288f293d9becfb04d9bbdb702f241de.txt", "fit_small_body_fixes/db6de2b3f531b8c6742bb2699431c8bb3d2962f5.txt", "fit_small_body_fixes/e2b5f419d99a5b34776ad6f77b85d8e5af1b69e4.txt"],
+      "fetchedNow": 4,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
     }
   ],
   "bodies": {
@@ -296,6 +336,48 @@
           "show": [11316.822095, 12123.5]
         }
       ]
+    },
+    "apl": {
+      "source": "hz-132524-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2453839.999245537, -2.366793770477575, -1.152453434900547, 0.08348044677316069, 0.006984475417139641, -0.00786094864935093, -0.0007534455830396471],
+        [2453899.665912549, -1.881830249145698, -1.581162771963684, 0.03643928815287988, 0.009263264497186754, -0.006381599989505054, -0.0008171472259843188],
+        [2453899.670006548, -1.881792321948542, -1.581188900090775, 0.03643594247451782, 0.009263417934006283, -0.00638147108957182, -0.0008171501958377593],
+        [2453958.999245567, -1.268713681773025, -1.895513074839148, -0.01278065108592462, 0.01134633955330809, -0.00405823103225739, -0.0008316415160892941]
+      ],
+      "windows": [
+        {
+          "from": 2294.999246,
+          "to": 2413.999246,
+          "flight": "new_horizons",
+          "event": "flyby",
+          "ca": 2354.67000655,
+          "caDistanceKm": 102171.3,
+          "show": [2210.291667, 2614.639074]
+        }
+      ]
+    },
+    "arrokoth": {
+      "source": "hz-2486958-2026-12-22",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2458424.999199276, 11.89454375207266, -41.59036690224211, 1.479589825632809, 0.002526432712976961, 0.0008009535158510307, -7.083277538270995e-05],
+        [2458484.73150913, 12.04538129488021, -41.54223964456899, 1.475348935497813, 0.002524044275460182, 0.0008104775655252468, -7.116548793285452e-05],
+        [2458484.74919926, 12.04542594554793, -41.54222530708965, 1.475347676570135, 0.002524043586471382, 0.0008104803977676498, -7.116558707612476e-05],
+        [2458543.999199243, 12.1949068676612, -41.49392171584373, 1.471121326501176, 0.002521712533816448, 0.0008200424997415904, -7.14954611572821e-05]
+      ],
+      "windows": [
+        {
+          "from": 6879.999199,
+          "to": 6998.999199,
+          "flight": "new_horizons",
+          "event": "flyby",
+          "ca": 6939.73150913,
+          "caDistanceKm": 3536.9,
+          "show": [5673.018692, 9830.5]
+        }
+      ]
     }
   },
   "calculated": {
@@ -345,6 +427,26 @@
           "fixes": 4,
           "maxKm": 583.53,
           "maxRatio": 0.073,
+          "caErrKm": 0.0
+        }
+      }
+    },
+    "new_horizons": {
+      "engine": "0.29.0",
+      "tool": "fit_small_body_fixes.py@ef837c87fc01",
+      "generated": "2026-12-22T18:27:26Z",
+      "windowDays": 60.0,
+      "bodies": {
+        "apl@2006-06-13": {
+          "fixes": 4,
+          "maxKm": 1381.13,
+          "maxRatio": 0.39,
+          "caErrKm": 0.0
+        },
+        "arrokoth@2019-01-01": {
+          "fixes": 4,
+          "maxKm": 713.69,
+          "maxRatio": 0.011,
           "caErrKm": 0.0
         }
       }
