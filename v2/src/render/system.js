@@ -532,8 +532,11 @@ export function drawSystemFrame(c, camera, opts) {
     // load (their generation) or the date jumps.
     const at = (tt) => computeSatelliteOffset(m.elements, tt).posAU.map((v) => v * AU_KM);
     const pos = at(t);
-    const grid = _moonGrid(primary + ':' + m.name)(moonFixesGeneration() + ':' + P, P / 120, t, t + P, at);
-    const orbitPts = [pos, ...grid, at(t + P)].map(svProject);
+    // An observed moon's orbit line stays inside its mapped window where one period fits.
+    const win = m.windows && m.windows.find(([a, b]) => t >= a && t <= b);
+    const t0 = win ? Math.max(win[0], Math.min(t, win[1] - P)) : t;
+    const grid = _moonGrid(primary + ':' + m.name)(moonFixesGeneration() + ':' + P, P / 120, t0, t0 + P, at);
+    const orbitPts = [at(t0), ...grid, at(t0 + P)].map(svProject);
     strokePath(orbitPts, hexWithAlpha(m.meta.color, 0.35), 1, true);
     paths.push({ name: m.name, color: m.meta.color, segments: [orbitPts] }); // v2
     const [sx, sy, rz] = svProject(pos);

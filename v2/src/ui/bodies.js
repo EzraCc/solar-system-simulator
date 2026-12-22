@@ -46,7 +46,7 @@ export function bodyFacts(name) {
   const outer = [...Object.values(OUTER_MOONS), ...Object.values(OBSERVED_MOONS)].flat().find((m) => m.name === name);
   const meta = outer ? outer.meta : { Moon: MOON_META, Phobos: PHOBOS_META, Deimos: DEIMOS_META, Charon: CHARON_META }[name];
   if (meta && meta.radiusKm) f.push(['Radius', km(meta.radiusKm)]);
-  if (outer) f.push(['Orbit radius', km(outer.elements.aKm)], ['Orbit period', `${outer.elements.periodSiderealDays.toFixed(2)} days`]);
+  if (outer) f.push(['Orbit radius', km(outer.meta.orbitKm || outer.elements.aKm)], ['Orbit period', `${outer.elements.periodSiderealDays.toFixed(2)} days`]);
   const sb = smallBody(name);
   if (sb) {
     if (sb.meta && sb.meta.dimensionsKm) f.push(['Size', sb.meta.dimensionsKm.map((x) => +x.toPrecision(3)).join(' × ') + ' km']);

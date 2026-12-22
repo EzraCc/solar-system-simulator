@@ -986,19 +986,20 @@ export const DIMORPHOS_META = {
 // Small moons a craft observed on purpose (New Horizons, 2007 and 2015), below the outer-moon size cutoff: drawn in the
 // planet views only within their windows (days since J2000: 60 d either side of the encounter; user, 2026-12-22), where
 // data/bodies/moon_fixes.json holds them to Horizons. Elements: Horizons osculating at the encounter, about the system
-// barycentre, ecliptic J2000 (jup347, plu060). Sizes: Weaver et al. 2016 (Science 351, aae0030) for Pluto's; the
+// barycentre, ecliptic J2000 (jup347, plu060); periodSiderealDays and meta.orbitKm are JPL's averages, for the cards and
+// the drawn orbit (https://ssd.jpl.nasa.gov/sats/elem/, 2026-12-22): one instant's orbit is a few % off beside Charon. Sizes: Weaver et al. 2016 (Science 351, aae0030) for Pluto's; the
 // Planetary Society's encounter timeline (184, 78, and 7 km across) for Jupiter's.
 export const OBSERVED_MOONS = {
   Jupiter: [
-    { name: 'Himalia', windows: [[2554.5, 2674.5]], elements: { aKm: 11508098.5, e: 0.136561, iDeg: 30.42459, OmDeg0: 57.81339, wDeg0: 347.39149, M0Deg: 82.38676, periodSiderealDays: 252.20942116, barycentric: true }, meta: { color: '#8f887e', radiusKm: 92 } },
-    { name: 'Elara', windows: [[2554.5, 2674.5]], elements: { aKm: 11729727.6, e: 0.211708, iDeg: 30.12485, OmDeg0: 103.95116, wDeg0: 154.35975, M0Deg: 330.17609, periodSiderealDays: 259.53016257, barycentric: true }, meta: { color: '#878078', radiusKm: 39 } },
-    { name: 'Callirrhoe', windows: [[2505.5, 2625.5]], elements: { aKm: 23790926.3, e: 0.199500, iDeg: 143.62544, OmDeg0: 302.03228, wDeg0: 59.13087, M0Deg: 75.46007, periodSiderealDays: 749.67490619, barycentric: true }, meta: { color: '#8a7f78', radiusKm: 3.5 } },
+    { name: 'Himalia', windows: [[2554.5, 2674.5]], elements: { aKm: 11508098.5, e: 0.136561, iDeg: 30.42459, OmDeg0: 57.81339, wDeg0: 347.39149, M0Deg: 82.38676, periodSiderealDays: 249.909, periodAnomalisticDays: 252.20942116, barycentric: true }, meta: { orbitKm: 11439000, color: '#8f887e', radiusKm: 92 } },
+    { name: 'Elara', windows: [[2554.5, 2674.5]], elements: { aKm: 11729727.6, e: 0.211708, iDeg: 30.12485, OmDeg0: 103.95116, wDeg0: 154.35975, M0Deg: 330.17609, periodSiderealDays: 258.8861, periodAnomalisticDays: 259.53016257, barycentric: true }, meta: { orbitKm: 11710700, color: '#878078', radiusKm: 39 } },
+    { name: 'Callirrhoe', windows: [[2505.5, 2625.5]], elements: { aKm: 23790926.3, e: 0.199500, iDeg: 143.62544, OmDeg0: 302.03228, wDeg0: 59.13087, M0Deg: 75.46007, periodSiderealDays: 749.791, periodAnomalisticDays: 749.67490619, barycentric: true }, meta: { orbitKm: 23789400, color: '#8a7f78', radiusKm: 3.5 } },
   ],
   Pluto: [
-    { name: 'Styx', windows: [[5612.5, 5732.5]], elements: { aKm: 42620.5, e: 0.019873, iDeg: 112.88614, OmDeg0: 227.33969, wDeg0: 62.93808, M0Deg: 318.25675, periodSiderealDays: 20.48784014, barycentric: true }, meta: { color: '#c9c7c2', radiusKm: 5.2, dimensionsKm: [16, 9, 8] } },
-    { name: 'Nix', windows: [[5612.5, 5732.5]], elements: { aKm: 49081.7, e: 0.010355, iDeg: 112.90971, OmDeg0: 227.38549, wDeg0: 173.38629, M0Deg: 2.52518, periodSiderealDays: 25.31909251, barycentric: true }, meta: { color: '#d3d1cb', radiusKm: 19.3, dimensionsKm: [50, 35, 33] } },
-    { name: 'Kerberos', windows: [[5612.5, 5732.5]], elements: { aKm: 58367.7, e: 0.014835, iDeg: 113.00636, OmDeg0: 227.83448, wDeg0: 16.79952, M0Deg: 115.92634, periodSiderealDays: 32.83420592, barycentric: true }, meta: { color: '#c2c0bb', radiusKm: 6, dimensionsKm: [19, 10, 9] } },
-    { name: 'Hydra', windows: [[5612.5, 5732.5]], elements: { aKm: 65333.3, e: 0.010377, iDeg: 112.88192, OmDeg0: 227.69705, wDeg0: 22.04780, M0Deg: 85.44621, periodSiderealDays: 38.88397324, barycentric: true }, meta: { color: '#d6d6d3', radiusKm: 20.9, dimensionsKm: [65, 45, 25] } },
+    { name: 'Styx', windows: [[5612.5, 5732.5]], elements: { aKm: 42620.5, e: 0.019873, iDeg: 112.88614, OmDeg0: 227.33969, wDeg0: 62.93808, M0Deg: 318.25675, periodSiderealDays: 20.16, periodAnomalisticDays: 20.48784014, barycentric: true }, meta: { orbitKm: 43200, color: '#c9c7c2', radiusKm: 5.2, dimensionsKm: [16, 9, 8] } },
+    { name: 'Nix', windows: [[5612.5, 5732.5]], elements: { aKm: 49081.7, e: 0.010355, iDeg: 112.90971, OmDeg0: 227.38549, wDeg0: 173.38629, M0Deg: 2.52518, periodSiderealDays: 24.85, periodAnomalisticDays: 25.31909251, barycentric: true }, meta: { orbitKm: 49300, color: '#d3d1cb', radiusKm: 19.3, dimensionsKm: [50, 35, 33] } },
+    { name: 'Kerberos', windows: [[5612.5, 5732.5]], elements: { aKm: 58367.7, e: 0.014835, iDeg: 113.00636, OmDeg0: 227.83448, wDeg0: 16.79952, M0Deg: 115.92634, periodSiderealDays: 32.17, periodAnomalisticDays: 32.83420592, barycentric: true }, meta: { orbitKm: 58300, color: '#c2c0bb', radiusKm: 6, dimensionsKm: [19, 10, 9] } },
+    { name: 'Hydra', windows: [[5612.5, 5732.5]], elements: { aKm: 65333.3, e: 0.010377, iDeg: 112.88192, OmDeg0: 227.69705, wDeg0: 22.04780, M0Deg: 85.44621, periodSiderealDays: 38.2, periodAnomalisticDays: 38.88397324, barycentric: true }, meta: { orbitKm: 65200, color: '#d6d6d3', radiusKm: 20.9, dimensionsKm: [65, 45, 25] } },
   ],
 };
 
