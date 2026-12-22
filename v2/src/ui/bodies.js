@@ -4,7 +4,7 @@
 // fetched when the tab first opens); facts from the engine's body tables;
 // "Missions here" from the index only.
 import {
-  PLANET_ORDER, PLANET_META, PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, MOON_META, PHOBOS_META,
+  PLANET_ORDER, PLANET_META, PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, OBSERVED_MOONS, MOON_META, PHOBOS_META,
   DEIMOS_META, CHARON_META, resolveLockedMoonElements, systemPrimaryForBodyName, SYSTEM_VIEW_PRIMARIES,
 } from '../../../engine/index.js';
 import * as loader from '../data/loader.js';
@@ -43,7 +43,7 @@ export function bodyFacts(name) {
       ['Year', `${(a ** 1.5).toFixed(a < 2 ? 2 : 1)} Earth years`]);
     return f;
   }
-  const outer = Object.values(OUTER_MOONS).flat().find((m) => m.name === name);
+  const outer = [...Object.values(OUTER_MOONS), ...Object.values(OBSERVED_MOONS)].flat().find((m) => m.name === name);
   const meta = outer ? outer.meta : { Moon: MOON_META, Phobos: PHOBOS_META, Deimos: DEIMOS_META, Charon: CHARON_META }[name];
   if (meta && meta.radiusKm) f.push(['Radius', km(meta.radiusKm)]);
   if (outer) f.push(['Orbit radius', km(outer.elements.aKm)], ['Orbit period', `${outer.elements.periodSiderealDays.toFixed(2)} days`]);

@@ -9,7 +9,7 @@ import { AU_KM, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { computeSatelliteOffset, computeSmallBodyState, computeStateVector, stateVectorToElements } from './kepler.js';
 import { solveLambertUniversal } from './lambert.js';
-import { CHARON_ELEMENTS, CHARON_META, DEIMOS_ELEMENTS, DEIMOS_META, MOON_ELEMENTS, MOON_META, OUTER_MOONS, PHOBOS_ELEMENTS, PHOBOS_META, PLANET_ELEMENTS, PLANET_META, SMALL_BODIES } from './bodies.js';
+import { CHARON_ELEMENTS, CHARON_META, DEIMOS_ELEMENTS, DEIMOS_META, MOON_ELEMENTS, MOON_META, OBSERVED_MOONS, OUTER_MOONS, PHOBOS_ELEMENTS, PHOBOS_META, PLANET_ELEMENTS, PLANET_META, SMALL_BODIES } from './bodies.js';
 import { getLagrangePositions } from './lagrange.js';
 import { computeFlightPosition, flightPositionAt, getLegBoundaries, isMultiLeg, pathPending } from './flights.js';
 import { planetFixesGeneration } from './planetfixes.js';
@@ -46,7 +46,7 @@ export function primaryUnitKm(primary) {
 }
 
 export function findOuterMoon(primary, name) {
-  return systemMoons(primary).find((m) => m.name === name) || null;
+  return systemMoons(primary).concat(OBSERVED_MOONS[primary] || []).find((m) => m.name === name) || null;
 }
 
 // Position (km, primary-centered) of a planetocentric leg endpoint at t.
@@ -160,6 +160,13 @@ export function systemMoons(primary) {
       : [];
   }
   return _systemMoonCache[primary];
+}
+
+// Engine 0.31.0: small moons a craft observed, drawn only around that time
+// (OBSERVED_MOONS[primary][k].windows; user, 2026-12-22: "only bookend the
+// smaller objects so that the periods around the interactions are mapped").
+export function observedMoonsAt(primary, t) {
+  return (OBSERVED_MOONS[primary] || []).filter((m) => m.windows.some(([a, b]) => t >= a && t <= b));
 }
 
 // Flights with a fitted `planetOrbit` around `primary` (orbiters too

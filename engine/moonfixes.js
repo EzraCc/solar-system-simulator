@@ -37,7 +37,7 @@
 
 import { AU_KM } from './constants.js';
 import { computeSatelliteOffsetAnalytic } from './kepler.js';
-import { MOON_ELEMENTS, PHOBOS_ELEMENTS, DEIMOS_ELEMENTS, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
+import { MOON_ELEMENTS, PHOBOS_ELEMENTS, DEIMOS_ELEMENTS, OUTER_MOONS, OBSERVED_MOONS, CHARON_ELEMENTS } from './bodies.js';
 import { clearCaches } from './registry.js';
 import { keplerDrift } from './nbody.js';
 import { planetCentreOffset } from './planetfixes.js';
@@ -48,7 +48,7 @@ function moonElements(name) {
   if (name === 'Phobos') return PHOBOS_ELEMENTS;
   if (name === 'Deimos') return DEIMOS_ELEMENTS;
   if (name === 'Charon') return CHARON_ELEMENTS;
-  for (const list of Object.values(OUTER_MOONS)) for (const m of list) if (m.name === name) return m.elements;
+  for (const list of [...Object.values(OUTER_MOONS), ...Object.values(OBSERVED_MOONS)]) for (const m of list) if (m.name === name) return m.elements;
   return null;
 }
 
@@ -108,7 +108,7 @@ function systemOf(name) {
   if (name === 'Moon') return 'Earth';
   if (name === 'Phobos' || name === 'Deimos') return 'Mars';
   if (name === 'Charon') return 'Pluto';
-  for (const [sys, list] of Object.entries(OUTER_MOONS)) if (list.some((m) => m.name === name)) return sys;
+  for (const [sys, list] of [...Object.entries(OUTER_MOONS), ...Object.entries(OBSERVED_MOONS)]) if (list.some((m) => m.name === name)) return sys;
   return null;
 }
 function arcState(el, f, t, system) {
@@ -126,6 +126,16 @@ function arcState(el, f, t, system) {
   return { ...s0, posAU: pos, velAU: vel, rKm: Math.hypot(pos[0], pos[1], pos[2]) * AU_KM };
 }
 
+// The moon's own model where no fix covers t. OBSERVED_MOONS' elements are
+// about the system barycentre: the planet's centre is taken off.
+function modelState(el, t, system) {
+  const s = computeSatelliteOffsetAnalytic(el, t);
+  if (!el.barycentric) return s;
+  const o = planetCentreOffset(system, t);
+  const pos = [0, 1, 2].map((j) => s.posAU[j] - o.pos[j]), vel = [0, 1, 2].map((j) => s.velAU[j] - o.vel[j]);
+  return { ...s, posAU: pos, velAU: vel, rKm: Math.hypot(pos[0], pos[1], pos[2]) * AU_KM };
+}
+
 function install(name) {
   const el = moonElements(name);
   if (!el) return;
@@ -134,7 +144,7 @@ function install(name) {
   const system = systemOf(name);
   el._fix = (t) => {
     for (const x of list) if (t >= x.from && t < x.to) return x.fit.form === 'kepler' ? arcState(el, x.fit, t, system) : fixedState(el, x.fit, t);
-    return computeSatelliteOffsetAnalytic(el, t);
+    return modelState(el, t, system);
   };
 }
 
