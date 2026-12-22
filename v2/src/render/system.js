@@ -534,7 +534,7 @@ export function drawSystemFrame(c, camera, opts) {
     const pos = at(t);
     // An observed moon's orbit line stays inside its mapped window where one period fits.
     const win = m.windows && m.windows.find(([a, b]) => t >= a && t <= b);
-    const t0 = win ? Math.max(win[0], Math.min(t, win[1] - P)) : t;
+    const t0 = win ? Math.max(win[0], Math.min(t, win[1] - 0.01 - P)) : t; // the fixes stop just short of win[1]
     const grid = _moonGrid(primary + ':' + m.name)(moonFixesGeneration() + ':' + P, P / 120, t0, t0 + P, at);
     const orbitPts = [at(t0), ...grid, at(t0 + P)].map(svProject);
     strokePath(orbitPts, hexWithAlpha(m.meta.color, 0.35), 1, true);
