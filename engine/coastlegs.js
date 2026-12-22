@@ -495,11 +495,12 @@ export function solveCoast(leg, forces, opts = {}) {
 }
 
 // {pos, vel, acc} at t from samples {ts, P, V, A, near}: two-body arcs about
-// the Sun from the neighbouring samples, each plus its sample's other
-// acceleration A (planets, 1PN, light, thrust) held over the arc, blended
+// the Sun from the neighbouring samples, each plus the other acceleration A
+// (planets, 1PN, light, thrust), linear between the two samples, blended
 // with w = s^2 (3 - 2 s) (exact at each sample, velocity continuous; the
-// held A takes the planets' bending out of the arcs, ~300 km over a 4-day
-// step 0.03 AU from Earth without it). Where either sample is near a body
+// A term takes the planets' bending out of the arcs, ~300 km over a 4-day
+// step 0.03 AU from Earth without it, and a push's: 896 km under 60 mm/s^2
+// over 4-day steps, 0.2 km with it). Where either sample is near a body
 // (seg.near), a cubic Hermite through both (steps there are capped by the
 // craft's speed over its distance from that body, so the cubic misses by
 // well under a km). A kick is two samples at one time (before, after): t
@@ -524,9 +525,10 @@ export function coastSample(seg, t, side = 0) {
   const ta = t - ts[lo], tb = t - ts[hi];
   const a = keplerDrift(GM_SUN_AU3_DAY2, P[lo], V[lo], ta), b = keplerDrift(GM_SUN_AU3_DAY2, P[hi], V[hi], tb);
   const Aa = A ? A[lo] : [0, 0, 0], Ab = A ? A[hi] : [0, 0, 0];
-  for (let j = 0; j < 3; j++) {
-    a.pos[j] += 0.5 * Aa[j] * ta * ta; a.vel[j] += Aa[j] * ta;
-    b.pos[j] += 0.5 * Ab[j] * tb * tb; b.vel[j] += Ab[j] * tb;
+  for (let j = 0; j < 3; j++) {   // the acceleration linear between the two samples (jerk J)
+    const J = (Ab[j] - Aa[j]) / h;
+    a.pos[j] += 0.5 * Aa[j] * ta * ta + J * ta * ta * ta / 6; a.vel[j] += Aa[j] * ta + 0.5 * J * ta * ta;
+    b.pos[j] += 0.5 * Ab[j] * tb * tb + J * tb * tb * tb / 6; b.vel[j] += Ab[j] * tb + 0.5 * J * tb * tb;
   }
   return { pos: [0, 1, 2].map((j) => (1 - w) * a.pos[j] + w * b.pos[j]),
            vel: [0, 1, 2].map((j) => (1 - w) * a.vel[j] + w * b.vel[j] + dw * (b.pos[j] - a.pos[j])),
