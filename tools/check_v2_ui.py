@@ -658,6 +658,22 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     page.click('#pick [data-i="1"]')
     s = state(page)
     ck.check(vp, "picker choice selects it", s["lockedBody"] == "Jupiter" and s["mode"] == "body" and not page.locator("#pick").is_visible())
+    r = page.evaluate("window.__v2.tap({x: 5, y: 200, hits: []})")
+    s = state(page)
+    ck.check(vp, "a tap on empty space releases the followed body", r == "release" and s["lockedBody"] is None and s["mode"] == "explore"
+             and "Jupiter" in page.locator("#lock-hint").inner_text())
+    # Zoom keeps the point mid-view once the frame is held (it slid toward the Sun).
+    z = page.evaluate("""() => { const v = window.__v2.view.camera, c = v.state, p0 = c.pxPerAU;
+      v.step({ panX: 90, panY: -40 }); const a = [c.camX / c.pxPerAU, c.camY / c.pxPerAU];
+      v.step({ zoom: 3 }); const b = [c.camX / c.pxPerAU, c.camY / c.pxPerAU]; v.reset();
+      return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); }""")
+    ck.check(vp, "zoom after a pan keeps the point mid-view", z < 1e-9, f"moved {z:.1e} AU")
+    # In a system view a tap on a moon opens its card.
+    page.evaluate("window.__v2.setState({ scope: 'system:Jupiter' })")
+    page.wait_for_timeout(300)
+    page.evaluate("window.__v2.tap({x: 150, y: 200, hits: [{kind: 'body', key: 'Europa', distPx: 2}]})")
+    ck.check(vp, "system view: tapping a moon opens its card", page.evaluate("(window.__v2.cards.current() || {}).id") == "Europa")
+    page.evaluate("window.__v2.cards.close(); window.__v2.setState({ scope: 'solar' })")
     r = page.evaluate("window.__v2.tap({x: 150, y: 200, hits: [{kind: 'flight', key: 'voyager_2', distPx: 3}]})")
     s = state(page)
     ck.check(vp, "explore: one hit selects directly", r == "select" and s["selectedFlight"] == "voyager_2" and s["mode"] == "mission")
@@ -1156,6 +1172,12 @@ def run_plain_boot(p, base, ck):
         pg.goto(f"{base}/v2/", wait_until="networkidle")
         pg.wait_for_timeout(2500)
         info = [u.rsplit("/", 1)[-1] for u in urls if "/data/info/" in u]
+        bad = ctx.new_page()          # the index can't be fetched: a message and a way to retry
+        bad.route("**/data/manifest.json*", lambda r: r.abort())
+        bad.goto(f"{base}/v2/?nosw=1")
+        bad.wait_for_selector(".boot-fail button", timeout=8000)
+        ck.check("plain", f"a failed start says so and offers to retry ({vp})", bad.locator(".boot-fail").is_visible())
+        bad.close()
         ck.check("plain", f"boot fetches no info/ files ({vp})", not info, f"{len(urls)} requests; info: {', '.join(info[:5])}")
         # PL1: planet fixes are lazy: only the chunk(s) around today (±365 d), and
         # those the coasts of the flights on screen are flown on (engine 0.26.0).
