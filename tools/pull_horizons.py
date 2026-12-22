@@ -837,14 +837,16 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
             continue
         other = [b for b in burns if b["kind"] not in ("seam", "impulsive") and b["jd0"] - 1 <= j <= b["jd1"] + 1]
         # A detected span over 2 days brackets nothing (the two-body residuals read a craft in Earth's well
-        # as one "continuous" burn for weeks: STEREO-A, 2006-10-29 .. 12-14): the published day is the bracket.
+        # as one "continuous" burn for weeks: STEREO-A, 2006-10-29 .. 12-14): the published day is the bracket,
+        # half a day wider either side (a published date can be a local one: Parker's TCM-01, "2018-08-19",
+        # burned 2018-08-20 06:09 UTC).
         wide = [b for b in other if b["jd1"] - b["jd0"] > 2.0]
         other = [b for b in other if b["jd1"] - b["jd0"] <= 2.0]
         if other:
             j0, j1 = min(b["jd0"] for b in other), max(b["jd1"] for b in other)
         elif wide:
             d0 = dt.datetime.combine(hf.utc(m["t"]).date(), dt.time(), UTC)
-            j0, j1 = hf.jd_utc(d0), hf.jd_utc(d0 + dt.timedelta(days=1))
+            j0, j1 = hf.jd_utc(d0) - 0.5, hf.jd_utc(d0 + dt.timedelta(days=1)) + 0.5
         else:
             j0, j1 = j - 0.25, j + 0.25
         cands.append({"i0": max(0, idx(j0) - 1), "i1": min(n - 1, idx(j1) + 1), "kind": "manoeuvre", "name": m["name"],
