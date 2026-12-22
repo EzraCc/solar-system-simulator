@@ -76,6 +76,7 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 - [ ] The predicted part is fitted coarsely and marked; the refit date is recorded.
 
 **Event points: stored whether or not the physics is already close**
+- [ ] Coast placement (`tools/pull_horizons.py --coast`, since 2026-12-22) finds every encounter itself, by mass, and stores the craft fix at closest approach only: the coast flies the rest, and the planet's mission waypoints cover the whole encounter. The sphere edges below are for display and for flights placed without coasts.
 - [ ] At each encounter (flyby, gravity assist, arrival), store a craft fix **and** a precise fix of the body at:
   - where the body's gravity starts to matter (§0);
   - sphere-of-influence entry;

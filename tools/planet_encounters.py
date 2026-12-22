@@ -15,7 +15,7 @@ Two sources, merged per flight and planet:
    planet fixes' general error to matter. The planet's position error d gives
    the craft a false acceleration 2 GM d / D^3 at distance D, so the radius is
    D = (2 GM d / a)^(1/3), with d the general bound (POS_KM) and a = A_TOL. By
-   mass alone: 0.03 AU at Venus and Earth, 0.4 at Jupiter; the Sun's distance
+   mass alone: 0.06 AU at Venus and Earth, 0.4 at Jupiter; the Sun's distance
    plays no part (user, 2026-12-22). This finds passes no one listed (Parker at
    Venus on 2026-02-02, STEREO-A at Earth in August 2023). Stretches in orbit
    about the planet (planet-centred legs) don't count: there the craft's path
@@ -80,6 +80,41 @@ PATH_JS = r"""async ({ flights, aTol, posKm }) => {
   }
   return out;
 }"""
+
+
+NEAR_JS = r"""async ({ t, pos, aTol, posKm }) => {
+  const E = await import('/engine/index.js');
+  E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
+  const { moonGeocentricKm } = await import('/engine/lunar.js');
+  const GM = { Mercury: 22031.9, Venus: 324858.6, Earth: 403503.2, Mars: 42828.4, ...E.GM_SYSTEM_KM3_S2 };
+  const state = (n, d) => (n === 'Pluto' ? E.computeSmallBodyState(E.SMALL_BODIES.pluto.elements, d) : E.computeStateVector(E.PLANET_ELEMENTS[n], d)).pos;
+  const moonSoi = 384400 * Math.pow(E.GM_MOON_KM3_S2 / E.GM_EARTH_KM3_S2, 0.4);
+  const out = [];
+  const scan = (body, radius, where) => {
+    let d0 = Infinity, d1 = Infinity;           // the two samples before
+    for (let i = 0; i < t.length; i++) {
+      const q = where(t[i]), d = Math.hypot(pos[i][0] - q[0], pos[i][1] - q[1], pos[i][2] - q[2]) * E.AU_KM;
+      if (i >= 2 && d1 < radius && d1 <= d0 && d1 < d) out.push({ body, i: i - 1, km: d1, radiusKm: radius });
+      d0 = d1; d1 = d;
+    }
+  };
+  for (const n of Object.keys(GM)) scan(n, Math.cbrt(2 * GM[n] * posKm / (aTol / 1000)), (d) => state(n, d));
+  scan('Moon', moonSoi, (d) => { const e = state('Earth', d), m = moonGeocentricKm(d + E.ttMinusUtcSeconds(d) / 86400); return e.map((x, k) => x + m[k] / E.AU_KM); });
+  return out;
+}"""
+
+
+def closest_passes(t, pos, apart_days=3.0):
+    """Every closest approach on a craft's own track (days since J2000 UTC, Sun-centred AU): [{body, i, km, radiusKm}], by time.
+    A planet counts inside D (above); the Moon, always that near to a craft at Earth, inside its sphere of influence
+    about Earth. The track's first and last samples are no approaches (a launch, an arrival cut off). Of two
+    approaches to a body within apart_days, the closer one stands."""
+    near = run_engine_js(NEAR_JS, {"t": [float(x) for x in t], "pos": [[float(x) for x in p] for p in pos], "aTol": A_TOL, "posKm": POS_KM})
+    out = []
+    for e in sorted(near, key=lambda e: e["km"]):
+        if not any(o["body"] == e["body"] and abs(t[o["i"]] - t[e["i"]]) < apart_days for o in out):
+            out.append(e)
+    return sorted(out, key=lambda e: e["i"])
 
 
 def days(iso):
