@@ -743,7 +743,10 @@ def detect_burns(jd, pos, vel, quiet_mask, min_ms, seams_jd, zone_mask):
             ev = {"jd0": float(jd[i]), "jd1": float(jd[j + 1]), "dv_ms": float(np.linalg.norm(tot)),
                   "along_ms": float(tot @ vhat), "maxJumpKm": float(dpos[i:j + 1].max()),
                   "rAU": float(np.linalg.norm(pos[i:j + 2], axis=1).min())}
-            if any(jd[i] - 0.26 <= sj <= jd[j + 1] + 0.26 for sj in seams_jd):
+            # A seam is a jump between neighbouring samples: an event over a day that holds a seam time is
+            # the two-body residuals of a craft in a planet's well (STEREO-A 2006-10-29 .. 12-26 read as one
+            # 629 m/s "seam", blocking every coast across two months), not a seam.
+            if jd[j + 1] - jd[i] <= 1.0 and any(jd[i] - 0.26 <= sj <= jd[j + 1] + 0.26 for sj in seams_jd):
                 ev["kind"] = "seam"
             elif zone_mask[i:j + 2].any():
                 ev["kind"] = "near planet"

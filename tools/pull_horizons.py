@@ -202,21 +202,27 @@ PLANS = {
                        "segments ahead_*.depm, fit to tracking through the header's date, planning prediction after it "
                        "(the last segment is an .epm). Asked Sun-centred (tools/arc_fit.py DE430/DE441 note). "
                        "Fixes after fitThrough are kind 'predicted' (drawn as projected)."),
-        "speedRelaxedIn": "Moon zone (0.0008 AU), burn windows, first 3 days after launch",
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
         "cruise": {
             # Launch 2006-10-26 00:52 UT (Wikipedia, as cited in the flight file; the audit
             # record explains the NASA-window conflict with the Horizons header time).
             "launchBody": "Earth", "launch": "2006-10-26T00:52:00Z", "launchSrc": "wikipedia-stereo",
             "start": "2006-10-26T01:00:00Z",
             "stop": "2027-03-31T00:00:00Z",
-            "zones": {"Moon": 0.0008},
+            # No Moon zone (user, 2026-12-22): with Earth and the Moon apart in coast legs (engine 0.23.0)
+            # the swing-by is a coast; where a coast near a body misses, the pull adds fixes. The Moon is a
+            # pass: its closest approach keeps its fix and gravity_assist marker.
+            "zones": {},
+            "passes": {"Moon": 0.0008},
             # Published manoeuvres of the 2006-07 phasing loops (the mission's weekly operations status
             # reports, Ahead; days only, the time comes from the residuals): with Earth and the Moon apart
             # in coast legs (engine 0.23.0) they are fitted as kicks (docs/fit-reports/earth-moon-coasts.md).
-            # The momentum dumps of 2006-12-13 and 2007-01-18 come from --kick-list.
+            # The momentum dumps of 2006-12-13 and 2007-01-18 come from --kick-list. S1+ (day 355, 11.065 m/s
+            # in the reports) is left out: the Horizons trajectory shows no step that day, and Horizons is
+            # trusted (user, 2026-12-22: a real burn would put everything downstream off, flybys included).
             "burnsAt": [{"t": f"{d}T12:00:00Z", "name": n, "src": "stereo-moc-status"} for d, n in [
                 ("2006-10-28", "engineering burn 1"), ("2006-10-30", "A1 perigee raising"), ("2006-11-02", "engineering burn 2"),
-                ("2006-11-14", "A2+"), ("2006-11-17", "P2"), ("2006-12-06", "A4+"), ("2006-12-21", "S1+"), ("2007-01-08", "A5+")]],
+                ("2006-11-14", "A2+"), ("2006-11-17", "P2"), ("2006-12-06", "A4+"), ("2007-01-08", "A5+")]],
             "anchorsAt": [
                 {"t": "2006-12-15T03:39:38Z", "why": "soi"},        # Moon SOI in (Laplace about Earth)
                 {"t": "2006-12-16T15:05:04Z", "why": "soi"},        # Moon SOI out
@@ -403,7 +409,10 @@ def cruise_truth(plan, target):
             log(f"  handover to {ho['body']}-centred legs at {t_h:%Y-%m-%d %H:%M} (SOI {ho['au']:.4f} AU)")
     ds, jd, pos, _ = pull.arrays(until=t_h)
     zones = []
-    for body, zau in c["zones"].items():
+    # "passes" (user, 2026-12-22): a body's closest approach found and refined as a zone's is (its fix,
+    # the gravity_assist marker, the encounter bound nearby), but coasts run through it: where one
+    # misses near the body, the pull adds fixes.
+    for body, zau, is_pass in [(b, z, False) for b, z in c["zones"].items()] + [(b, z, True) for b, z in c.get("passes", {}).items()]:
         pj, pp, _ = daily_planet(body, t0 - dt.timedelta(days=2), t1 + dt.timedelta(days=2))
         ppi = np.stack([np.interp(jd, pj, pp[:, k]) for k in range(3)], axis=1)
         dist = np.linalg.norm(pos - ppi, axis=1)
@@ -416,7 +425,7 @@ def cruise_truth(plan, target):
                     k += 1
                 kmin = s + int(np.argmin(dist[s:k + 1]))
                 zones.append({"body": body, "d0": ds[max(s - 1, 0)], "d1": ds[min(k + 1, len(ds) - 1)],
-                              "caGuess": ds[kmin], "zoneAU": zau})
+                              "caGuess": ds[kmin], "zoneAU": zau, "pass": is_pass})
             k += 1
     # Plan anchors (asteroid encounters, sphere edges from
     # tools/event_points.py): 10-minute for +-6 h, 2-minute for +-20 min.
@@ -425,7 +434,7 @@ def cruise_truth(plan, target):
         pull.fetch((t - dt.timedelta(hours=6)).replace(second=0, minute=(t.minute // 10) * 10), t + dt.timedelta(hours=6), "10 m")
         pull.fetch((t - dt.timedelta(minutes=20)).replace(second=0), t + dt.timedelta(minutes=20), "2 m")
     for z in zones:
-        log(f"  zone {z['body']}: {z['d0']:%Y-%m-%d %H:%M} .. {z['d1']:%Y-%m-%d %H:%M}")
+        log(f"  {'pass' if z['pass'] else 'zone'} {z['body']}: {z['d0']:%Y-%m-%d %H:%M} .. {z['d1']:%Y-%m-%d %H:%M}")
         pull.fetch(z["d0"], z["d1"], "1 h")
         ca = z["caGuess"]
         pull.fetch(ca - dt.timedelta(days=1.5), ca + dt.timedelta(days=1.5), "10 m")
@@ -519,7 +528,8 @@ def cruise(args, plan, flight):
 
     zone_mask = np.zeros(tr.n, bool)
     for z in zones:
-        zone_mask |= np.array([z["d0"] <= d <= z["d1"] for d in ds])
+        if not z["pass"]:
+            zone_mask |= np.array([z["d0"] <= d <= z["d1"] for d in ds])
     launch_win = np.array([d <= hf.utc(c["start"]) + dt.timedelta(days=3) for d in ds])
 
     # Burns in Horizons' own track (outside zones and launch).
@@ -539,7 +549,8 @@ def cruise(args, plan, flight):
         tr = hf.Track(ds, pos, vel, "AU-D", "Sun")
         zone_mask = np.zeros(tr.n, bool)
         for z in zones:
-            zone_mask |= np.array([z["d0"] <= d <= z["d1"] for d in ds])
+            if not z["pass"]:
+                zone_mask |= np.array([z["d0"] <= d <= z["d1"] for d in ds])
         launch_win = np.array([d <= hf.utc(c["start"]) + dt.timedelta(days=3) for d in ds])
         quiet = ~(zone_mask | launch_win)
         near_dist = np.where(zone_mask, 0.0, 1.0)
@@ -566,6 +577,8 @@ def cruise(args, plan, flight):
         k = int(np.argmin(np.abs(tr.t - hf.engine_days(s))))
         anchors.setdefault(k, "seam")
     for z in zones:
+        if z["pass"]:
+            continue          # a pass keeps its closest approach only (below), no fix chain edges
         for d in (z["d0"], z["d1"]):
             anchors.setdefault(idx_of[d], "flyby")
     for ca in cas:

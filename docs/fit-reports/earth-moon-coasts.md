@@ -99,3 +99,19 @@ Both halves are needed: the Moon apart, and Horizons' barycentre near Earth.
 **Parker (regression):** 150 fixes, 0 provisional, as at 0.22. Five barycentre points cover the launch weeks. TCM-01 is now timed from the residuals inside its day bracket: 2018-08-20 07:43, 10.26 m/s (0.22: 06:09 from the detected step, 10.42 m/s; Vaquero et al. 2023 give the date only).
 
 **Not done here:** BepiColombo (no coast placement yet; its thrust model is flown in coasts next) and Lucy (no coast legs), so no regression run. Not yet decided: whether STEREO-A's Moon zone can go now that the Moon is in the physics, and whether coasts should run through flyby spheres generally. The checks on held samples (`check_provisional_fixes.py`, branch `tools/kick-sources-provisional`) still need a rerun on the new staged files.
+
+## Decisions and rerun (user, 2026-12-22)
+
+- **The Moon zone goes.** "When we have craft passing near bodies, we add waypoints to correct. If there are too many, we'll revisit the physics." The plan's new `passes` key keeps the Moon's closest approach (its fix, the gravity_assist marker, the encounter bound) without a fix chain.
+- **S1+ is left out.** "Trust Horizons, if there was a burn everything downstream would be off including body flybys." The trajectory shows no step on day 355.
+- **A2+, engineering burn 2 and A4+ keep their fixes.** Within the bound, and burn mechanics aren't worth more for our use.
+- **Detector fix on the way:** without the zone, the two-body residuals from 2006-10-29 to 12-26 read as one 629 m/s kernel "seam". That blocked every coast and kick check for two months: 304 fixes. A seam is now at most a day long (`horizons_fit.detect_burns`).
+
+| STEREO-A | fixes | provisional |
+|---|---|---|
+| engine 0.23, Moon zone, published manoeuvres (`stereo_a-burns`) | 169 | 0 |
+| **no Moon zone, no S1+ (`stereo_a-nozone`)** | **161** | **0** |
+
+- The swing-by keeps event fixes only (closest approach, SOI in and out, 1% sphere in and out), with coasts between.
+- The 2006-12-13 dump now fits as 0.117 m/s, against the list's "about 0.08" and the list's own range for dumps (0.025-0.127). It no longer contradicts the source.
+- Parker, rerun with the detector change: 150 fixes, 0 provisional, unchanged.
