@@ -46,6 +46,7 @@ export function routeBodies(key, index) {
   const out = new Set();
   try { for (const n of getFlightDestinations(key)) out.add(n); } catch (e) { /* no data */ }
   for (const p of (rec && rec.derived && rec.derived.primaries) || []) out.add(p === 'Pluto' ? SMALL_BODIES.pluto.name : p);
+  for (const p of Object.keys((rec && rec.derived && rec.derived.passes) || {})) out.add(p === 'Pluto' ? SMALL_BODIES.pluto.name : p);
   return out;
 }
 

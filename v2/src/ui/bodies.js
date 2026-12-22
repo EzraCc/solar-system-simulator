@@ -73,7 +73,7 @@ export function missionsAt(name, index) {
       hit = /solar orbit/i.test(rec.destinationLabel || '');
     } else {
       const prim = name === 'Pluto and Charon' ? 'Pluto' : name;
-      hit = (dv.destinations || []).includes(name) || (dv.primaries || []).includes(prim);
+      hit = (dv.destinations || []).includes(name) || (dv.primaries || []).includes(prim) || !!(dv.passes && dv.passes[prim]);
     }
     if (hit) out.push(key);
   }

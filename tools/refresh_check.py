@@ -107,6 +107,10 @@ def parse_header(text):
     if m:
         y, mo, d = m.group(1).split("-")
         out["dataFit"] = f"{y}-{MONTHS[mo]:02d}-{int(d):02d}"
+    else:                                             # "tracking data cut-off July 20, 2026" (New Horizons)
+        m = re.search(r"tracking\s+data\s+cut-off\s+([A-Z][a-z]{2})[a-z]*\s+(\d{1,2}),\s*(\d{4})", text)
+        if m:
+            out["dataFit"] = f"{m.group(3)}-{MONTHS[m.group(1)]:02d}-{int(m.group(2)):02d}"
     # Kernel table rows: name  YYYY-Mon-DD [HH:MM]  YYYY-Mon-DD [HH:MM]
     for km in re.finditer(r"^\s*(\S+)\s+(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s+(?:to\s+)?"
                           r"(\d{4}-[A-Z][a-z]{2}-\d{2}(?: \d{2}:\d{2})?)\s*$", text, re.M):
@@ -260,7 +264,7 @@ def main():
     since = (dt.date.fromisoformat(args.since) if args.since
              else max(logged) if logged
              else dt.date.fromisoformat(baseline.get("date") or "2026-11-17"))
-    ids = {k: v for k, v in json.load(open(IDS)).items() if isinstance(v, dict)}
+    ids = {k: v for k, v in json.load(open(IDS)).items() if isinstance(v, dict) and k != "smallBodies"}
     flights = load_flights()
     if only:
         unknown = [k for k in only if k not in ids]
