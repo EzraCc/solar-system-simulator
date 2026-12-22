@@ -340,6 +340,7 @@ def fetch_truth(target, t0, t1, step_h, fine_h, near_au):
 # ------------------------------------------------------------------ engine
 ENGINE_JS = """async ({ flightUrl, key, ts, fdIdx, gaBodies }) => {
   const core = await import('/engine/index.js');
+  core.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());   // the planets as drawn, and as coasts fly them (engine 0.26.0)
   const raw = await (await fetch(flightUrl)).json();
   core.registerFlight(key, raw);
   const legs = raw.legs;

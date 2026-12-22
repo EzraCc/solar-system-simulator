@@ -177,21 +177,8 @@ def check(key, raw):
             errs.append(f"{i}: join must be blend or forward")
         if leg.get("thrust"):
             errs.append(f"{i}: a leg carries no thrust list (give it in physical.thrust)")
-    eph = raw.get("ephemeris")
-    if eph is not None:   # engine 0.23.0: Horizons' Earth-Moon barycentre for coast legs near Earth
-        emb = eph.get("emb") if isinstance(eph, dict) else None
-        if set(eph) - {"emb"} or not isinstance(emb, dict) or not emb.get("source") or not emb.get("points"):
-            errs.append("ephemeris: {emb: {source, points}} only")
-        else:
-            last = None
-            for q in emb["points"]:
-                if not (isinstance(q, list) and len(q) == 7 and isinstance(q[0], str)
-                        and all(isinstance(x, (int, float)) for x in q[1:])):
-                    errs.append(f"ephemeris.emb point {q!r}: [iso, dx, dy, dz (km), dvx, dvy, dvz (km/s)]")
-                    continue
-                if last and to_dt(q[0]) <= to_dt(last):
-                    errs.append(f"ephemeris.emb: {q[0]} not after {last} (points in time order)")
-                last = q[0]
+    if "ephemeris" in raw:   # engine 0.23.0-0.25.0
+        errs.append("ephemeris: a flight carries no planet positions; they are mission waypoints in planet_fixes.json (engine 0.26.0)")
     phys = raw.get("physical")
 
     def mass_points(series, what):   # engine 0.22.0: the flight's (primary's) and each sub-craft's own

@@ -27,7 +27,23 @@ import { watchInsets } from './ui/insets.js';
 import { layout } from './ui/layout.js';
 import { mountHints } from './ui/hints.js';
 
-const index = await loader.init();
+// The index can't be fetched (offline, or a deploy in progress): say so and
+// offer to try again, instead of a page whose controls do nothing.
+function bootFailed(err) {
+  console.warn('v2: the index did not load', err);
+  const box = document.createElement('div');
+  box.className = 'boot-fail';
+  box.setAttribute('role', 'alert');
+  const p = document.createElement('p');
+  p.textContent = 'The mission data didn’t load. Check your connection and try again.';
+  const again = document.createElement('button');
+  again.type = 'button'; again.className = 'btn'; again.textContent = 'Try again';
+  again.addEventListener('click', () => location.reload());
+  box.append(p, again);
+  document.getElementById('app').append(box);
+  return new Promise(() => {}); // nothing below can run without the index
+}
+const index = await loader.init().catch(bootFailed);
 
 startRouter({ hasFlight: (k) => k in index.flights });
 mountViewer();
@@ -149,5 +165,5 @@ requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
 // tap feeds synthetic pick hits to the shell's tap handler).
-window.__v2 = { state: get, index, view, permalink: sharePermalink, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl, help };
+window.__v2 = { state: get, setState: set, index, view, permalink: sharePermalink, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl, help };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

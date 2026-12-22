@@ -5,7 +5,8 @@
 //     other tap shows a brief "🔒 Locked to ‹flight›" hint.
 //   Explore / body mode: one hit selects it (a flight enters Mission mode, a
 //     body is locked); several hits open a disambiguation picker (colour dot,
-//     name, kind) and nothing is selected until one is chosen.
+//     name, kind) and nothing is selected until one is chosen. A tap on empty
+//     space releases a followed body. In a system view a body opens its card.
 import {
   flightColor, getFlightDestinations, getFlightDates, flightActiveSpan, PLANET_META, SUN_COLOR,
   SMALL_BODIES, resolveLockedMoonElements, systemPrimaryForBodyName,
@@ -104,8 +105,8 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
   function closeAll() { pop.hidden = true; pick.hidden = true; }
 
   const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z"/></svg>';
-  function showHint(text) {
-    hint.innerHTML = LOCK_SVG;
+  function showHint(text, icon = LOCK_SVG) {
+    hint.innerHTML = icon;
     hint.append(text);
     hint.hidden = false;
     hint.classList.remove('fade');
@@ -121,6 +122,8 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
   function choose(h) {
     closeAll();
     if (h.kind === 'flight') selectFlight(h.key);
+    // In a system view the camera stays on the primary: a tap opens the card.
+    else if (get().scope !== 'solar' && openCard) openCard(h.key);
     else set({ lockedBody: h.key, mode: 'body' });
   }
 
@@ -179,6 +182,20 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
   }
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeAll(); } });
 
+  // Stop following the locked body: a tap on empty space, or Escape on the
+  // view. The camera stays where it is.
+  function release() {
+    const s = get();
+    if (!s.lockedBody || s.mode === 'mission' || s.scope !== 'solar') return false;
+    const name = nameOf({ kind: 'body', key: s.lockedBody });
+    set({ lockedBody: null, mode: 'explore' });
+    showHint(`Stopped following ${name}`, '');
+    return true;
+  }
+  viewer.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && e.target === viewer && release()) e.preventDefault();
+  });
+
   // The tap handler; exported (as handle) so the checks can feed synthetic hits.
   function handle({ x, y, hits = [] }) {
     if (performance.now() - drawerClosedAt() < 600) return 'drawer';
@@ -194,7 +211,7 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
       showHint(`Locked to ${rec ? rec.name : 'this flight'}. Exit to explore`);
       return 'locked';
     }
-    if (!hits.length) return wasOpen ? 'dismiss' : 'none';
+    if (!hits.length) return wasOpen ? 'dismiss' : release() ? 'release' : 'none';
     if (hits.length === 1) { choose(hits[0]); return 'select'; }
     showPicker(hits, x, y);
     return 'picker';

@@ -24,7 +24,7 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      within 1e-6 of the analytic planets solved at every stage (Earth
      flyby-free coast near 1 AU).
   6. Cache: a leg is integrated once (same object back); re-registering
-     the flight clears it.
+     the flight with new legs clears it.
   7. v2 drawing: drawMultiLegArcs strokes a coast leg from its kept
      samples (the whole path, and a window as a slice with exact ends),
      without solving it again.
@@ -41,10 +41,10 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      arcs giving a throttle equal nbody.js's powerN law (the craft's own
      distance from the Sun); a throttle without power, and an arc with both
      thrustMn and throttle, are refused.
- 12. Earth and the Moon apart (engine 0.23.0): the force table's Earth and
-     Moon are EMB - mu m and EMB + (1 - mu) m (lunar.js; with ephemeris.emb's
-     correction on the barycentre); moon off is one point at the barycentre;
-     the correction is exact at its points and held outside; bad points refused.
+ 12. The planets in coasts (engine 0.26.0): the force table's planets are the
+     drawn barycentres (planet fixes); Earth and the Moon are EMB - mu m and
+     EMB + (1 - mu) m (lunar.js; engine 0.23.0); moon off is one point at the
+     barycentre; a coast whose planet chunk isn't loaded is refused.
  13. Reading between samples (engine 0.23.0): a coast in Earth's well (cubic
      Hermite near a body), under a strong push (each sample's held
      acceleration, linear between samples; without it the read misses by far more), and across a kick
@@ -55,17 +55,23 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      area by distance ({byR}) and flat plates (one tilted by a time series
      in degrees, one mirrored pair) gives the same path as nbody.js with the
      equivalent particle srp; plates without a mass are refused.
+ 14-15. (engine 0.25.0) On the audited flights in data/: the orbit readout at both
+     ends of every coast over an hour long is the orbit of the Horizons fix there; a solved
+     coast is kept when other data loads and dropped when its craft changes.
+ 16. A coast across a leap second reads the integrated path on both sides.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
+import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from check_planets_horizons import run_engine_js  # noqa: E402
 
-JS = r"""async () => {
+JS = r"""async ({ FLIGHTS, FIXES }) => {
   const E = await import('/engine/index.js');
   const out = [];
   const check = (name, ok, detail) => out.push({ name, ok: !!ok, detail });
@@ -171,9 +177,9 @@ JS = r"""async () => {
           worst === 0 && vErr < 1e-6 && differs < 1 && before === 0 && caOk,
           `position ${worst}, velocity vs derivative ${vErr.toExponential(1)}; Lambert vs coast mid-leg ${differs.toFixed(3)} km (two-body orbit); lambert leg ${before}; coast after path a ${ca && ca.elements.a.toFixed(6)}`);
     const again = E.getNbodyLeg('coast_check', 1) === s;
-    E.registerFlight('coast_check', flight(legs, { key: 'coast_check' }));
+    E.registerFlight('coast_check', flight(legs.map((l) => ({ ...l })), { key: 'coast_check' }));
     const fresh = E.getNbodyLeg('coast_check', 1) !== s;
-    check('cache: integrated once per leg; re-registering the flight clears it', again && fresh, `same object ${again}, cleared ${fresh}`);
+    check('cache: integrated once per leg; re-registering the flight with new legs clears it', again && fresh, `same object ${again}, cleared ${fresh}`);
     // 7. v2 drawing: drawMultiLegArcs strokes the coast from its samples (whole path and a window)
     const D = await import('/v2/src/render/draw.js');
     const cv = document.createElement('canvas'); cv.width = cv.height = 1000;
@@ -328,36 +334,30 @@ JS = r"""async () => {
   // 12. Earth and the Moon apart (engine 0.23.0): the table's Earth and Moon, the barycentre correction, refusals
   {
     const mu = 4902.800118 / (3.986004418e5 + 4902.800118), ta = 2500, tb = 2540;
-    const pts = [[iso(2490), 3000, -1500, 800, 1e-4, -2e-4, 5e-5], [iso(2520), 3500, -1000, 700, 2e-4, -1e-4, 0], [iso(2550), 4100, -600, 650, 1e-4, 0, -5e-5]];
-    const emb = E.embSpec({ points: pts });
-    const tab = E.planetTable(ta, tb, E.PLANET_TABLE_DAYS, emb), tab1 = E.planetTable(ta, tb, E.PLANET_TABLE_DAYS, null, false);
+    E.setPlanetFixes(FIXES);
+    const tab = E.planetTable(ta, tb), tab1 = E.planetTable(ta, tb, E.PLANET_TABLE_DAYS, false);
     const iE = E.COAST_BODIES.findIndex((q) => q[0] === 'Earth'), iM = E.COAST_BODIES.length - 1;
-    let worst = 0, worstC = 0, one = 0;
+    let worst = 0, all = 0, one = 0;
     for (let k = 0; k <= 40; k++) {
       const t = ta + k * 0.973, b = E.tableBodies(tab, t), b1 = E.tableBodies(tab1, t);
-      const c = E.embCorrection(emb, t), m = E.moonGeocentricKm(t).map((q) => q / AU);
-      const B = E.computeStateVectorAnalytic(E.PLANET_ELEMENTS.Earth, t).pos.map((q, j) => q + c[j]);
+      const m = E.moonGeocentricKm(t).map((q) => q / AU);
+      const B = E.planetBarycentreAt('Earth', t);
       worst = Math.max(worst, dist([b[iE * 3], b[iE * 3 + 1], b[iE * 3 + 2]], B.map((q, j) => q - mu * m[j])) * AU,
                        dist([b[iM * 3], b[iM * 3 + 1], b[iM * 3 + 2]], B.map((q, j) => q + (1 - mu) * m[j])) * AU);
-      one = Math.max(one, dist([b1[iE * 3], b1[iE * 3 + 1], b1[iE * 3 + 2]], E.computeStateVectorAnalytic(E.PLANET_ELEMENTS.Earth, t).pos) * AU);
+      one = Math.max(one, dist([b1[iE * 3], b1[iE * 3 + 1], b1[iE * 3 + 2]], B) * AU);
+      E.COAST_BODIES.forEach(([n], q) => { if (n !== 'Earth' && n !== 'Moon') all = Math.max(all, dist([b[q * 3], b[q * 3 + 1], b[q * 3 + 2]], E.planetBarycentreAt(n, t)) * AU); });
     }
-    // the correction is exact at its points (position, and the velocity as its slope) and held outside
-    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400;
-    for (const q of pts) {
-      const t = tt(E.daysSinceJ2000(new Date(q[0]))), c = E.embCorrection(emb, t).map((x) => x * AU);
-      const h = 1e-4, sl = E.embCorrection(emb, t + h).map((x, j) => (x - E.embCorrection(emb, t - h)[j]) * AU / (2 * h) / 86400);
-      if (q !== pts[0] && q !== pts[2]) worstC = Math.max(worstC, dist(c, q.slice(1, 4)), dist(sl, q.slice(4, 7)) * 1e4);
-      else worstC = Math.max(worstC, dist(c, q.slice(1, 4)));
-    }
-    const held = dist(E.embCorrection(emb, 2400), pts[0].slice(1, 4).map((x) => x / AU)) * AU;
-    const bad = (pp) => { try { E.embSpec({ points: pp }); return false; } catch (e) { return true; } };
-    const refused = bad([[iso(2490), 1, 2, 3]]) && bad([pts[1], pts[0]]) && bad([]);
-    const fl = flight([], { ephemeris: { emb: { source: 'x', points: pts } } });
-    const fe = E.coastForces(fl, coast({}));
-    const refMoon = (() => { try { E.coastForces(fl, coast({ forces: { moonz: true } })); return false; } catch (e) { return true; } })();
-    check('earth and moon apart: the table puts Earth at EMB - mu m and the Moon at EMB + (1 - mu) m (corrected barycentre); moon off is one point; the correction is exact at its points and held outside; refusals',
-          worst < 1 && one < 0.5 && worstC < 1e-3 && held < 1e-6 && refused && fe.emb && fe.moon && refMoon,
-          `table vs lunar.js at every stage ${worst.toFixed(3)} km, one point vs barycentre ${one.toFixed(3)} km (the 1-day table); correction at points ${worstC.toExponential(1)}; held ${held.toExponential(1)} km; refused ${refused}, ${refMoon}`);
+    // the planets are the drawn ones; a coast whose chunk isn't loaded is refused, not flown on rough planets
+    const utc = 2520.3, drawn = E.computeStateVector(E.PLANET_ELEMENTS.Venus, utc).pos;
+    const same = dist(drawn, E.planetBarycentreAt('Venus', utc + E.ttMinusUtcSeconds(utc) / 86400)) * AU;
+    E.declarePlanetFixChunks([{ id: 'a', from: null, to: null }]);
+    const refused = (() => { try { E.planetTable(ta, tb); return false; } catch (e) { return true; } })();
+    const need = E.planetFixChunksFor(ta, tb).join();
+    E.setPlanetFixes(null);
+    const refMoon = (() => { try { E.coastForces(flight([]), coast({ forces: { moonz: true } })); return false; } catch (e) { return true; } })();
+    check('planets in coasts: the drawn barycentres (planet fixes), Earth at EMB - mu m and the Moon at EMB + (1 - mu) m; moon off is one point; refused when the chunk is not loaded',
+          worst < 1 && one < 0.02 && all < 3 && same < 1e-3 && refused && need === 'a' && refMoon,
+          `table vs lunar.js at every stage ${worst.toFixed(3)} km, one point vs barycentre ${one.toExponential(1)} km, other planets ${all.toFixed(3)} km; drawn Venus vs the coast's ${same.toExponential(1)} km; refused ${refused}, ${refMoon}`);
   }
   // 13. reading between samples (engine 0.23.0): near Earth (Hermite), under thrust (acceleration linear between samples), across a kick
   {
@@ -397,12 +397,55 @@ JS = r"""async () => {
           nearA > 50 && mA < 1 && mB < 10 && mB0 > 50 * mB && two && backTwo && mC < 0.01 && mC2 < 1,
           `Earth's well ${mA.toFixed(3)} km (${nearA} of ${segA.ts.length} samples near); thrust ${mB.toFixed(3)} km (${mB0.toFixed(0)} km without the acceleration term); kick: two samples ${two}/${backTwo} backward, just before it ${mC.toExponential(1)} km, between samples ${mC2.toFixed(3)} km`);
   }
+  // 14-16. the audited flights' own coasts (engine 0.25.0)
+  E.setPlanetFixes(FIXES);
+  for (const [key, rec] of Object.entries(FLIGHTS)) {
+    E.registerFlight(key, rec);
+    const raw = E.getRaw(key), idx = raw.legs.map((l, i) => i).filter((i) => E.isNbodyLeg(raw.legs[i]));
+    let worstE = 0, worstA = 0, at = '';
+    for (const i of idx.filter((k) => Date.parse(raw.legs[k].arrivalDate) - Date.parse(raw.legs[k].departDate) > 36e5))   // not the 10-minute bridges over jumps in Horizons' own record (3,000 km: data issue H4)
+      for (const [b, date, off] of [['fromBody', 'departDate', 1e-6], ['toBody', 'arrivalDate', -1e-6]]) {
+      const l = raw.legs[i], t = E.daysSinceJ2000(E.parseFlightDate(l[date])), o = E.stateVectorToElements(l[b].fixedPos, l[b].fixedVel);
+      const got = E.getCurrentOrbitElements(key, t + off);
+      if (!got) continue;               // bound to a body, or a stay
+      const de = Math.abs(got.elements.e - o.e), da = Math.abs(got.elements.a - o.a);
+      if (de > worstE) { worstE = de; at = `leg ${i} ${l[date]}`; }
+      worstA = Math.max(worstA, da);
+    }
+    check(`${key}: the orbit readout on a coast is the orbit of its Horizons fixes`, idx.length > 0 && worstE < 1e-4 && worstA < 1e-4,
+          `${idx.length} coasts, both ends: worst e ${worstE.toExponential(1)}, a ${worstA.toExponential(1)} AU ${at}`);
+    const i0 = idx[idx.length - 1], s1 = E.getNbodyLeg(key, i0);
+    E.setMoonFixes && E.clearCaches(); E.mergeFlightPart(key, 'info', { note: 'x' });
+    const same = E.getNbodyLeg(key, i0) === s1;
+    E.registerFlight(key, { ...raw, physical: { ...raw.physical } });
+    check(`${key}: a solved coast outlives other data loading, not a change to its craft`, same && E.getNbodyLeg(key, i0) !== s1, `kept ${same}`);
+  }
+  {
+    // a coast across the leap second at the end of 2016-12-31, read between its samples, against a direct integration
+    const d = E.daysSinceJ2000(new Date('2017-01-01T00:00:00Z')), leg = coast({ forces: { planets: false, relativity: false, srp: false }, join: 'forward' });
+    const la = d - 40, lb = d + 40, X = E.keplerDrift(E.GM_SUN_AU3_DAY2, s0.pos, s0.vel, lb - la + 1 / 86400);
+    const l2 = { ...leg, departDate: iso(la), arrivalDate: iso(lb), fromBody: { fixedPos: s0.pos, fixedVel: s0.vel }, toBody: { fixedPos: X.pos, fixedVel: X.vel } };
+    const s = E.solveCoast(l2, E.coastForces(flight([]), l2));
+    let w = 0;
+    for (let t = d - 6; t <= d + 6; t += 0.05) {
+      const dt = t - la + (t >= d ? 1 / 86400 : 0);
+      w = Math.max(w, dist(E.nbodyLegState(s, t).pos, E.keplerDrift(E.GM_SUN_AU3_DAY2, s0.pos, s0.vel, dt).pos) * AU);
+    }
+    check('a coast across a leap second reads the integrated path on both sides', w < 0.5, `worst ${w.toFixed(3)} km`);
+  }
   return out;
 }"""
 
 
 def main():
-    res = run_engine_js(JS, None)
+    # Flights whose coasts are in data/ (their fixes are Horizons states).
+    flights = {}
+    for key in ("stereo_a",):
+        with open(os.path.join(ROOT, "data", "flights", key + ".json")) as f:
+            flights[key] = json.load(f)
+    with open(os.path.join(ROOT, "data", "bodies", "planet_fixes.json")) as f:
+        fixes = json.load(f)
+    res = run_engine_js(JS, {"FLIGHTS": flights, "FIXES": fixes})
     fails = 0
     for r in res:
         print(f"{'PASS' if r['ok'] else 'FAIL'}  {r['name']}: {r['detail']}")

@@ -28,6 +28,7 @@ export function attachGestures(canvas, cam, { onChange, onTap, onHover } = {}) {
   let yawStart = 0, pitchStart = 0;
   let touchStartDist = null, touchStartZoom = null;
   let touchMidStartX = 0, touchMidStartY = 0;
+  let midLastX = 0, midLastY = 0; // where the fingers' midpoint was when last applied to the pan
   let tap = null;             // {id, x, y, t} while a press could still be a tap
   let lastPointerType = 'mouse';
 
@@ -43,7 +44,7 @@ export function attachGestures(canvas, cam, { onChange, onTap, onHover } = {}) {
     touchStartZoom = cam.zoom; // v2: scope-independent (camera.js)
     touchMidStartX = (a.x + b.x) / 2;
     touchMidStartY = (a.y + b.y) / 2;
-    camStartX = cam.panX; camStartY = cam.panY; // v2: scope-independent
+    midLastX = touchMidStartX; midLastY = touchMidStartY;
     mode = 'pinch';
   }
 
@@ -101,15 +102,17 @@ export function attachGestures(canvas, cam, { onChange, onTap, onHover } = {}) {
       // on the very next frame. Zoom (pxPerAU) always applies either way.
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
-      cam.zoom = touchStartZoom * (dist / touchStartDist); // v2: clamps per scope
       const midX = (a.x + b.x) / 2;
       const midY = (a.y + b.y) / 2;
+      const rect = canvas.getBoundingClientRect();
+      cam.zoomAt(touchStartZoom * (dist / touchStartDist), midLastX - rect.left, midLastY - rect.top); // v2: clamps per scope
       // v2: only a real two-finger move counts as a pan (a pure pinch keeps
       // following the target, as v1's zoom did).
       if (Math.hypot(midX - touchMidStartX, midY - touchMidStartY) > TAP_MAX_MOVE_PX || cam.hold) {
         enableHoldFromPan();
-        cam.panX = camStartX + (midX - touchMidStartX);
-        cam.panY = camStartY + (midY - touchMidStartY);
+        cam.panX += midX - midLastX;
+        cam.panY += midY - midLastY;
+        midLastX = midX; midLastY = midY;
       }
       changed();
     }
@@ -138,7 +141,8 @@ export function attachGestures(canvas, cam, { onChange, onTap, onHover } = {}) {
   function onWheel(e) {
     e.preventDefault();
     const zoomFactor = Math.exp(-e.deltaY * 0.0012);
-    cam.zoom = cam.zoom * zoomFactor; // v2: kmPerPx / zoomFactor in a system scope (v1 3872)
+    const rect = canvas.getBoundingClientRect();
+    cam.zoomAt(cam.zoom * zoomFactor, e.clientX - rect.left, e.clientY - rect.top); // v2: kmPerPx / zoomFactor in a system scope (v1 3872)
     changed();
   }
 

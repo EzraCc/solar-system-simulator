@@ -31,6 +31,8 @@ export const MAX_PX_PER_AU = 20000;
 export const SYS_MIN_KM_PER_PX = 20;
 export const SYS_MAX_KM_PER_PX = 2e5;
 
+const HELIO_PAN_Y = -20; // the heliosphere scope's resting pan (v1)
+
 export function createCamera() {
   const cam = {
     pxPerAU: DEFAULT_PX_PER_AU,
@@ -58,7 +60,7 @@ export function createCamera() {
     sys: { primary: null, kmPerPx: 1000, panX: 0, panY: 0 },
     // v2 (F21): 'helio' scope: v1's helioView scale (px at the layer's
     // radius) and pan; follow = a flight key kept centred.
-    helio: { scale: 300, panX: 0, panY: -20, follow: null },
+    helio: { scale: 300, panX: 0, panY: HELIO_PAN_Y, follow: null },
 
     // Rotate a world point (AU, ecliptic frame: x,y in-plane, z out-of-plane)
     // by yaw (about the world Z axis, spinning the system "in place" as seen
@@ -118,9 +120,25 @@ export function createCamera() {
     // v2 (F21): helio scale clamps [80, 20000] (v1 3875).
     get zoom() { return cam.scope === 'system' ? 1 / cam.sys.kmPerPx : cam.scope === 'helio' ? cam.helio.scale : cam.pxPerAU; },
     set zoom(z) {
+      // The pan is in px from the scope's own centre (the Sun, the primary):
+      // scale it with the zoom, so the point mid-view stays there instead of
+      // sliding toward or away from that centre.
+      const before = cam.zoom, base = cam.scope === 'helio' ? HELIO_PAN_Y : 0;
       if (cam.scope === 'system') cam.sys.kmPerPx = Math.max(SYS_MIN_KM_PER_PX, Math.min(SYS_MAX_KM_PER_PX, 1 / z));
       else if (cam.scope === 'helio') cam.helio.scale = Math.max(80, Math.min(20000, z));
       else { cam.pxPerAU = z; cam.clampZoom(); }
+      const r = cam.zoom / before;
+      cam.panX *= r; cam.panY = (cam.panY - base) * r + base;
+    },
+    // Zoom to z about the canvas point (x, y): the fingers or the cursor,
+    // once the frame is held; while something is followed, about that.
+    zoomAt(z, x, y) {
+      const before = cam.zoom;
+      cam.zoom = z;
+      if (!cam.hold) return;
+      const r = cam.zoom / before;
+      cam.panX += (cam.centerX() - x) * (r - 1);
+      cam.panY += (cam.centerY() - y) * (r - 1);
     },
     get panX() { return cam.scope === 'system' ? cam.sys.panX : cam.scope === 'helio' ? cam.helio.panX : cam.camX; },
     set panX(v) { if (cam.scope === 'system') cam.sys.panX = v; else if (cam.scope === 'helio') cam.helio.panX = v; else cam.camX = v; },
