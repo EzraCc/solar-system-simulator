@@ -97,20 +97,22 @@ class Model:
         # steering law changes) is a fixed knot, not two free on/off edges
         edges = [(iv[0], iv[1]) for a in arcs for iv in a["on"]]
         starts, ends = {round(p, 9) for p, _ in edges}, {round(q, 9) for _, q in edges}
-        self.joints = starts & ends
+        # kept by place (arc, interval, end), not by time: a free edge squeezed onto a knot stays free
+        both = starts & ends
+        self.joints = {(i, j, k) for i, a in enumerate(arcs) for j, iv in enumerate(a["on"]) for k in (0, 1) if round(iv[k], 9) in both}
         self.window = None                      # (a, b) JD: the fit's samples; thrust outside them is unobservable
 
     def vector(self):
         v, steps = [], []
-        for a in self.arcs:
+        for i, a in enumerate(self.arcs):
             for k, c in enumerate(a["mag"]):
                 v.append(c); steps.append(([0.004, 0.0004, 2e-5] if POWER else [1.0, 0.1, 0.005])[k])
             for key in ("alpha", "beta"):
                 for k, c in enumerate(a[key]):
                     v.append(c); steps.append([0.1, 0.01, 0.0005, 2e-5][k])
-            for iv in a["on"]:
-                for e in iv:
-                    if round(e, 9) not in self.joints:
+            for j, iv in enumerate(a["on"]):
+                for k, e in enumerate(iv):
+                    if (i, j, k) not in self.joints:
                         v.append(e); steps.append(0.01)
         for q in self.kicks:
             v += [q["t"]] + list(q["dv"]); steps += [0.01, 0.01, 0.01, 0.01]
@@ -118,15 +120,15 @@ class Model:
 
     def with_vector(self, v):
         arcs, kicks, i = [], [], 0
-        for a in self.arcs:
+        for ia, a in enumerate(self.arcs):
             n = len(a["mag"]); mag = list(v[i:i + n]); i += n
             na = len(a["alpha"]); al = list(v[i:i + na]); i += na
             nb = len(a["beta"]); be = list(v[i:i + nb]); i += nb
             on = []
-            for iv in a["on"]:
+            for j, iv in enumerate(a["on"]):
                 pair = []
-                for e in iv:
-                    if round(e, 9) in self.joints:
+                for k, e in enumerate(iv):
+                    if (ia, j, k) in self.joints:
                         pair.append(e)
                     else:
                         pair.append(v[i]); i += 1

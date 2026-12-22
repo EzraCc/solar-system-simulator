@@ -84,6 +84,9 @@ FLIGHTS = {
     ],
     # The first Moon minimum on the daily grid is a phasing pass: take the swingby.
     "stereo_a": [("Moon gravity assist", "Moon", "301", None, "2006-12-15")],
+    "stereo_b": [("Moon gravity assist 1", "Moon", "301", None, "2006-12-15"), ("Moon gravity assist 2", "Moon", "301", None, "2007-01-21")],
+    "psyche": [("Mars gravity assist", "Mars", "499", None, "2026-05-15")],
+    "dawn": [("Mars gravity assist", "Mars", "499", None, "2009-02-18")],
     # Seven assists, then the distant pass of 2026-02-02 (1.51 million km: outside
     # Venus' SOI, inside the 1% gravity sphere, so it gets event points but is not
     # an assist) and the 2032 pass of the planning trajectory.

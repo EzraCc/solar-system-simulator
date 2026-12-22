@@ -17,6 +17,9 @@ are flown:
 4. --fit-area: first, the effective area for light pressure as a law of distance (arrays tilt away from the Sun near
    it), from every thrust-free gap of --gap-days or longer together, with the model's mass history.
 
+A power-limited engine (thrust.power, e.g. Dawn's and Psyche's: thrust_model.py --power) keeps its law: each arc's
+magnitude is then a throttle of min(fmax, f1 r^-n), never over 1, and the xenon is counted at the craft's own distance.
+
 After each pass the mass is counted again (thrust_model.advance_mass): a few kilograms move every later arc, so the
 fit repeats (--passes). Then every stretch is flown once more, whole, with the
 final model. The bound here is the audit's cruise bound (60 s along the path, 1,000 km off it); pull_horizons.py
@@ -25,6 +28,9 @@ has the last word when it places the fixes.
     tools/.venv/bin/python tools/thrust_refit.py bepicolombo --physical staging/bepicolombo/thrust-model-physical.json \\
         --srp 1.3,30.2 --module-left 2026-09-03T12:20:00Z,1557.5 --fit-area 0.33,0.45,0.65,1.05 --kick 2026-09-24T13:05:00Z \\
         --out staging/bepicolombo/thrust-refit-physical.json
+
+    tools/.venv/bin/python tools/thrust_refit.py dawn --physical staging/dawn/thrust-model-power-physical.json \\
+        --srp 1.3,40 --stop 2011-05-01 --out staging/dawn/thrust-refit-physical.json
 
 Report only: nothing under data/ is written.
 """
@@ -103,7 +109,7 @@ def load_models(thrust):
     """physical.thrust -> spans [(first, last, Model)], parted where nothing fires for SPAN_GAP days."""
     j = lambda s: float(af.parse_utc_to_tdb_jd(s.rstrip("Z").replace("T", " ")))  # noqa: E731
     items = [(j(a["on"][0][0]), j(a["on"][-1][1]), "arc",
-              {"tRef": j(a["tRef"]), "on": [[j(p), j(q)] for p, q in a["on"]], "mag": list(a["thrustMn"]),
+              {"tRef": j(a["tRef"]), "on": [[j(p), j(q)] for p, q in a["on"]], "mag": list(a["throttle"] if "throttle" in a else a["thrustMn"]),
                "alpha": list(a["alphaDeg"]), "beta": list(a["betaDeg"])}) for a in thrust.get("arcs", [])]
     items += [(j(q["t"]), j(q["t"]), "kick", {"t": j(q["t"]), "dv": list(q["dvMs"]), "kind": q.get("kind"), "free": bool(q.get("free"))}) for q in thrust.get("kicks", [])]
     spans = []
@@ -190,6 +196,7 @@ def fit_span(eng, phys, state, jds, pos, vel, m, iters):
 def stretch(job):
     """Fit (or only fly) the spans between two anchors. Runs in its own process with its own browser."""
     phys, (jd, pos, vel), spans, opt = job
+    tm.POWER, tm.SHORT_ISP = opt["power"], opt["shortIsp"]          # a worker has its own copy of the module
     with ck.Engine() as eng:
         def ratio_of(models, i0, state, idx):
             P, _ = fly(eng, phys, *state, jd[idx], [join(models)])
@@ -285,6 +292,8 @@ def main():
     ap.add_argument("--kick", action="append", default=[], metavar="T", help="a burn the first fit doesn't cover, at T (UTC): its delta-v is fitted freely")
     ap.add_argument("--passes", type=int, default=3, help="fits, each with the mass the last one left")
     ap.add_argument("--start", help="first anchor, UTC (default: 3 days after the plan's start)")
+    ap.add_argument("--stop", help="last anchor, UTC (default: the plan's end); needed where the thrust model ends sooner")
+    ap.add_argument("--short-kick-isp", type=float, help="short kicks take xenon at this Isp (s): a craft with no chemical engine, as thrust_model.py")
     ap.add_argument("--refine", type=float, default=0.6, help="add a missed push or a steering knot where a span is over this fraction of the bound")
     ap.add_argument("--knots", type=int, default=3)
     ap.add_argument("--iters", type=int, default=10)
@@ -297,17 +306,22 @@ def main():
     src = json.load(open(args.physical))
     T = src["thrust"]
     if T.get("power"):
-        raise SystemExit("power-limited engines (thrust.power) are not handled yet")
+        tm.POWER = {"fmax": T["power"]["fmaxMn"], "f1": T["power"]["f1Mn"], "n": T["power"]["n"]}
+    if any(bool(tm.POWER) != ("throttle" in a) for a in T["arcs"]):
+        raise SystemExit("thrust.power goes with arcs that have a throttle, and only with those")
+    tm.SHORT_ISP = args.short_kick_isp
 
     # Horizons, as pull_horizons.py samples it (archived responses): 6-hourly, and the anchors' own states
     plan = ph.PLANS[args.flight]
     pull, zones, t_h = ph.cruise_truth(plan["cruise"], plan["target"], True)
-    ds, _, pos, vel = pull.arrays(until=t_h)
+    ds, _, pos, vel = pull.arrays(until=min(t_h, hf.utc(args.stop)) if args.stop else t_h)
     cas = ph.closest_approaches(ds, pos, zones, vel)
     t0 = hf.utc(args.start) if args.start else next(d for d in ds if (d - ds[0]).days >= 3 and d.hour % 6 == 0 and d.minute == 0)
     anchors = [t0] + [c["tGrid"] for c in cas] + [ds[-1]]
     keep = [i for i, d in enumerate(ds) if d in anchors or (d >= t0 and d.hour == 0 and d.minute == 0 and d.second == 0)]
     jd = np.array([hf.tdb_jd(ds[i]) for i in keep]); pos, vel = pos[keep], vel[keep]
+    dist = np.linalg.norm(pos, axis=1)
+    tm.R_OF = lambda j: float(np.interp(j, jd, dist))
     for k in args.kick:
         T["kicks"].append({"t": k, "dvMs": [0.0, 0.0, 0.0], "kind": "chemical", "free": True})
     firing = load_models(T)
@@ -368,7 +382,8 @@ def main():
             for s in mine:
                 if s[1] > b:
                     raise SystemExit(f"thrust from {af.jd_iso(s[0])} runs through the anchor at {af.jd_iso(b)}")
-            out.append((p, (jd[sel], pos[sel], vel[sel]), mine, {"flyOnly": fly_only, "iters": args.iters, "knots": args.knots, "refine": args.refine}))
+            out.append((p, (jd[sel], pos[sel], vel[sel]), mine, {"flyOnly": fly_only, "iters": args.iters, "knots": args.knots, "refine": args.refine,
+                                                                          "power": tm.POWER, "shortIsp": tm.SHORT_ISP}))
         return out
     dropped = [s[2] for s in spans if s[0] < aj[0]]
     if dropped:
@@ -408,12 +423,12 @@ def main():
         log(f"  a push the first fit had missed: {t} UTC+69 s, {dv} m/s")
     arcs = sorted([a for m in models for a in m.arcs], key=lambda a: a["on"][0][0])
     kicks = sorted([q for m in models for q in m.kicks], key=lambda q: q["t"])
-    peak = max(abs(tm.poly_val(a["mag"], t - a["tRef"])) for a in arcs for iv in a["on"] for t in iv)
+    peak = max(abs(tm.poly_val(a["mag"], t - a["tRef"])) * (tm.power_cap(tm.R_OF(t)) if tm.POWER else 1) for a in arcs for iv in a["on"] for t in iv)
     log(f"{len(arcs)} arcs, {len(kicks)} kicks; most thrust {peak:.0f} mN; xenon {used['xenon']:.1f} kg, chemical {used['chemical']:.1f} kg; {rows[-1]['kg']:.1f} kg at the end")
     cmd = "tools/.venv/bin/python tools/thrust_refit.py " + " ".join(sys.argv[1:])
-    thrust = {"frame": "rtn",
+    thrust = {"frame": "rtn", **({"power": T["power"]} if tm.POWER else {}),
               "arcs": [{"tRef": tf.utc_iso(a["tRef"]), "on": [[tf.utc_iso(p), tf.utc_iso(q)] for p, q in a["on"]],
-                        "thrustMn": [round(c, 4) for c in a["mag"]], "alphaDeg": [round(c, 6) for c in a["alpha"]],
+                        **({"throttle": [round(c, 7) for c in a["mag"]]} if tm.POWER else {"thrustMn": [round(c, 4) for c in a["mag"]]}), "alphaDeg": [round(c, 6) for c in a["alpha"]],
                         "betaDeg": [round(c, 6) for c in a["beta"]]} for a in arcs],
               "kicks": [{"t": tf.utc_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]], "kind": q["kind"]} for q in kicks],
               "isp": T["isp"], "ispChem": T.get("ispChem"), "source": "derived", "tool": "tools/thrust_refit.py", "commit": commit, "command": cmd,

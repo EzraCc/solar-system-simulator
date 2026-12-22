@@ -393,6 +393,54 @@ PLANS = {
             ],
         },
     },
+    # ---- second audit batch (2026-12-22): STEREO-B, Psyche, Dawn ----
+    "stereo_b": {
+        "target": "-235",
+        "sourceNote": ("Horizons record 'STEREO-B_merged' (-235), revised 2023-02-08: navigation-team trajectory segments joined by "
+                       "Horizons, tracked to the loss of contact (2014-10-01) and again over the 2016 recovery (behind_2016_256_01, "
+                       "2016-08-21 to 09-12); the segments between and after are predictions. Asked Sun-centred."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            # Same launch as STEREO-A (one Delta II); Horizons' header gives 1:53, outside the launch window (docs/audits/stereo_a.md).
+            "launchBody": "Earth", "launch": "2006-10-26T00:52:00Z", "launchSrc": "apl-launch-2006",
+            "start": "2006-10-26T01:02:00Z",      # the record starts at 01:00:00 (01:01:05.18 TDB), a hair late for that instant
+            "stop": "2016-09-23T00:00:00Z",       # last contact 2016-09-23
+            "zones": {},
+            "passes": {"Moon": 0.0008},
+            # The Behind section of the mission's weekly operations status reports (days only; A2+ is printed "DOY 218" in the
+            # report for days 317-323: read as 318). Published sizes: 0.2, 11.7, -, 28, -, 0.201, 11.065, 0.786 m/s. The momentum
+            # dumps come from --kick-list (staging/stereo_b/dumps.json).
+            "burnsAt": [{"t": f"{d}T12:00:00Z", "name": n, "src": "stereo-moc-status"} for d, n in [
+                ("2006-10-28", "engineering burn 1"), ("2006-10-30", "A1 perigee raising"), ("2006-11-02", "engineering burn 2"),
+                ("2006-11-14", "A2+"), ("2006-11-17", "P2"), ("2006-12-06", "A4+"), ("2006-12-21", "S1+"), ("2007-01-08", "A5+")]],
+        },
+    },
+    "psyche": {
+        "target": "-255",
+        "sourceNote": ("Horizons record 'psyche_merged' (-255), revised 2026-12-10: sixteen trajectory files from JPL navigation joined by "
+                       "Horizons, data through 2026-12-10, prediction after; fixes after fitThrough are kind 'predicted' (drawn as "
+                       "projected). Ends 2029-02-27, in the approach to the asteroid. Asked Sun-centred."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2023-10-13T14:19:00Z", "launchSrc": "jpl-press-kit-quick-facts",
+            "start": "2023-10-13T15:21:00Z",      # the record starts 15:21 TDB, at separation
+            "stop": "2029-02-26T00:00:00Z",
+            "zones": {},
+        },
+    },
+    "dawn": {
+        "target": "-203",
+        "sourceNote": ("Horizons record 'dawn_final' (-203), revised 2019-01-03: JPL navigation's final reconstruction from tracking "
+                       "data, 2007-09-27 to 2018-10-31. Asked Sun-centred. Placed to the Vesta approach (2011-05-01): the orbits of "
+                       "Vesta and Ceres need those bodies' gravity in the model."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2007-09-27T11:34:00Z", "launchSrc": "horizons-203-header",
+            "start": "2007-09-27T12:40:00Z",      # the record starts 12:40:50 TDB
+            "stop": "2011-05-01T00:00:00Z",
+            "zones": {},
+        },
+    },
 }
 
 
