@@ -36,8 +36,18 @@ Pull log and to-do reminder (no scheduler; pulls are done by hand):
                                "data pull due" item. No network.
 CLAUDE.md asks for --todo at the start of each work session.
 
+Per craft (--only key,key), for audits: checks only the named craft, and
+compares each one's Horizons header with the newest Horizons source its own
+flight file holds (data/flights/<key>.json, else the audit's staged
+staging/<key>/<key>.json): "newer than held" means there is new data to
+pull for that audit. With --update-baseline it updates only those craft and
+leaves the baseline date (the catalog-wide pass) alone. --log is refused
+with --only: one craft's check isn't a catalog pull, so it mustn't reset
+the next pull's due date.
+
 Usage:
   tools/.venv/bin/python tools/refresh_check.py
+  tools/.venv/bin/python tools/refresh_check.py --only stereo_a,psp,bepicolombo
   tools/.venv/bin/python tools/refresh_check.py --since 2026-11-17 --out report.md
   tools/.venv/bin/python tools/refresh_check.py --update-baseline --log "what changed" --pr "#12"
   tools/.venv/bin/python tools/refresh_check.py --todo   # is a pull due?
@@ -129,6 +139,20 @@ def load_flights():
     return out
 
 
+def held_horizons(key):
+    """The newest Horizons source (revision, fit-through, fetched, file) the craft's
+    own flight file holds: data/flights first, else the audit's staged file."""
+    for path in (os.path.join(FLIGHTS, f"{key}.json"), os.path.join(ROOT, "staging", key, f"{key}.json")):
+        if not os.path.exists(path):
+            continue
+        srcs = [s for s in json.load(open(path)).get("sources", []) if s.get("type") == "horizons"]
+        if srcs:
+            s = max(srcs, key=lambda s: (s.get("revision") or "", s.get("fetched") or ""))
+            return {"revised": s.get("revision"), "dataFit": s.get("fitThrough"),
+                    "fetched": (s.get("fetched") or "")[:10], "file": os.path.relpath(path, ROOT)}
+    return None
+
+
 DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 
 
@@ -217,11 +241,17 @@ def main():
     ap.add_argument("--no-horizons", action="store_true", help="skip network checks")
     ap.add_argument("--log", metavar="SUMMARY", help="record a completed pull in docs/data-pulls.md")
     ap.add_argument("--pr", default="", help="PR number for --log")
+    ap.add_argument("--only", metavar="KEYS",
+                    help="comma-separated flight keys: check only these craft (audits), against the baseline "
+                         "and against the Horizons source each one's flight file holds")
     ap.add_argument("--todo", action="store_true",
                     help="only refresh the data-pull block in docs/TODO.md (no network)")
     args = ap.parse_args()
 
     today = dt.date.today()
+    only = [k.strip() for k in args.only.split(",") if k.strip()] if args.only else None
+    if only and args.log:
+        ap.error("--log records a catalog-wide pull; a --only check is per craft and isn't logged")
     if args.todo and not (args.log or args.update_baseline):
         print(update_todo(today))
         return 0
@@ -232,8 +262,14 @@ def main():
              else dt.date.fromisoformat(baseline.get("date") or "2026-11-17"))
     ids = {k: v for k, v in json.load(open(IDS)).items() if isinstance(v, dict)}
     flights = load_flights()
+    if only:
+        unknown = [k for k in only if k not in ids]
+        if unknown:
+            ap.error(f"not in tools/horizons_ids.json: {', '.join(unknown)}")
+        ids = {k: ids[k] for k in only}
+        flights = {k: v for k, v in flights.items() if k in only}
 
-    lines = [f"# Refresh check, {today.isoformat()}", "",
+    lines = [f"# Refresh check, {today.isoformat()}" + (f" (only {', '.join(only)})" if only else ""), "",
              f"Changes since the last pass ({since.isoformat()}). Read-only; nothing was edited.", ""]
 
     current = {}
@@ -290,6 +326,23 @@ def main():
                 lines.append(f"- {key} (searched '{name}'): " +
                              (", ".join(f"{i} {n}" for i, n in hits[:5]) if hits else "no spacecraft match"))
             lines.append("")
+        if only:
+            lines += ["Against the Horizons source each flight file holds:", "",
+                      "| Flight | Horizons now: revised, fit through | Held: revised, fit through (fetched) | File | New data? |",
+                      "|---|---|---|---|---|"]
+            for key in only:
+                h, held = current.get(key), held_horizons(key)
+                if h is None:
+                    lines.append(f"| {key} | fetch failed | | | |")
+                    continue
+                now_s = f"{h['revised'] or '?'}, {h['dataFit'] or '-'}"
+                if held is None:
+                    lines.append(f"| {key} | {now_s} | no schema-2 Horizons source in its file | | yes (none held) |")
+                    continue
+                newer = (h["revised"] or "") > (held["revised"] or "") or (h["dataFit"] or "") > (held["dataFit"] or "")
+                lines.append(f"| {key} | {now_s} | {held['revised'] or '?'}, {held['dataFit'] or '-'} ({held['fetched']}) | "
+                             f"{held['file']} | {'**yes: newer than held**' if newer else 'no'} |")
+            lines.append("")
         unlisted = [k for k in flights if k not in ids]
         if unlisted:
             lines += [f"Flights not in horizons_ids.json (never checked): {', '.join(unlisted)}", ""]
@@ -317,7 +370,8 @@ def main():
 
     if args.update_baseline and current:
         baseline = {"_comment": "Horizons object headers at the last refresh pass. Written by tools/refresh_check.py --update-baseline; compared on the next run.",
-                    "date": today.isoformat(), "targets": {**baseline.get("targets", {}), **current}}
+                    "date": baseline.get("date") if only else today.isoformat(),
+                    "targets": {**baseline.get("targets", {}), **current}}
         with open(BASELINE, "w") as f:
             json.dump(baseline, f, indent=1)
             f.write("\n")
