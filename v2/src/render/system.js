@@ -388,9 +388,8 @@ export function drawSystemFrame(c, camera, opts) {
 
   // Light direction (toward the Sun), same convention as the main view.
   const dist = Math.hypot(primaryHelio[0], primaryHelio[1], primaryHelio[2]);
-  const [lx, ly] = rotateWorld(-primaryHelio[0] / dist, -primaryHelio[1] / dist, -primaryHelio[2] / dist);
-  const lm = Math.hypot(lx, ly) || 1;
-  const lightX = lx / lm, lightY = -ly / lm;
+  const [lx, ly, lz] = rotateWorld(-primaryHelio[0] / dist, -primaryHelio[1] / dist, -primaryHelio[2] / dist);
+  const light2d = [lx, -ly, -lz]; // screen x, screen y, toward the viewer
   // For the sphere renderer: toward the Sun in world coords (the same for
   // every body in the system, to well under a degree), and the camera.
   const lightWorld = [-primaryHelio[0] / dist, -primaryHelio[1] / dist, -primaryHelio[2] / dist];
@@ -427,7 +426,7 @@ export function drawSystemFrame(c, camera, opts) {
       const ok = sphereDraw({ sx: jx, sy: jy, r: jr, color: meta.color, light: lightWorld, viewRows, cacheKey: 'sys:' + primary,
         axes: rot ? iauBodyAxes(rot, t) : null, textureName: primary, flattening: rot ? rot.flattening : 0,
         rings: bodyRingsForShader(primary), limb: LIMB_DARKENING[primary] || 0 });
-      if (!ok) drawBody(jx, jy, jr, meta.color, false, lightX, lightY);
+      if (!ok) drawBody(jx, jy, jr, meta.color, false, ...light2d);
       drawAtmosphere(ctx, primary, jx, jy, jr);
       return;
     }
@@ -536,7 +535,7 @@ export function drawSystemFrame(c, camera, opts) {
       if (rTrue >= 3) {
         const ok = sphereDraw({ sx, sy, r, color: m.meta.color, light: lightWorld, viewRows, cacheKey: 'sys:' + m.name,
           axes: moonAxesAt(m, t), textureName: m.name });
-        if (!ok) drawBody(sx, sy, r, m.meta.color, false, lightX, lightY);
+        if (!ok) drawBody(sx, sy, r, m.meta.color, false, ...light2d);
         drawAtmosphere(ctx, m.name, sx, sy, r);
       }
       else drawSmallBodyMarker(sx, sy, rTrue, r, m.meta.color);

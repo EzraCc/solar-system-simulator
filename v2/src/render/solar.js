@@ -636,20 +636,11 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       // tracks both the body's real position relative to the Sun and the
       // current camera angle. Bodies essentially at the origin (Sol
       // itself) skip this -- drawBody special-cases isSun anyway.
-      let lightDirX = 0, lightDirY = -1; // arbitrary default, only used if magnitude is ~0
+      let light = [0, 0, 1]; // [screen x, screen y, toward the viewer]; the default is only for the Sun
       const distFromSol = Math.hypot(b.pos[0], b.pos[1], b.pos[2]);
       if (distFromSol > 1e-9) {
-        const toSolWorld = [-b.pos[0] / distFromSol, -b.pos[1] / distFromSol, -b.pos[2] / distFromSol];
-        const [rx, ry] = cam.rotateWorld(toSolWorld[0], toSolWorld[1], toSolWorld[2]);
-        const screenMag = Math.hypot(rx, ry);
-        if (screenMag > 1e-9) {
-          // Screen Y is flipped relative to world Y in worldToScreen
-          // (cy - ry * pxPerAU), so the direction vector's Y must flip
-          // the same way to stay consistent with where things actually
-          // render on screen.
-          lightDirX = rx / screenMag;
-          lightDirY = -ry / screenMag;
-        }
+        const [rx, ry, rz] = cam.rotateWorld(-b.pos[0] / distFromSol, -b.pos[1] / distFromSol, -b.pos[2] / distFromSol);
+        light = [rx, -ry, -rz]; // screen y is flipped (worldToScreen); depth grows away from the viewer
       }
       // Lit sphere for planets, moons and small bodies big enough to show
       // it; a planet with a known orientation also gets its map. Sol,
@@ -679,7 +670,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       // v2: mission mode dims the other craft markers.
       const dimMarker = b.isFlight && vsNow.mission && b.flightKey !== vsNow.selectedFlightKey;
       if (dimMarker) { ctx.save(); ctx.globalAlpha = MISSION_DIM; }
-      if (!drawn) drawBody(b.sx, b.sy, b.screenR, b.color, b.isSun, lightDirX, lightDirY);
+      if (!drawn) drawBody(b.sx, b.sy, b.screenR, b.color, b.isSun, ...light);
       else drawAtmosphere(ctx, b.name, b.sx, b.sy, b.screenR);
       if (dimMarker) ctx.restore();
       if (ringed) drawSaturnRingsHalf(ctx, "front", b.sx, b.sy, ringScale, toSol, viewRows);

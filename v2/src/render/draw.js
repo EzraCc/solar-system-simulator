@@ -1000,7 +1000,12 @@ export function bodyScreenRadius(radiusKm, isSun) {
 // same yaw/pitch transform already used for position, so the lit side
 // visually tracks both the body's real orbital position relative to
 // the Sun AND the current camera angle.
-export function drawBody(sx, sy, screenR, color, isSun, lightDirX, lightDirY) {
+// v2: lightDirZ is the same unit vector's part toward the viewer (> 0: the
+// Sun is on our side, a gibbous or full disc; < 0: behind the body, a
+// crescent or its night side), and X/Y keep their true length. Before, only
+// the on-screen direction was used, so a planet lit from behind (Jupiter or
+// Saturn between us and the Sun) looked as bright as a full one.
+export function drawBody(sx, sy, screenR, color, isSun, lightDirX, lightDirY, lightDirZ = 0) {
   if (isSun) {
     const glowR = screenR * 3.2;
     const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
@@ -1042,8 +1047,21 @@ export function drawBody(sx, sy, screenR, color, isSun, lightDirX, lightDirY) {
   ctx.arc(sx, sy, screenR, 0, Math.PI * 2);
   ctx.closePath();
   ctx.clip(); // keep the gradient strictly within the body's own disc
-  ctx.fillStyle = grad;
+  ctx.fillStyle = hexDarken(color, 0.88);               // night side
   ctx.fillRect(sx - screenR, sy - screenR, screenR * 2, screenR * 2);
+  // The day side: the half disc facing the Sun, plus or minus the half
+  // ellipse the terminator projects to.
+  const lz = Math.max(-1, Math.min(1, lightDirZ));
+  ctx.beginPath();
+  ctx.translate(sx, sy);
+  ctx.rotate(Math.atan2(lightDirY, lightDirX));
+  ctx.arc(0, 0, screenR, -Math.PI / 2, Math.PI / 2);
+  ctx.ellipse(0, 0, Math.abs(lz) * screenR, screenR, 0, Math.PI / 2, -Math.PI / 2, lz < 0);
+  ctx.closePath();
+  ctx.rotate(-Math.atan2(lightDirY, lightDirX));
+  ctx.translate(-sx, -sy);
+  ctx.fillStyle = grad;
+  ctx.fill();
   ctx.restore();
 }
 
