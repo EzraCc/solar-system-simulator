@@ -64,12 +64,14 @@ Fifth mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 - The July 2014 burn: 15 July (navigation) over 14 July (press kit). Horizons agrees with 15 July.
 
 ## Not verified, and why
-- Whether the two solar wind instruments, SWAP and PEPSSI, were switched off from 2026-10-01 as planned: only secondary reports of the plan.
+- Whether the two solar wind instruments, SWAP and PEPSSI, were switched off from 2026-10-01 as planned. Several reports give the plan (Planetary Society, 2026-09-15, and others), none its outcome. The lead scientist's update of 2026-12-18 says both returned data in 2026 and names new leads for both, without mentioning a shutdown.
 - The planned end of mission, and any next target: nothing primary found.
 - The masses after launch are read from a graph (Hersman et al. 2023, Fig. 10).
 - The navigation team's own values for heat recoil and sunlight: not published in anything we could read (several AAS papers are paywalled).
 - Spencer et al. 2007 (Io): title and DOI checked, paper not read; the facts come from the mission site.
 - When Neptune was imaged.
 
-## Still to add
-Under the rule that every body a mission observed is drawn: Styx, Nix, Kerberos, and Hydra at Pluto; Himalia, Elara, and Callirrhoe at Jupiter; and the Kuiper Belt worlds seen from afar (Eris, Makemake, Haumea, Quaoar, and about 20 smaller). The list, with dates, distances, and Horizons ids, is in `staging/new_horizons/bodies.json`. Metis and Adrastea were in the imaged ring region, but no image of either is confirmed; nothing shows Amalthea or Thebe was observed.
+## Worlds it watched (added 2026-12-22, engine 0.31.0)
+Added: Styx, Nix, Kerberos, and Hydra at Pluto; Himalia, Elara, and Callirrhoe at Jupiter; and 23 Kuiper Belt objects seen from afar, from Eris to 2018 MG13. Each is mapped to Horizons only around the sightings (60 days either side) and is hidden the rest of the time, as Lucy's asteroids are. Moons: `engine/bodies.js` `OBSERVED_MOONS`, `data/bodies/moon_fixes.json`. Far worlds: `SMALL_BODIES`, `data/bodies/small_body_fixes.json`, windows from the `observation` entries in the flight's timeline.
+
+Left out: Metis, Adrastea, Amalthea, and Thebe (no source we read confirms an observation), and about 8 small Kuiper Belt objects that Weaver et al. 2023 counts but no source we read names.
