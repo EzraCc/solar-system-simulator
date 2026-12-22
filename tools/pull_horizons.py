@@ -412,6 +412,9 @@ PLANS = {
             "burnsAt": [{"t": f"{d}T12:00:00Z", "name": n, "src": "stereo-moc-status"} for d, n in [
                 ("2006-10-28", "engineering burn 1"), ("2006-10-30", "A1 perigee raising"), ("2006-11-02", "engineering burn 2"),
                 ("2006-11-14", "A2+"), ("2006-11-17", "P2"), ("2006-12-06", "A4+"), ("2006-12-21", "S1+"), ("2007-01-08", "A5+")]],
+            # The header's files from 2014-09-28 are predictions, but for behind_2016_256_01, made from the 2016 recovery's
+            # tracking. The header starts that one 2016-08-21; the track joins it between 23:50 on 08-29 and 00:00.
+            "predicted": [["2014-09-28T00:00:00Z", "2016-08-30T00:00:00Z"], ["2016-09-12T23:15:00Z", "2100-01-01T00:00:00Z"]],
         },
     },
     "psyche": {
@@ -735,9 +738,12 @@ def cruise(args, plan, flight):
         for f in kick_fail:
             i0, i1 = f["i0"], f["i1"]
             for k in (i0, i1):
-                anchors[k] = "burn"
+                anchors[k] = "seam" if f["join"] else "burn"
             speed_on[i0:i1 + 1] = False
-            burn_fix.append((i0, i1, f["b"]))
+            if f["join"]:
+                seam_fix.append((i0, i1))
+            else:
+                burn_fix.append((i0, i1, f["b"]))
         for q in kicks:
             speed_on[q["_i0"]:q["_i1"] + 1] = False
     # Coast mode: a coast cannot absorb a burn it does not model, so every burn is an
@@ -923,6 +929,36 @@ def cruise(args, plan, flight):
 NOSTEP = []      # burns the engine's coast explains (no step left to fit): reported, no kick, no fixes
 
 
+def fix_kind(d, fit_end, predicted):
+    """'predicted' after the header's fit-through date, or inside a plan's predicted stretch (a record whose header
+    dates its files but gives no fit-through line: STEREO-B's, after contact was lost)."""
+    return "predicted" if (fit_end and d >= fit_end) or any(a <= d < b for a, b in predicted) else "tracked"
+
+
+def is_join(kick, seconds):
+    """A position jump across the bracket larger than its whole velocity step could make in that time: two trajectory
+    files joined, not a burn (STEREO-B, 2014-02-05: 671 km across 0.14 m/s and 6 h, which moves a craft 3 km at most)."""
+    return kick["gapKm"] > max(1.0, math.hypot(*kick.get("dvMsStep", kick["dvMs"])) * seconds / 1000)
+
+
+def burn_window(steps, share=0.1, along=0.9):
+    """(first, last) of the intervals a burn fills: the largest velocity step and its neighbours that push the same way
+    (cosine over `along`) with at least `share` of it. None when it doesn't stand out: its net push is under 3 times the
+    largest step outside it. steps: [[r, t, n] m/s] over consecutive intervals."""
+    a = np.asarray(steps, float)
+    size = np.linalg.norm(a, axis=1)
+    k = int(np.argmax(size))
+    same = lambda i: size[i] >= share * size[k] and a[i] @ a[k] >= along * size[i] * size[k]
+    lo = hi = k
+    while lo > 0 and same(lo - 1):
+        lo -= 1
+    while hi + 1 < len(a) and same(hi + 1):
+        hi += 1
+    rest = np.concatenate([size[:lo], size[hi + 1:]])
+    net = float(np.linalg.norm(a[lo:hi + 1].sum(axis=0)))
+    return (lo, hi) if net > 0 and (not len(rest) or net > 3 * rest.max()) else None
+
+
 def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, launch_win, seam_fix, bounds):
     """Every burn the coast placement would bracket, fitted as a kick (tools/coast_kicks.py).
 
@@ -1063,6 +1099,15 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
             chk = checks(i0, i1, own=x.get("own"))
             tol = local_tol(i0)
             tries = [([(i0, i1, x.get("hint"))], chk)]
+            if x["kind"] == "manoeuvre" and i1 - i0 > args.kick_max_steps and not x.get("hint"):
+                # A published day is a wide bracket: near a perigee the fit can slide along it (STEREO-B's P2, fired
+                # 10:03, fitted 11:51 on the far side of perigee, at twice its size). Look at each sample interval first.
+                st = eng.fit({"physical": phys_in, "checks": [], "lsq": 0,
+                              "pairs": [{"A": state(k), "B": state(k + 1)} for k in range(i0, i1)]})
+                w = burn_window([k["dvMs"] for k in st["kicks"]])
+                if w:
+                    a, b = i0 + w[0], i0 + w[1] + 1
+                    tries.insert(0, ([(a, b, None)], checks(a, b, own=(i0, i1))))
             if 1 < i1 - i0 <= args.kick_max_steps:
                 tries.append(([(k, k + 1, None) for k in range(i0, i1)], chk))
             if x.get("day"):     # a published date inside a wider detected span: one kick on that day
@@ -1071,13 +1116,15 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                 b = min(i1, idx(hf.jd_utc(d0 + dt.timedelta(days=1))))
                 if a < b and (a, b) != (i0, i1):
                     tries.append(([(a, b, None)], checks(a, b, own=(i0, i1))))
-            res, why, best = None, None, None
+            res, why, best, join = None, None, None, False
             for pairs, chk in tries:
                 r = eng.fit({"physical": phys_in, "checks": chk, "lsq": args.kick_lsq,
                              "pairs": [{"A": state(a), "B": state(b), "tHint": h} for a, b, h in pairs]})
                 win = max([e for _, e in r["fwd"] + r["bwd"]], default=None)
                 gap = max(k["gapKm"] for k in r["kicks"])
                 r["windowKm"], r["gapKm"], r["pairs"] = win, gap, pairs
+                if len(pairs) == 1 and pairs[0][:2] == (i0, i1) and x["b"]["kind"] in ("impulsive", "listed"):
+                    join = is_join(r["kicks"][0], (jd[i1] - jd[i0]) * hf.SEC_PER_DAY)
                 if win is None:
                     why = "no quiet samples either side to check it"
                 elif max(win, gap) <= tol:
@@ -1105,8 +1152,8 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                                              "b": {**x["b"], "kind": "published", "jd0": float(jd[a]), "jd1": float(jd[b])}})
                     continue
             if res is None:
-                fails.append({**x, "why": why})
-                log(f"  burn NOT a kick: {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])} ({x['b'].get('dv_ms', 0):.3f} m/s "
+                fails.append({**x, "why": why, "join": join})
+                log(f"  {'a join in the record, not a burn' if join else 'burn NOT a kick'}: {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])} ({x['b'].get('dv_ms', 0):.3f} m/s "
                     f"detected): {why}; keeps its fixes")
                 continue
             for (a, b, _h), k in zip(res["pairs"], res["kicks"]):
@@ -1766,8 +1813,9 @@ def main():
         # (Lucy: "Data fit through 2026-Nov-22, prediction thereafter").
         fit_thru = (pull.header or {}).get("fitThrough")
         fit_end = hf.utc(fit_thru) + dt.timedelta(days=1) if fit_thru else None
+        spans = [(hf.utc(a), hf.utc(b)) for a, b in plan["cruise"].get("predicted", [])]
         for i in pts:
-            kind = "predicted" if fit_end and R["ds"][i] >= fit_end else "tracked"
+            kind = fix_kind(R["ds"][i], fit_end, spans)
             f = make_fix(ids[i], pull, R["ds"][i], sid, kind)
             f["_target"] = plan["target"]
             new_fixes.append(f)
@@ -1777,7 +1825,7 @@ def main():
             calc_fixes[ids[i]] = cf
         n_proj = sum(1 for f in new_fixes if f.get("kind") == "predicted")
         if n_proj:
-            log(f"{n_proj} of {len(new_fixes)} fixes are after the fit-through date {fit_thru}: "
+            log(f"{n_proj} of {len(new_fixes)} fixes are after the fit-through date {fit_thru} or in a predicted stretch: "
                 f"kind 'predicted', projected (planning prediction, not tracking)")
         for i0, i1, b in R["bigBurns"]:
             calc_burns.append({"fixes": [ids.get(i0), ids.get(i1)], "dvMs": round(b["dv_ms"], 3),

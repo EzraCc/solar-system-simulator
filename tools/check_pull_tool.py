@@ -41,6 +41,21 @@ def encounters():
             check(not [e for e in pe.closest_passes(ts[40:], pos[40:]) if e["body"] == body], f"  a track starting there: no {body} encounter")
 
 
+def burns():
+    """Real numbers from STEREO-B's record (staging/stereo_b/scratch/steps.py, 2026-12-22)."""
+    p2 = [[.026, -.007, -.027], [-.229, .009, .116], [.314, -.012, -.16], [1.761, -.071, -.907], [1.828, -.053, -.903], [1.156, -.002, -.512],
+          [.213, .048, 0], [-.432, .066, .319], [.119, .492, -.426], [-.085, -.602, .477]]
+    check(ph.burn_window(p2) == (2, 5), "a burn found among a perigee's noise: four 2-minute intervals of ten")
+    check(ph.burn_window([[.3, 0, 0], [-.31, 0, 0], [.29, .1, 0]]) is None, "noise alone is no burn")
+    k = lambda dv, gap: {"dvMs": [dv, 0, 0], "gapKm": gap}
+    check(ph.is_join(k(.136, 671.1), 21600) and ph.is_join(k(53.19, 51993), 600), "a jump no burn can make is a join between files")
+    check(not ph.is_join(k(11.65, .1), 21600) and not ph.is_join(k(.07, .4), 21600), "a burn and a momentum dump are not")
+    U, d = dt.timezone.utc, dt.datetime
+    sp = [(d(2014, 9, 28, tzinfo=U), d(2016, 8, 30, tzinfo=U))]
+    check([ph.fix_kind(d(y, 1, 1, tzinfo=U), None, sp) for y in (2014, 2015, 2017)] == ["tracked", "predicted", "tracked"]
+          and ph.fix_kind(d(2017, 1, 1, tzinfo=U), d(2016, 1, 1, tzinfo=U), []) == "predicted", "predicted stretches and the fit-through date")
+
+
 def fix(fid, day, x=1.0, **kw):
     return {"id": fid, "t": hf.iso(dt.datetime(2020, 1, day, tzinfo=dt.timezone.utc)), "pos": [x, 0.0, 0.0], "vel": [0.0, 0.01, 0.0],
             "source": "s", "kind": "tracked", "_target": "-1", **kw}
@@ -73,6 +88,7 @@ def spots():
 
 
 encounters()
+burns()
 ids()
 spots()
 for body in pe.PLANETS + ("Moon",):
