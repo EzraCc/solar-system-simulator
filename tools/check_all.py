@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Run the project's checks with one command, side by side.
+
+    tools/.venv/bin/python tools/check_all.py            # quick: engine, data and build (about 15 s)
+    tools/.venv/bin/python tools/check_all.py --full     # plus the v2 rendering and UI checks (about 2 min)
+    tools/.venv/bin/python tools/check_all.py --only check_frames,check_v2_ui
+
+Each check is its own script and process, headless, and needs no network
+(Horizons responses come from the local archive). Logs go to
+tools/.cache/checks/<name>.log. Exit code 1 if any check fails.
+
+Not here: tools that report instead of passing or failing, or that fetch
+(check_horizons, check_planets_horizons, check_nbody_horizons and
+check_nbody_systems, check_moon_fixes, check_provisional_fixes, check_nssdca,
+check_siddiqi), and the checks of v1, which is frozen.
+"""
+import argparse
+import concurrent.futures
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOGS = os.path.join(HERE, ".cache", "checks")
+# name -> what it covers. The longest first, so they don't hold up the end.
+QUICK = {
+    "check_v2_planet_states": "planet states shipped with each flight",
+    "check_engine_nbody": "n-body integrator",
+    "check_v2_parity": "built v2 data against data/",
+    "check_earth_moon_coasts": "coasts near Earth against Horizons",
+    "check_coast_legs": "coast legs",
+    "check_frames": "frame and sign conventions",
+    "check_v2_core": "engine smoke test",
+    "check_subcraft": "sub-craft paths",
+    "check_v2_loader": "v2 data loader",
+    "check_schema2": "flight file schema",
+    "check_v2_budget": "v2 data sizes",
+}
+FULL = {"check_v2_render": "v2 drawing", "check_v2_ui": "v2 interface"}
+LOCAL_ONLY = {"check_earth_moon_coasts"}       # reads sources/horizons, which isn't in git
+ARGS = {"check_earth_moon_coasts": ["--strict"]}
+TIMEOUT_S = 600
+
+
+def run(name):
+    t0 = time.time()
+    log = os.path.join(LOGS, name + ".log")
+    with open(log, "w") as f:
+        try:
+            rc = subprocess.run([sys.executable, os.path.join(HERE, name + ".py"), *ARGS.get(name, [])],
+                                stdout=f, stderr=subprocess.STDOUT, timeout=TIMEOUT_S).returncode
+        except subprocess.TimeoutExpired:
+            rc = "timeout"
+    return name, rc, time.time() - t0, log
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--full", action="store_true", help="also the slow rendering and UI checks")
+    ap.add_argument("--only", help="comma-separated check names")
+    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 4),
+                    help="checks at the same time (default: a quarter of the cores; the browser ones use several each)")
+    args = ap.parse_args()
+    known = {**FULL, **QUICK}
+    names = [n for n in args.only.split(",") if n] if args.only else list(known if args.full else QUICK)
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        ap.error("unknown checks: " + ", ".join(unknown))
+    skipped = []
+    if not os.path.isdir(os.path.join(os.path.dirname(HERE), "sources", "horizons", "fit_horizons_path")):
+        skipped = [n for n in names if n in LOCAL_ONLY]
+    names = [n for n in names if n not in skipped]
+    os.makedirs(LOGS, exist_ok=True)
+    t0, failed = time.time(), []
+    with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        for f in concurrent.futures.as_completed([pool.submit(run, n) for n in names]):
+            name, rc, s, log = f.result()
+            print(f"{'ok  ' if rc == 0 else 'FAIL'} {name:26} {s:5.0f} s  {known[name]}", flush=True)
+            if rc != 0:
+                failed.append(name)
+                with open(log, errors="replace") as fh:
+                    lines = fh.read().splitlines()
+                bad = [ln for ln in lines if "FAIL" in ln or "Error" in ln] or lines[-5:]
+                print("\n".join("       " + ln.strip()[:240] for ln in bad[:8]) + f"\n       log: {os.path.relpath(log)} (exit {rc})")
+    for n in skipped:
+        print(f"skip {n:26}          needs the local Horizons archive")
+    print(f"\n{len(names) - len(failed)}/{len(names)} checks passed in {time.time() - t0:.0f} s" + (f"; failed: {', '.join(failed)}" if failed else ""))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
