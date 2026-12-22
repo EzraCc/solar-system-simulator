@@ -6,7 +6,7 @@
 //   drawSystemSunMarker 9955-10054 (obstacles: the view insets in v2)
 //   drawSystemFrame     10056-10398
 // Physics (systemPrimary, systemMoons, getPlanetTours, getPlanetOrbiters,
-// planetocentricStateAt, orbiterPhaseAt, ...) come only from the engine
+// tourOffsetKm, orbiterPhaseAt, ...) come only from the engine
 // (engine/planetocentric.js). The v1 panel (buildSystemPanel, info card,
 // DOM readouts) is the shell's job; drawing, framing and hit targets live here.
 // Changes are marked "v2:". v1 closure globals (ctx, systemView, viewW/H,
@@ -28,7 +28,7 @@
 import {
   getRaw, listFlights, hasPart, pathPending, getLegBoundaries,
   systemPrimary, systemMoons, findOuterMoon, getPlanetTours, getPlanetOrbiters, getSystemMissions,
-  missionOffsetKm, orbiterPhaseAt, orbiterOffsetKm, planetocentricStateAt, tourCurrentOrbitWindow,
+  missionOffsetKm, orbiterPhaseAt, orbiterOffsetKm, tourOffsetKm, flightPasses, tourCurrentOrbitWindow,
   systemMissionFor, daysSinceJ2000, parseFlightDate, // v2 (engine 0.22.0): the flight's mission flying at t (composite, then sub-craft)
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, SMALL_BODIES, AU_KM, SYSTEM_VIEW_PRIMARIES,
@@ -315,6 +315,15 @@ export function systemNeeds(primary, t, selectedFlightKey) {
         if (miss.length) parts.push({ key: '', part: 'planets', years: miss });
       }
     }
+    // Engine 0.30.0: a flyby on a Sun-centred path needs that path, and the planet's own fixes for its years.
+    const passes = (flightPasses(raw)[primary] || []).filter((tc) => selected || Math.abs(t - tc) <= 30);
+    if (passes.length) {
+      if (pathPending(raw)) paths.push(key);
+      else if (planetFixesMissing) {
+        const miss = new Set(passes.flatMap((tc) => planetFixesMissing(tc, 30)));
+        if (miss.size) parts.push({ key: '', part: 'planets', years: [...miss] });
+      }
+    }
     const sysFiles = raw.files && raw.files.sys && raw.files.sys[primary];
     if (!sysFiles) continue; // full v1 records have everything already
     if (sysFiles.legs && !hasPart(key, 'sys')) {
@@ -569,16 +578,16 @@ export function drawSystemFrame(c, camera, opts) {
     const segs = []; // v2
     [[wa, t, 0.95, 1.6], [t, wb, svCurrentOrbitOnly ? 0.45 : 0.35, 1.2]].forEach(([a, b, alpha, lw]) => {
       const pts = [];
-      const st = planetocentricStateAt(tour.key, t);
+      const off = tourOffsetKm(tour, t);
       // The upcoming stretch starts at the spacecraft itself, not at the
       // next sample after it -- otherwise the gap ahead is never drawn.
-      if (st && a === t) pts.push(svProject(st.offsetKm));
+      if (off && a === t) pts.push(svProject(off));
       // v2: binary search for the window instead of scanning the whole tour
       for (let k = tourIndexAt(tour.pts, a); k < tour.pts.length && tour.pts[k][0] <= b; k++) {
         const p = tour.pts[k];
         pts.push(svProject([p[1], p[2], p[3]]));
       }
-      if (st && b === t) pts.push(svProject(st.offsetKm));
+      if (off && b === t) pts.push(svProject(off));
       strokePath(pts, hexWithAlpha(tour.color, alpha * dim), lw);
       segs.push(pts);
     });
@@ -598,10 +607,10 @@ export function drawSystemFrame(c, camera, opts) {
       placeLabel(`${ev.moon} flyby ${ev.date.slice(0, 10)}` +
         (ev.altKm !== undefined ? ` (${ev.altKm.toLocaleString()} km)` : ""), sx + 8, sy + 14);
     });
-    const st = planetocentricStateAt(tour.key, t);
-    if (st) {
-      const [sx, sy, rz] = svProject(st.offsetKm);
-      const rKm = Math.hypot(...st.offsetKm);
+    const off = tourOffsetKm(tour, t);
+    if (off) {
+      const [sx, sy, rz] = svProject(off);
+      const rKm = Math.hypot(...off);
       hits.push({ x: sx, y: sy, r: 10, rz, kind: "flight", key: tour.key, bodyR: 3.5 });
       items.push({ rz, draw: () => {
         ctx.save(); ctx.globalAlpha = dim; // v2

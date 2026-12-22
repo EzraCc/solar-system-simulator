@@ -22,7 +22,8 @@ export function statusGroup(rec, today = daysSinceJ2000(new Date())) {
 export function targetsOf(rec) {
   const d = (rec.derived && rec.derived.destinations) || [];
   const t = d.filter((x) => x !== 'Earth');
-  for (const p of (rec.derived && rec.derived.primaries) || []) if (!t.includes(p) && !t.includes(p + ' and Charon')) t.push(p);
+  const prim = ((rec.derived && rec.derived.primaries) || []).concat(Object.keys((rec.derived && rec.derived.passes) || {}));
+  for (const p of prim) if (!t.includes(p) && !t.includes(p + ' and Charon')) t.push(p);
   return t.length ? t : d.slice(0, 1);
 }
 

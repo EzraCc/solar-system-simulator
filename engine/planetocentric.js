@@ -11,7 +11,8 @@ import { computeSatelliteOffset, computeSmallBodyState, computeStateVector, stat
 import { solveLambertUniversal } from './lambert.js';
 import { CHARON_ELEMENTS, CHARON_META, DEIMOS_ELEMENTS, DEIMOS_META, MOON_ELEMENTS, MOON_META, OUTER_MOONS, PHOBOS_ELEMENTS, PHOBOS_META, PLANET_ELEMENTS, PLANET_META, SMALL_BODIES } from './bodies.js';
 import { getLagrangePositions } from './lagrange.js';
-import { computeFlightPosition, getLegBoundaries, isMultiLeg } from './flights.js';
+import { computeFlightPosition, flightPositionAt, getLegBoundaries, isMultiLeg, pathPending } from './flights.js';
+import { planetFixesGeneration } from './planetfixes.js';
 import { computeFlightVelocity } from './gravityAssist.js';
 import { flightColor } from './timeline.js';
 
@@ -220,7 +221,84 @@ export function systemMissionFor(primary, key, t) {
 }
 export function missionOffsetKm(m, t) {
   if (m.kind === "orbit") { const ph = orbiterPhaseAt(m, t); return ph ? orbiterOffsetKm(ph, t) : null; }
-  const st = planetocentricStateAt(m.key, t);
+  return tourOffsetKm(m, t);
+}
+
+// Engine 0.30.0: a flyby on a Sun-centred path (New Horizons at Jupiter and
+// Pluto, Parker at Venus) is a "pass": the flight's own path minus the
+// planet's, sampled while the craft is within PASS_REACH of it, in a tour's
+// shape so the system views draw both alike. Which flights have one, and
+// when: { Jupiter: [closest approach, sim days], ... } from the timeline's
+// flybys that carry a clock time (audited flights), or the index's
+// derived.passes. Planets with planet-centred legs have a tour instead;
+// Earth's view draws craft its own way.
+export function flightPasses(raw) {
+  if (raw.derived && raw.derived.passes) return raw.derived.passes;
+  const out = {};
+  if (raw.schemaVersion !== 2) return out;
+  for (const e of raw.timeline || []) {
+    if (e.kind !== 'flyby' || !e.body || !/T\d\d:\d\d/.test(e.start || '')) continue;
+    const P = SYSTEM_VIEW_PRIMARIES.find((n) => n.toLowerCase() === e.body.toLowerCase());
+    if (!P || P === 'Earth' || (raw.legs || []).some((l) => l.type === 'planetocentric' && l.primaryBody === P)) continue;
+    (out[P] = out[P] || []).push(daysSinceJ2000(parseFlightDate(e.start)));
+  }
+  return out;
+}
+// How far out a pass is drawn (km): eight times the outermost drawn moon's
+// orbit, or 300 planet radii if that is more.
+export function passReachKm(primary) {
+  return Math.max(300 * systemPrimary(primary).radiusKm, ...systemMoons(primary).map((m) => 8 * m.elements.aKm));
+}
+function passOffsetKm(key, primary, t) {
+  const p = flightPositionAt(key, t);
+  if (!p) return null;
+  const c = systemPrimary(primary).helio(t);
+  return [0, 1, 2].map((j) => (p[j] - c[j]) * AU_KM);
+}
+const _passCache = registerCache({}, 'all');
+const PASS_MAX_DAYS = 30;
+function planetPasses(primary) {
+  const gen = planetFixesGeneration(); // a planet-fix chunk moves the planet
+  if (_passCache[primary] && _passCache[primary].gen === gen) return _passCache[primary].list;
+  const reach = passReachKm(primary), list = [];
+  listFlights().forEach((key) => {
+    const raw = getRaw(key);
+    const times = raw && flightPasses(raw)[primary];
+    if (!times || pathPending(raw)) return;
+    times.forEach((tc) => {
+      const at = (t) => { const o = passOffsetKm(key, primary, t); return o && [t, o[0], o[1], o[2]]; };
+      const r = (p) => Math.hypot(p[1], p[2], p[3]);
+      const mid = at(tc);
+      if (!mid || r(mid) > reach) return;
+      // Where the craft crosses the reach, either side, by bisection.
+      const edge = (dir) => {
+        let a = 0, b = 1 / 24;
+        for (; b < PASS_MAX_DAYS; b *= 1.5) { const p = at(tc + dir * b); if (!p || r(p) > reach) break; a = b; }
+        b = Math.min(b, PASS_MAX_DAYS);
+        for (let k = 0; k < 20; k++) { const m = (a + b) / 2, p = at(tc + dir * m); if (p && r(p) <= reach) a = m; else b = m; }
+        return tc + dir * a;
+      };
+      const t0 = edge(-1), t1 = edge(1);
+      const pts = [at(t0)];
+      const refine = (a, b, depth) => {
+        const m = at((a[0] + b[0]) / 2);
+        const d = Math.hypot(...[1, 2, 3].map((j) => m[j] - (a[j] + b[j]) / 2));
+        if (depth < 10 && d > 0.004 * r(m)) { refine(a, m, depth + 1); refine(m, b, depth + 1); } else pts.push(b);
+      };
+      let prev = pts[0];
+      for (let k = 1; k <= 16; k++) { const cur = at(t0 + (k / 16) * (t1 - t0)); refine(prev, cur, 0); prev = cur; }
+      list.push({ kind: 'tour', pass: primary, key, name: raw.name, color: flightColor(key), pts, tStart: t0, tEnd: t1,
+                  events: [{ kind: 'peri', t: tc }] });
+    });
+  });
+  _passCache[primary] = { gen, list };
+  return list;
+}
+
+// A tour's craft at t, km from the planet's centre, or null when not there.
+export function tourOffsetKm(tour, t) {
+  if (tour.pass) return t >= tour.tStart && t <= tour.tEnd ? passOffsetKm(tour.key, tour.pass, t) : null;
+  const st = planetocentricStateAt(tour.key, t);
   return st ? st.offsetKm : null;
 }
 
@@ -263,6 +341,9 @@ export function tourCurrentOrbitWindow(tour, t) {
 }
 
 export function getPlanetTours(primary) {
+  return legTours(primary).concat(planetPasses(primary));
+}
+function legTours(primary) {
   if (_tourCache[primary]) return _tourCache[primary];
   const tours = [];
   listFlights().forEach((key) => {

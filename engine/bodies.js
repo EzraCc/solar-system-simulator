@@ -516,6 +516,26 @@ export const SMALL_BODIES = {
     meta: { color: '#8f8478', radiusKm: 1.95, dimensionsKm: [8.8, 4.4, 3.1], shapeNote: 'elongated contact binary' },
     targetOfFlights: ['lucy'],
   },
+  // New Horizons' two small worlds. Elements: Horizons osculating, Sun-centred ecliptic J2000. 132524 APL (seen on
+  // purpose in June 2006 to test tracking and the Ralph camera; about 2.5 km across, NSSDCA): solution JPL#71 at 2019-01-01. Arrokoth: the flight
+  // project's own solution (target 2486958, NavSBE_2014MU69_od159) at the flyby date, the one the craft's track goes with.
+  apl: {
+    name: 'APL (132524)', types: ['asteroid'],
+    elements: { a: 2.602784124074002, e: 0.2738957257231366, iDeg: 4.159181878125308,
+                OmDeg: 51.69804900102501, wDeg: 261.9290489896048, M0Deg: 292.8707804762259,
+                epochDays: 6939.5 },
+    meta: { color: '#9c9184', radiusKm: 1.25 },
+    targetOfFlights: ['new_horizons'],
+  },
+  // Size: Spencer et al. 2020 (Science 367, eaay3999): 36 x 20 x 10 km overall, volume 3,210 km^3 (a sphere of radius 9.15 km).
+  arrokoth: {
+    name: 'Arrokoth (486958)', types: ['kuiper_belt_object'],
+    elements: { a: 44.55118545809349, e: 0.04096382439149875, iDeg: 2.451831723507933,
+                OmDeg: 158.9767469009504, wDeg: 174.6572097769877, M0Deg: 315.8990121849569,
+                epochDays: 6939.5 },
+    meta: { color: '#a5583f', radiusKm: 9.15, dimensionsKm: [36, 20, 10], shapeNote: 'flattened contact binary' },
+    targetOfFlights: ['new_horizons'],
+  },
   eurybates: {
     name: 'Eurybates (3548)', types: ['asteroid'],
     elements: { a: 5.217371617810976, e: 0.09059867172297777, iDeg: 8.05147293527498,

@@ -48,6 +48,7 @@ import argparse
 import json
 import math
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -293,6 +294,10 @@ def main():
             for k in order:
                 a, b = info[k]["launch"], info[k]["arrival"]
                 q["flights"][k] = [a + i / 39 * (b - a) for i in range(40)]
+                if info[k]["tours"]:      # an audited flight may fly past on its Sun-centred path now: no planet-centred legs left
+                    with open(os.path.join(REPO_ROOT, "data", "flights", k + ".json")) as f:
+                        now = {l.get("primaryBody") for l in json.load(f).get("legs", []) if l.get("type") == "planetocentric"}
+                    info[k]["tours"] = {P: w for P, w in info[k]["tours"].items() if P in now}
                 if info[k]["tours"]:
                     q["tours"][k] = {P: interior(t0, t1, 20) for P, (t0, t1) in info[k]["tours"].items()}
                 if info[k]["orbits"]:
@@ -314,6 +319,10 @@ def main():
             v2.evaluate("""async () => { const r = await fetch('/data/bodies/small_body_fixes.json');
                 if (r.ok) window.__CORE__.setSmallBodyFixes(await r.json()); }""")
             small = v2.evaluate("Object.keys(window.__CORE__.SMALL_BODIES)")
+            # v1 is frozen (2026-12-20): bodies added to the engine since have nothing to compare with
+            with open(os.path.join(REPO_ROOT, "src", "js", "app.js")) as f:
+                v1_src = f.read()
+            small = [k for k in small if re.search(r"^\s+%s: \{" % re.escape(k), v1_src, re.M)]
             for bname in planets + ["Moon", "Sun"] + small + [f"{P}_{L}" for P in planets for L in ("L1", "L2", "L4", "L5")]:
                 q["bodies"][bname] = body_days
             for P in ["Jupiter", "Saturn", "Uranus", "Neptune"]:
