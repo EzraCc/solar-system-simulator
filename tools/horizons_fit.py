@@ -48,14 +48,16 @@ EPOCH = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 # (sat441: 8978.14 km^3/s^2); the engine has no Titan GM (Huygens fixes only).
 # Mercury: engine/constants.js. Moon: DE440 (the engine has no separate Moon GM).
 GM_KM3_S2 = {"Sun": 1.32712440018e11, "Mercury": 2.2032e4, "Venus": 3.24859e5, "Earth": 3.986004418e5,
-             "Moon": 4902.800118, "Jupiter": 1.26686534e8, "Saturn": 3.7931187e7, "Titan": 8978.14}
+             "Moon": 4902.800118, "Mars": 4.282837e4, "Jupiter": 1.26686534e8, "Saturn": 3.7931187e7, "Titan": 8978.14,
+             "Uranus": 5.793951e6, "Neptune": 6.836529e6, "Pluto": 975.5}
 HZ_CENTRE = {"Sun": "500@10", "Saturn": "500@699", "Titan": "500@606", "Mercury": "500@199", "Moon": "500@301",
-             "Venus": "500@299", "Earth": "500@399", "Jupiter": "500@599"}
+             "Venus": "500@299", "Earth": "500@399", "Mars": "500@499", "Jupiter": "500@599", "Uranus": "500@799",
+             "Neptune": "500@899", "Pluto": "500@999"}
 HZ_BODY = {"Mercury": "199", "Venus": "299", "Earth": "399", "Moon": "301", "Jupiter": "599", "Saturn": "699",
-           "Titan": "606"}
-# Mean radii (km): IAU WGCCRE 2015 (Archinal et al. 2018) for Mercury and the Moon.
+           "Titan": "606", "Mars": "499", "Uranus": "799", "Neptune": "899", "Pluto": "999"}
+# Mean radii (km): IAU WGCCRE 2015 (Archinal et al. 2018) for Mercury, the Moon, Mars, Uranus, Neptune, and Pluto.
 RADIUS_KM = {"Mercury": 2439.4, "Venus": 6051.8, "Earth": 6371.0, "Moon": 1737.4, "Jupiter": 69911.0,
-             "Saturn": 58232.0, "Titan": 2574.7}
+             "Saturn": 58232.0, "Titan": 2574.7, "Mars": 3389.5, "Uranus": 25362.0, "Neptune": 24622.0, "Pluto": 1188.3}
 
 def soi_km(body, sun_dist_km):
     """Laplace sphere of influence (km) of a body at sun_dist_km from the Sun
