@@ -9,7 +9,7 @@
 // data/bodies/planet_fixes.json, source layer as received), and between
 // them the analytic model plus a correction interpolated through the
 // fixes. Since 0.8.0 (PL1c) the fixes are the system barycentres (the Sol
-// layer, below), the bound is position only (|dr| <= 1e-5 r; the 60 s
+// layer, below), the bound is position only (|dr| <= 1,000 km since 2026-12-22, 1e-5 r before; the 60 s
 // timing bound was dropped for planets, user decision 2026-12-13), and
 // the planet centre is the barycentre plus its moons' offset (the system
 // layer, planetCentreOffset). tools/fit_planet_fixes.py places the fixes
@@ -25,7 +25,7 @@
 // end value.
 //
 // Mission waypoints (engine 0.26.0): most fixes are general, placed where
-// the model between its neighbours drifts out of the 1e-5 r bound. Around
+// the model between its neighbours drifts out of the 1,000 km bound. Around
 // every craft's meeting with a planet (tools/planet_encounters.py) they are
 // placed to a few km instead and marked as that mission's (missionFixes in
 // the data file), so a refit can't drop them. Coast legs read the same
