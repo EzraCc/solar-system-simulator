@@ -144,3 +144,27 @@ tools/.venv/bin/python tools/thrust_refit.py bepicolombo --physical staging/bepi
 **The four midway fixes** (2020-02-23, 2021-03-12, 2023-03-21, 2026-02-05) are on long coasts that end at a flyby. The drawn path blends a run forward from one fix with one backward from the next, and a small error in the turn at the flyby grows on the way back over hundreds of days. At Earth in 2020 that error is about 0.5 m/s, probably Earth's flattening, which coasts don't model. At Venus in 2021 it is 0.2-0.3 m/s; cause not found.
 
 **Burns that took up some of that error:** four short pushes changed by 0.2 to 0.8 m/s (2021-08-20, 2021-10-31, 2023-07-09, 2023-07-10), each the first push after a flyby. Read those as the push plus the flyby's leftover error, not as the burn alone.
+
+## Refit on engine 0.29.0 (2026-12-22)
+
+Engine 0.28.0 takes a planet apart close up: its centre, its moons, and its flattening (`docs/fit-reports/close-planets.md`). The refit above had taken up some of Earth's missing flattening in the thrust, so flown on the new engine it missed by more: forward, 4,275 km instead of 293 between the 2020 Earth flyby and Venus. Same inputs and flags, burn times kept:
+
+```
+tools/.venv/bin/python tools/thrust_refit.py bepicolombo --physical staging/bepicolombo/thrust-model-physical.json \
+    --srp 1.3,30.2 --module-left 2026-09-03T12:20:00Z,1557.5 --fit-area 0.33,0.45,0.65,1.05 --kick 2026-09-24T13:05:00Z \
+    --out staging/bepicolombo/thrust-refit-physical-0.29.json --report staging/bepicolombo/thrust-refit-0.29.json
+```
+
+| | Engine 0.27.0 | Engine 0.29.0 |
+|---|---|---|
+| Worst miss flown forward, flyby to flyby | 0.51 of the bound (2020-04-23) | 0.29 (409 km, 2021-11-01) |
+| After the 2020 Earth flyby | 521 km | 61 km |
+| Fixes `pull_horizons.py` places (midway ones) | 24 (4) | **23 (3)** |
+| Worst coast as drawn | 3,209 km, 0.96 of the bound | 2,218 km, 0.68 |
+| Area, m^2 at 0.33 / 0.45 / 0.65 / 1.05 AU | 27.7 / 32.2 / 32.4 / 46.2 | the same |
+| Xenon / chemical propellant | 285.5 / 77.6 kg | the same |
+| Most thrust | 253 mN | 252 mN (largest change in an arc 3.0 mN) |
+
+Of the 33 short firings, three changed by more than 0.05 m/s: 2021-10-31 (0.10), 2023-07-09 (0.44), and 2023-07-10 (0.13), all just after a Mercury flyby. They still hold some of the flyby's error.
+
+**The three midway fixes** are 2019-09-11 (without it 2,594 km, 1.6 times the bound; it was 18,763 km, 11.7 times, on 0.27.0), 2021-03-12 (4,080 km, 1.5), and 2026-02-05 (6,737 km, 2.0). So Earth's flattening was most of the 2020 error, as supposed above. The one of 2023-03-21 is no longer needed.

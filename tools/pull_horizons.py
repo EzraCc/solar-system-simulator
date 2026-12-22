@@ -344,10 +344,10 @@ PLANS = {
                        "bc_mpo_fcp_00253_20181020_20270411_v02, reconstructed through the header's fit-through date and "
                        "predicted after it; fixes after fitThrough are kind 'predicted' (drawn as projected). Asked "
                        "Sun-centred (500@10). Covers the cruise through 2026-11-14; the Mercury orbit is drawn from "
-                       "planetOrbit phases. Ion (solar-electric) thrust is not modelled: fixes follow it."),
+                       "planetOrbit phases."),
         "speedRelaxedIn": "Earth zone (0.02 AU), Venus zone (0.012 AU), Mercury zone (0.0016 AU, the 1% gravity sphere), burn windows, first 3 days after launch",
         "cruise": {
-            "launchBody": "Earth", "launch": "2018-10-20T01:45:28Z", "launchSrc": "wikipedia-va245",
+            "launchBody": "Earth", "launch": "2018-10-20T01:45:28Z", "launchSrc": "esa-fact-sheet",
             "start": "2018-10-20T02:14:00Z",
             "stop": "2026-11-15T00:00:00Z",
             "zones": {"Earth": 0.02, "Venus": 0.012, "Mercury": 0.0016},
