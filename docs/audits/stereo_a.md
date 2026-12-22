@@ -125,8 +125,8 @@ All in `sources[]` of the flight file with a `tier` (navigation > primary > seco
 
 ## Decisions for the maintainer
 
-Answered on the way: the Earth zone (turned down), the Moon zone (dropped), S1+ (left out), the published manoeuvres that keep fixes (kept), the bound "event" (adopted as a beta). Open, with what this data PR does:
+Answered on the way: the Earth zone (turned down), the Moon zone (dropped), S1+ (left out), the published manoeuvres that keep fixes (kept), the bound "event" (adopted as a beta). Answered by the user 2026-12-22 (all three below accepted):
 
-1. **Area 7.0 m^2 and cr 1.3** (estimate, flagged): kept as the recorded light law, pending a published array area (Driesman et al. 2008, paywalled).
+1. **Area 7.0 m^2 and cr 1.3** (estimate, flagged): accepted by the user (2026-12-22) as long as it fits the physics. It does. `tools/srp_fit.py` (committed tools, 2026-12-22) on the 16 coasting arcs of 100 days or more up to the fit-through date: with 7.0 m^2, all 16 arcs pass arc_fit's rule (rms over arcs 455.7 km). One area fitted to all arcs is 6.33 m^2, rms 452.3 km, under 1% better. Still worth replacing with a published array area if one turns up (Driesman et al. 2008, paywalled). Run: `staging/srp_plates/stereo_a-law-area.{json,log}`.
 2. **The momentum unloads:** the staged `forces.unloads` (190 rows with a calculated delta m) is left out. The dumps are now `physical.thrust.kicks`, fitted to Horizons and cited to the MOC list. The per-dump propellant estimate stays in this record (mass test: below what the data can detect).
 3. **`findings[0]` has no date** (NASA gives none): kept as `date: null` with its note; the schema check accepts it.
