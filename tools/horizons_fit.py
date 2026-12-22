@@ -249,8 +249,12 @@ class Pull:
         """Kernel boundaries as UTC datetimes (the table is in TDB; the
         ~1 min difference is ignored: seams only steer fix placement)."""
         out = []
-        for k in self.kernel_table()[1:]:
-            out.append(h1._hz_time(k["start"]).replace(tzinfo=dt.timezone.utc))
+        rows = self.kernel_table()
+        for prev, k in zip(rows, rows[1:]):
+            # a start after its own stop is a typing error in the header (New Horizons' second file: 2007-Dec-31
+            # for 2006-Dec-31): the file before it ends there
+            start = k["start"] if h1._hz_time(k["start"]) <= h1._hz_time(k["stop"]) else prev["stop"]
+            out.append(h1._hz_time(start).replace(tzinfo=dt.timezone.utc))
         return out
 
 
@@ -664,9 +668,11 @@ def dumps_compact(obj):
     line: readable diffs, a fraction of the plain indent=2 size."""
     import re
     s = json.dumps(obj, indent=2, ensure_ascii=False)
-    scalar = r'(?:-?\d[\d.eE+-]*|"(?:[^"\\]|\\.)*"|true|false|null)'
-    pat = re.compile(r'\[\s*(' + scalar + r'(?:\s*,\s*' + scalar + r')*)\s*\]')
-    return pat.sub(lambda m: "[" + re.sub(r'\s*,\s*', ", ", m.group(1)) + "]", s)
+    string = r'"(?:[^"\\]|\\.)*"'
+    scalar = r'(?:-?\d[\d.eE+-]*|' + string + r'|true|false|null)'
+    # a string is matched first and kept as it is, brackets and commas in its text included
+    pat = re.compile(string + r'|\[\s*(' + scalar + r'(?:\s*,\s*' + scalar + r')*)\s*\]')
+    return pat.sub(lambda m: m[0] if m[1] is None else "[" + ", ".join(re.findall(scalar, m[1])) + "]", s)
 
 
 def write_json(path, obj):

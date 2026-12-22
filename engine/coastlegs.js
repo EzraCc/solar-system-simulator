@@ -36,7 +36,8 @@
 //     "mass": [{"t": "2018-10-20T01:45:00Z", "kg": 4074, "kind": "known", "source": "..."},
 //              {"t": "2026-06-15T13:24:00Z", "kg": 3684, "kind": "calculated", "how": "..."}, ...],
 //     "srp": {"cr": 1.3, "areaM2": 30.2},            // or areaM2: [{"t", "m2"}, ...]
-//     "thermal": {"absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0]},
+//     "thermal": {"absorptance": 1, "emitFront": 1, "emitBack": 0, "k": [0, 0, 0],
+//                 "own": [{"t": "2006-01-19T19:00:00Z", "accMs2": [-1.23e-9, 0, 0]}]},
 //     "thrust": {"frame": "rtn",
 //                "arcs": [{"tRef": "...Z", "on": [["...Z", "...Z"], ...], "thrustMn": [c0, c1, ...],
 //                          "alphaDeg": [...], "betaDeg": [...]}, ...],          // laws (the physics)
@@ -48,7 +49,8 @@
 // points at the same time are a step (a module jettisoned). `kind` is
 // `known` (published) or `calculated` (ours: from burns and an Isp).
 // srp is the cannonball area form, beta = cr A(t) / m(t) x L / (4 pi c
-// GM_sun); thermal is nbody.js's plate and RTN form, off unless a leg
+// GM_sun); thermal is nbody.js's plate and RTN form (its `own`, the craft's own
+// heat, turns it on for the whole flight), off unless a leg
 // turns it on. thrust (engine 0.19.0): arcs are laws, each an engine
 // arc's thrust in mN (a polynomial in days from tRef: a level and its
 // drift) and steering (alpha from T toward R, beta toward N, degrees,
@@ -87,7 +89,7 @@
 // Not in the build: the samples are bigger than the fixes they replace,
 // and the path file would grow instead of shrink.
 //
-// Planets: the barycentres the app draws, from the planet fixes
+// Planets: the barycentres the app draws (close up, engine 0.28.0, taken apart into centre, moons, and J2: closeBodies), from the planet fixes
 // (planetfixes.js planetBarycentreAt; engine 0.26.0), within a few km of
 // Horizons around every encounter (mission waypoints) and 1e-5 of their
 // distance from the Sun elsewhere. Until 0.25.0 they were the analytic
@@ -118,11 +120,12 @@ import { AU_KM, GM_SUN_AU3_DAY2 } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { makeSystem, integrate, keplerDrift, accelerations } from './nbody.js';
 import { PLANET_PERTURBERS } from './smallbodyfixes.js';
-import { stateVectorToElements } from './kepler.js';
-import { ttMinusUtcSeconds, planetBarycentreAt, planetFixesEpoch } from './planetfixes.js';
+import { stateVectorToElements, computeSatelliteOffsetAnalytic } from './kepler.js';
+import { BODY_ROTATION, eqToEcl } from './axes.js';
+import { ttMinusUtcSeconds, planetBarycentreAt, planetFixesEpoch, MOON_GM } from './planetfixes.js';
 import { moonGeocentricKm } from './lunar.js';
-import { GM_MOON_KM3_S2 } from './bodies.js';
-import { GM_EARTH_KM3_S2, GM_SUN_KM3_S2, SEC_PER_DAY } from './constants.js';
+import { GM_MOON_KM3_S2, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
+import { GM_EARTH_KM3_S2, GM_SUN_KM3_S2, GM_SYSTEM_KM3_S2, SEC_PER_DAY } from './constants.js';
 
 export const COAST_TOL = 1e-12;       // rkf78 relative tolerance (1e-11: up to 67 km off near Venus passes; 1e-12: 32 km, +8% time)
 export const COAST_DTHETA = 0.05;     // rad turned about the Sun per sample (read by coastSample)
@@ -131,12 +134,40 @@ export const COAST_MAX_STEP = 4;      // days, whatever the angular rate
 export const MOON_TABLE_DAYS = 0.25;  // the Moon's table step (4-point Lagrange: ~0.1 km)
 const KM3S2 = SEC_PER_DAY * SEC_PER_DAY / (AU_KM * AU_KM * AU_KM);
 const MU_MOON = GM_MOON_KM3_S2 / (GM_EARTH_KM3_S2 + GM_MOON_KM3_S2);
-const EARTH_K = PLANET_PERTURBERS.findIndex((q) => q[0] === 'Earth');
+// Pluto pulls on a craft too (engine 0.28.0: New Horizons, 12,500 km above it); the small bodies' list leaves it out
+const COAST_PLANETS = [...PLANET_PERTURBERS, ['Pluto', GM_SYSTEM_KM3_S2.Pluto * KM3S2]];
+const EARTH_K = COAST_PLANETS.findIndex((q) => q[0] === 'Earth');
 // The coast's bodies: the planets with Earth and the Moon apart (name, GM in AU^3/day^2).
-export const COAST_BODIES = [...PLANET_PERTURBERS.map(([n, gm]) => (n === 'Earth' ? [n, GM_EARTH_KM3_S2 * KM3S2] : [n, gm])),
+export const COAST_BODIES = [...COAST_PLANETS.map(([n, gm]) => (n === 'Earth' ? [n, GM_EARTH_KM3_S2 * KM3S2] : [n, gm])),
   ['Moon', GM_MOON_KM3_S2 * KM3S2]];
 // radius of the sphere where each body's pull is 1% of the Sun's, over the craft's distance from the Sun
 const NEAR_K = COAST_BODIES.map(([, gm]) => 10 * Math.sqrt(gm / (GM_SUN_KM3_S2 * KM3S2)));
+// Close up, a planet is not a point at its system's barycentre (engine 0.28.0). Its moons, and its flattening J2,
+// push a craft at distance d by up to (3 S + 1.5 J2 GM R^2) / d^4 more, S the sum of moon GM x orbit radius^2. Where
+// that passes CLOSE_ACC (the size at which planet_encounters.py calls a pass an encounter) the planet is taken
+// apart: its centre, its moons, its J2 about its pole. By mass and shape alone, no distance is typed in:
+// Jupiter 19 million km, Saturn 15, Uranus 4.4, Neptune 5.2, Earth 0.4 (J2; the Moon is always apart), Pluto 0.5.
+// The change is phased in over the next half radius, so the integrator meets no step.
+// Why it matters though the miss during a pass is small: the push stays with the craft. New Horizons, 2.3 million km
+// from Jupiter in 2007, left it 0.1-0.2 m/s wrong with one point: under 600 km then, 27,000 by Pluto.
+// The moons are the engine's own models (as in planetCentreOffset), so a path never depends on what a view loaded.
+export const CLOSE_ACC = 1e-9;   // m/s^2
+// J2 and its radius (km): JPL satellite solutions MAR099, JUP365, SAT441, URA184, NEP098 (file headers, sources/naif);
+// Earth DE440; Mercury and Venus NSSDCA planetary fact sheets.
+const J2_KM = { Mercury: [5.03e-5, 2440.5], Venus: [4.458e-6, 6051.8], Earth: [1.08262539e-3, 6378.1366],
+  Mars: [1.956608633534895e-3, 3396.0], Jupiter: [1.46965063e-2, 71492], Saturn: [1.629061510215236e-2, 60330],
+  Uranus: [3.508966976546036e-3, 25559], Neptune: [3.536205996177839e-3, 24764] };
+let _close = null;   // built at first use: the modules it reads import each other, so at load time they may not be ready
+export const closeBodies = () => (_close ||= COAST_PLANETS.map(([name, gm], k) => {
+  const list = name === 'Pluto' ? [[CHARON_ELEMENTS, 106.1]] : (OUTER_MOONS[name] || []).filter((m) => MOON_GM[m.name]).map((m) => [m.elements, MOON_GM[m.name]]);
+  const [J2, R] = J2_KM[name] || [0, 0], rot = BODY_ROTATION[name], D = Math.PI / 180;
+  const gmKm = name === 'Earth' ? GM_EARTH_KM3_S2 : gm / KM3S2;
+  const S = list.reduce((s, [el, g]) => s + g * el.aKm * el.aKm, 0), q = 3 * S + 1.5 * J2 * gmKm * R * R;
+  const reach = (q / (CLOSE_ACC / 1000)) ** 0.25 / AU_KM;
+  return { name, k, gm: gmKm * KM3S2, reach, moons: list.map(([el, g]) => ({ el, gm: g * KM3S2, mu: g / gmKm })),
+    j2: 1.5 * J2 * (R / AU_KM) ** 2,
+    pole: eqToEcl([Math.cos(rot.dec * D) * Math.cos(rot.ra * D), Math.cos(rot.dec * D) * Math.sin(rot.ra * D), Math.sin(rot.dec * D)]) };
+}).filter((b) => b.reach > 0));
 const MASS_KINDS = ['known', 'calculated'];
 const TERM_DEFAULTS = { planets: true, moon: true, relativity: true, thermal: false };
 
@@ -173,7 +204,7 @@ export function massSchedule(raw, craftKey = null) {
 // The force terms of one leg, resolved to nbody particle specs:
 // {planets, relativity, srp: spec | null, thermal: spec | null}.
 export function coastForces(raw, leg) {
-  const f = { ...TERM_DEFAULTS, srp: !!(raw.physical && raw.physical.srp), ...(leg.forces || {}) };
+  const f = { ...TERM_DEFAULTS, srp: !!(raw.physical && raw.physical.srp), thermal: !!(raw.physical && raw.physical.thermal && raw.physical.thermal.own), ...(leg.forces || {}) };
   const phys = raw.physical || {};
   if (!('thrust' in f)) f.thrust = !!phys.thrust;
   for (const k of Object.keys(f)) if (!['planets', 'moon', 'relativity', 'srp', 'thermal', 'thrust'].includes(k)) throw new Error('coast legs: unknown force ' + k);
@@ -205,6 +236,12 @@ export function coastForces(raw, leg) {
     const t = typeof f.thermal === 'object' ? f.thermal : phys.thermal;
     if (!t) throw new Error('coast legs: thermal is on but the flight has no physical.thermal');
     thermal = { ...t };
+    // the craft's own heat: [{t, accMs2: [R, T, N]}], each held to the next -> AU/day^2 at TT (engine 0.29.0)
+    if (t.own) {
+      if (!Array.isArray(t.own) || !t.own.length || t.own.some((q) => typeof q.t !== 'string' || !Array.isArray(q.accMs2) || q.accMs2.length !== 3))
+        throw new Error('coast legs: physical.thermal.own points are {t, accMs2: [R, T, N]}');
+      thermal.own = t.own.map((q) => [toTT(utcDays(q.t)), q.accMs2.map((a) => a * SEC_PER_DAY * SEC_PER_DAY / (AU_KM * 1000))]);
+    }
     if (t.absorptance != null && t.areaM2 == null && (!srp || srp.beta != null)) {
       // the plate's area and mass: the srp area form's, or the flight's
       const s = phys.srp || {};
@@ -273,8 +310,8 @@ export function thrustSpec(th, mass = null) {
 export function planetTable(ta, tb, step = PLANET_TABLE_DAYS, moon = true) {
   const t0 = Math.floor(Math.min(ta, tb) / step) * step - 2 * step;
   const n = Math.ceil((Math.max(ta, tb) + 2 * step - t0) / step) + 1;
-  const np = PLANET_PERTURBERS.length, X = new Float64Array(n * np * 3);
-  for (let i = 0; i < n; i++) for (let k = 0; k < np; k++) X.set(planetBarycentreAt(PLANET_PERTURBERS[k][0], t0 + i * step), (i * np + k) * 3);
+  const np = COAST_PLANETS.length, X = new Float64Array(n * np * 3);
+  for (let i = 0; i < n; i++) for (let k = 0; k < np; k++) X.set(planetBarycentreAt(COAST_PLANETS[k][0], t0 + i * step), (i * np + k) * 3);
   const ms = MOON_TABLE_DAYS, m0 = Math.floor(Math.min(ta, tb) / ms) * ms - 2 * ms;
   const mn = Math.ceil((Math.max(ta, tb) + 2 * ms - m0) / ms) + 1, M = new Float64Array(mn * 3);
   for (let i = 0; i < mn; i++) { const g = moonGeocentricKm(m0 + i * ms); for (let j = 0; j < 3; j++) M[i * 3 + j] = g[j] / AU_KM; }
@@ -310,11 +347,33 @@ function tablePull(tab, t, x, out, q, buf) {
   tableBodies(tab, t, buf);
   const nb = tab.moon ? COAST_BODIES.length : COAST_BODIES.length - 1;
   for (let k = 0; k < nb; k++) {
-    const gm = !tab.moon && k === EARTH_K ? PLANET_PERTURBERS[EARTH_K][1] : COAST_BODIES[k][1], px = buf[k * 3], py = buf[k * 3 + 1], pz = buf[k * 3 + 2];
+    const gm = !tab.moon && k === EARTH_K ? COAST_PLANETS[EARTH_K][1] : COAST_BODIES[k][1], px = buf[k * 3], py = buf[k * 3 + 1], pz = buf[k * 3 + 2];
     const dx = px - x[q], dy = py - x[q + 1], dz = pz - x[q + 2];
     const d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, p3 = (px * px + py * py + pz * pz) ** 1.5;
     out[q] += gm * (dx / d3 - px / p3); out[q + 1] += gm * (dy / d3 - py / p3); out[q + 2] += gm * (dz / d3 - pz / p3);
   }
+  if (tab.close !== false) for (const c of closeBodies()) closePull(c, t, x, out, q, buf);
+}
+// What a planet taken apart adds to its point: centre and moons less the barycentre's pull, and J2.
+function closePull(c, t, x, out, q, buf) {
+  const b = c.k * 3, r = [x[q] - buf[b], x[q + 1] - buf[b + 1], x[q + 2] - buf[b + 2]];   // the craft from the barycentre
+  const u = (Math.hypot(r[0], r[1], r[2]) / c.reach - 1) * 2;
+  if (u >= 1) return;
+  const w = u <= 0 ? 1 : 1 - u * u * u * (10 - 15 * u + 6 * u * u), a = [0, 0, 0];
+  const add = (gm, d) => { const g = gm / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) ** 1.5; for (let j = 0; j < 3; j++) a[j] -= g * d[j]; };
+  let d = r, left = c.gm;
+  if (c.moons.length) {
+    const ut = t - ttMinusUtcSeconds(t) / 86400, at = c.moons.map((m) => computeSatelliteOffsetAnalytic(m.el, ut).posAU), o = [0, 0, 0];
+    c.moons.forEach((m, i) => { for (let j = 0; j < 3; j++) o[j] -= m.mu * at[i][j]; });   // the centre from the barycentre
+    d = [r[0] - o[0], r[1] - o[1], r[2] - o[2]];
+    c.moons.forEach((m, i) => { add(m.gm, [d[0] - at[i][0], d[1] - at[i][1], d[2] - at[i][2]]); left -= m.gm; });
+    add(left, d); add(-c.gm, r);
+  }
+  if (c.j2) {
+    const n2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], z = d[0] * c.pole[0] + d[1] * c.pole[1] + d[2] * c.pole[2], g = c.j2 * left / n2 ** 2.5;
+    for (let j = 0; j < 3; j++) a[j] += g * ((5 * z * z / n2 - 1) * d[j] - 2 * z * c.pole[j]);
+  }
+  for (let j = 0; j < 3; j++) out[q + j] += w * a[j];
 }
 // Which body the craft at r (heliocentric, AU) is near (inside its 1% sphere), or -1; the nearest by r / radius.
 function nearBody(bodies, r) {
