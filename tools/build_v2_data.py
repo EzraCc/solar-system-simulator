@@ -74,11 +74,12 @@ HASH_LEN = 10
 # 9 decimals and still 1.7 km at 12), while keeping full precision costs
 # only ~6 KB gzip over all path files. None = no rounding.
 FIXEDPOS_DECIMALS = None
+COAST_PLANET_MARGIN_DAYS = 4   # engine/planetfixes.js
 
 # Top-level flight fields that leave the index record for their own tier.
 TIERED_FIELDS = {"legs", "planetOrbit", "heliospherePath",
                  "physical",    # engine 0.18.0: craft mass/area for coast legs, in the path file with the legs
-                 "ephemeris"}   # engine 0.23.0: Horizons' Earth-Moon barycentre for coast legs near Earth, likewise
+                 }
 # Schema 2 provenance (data/README.md): source states, published values and
 # our derived fit values. Never in the boot index; one lazy file per flight.
 PROV_FIELDS = ("sources", "fixColumns", "fixes", "fixExtras", "calculated", "frame",
@@ -164,7 +165,7 @@ PLANET_CHUNK_YEARS = list(range(1960, 2040, 10))  # chunk edges; first and last 
 def split_planet_fixes(w, src):
     """data/bodies/planet_fixes.json -> planets/meta (sources, calculated:
     provenance, never fetched at boot) and one planets/<decade> file per
-    decade, fixes unaltered. Each chunk covers [from, to) in days since
+    decade, fixes rounded to 1e-11 AU (2 m) and 1e-13 AU/day. Each chunk covers [from, to) in days since
     J2000 (UT; null = open) and carries every fix inside plus the nearest
     one beyond each edge, so the engine interpolates there exactly as from
     the whole file (both methods use only the two bracketing fixes)."""
@@ -181,10 +182,21 @@ def split_planet_fixes(w, src):
             ts = [r[0] - 2451545.0 for r in rows]
             i0 = 0 if lo is None else max(0, max([i for i, t in enumerate(ts) if t < lo], default=0))
             i1 = len(rows) - 1 if hi is None else min(len(rows) - 1, min([i for i, t in enumerate(ts) if t >= hi], default=len(rows) - 1))
-            bodies[name] = {"method": b.get("method", "hermite"), "fixes": rows[i0:i1 + 1]}
+            bodies[name] = {"method": b.get("method", "hermite"), **({"hermiteDays": b["hermiteDays"]} if b.get("hermiteDays") else {}),
+                            "fixes": [[r[0], *(round(x, 11) for x in r[1:4]), *(round(x, 13) for x in r[4:7])] for r in rows[i0:i1 + 1]]}
         chunk = {"id": cid, "from": lo, "to": hi, "fixColumns": src["fixColumns"], "bodies": bodies}
         out["chunks"].append({"id": cid, "from": lo, "to": hi, "file": w.add(f"planets/{cid}", chunk)})
     return out
+
+
+def planet_chunks_for(t0, t1):
+    """Ids of the planet chunks a coast between two ISO times needs (engine planetFixChunksFor, same margin)."""
+    a, b = ((parse_utc(t).replace(tzinfo=None) - dt.datetime(2000, 1, 1, 12)).total_seconds() / 86400 for t in (t0, t1))
+    edges = [(dt.date(y, 1, 1) - dt.date(2000, 1, 1)).days - 0.5 for y in PLANET_CHUNK_YEARS]
+    ids = [str(PLANET_CHUNK_YEARS[0] - 10)] + [str(y) for y in PLANET_CHUNK_YEARS]
+    lo, hi = [None] + edges, edges + [None]
+    return [i for i, p, q in zip(ids, lo, hi)
+            if (q is None or q > a - COAST_PLANET_MARGIN_DAYS) and (p is None or p <= b + COAST_PLANET_MARGIN_DAYS)]
 
 
 def small_body_parts(src):
@@ -450,9 +462,11 @@ def build(derived_override=None, run_derive=True):
             if rebuild_legs(copy.deepcopy(path_legs), copy.deepcopy(sys_runs)) != legs:
                 raise SystemExit(f"build_v2_data: SELF-CHECK FAILED, {key} legs don't rebuild")
             pending_paths[key] = {"key": key, "legs": path_legs}  # written after the planet states (PL1b)
-            for f in ("physical", "ephemeris"):   # coast legs (engine 0.18.0, 0.23.0) read them when they are solved
-                if f in raw:
-                    pending_paths[key][f] = raw[f]
+            if "physical" in raw:   # coast legs (engine 0.18.0) read it when they are solved
+                pending_paths[key]["physical"] = raw["physical"]
+            coasts = [lg for lg in legs if lg.get("model") == "nbody"]
+            if coasts:              # ... and need the planet chunks of their dates (engine 0.26.0)
+                record["coastPlanets"] = planet_chunks_for(min(lg["departDate"] for lg in coasts), max(lg["arrivalDate"] for lg in coasts))
             state_variants[key] = [dict(raw, legs=path_legs), raw]
             for prim, runs in sys_runs.items():
                 rel = w.add(f"sys/{prim}/{key}", {"key": key, "primaryBody": prim, "runs": runs})

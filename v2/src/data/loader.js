@@ -92,16 +92,17 @@ export async function loadMoonFixes(system, ids) {
 export async function loadPath(key) {
   const f = files(key);
   if (!f.path) return; // flat-schema flight
-  const data = await fetchJson(f.path);
+  // engine 0.26.0: a coast is flown on the planets' fixes, so its path is
+  // installed only once the planet chunks for its dates are (fetched with it).
+  const chunks = usePlanetFixes && index.flights[key].coastPlanets;
+  const [data] = await Promise.all([fetchJson(f.path), chunks ? loadPlanetFixes(chunks) : null]);
   if (!pathLegs.has(key)) {
     if (data.planetStates && usePlanetFixes) addPlanetStates(data.planetStates);
     if (data.smallBodyFixes && usePlanetFixes) addSmallBodyFixes(data.smallBodyFixes);
     pathLegs.set(key, data.legs);
-    // engine 0.18.0: coast legs read the craft's mass and area (physical) with the legs;
-    // engine 0.23.0: and Horizons' Earth-Moon barycentre near Earth (ephemeris)
+    // engine 0.18.0: coast legs read the craft's mass and area (physical) with the legs
     const part = { legs: data.legs };
     if (data.physical) part.physical = data.physical;
-    if (data.ephemeris) part.ephemeris = data.ephemeris;
     mergeFlightPart(key, 'path', part);
   }
 }

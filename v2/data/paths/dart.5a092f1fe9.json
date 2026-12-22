@@ -1,0 +1,1 @@
+{"key":"dart","legs":[{"type":"lambert","fromBody":"Earth","toBody":"didymos","departDate":"2021-11-24","arrivalDate":"2022-09-26"}],"planetStates":{"Earth@7997.5":[3.321400261874219e-05,-1.9229016112065622e-05,4.5575589143717247e-07]},"planetStatesFrom":{"engine":"0.26.0","planetFixes":"2026-12-22T15:38:08Z"}}

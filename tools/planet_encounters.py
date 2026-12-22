@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Every meeting between a catalog craft and a planet: where the planet fixes
+must be exact (mission waypoints; user 2026-12-22: "a rule that added planet
+waypoints on craft interactions to make sure the planets were in the right
+place during those approaches and events ... mark them as being mission
+waypoints so we don't lose them later").
+
+Two sources, merged per flight and planet:
+
+1. **The catalog's own events:** launches and departures (the 10 days after),
+   arrivals (the 10 days before), and flybys (10 days either side): from the
+   legs, the launch and arrival fields, and timeline[]. The Moon and the
+   Earth's Lagrange points count as Earth.
+2. **The flown path:** every stretch where the craft is close enough for the
+   planet fixes' general error to matter. The planet's position error d gives
+   the craft a false acceleration 2 GM d / D^3 at distance D, so the radius is
+   D = (2 GM d / a)^(1/3), with d the general bound (1e-5 of the planet's
+   distance from the Sun) and a = A_TOL. By mass, not by AU: 0.03 AU at Venus,
+   0.07 at Earth, 0.8 at Jupiter. This finds passes no one listed (Parker at
+   Venus on 2026-02-02, STEREO-A at Earth in August 2023). Stretches in orbit
+   about the planet (planet-centred legs) don't count: there the craft's path
+   is relative to the planet.
+
+    tools/.venv/bin/python tools/planet_encounters.py [flight ...]     # list them
+"""
+import datetime as dt
+import glob
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from check_planets_horizons import run_engine_js  # noqa: E402
+
+PLANETS = ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
+ALIAS = {"Moon": "Earth", "Earth_L1": "Earth", "Earth_L2": "Earth", "pluto": "Pluto", "Charon": "Pluto"}
+WINDOW_DAYS = 10.0
+A_TOL = 1e-9            # m/s^2: what a planet's position error may push a craft by before the fixes are tightened
+REL_POS = 1e-5          # the planet fixes' general bound (fit_planet_fixes.py)
+EPOCH = dt.datetime(2000, 1, 1, 12)
+
+PATH_JS = r"""async ({ flights, aTol, rel }) => {
+  const E = await import('/engine/index.js');
+  E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
+  const AU = E.AU_KM, out = {};
+  const GM = { Mercury: 22031.9, Venus: 324858.6, Earth: 403503.2, Mars: 42828.4, ...E.GM_SYSTEM_KM3_S2 };
+  const where = (n, t) => (n === 'Pluto' ? E.computeSmallBodyState(E.SMALL_BODIES.pluto.elements, t) : E.computeStateVector(E.PLANET_ELEMENTS[n], t)).pos;
+  const radius = (n, r) => Math.cbrt(2 * GM[n] * rel * r * AU / (aTol / 1000)) / AU;   // AU
+  for (const [key, raw] of Object.entries(flights)) {
+    if (!raw.legs) continue;
+    E.registerFlight(key, raw);
+    const rows = [];
+    for (const b of E.getLegBoundaries(key)) {
+      const leg = raw.legs[b.index];
+      if (leg.type !== 'lambert' || !(b.aDays > b.dDays)) continue;
+      const n = Math.max(2, Math.ceil(b.aDays - b.dDays) + 1);
+      for (let i = 0; i < n; i++) {
+        const t = b.dDays + (b.aDays - b.dDays) * Math.min(1 - 1e-9, Math.max(1e-9, i / (n - 1)));
+        const p = E.flightPositionAt(key, t);
+        if (p) rows.push([t, p]);
+      }
+    }
+    const found = [];
+    for (const name of Object.keys(GM)) {
+      let cur = null;
+      for (const [t, p] of rows) {
+        const q = where(name, t), d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        if (d > radius(name, Math.hypot(...q)) || (cur && t - cur.to > 3)) { if (cur) found.push(cur); cur = null; }
+        if (d > radius(name, Math.hypot(...q))) continue;
+        if (!cur) cur = { planet: name, from: t, to: t, at: t, au: d };
+        cur.to = t;
+        if (d < cur.au) { cur.au = d; cur.at = t; }
+      }
+      if (cur) found.push(cur);
+    }
+    out[key] = found;
+  }
+  return out;
+}"""
+
+
+def days(iso):
+    """An ISO date or time (UTC) as days since J2000, or None."""
+    if not isinstance(iso, str):
+        return None
+    try:
+        return (dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).replace(tzinfo=None) - EPOCH).total_seconds() / 86400
+    except ValueError:
+        return None
+
+
+def planet_of(body):
+    body = ALIAS.get(body, body) if isinstance(body, str) else None
+    return body if body in PLANETS else None
+
+
+def catalog_events(raw):
+    """[(planet, event, days, length of the stated time in days)] the flight file names."""
+    ev, prev = [], None
+
+    def add(body, what, when):
+        if planet_of(body) and days(when) is not None:
+            ev.append((planet_of(body), what, days(when), 0.0 if "T" in when else 1.0))     # a bare date: some time that day
+    add(raw.get("launchBody"), "launch", raw.get("launchDate"))
+    if isinstance(raw.get("launch"), dict):
+        add("Earth", "launch", raw["launch"].get("t"))
+    arr = raw.get("arrival")
+    add(raw.get("destinationBody"), "arrival", arr.get("date") if isinstance(arr, dict) else arr)
+    for leg in raw.get("legs") or []:
+        kind = leg["type"]
+        centred = leg.get("primaryBody") if kind in ("planetocentric", "geocentric_orbit") else None
+        if centred != prev:            # into or out of a stretch flown about a planet
+            if centred:
+                add(centred, "arrival", leg["departDate"])
+            if prev:
+                add(prev, "departure", last)
+            prev = centred
+        last = leg.get("arrivalDate") or leg.get("date") or leg.get("departure")
+        if kind == "gravity_assist":
+            add(leg["body"], "flyby", leg["date"])
+        elif kind == "lambert":
+            add(leg["fromBody"], "departure", leg["departDate"])
+            add(leg["toBody"], "arrival", leg["arrivalDate"])
+    for t in raw.get("timeline") or []:
+        add(t.get("body"), "flyby" if "flyby" in str(t.get("kind")) else "arrival", t.get("start"))
+    return ev
+
+
+def encounters(keys=None):
+    """{planet: [{flight, event, at, day, from, to}]} in days since J2000 (UTC), one per meeting, by time.
+    Closest approach is between at and at + day (0 when the time is known)."""
+    flights = {}
+    for f in sorted(glob.glob(os.path.join(ROOT, "data", "flights", "*.json"))):
+        key = os.path.basename(f)[:-5]
+        if keys and key not in keys:
+            continue
+        with open(f, encoding="utf-8") as fh:
+            flights[key] = json.load(fh)
+    flown = run_engine_js(PATH_JS, {"flights": flights, "aTol": A_TOL, "rel": REL_POS})
+    out = {p: [] for p in PLANETS}
+    rank = {"launch": 0, "flyby": 1, "arrival": 2, "departure": 3, "pass": 4}
+    for key, raw in flights.items():
+        found = {p: [] for p in PLANETS}
+        for planet, what, t, day in catalog_events(raw):
+            before = 0 if what in ("launch", "departure") else WINDOW_DAYS
+            after = 0 if what == "arrival" else WINDOW_DAYS
+            found[planet].append({"flight": key, "event": what, "at": t, "day": day, "from": t - before, "to": t + after})
+        for q in flown.get(key) or []:
+            found[q["planet"]].append({"flight": key, "event": "pass", "at": q["at"] - 0.5, "day": 1.0, "from": q["from"], "to": q["to"]})
+        for planet, rows in found.items():
+            merged = []
+            for e in sorted(rows, key=lambda e: (e["from"], rank[e["event"]])):
+                m = merged[-1] if merged else None
+                if m and e["from"] <= m["to"]:       # one meeting: the named event gives its name and time
+                    if rank[e["event"]] < rank[m["event"]]:
+                        m["event"], m["at"], m["day"] = e["event"], e["at"], e["day"]
+                    m["to"] = max(m["to"], e["to"])
+                else:
+                    merged.append(dict(e))
+            out[planet] += merged
+    for rows in out.values():
+        rows.sort(key=lambda e: (e["at"], e["flight"]))
+    return out
+
+
+def iso(t, day=True):
+    d = EPOCH + dt.timedelta(days=t)
+    return f"{d:%Y-%m-%d}" if day else f"{d:%Y-%m-%dT%H:%MZ}"
+
+
+def main():
+    enc = encounters(set(sys.argv[1:]) or None)
+    for p, rows in enc.items():
+        print(f"{p}: {len(rows)} encounters, {sum(e['to'] - e['from'] for e in rows):,.0f} days")
+        if sys.argv[1:]:
+            for e in rows:
+                print(f"  {e['flight']:<16} {e['event']:<10} {iso(e['at'])}   {iso(e['from'])} .. {iso(e['to'])}")
+
+
+if __name__ == "__main__":
+    main()
