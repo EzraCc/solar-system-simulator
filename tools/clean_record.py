@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""The checked trajectory of a craft, as tools/pull_horizons.py reads it.
+
+Where the Horizons data check covers a craft (data/horizons-check/<craft>/), its path is read from the mission's own
+public files, the ones Horizons merges, and not from Horizons' responses: interpolated only inside the stretches the
+check left unflagged, so no value comes from across a jump, and with the mission's reconstructions where Horizons serves
+an old plan (files.json: "cleaned"). There is no value inside a flagged step: a time that falls there is left out.
+Where no public file covers a time (later predictions), the Horizons row is used, as before.
+
+    CleanPull(craft, target, centre, units)     a horizons_fit.Pull whose rows come from those files
+    jumps(craft)                                the position jumps, for the path to break at
+    burns(craft)                                the burns the check found
+
+Needs the raw files (tools/fetch_trajectory_files.py <craft>).
+"""
+import datetime as dt
+import hashlib
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import horizons_data_check as C  # noqa: E402
+import horizons_fit as hf  # noqa: E402
+from fetch_trajectory_files import CHECKS, local_path, manifest_path  # noqa: E402
+
+JUMP_KM = 0.01          # a file join that moves the craft less is no jump
+ROUGH_MS = 0.05         # an interpolated velocity this uncertain can't show a burn (the detector's own threshold)
+
+
+def checked(craft, folder=None):
+    """The craft's flags.json, or None if it has not been checked."""
+    path = os.path.join(folder or CHECKS, craft, "flags.json")
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return json.load(f)
+
+
+def in_use(flags):
+    """The events and stretches of the path we use: the served files up to where the reconstructions take over, then those."""
+    z = flags.get("cleaned")
+    if not z:
+        return flags["events"], flags["stretches"]
+    # ISO times in one format sort as text
+    return ([e for e in flags["events"] if e["from"] < z["from"]] + z["events"],
+            [s for s in flags["stretches"] if s["from"] < z["from"]] + z["stretches"])
+
+
+def unbroken(events, stretches):
+    """The stretches, joined where the step between two is no break in the data: a burn the file follows with its own
+    values (no interpolation spoiled), and the rows run backwards from before liftoff, which are the same orbit."""
+    whole = {(e["file"], *e["rows"]) for e in events if "rows" in e and "dontInterpolate" not in e
+             and not {"solution-jump", "misplaced-row", "rough-rows"} & set(e["flags"])}
+    out = []
+    for k in stretches:
+        a, b = k["rows"]
+        last = out[-1] if out and out[-1]["file"] == k["file"] else None
+        first = next((e for e in whole if e[0] == k["file"] and e[2] == a), None) if last is None else None
+        if last and (k["file"], last["rows"][1], a) in whole:
+            last["rows"][1] = b
+        else:
+            out.append({"file": k["file"], "rows": [first[1] if first else a, b]})
+    return out
+
+
+def jumps(craft, folder=None):
+    """[(from, to, km, m/s)] JD UTC where the path we use jumps in position: solution jumps inside a file, and file joins
+    that move the craft by over 10 m. [] for a craft with no check."""
+    flags = checked(craft, folder)
+    if not flags:
+        return []
+    out = [(e["from"], e["to"], e["gapKm"], e["dvMs"]) for e in in_use(flags)[0]
+           if "solution-jump" in e["flags"] or ("file-join" in e["flags"] and e["gapKm"] > JUMP_KM)]
+    for z in flags.get("horizonsOnly", []):
+        if flags.get("cleaned") and z["from"] < flags["cleaned"]["to"]:
+            out += [(e["from"], e["to"], e["gapKm"], e["dvMs"]) for e in z.get("events", [])
+                    if "solution-jump" in e["flags"] and e["from"] >= flags["cleaned"]["to"]]
+        else:
+            out += [(e["from"], e["to"], e["gapKm"], e["dvMs"]) for e in z.get("events", []) if "solution-jump" in e["flags"]]
+    return sorted((hf.jd_utc(hf.utc(a)), hf.jd_utc(hf.utc(b)), km, ms) for a, b, km, ms in out)
+
+
+def burns(craft, folder=None, least=0.05):
+    """The burns the check found in the path we use, of `least` m/s or more: [{jd0, jd1 (UTC), dvMs}]."""
+    flags = checked(craft, folder)
+    return [{"jd0": hf.jd_utc(hf.utc(e["from"])), "jd1": hf.jd_utc(hf.utc(e["to"])), "dvMs": e["dvMs"]}
+            for e in (in_use(flags)[0] if flags else []) if {"possible-burn", "listed-burn"} & set(e["flags"]) and e["dvMs"] >= least]
+
+
+class CleanPull(hf.Pull):
+    """A Pull filled from the checked files. `fromFile` holds the row keys that came from them."""
+
+    def __init__(self, craft, target, centre="500@10", units="AU-D"):
+        super().__init__(target, centre, units)
+        if (centre, units) != ("500@10", "AU-D"):
+            raise SystemExit("clean_record: Sun-centred AU and AU/day only")
+        with open(manifest_path(craft)) as f:
+            self.man = json.load(f)
+        lost = [e["file"] for e in self.man["files"] if e.get("url") and not os.path.exists(local_path(craft, e))]
+        if lost:
+            raise SystemExit(f"clean_record: {', '.join(lost)} missing (tools/fetch_trajectory_files.py {craft})")
+        self.flags, self.craft = checked(craft), craft
+        spans = C.used_files(self.man, craft)
+        if self.man.get("cleaned"):
+            ours = C.cleaned_files(self.man, craft)
+            spans = [s for s in spans if s["start"] < ours[0]["start"]]
+            spans[-1]["end"] = min(spans[-1]["end"], ours[0]["start"])
+            spans += ours
+        self.spans = spans
+        self.planets = C.planets_for(C.de_path(craft, self.man))
+        self.runs = unbroken(*in_use(self.flags))
+        self.up = C.et_of(hf.utc(self.man["liftoff"]["utc"])) if self.man.get("liftoff") else -math.inf
+        self.cover = []                             # [(from, to)] ET, unbroken
+        for q in spans:
+            if self.cover and q["start"] - self.cover[-1][1] < 1:
+                self.cover[-1][1] = max(self.cover[-1][1], q["end"])
+            else:
+                self.cover.append([q["start"], q["end"]])
+        self.from_file, self.left_out, self.rough = set(), set(), set()
+
+    def covered(self, et):
+        return np.any([(et >= a) & (et <= b) for a, b in self.cover], axis=0)
+
+    def fetch(self, start, stop, step):
+        n, unit = step.split()
+        sec = int(n) * {"h": 3600, "d": 86400, "m": 60}[unit[0]]
+        ds = [start + dt.timedelta(seconds=k * sec) for k in range(int((stop - start).total_seconds() // sec) + 1)]
+        et = np.array([C.et_of(d) for d in ds])
+        mine = self.covered(et)
+        before = len(self.rows)
+        if not mine.all() and any(a < stop and b > start for a, b in self.gaps()):
+            held = set(self.rows)
+            if self.header_text is None:
+                self.header = None                  # let the first response give the real one
+            super().fetch(start, stop, step)        # the same request as ever, so the archive answers it
+            for k in [k for k in self.rows if k not in held]:
+                if self.covered(np.array([C.et_of(self.rows[k][0])]))[0]:
+                    del self.rows[k]
+        if mine.any():
+            i = np.where(mine)[0]
+            x = self.states(et[i])
+            # Between a file's own rows the velocity is only as good as the interpolation: near a perigee, metres a second
+            # off next to a break. Kept for the path (the position is metres off at most), named for the burn search.
+            wild = np.linalg.norm(x[:, 3:] - self.states(et[i], less=2)[:, 3:], axis=1) * 1000 > ROUGH_MS if sec < 3600 else np.zeros(len(i), bool)
+            e = math.radians(C.OBLIQUITY_J2000_DEG)
+            m = np.array([[1, 0, 0], [0, math.cos(e), math.sin(e)], [0, -math.sin(e), math.cos(e)]])     # to the ecliptic
+            p, v = x[:, :3] @ m.T / hf.AU_KM, x[:, 3:] @ m.T / hf.AU_KM * hf.SEC_PER_DAY
+            for k, a, b, z in zip(i, p, v, wild):
+                key = round((ds[k] - hf.EPOCH).total_seconds() * 1000)
+                if np.isnan(a[0]):
+                    self.left_out.add(key)
+                elif key not in self.rows:
+                    self.rows[key] = (ds[k], hf.jd_utc(ds[k]), [float(q) for q in a], [float(q) for q in b])
+                    self.from_file.add(key)
+                    if z:
+                        self.rough.add(key)
+        self.header = {**(self.header or {}), "revised": self.man["horizonsRevised"], "fitThrough": self.fit_through()}
+        if self.fetched is None:
+            self.fetched = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        return len(self.rows) - before
+
+    def states(self, et, less=0):
+        """[n,6] km, km/s from the Sun, equatorial; NaN inside a flagged step. A file relative to Earth gets Earth's state
+        from the planet file its check used."""
+        out = np.full((len(et), 6), np.nan)
+        for q in self.spans:
+            m = np.where((et >= q["start"]) & (et <= q["end"]) & (et >= self.up))[0]
+            if len(m):
+                x = C.clean_states([q], {"stretches": [k for k in self.runs if k["file"] == q["name"]]}, et[m], less)
+                if q["track"].centre != 10:
+                    x += np.hstack(self.planets.state_from_sun(C.CENTRES[q["track"].centre], et[m]))
+                good = ~np.isnan(x[:, 0])
+                out[m[good]] = x[good]
+        return out
+
+    def gaps(self):
+        """The parts of the Horizons record no file covers, as UTC datetimes."""
+        far = dt.datetime(2100, 1, 1, tzinfo=dt.timezone.utc)
+        ends = [C.utc(b) for _, b in self.cover]
+        return list(zip(ends, [C.utc(a) for a, _ in self.cover[1:]] + [far]))
+
+    def is_rough(self, d):
+        return round((d - hf.EPOCH).total_seconds() * 1000) in self.rough
+
+    def is_file(self, d):
+        return round((d - hf.EPOCH).total_seconds() * 1000) in self.from_file
+
+    def seams(self):
+        """Where one file takes over from the next: the check's own times inside the files, the header's after them."""
+        own = [C.utc(q["start"]) for q in self.spans[1:]] + [C.utc(b) for _, b in self.cover]
+        return sorted(set(own + [q for q in super().seams() if any(a < q < b for a, b in self.gaps())]))
+
+    def fit_through(self):
+        """The last day of tracking in what we read. Where reconstructions end, so does the tracking: what Horizons
+        serves after them is a plan."""
+        z = self.flags.get("cleaned")
+        return (hf.utc(z["to"]) - dt.timedelta(days=1)).date().isoformat() if z else self.man["trackedThrough"]
+
+    def file_source(self, sid):
+        """The sources[] entry of the rows read from the files."""
+        used = {s["name"] for s in self.spans}
+        files = [{"name": e["name"], "url": e["url"], "sha256": e["sha256"], "accessed": e["accessed"]}
+                 for e in self.man["files"] if e.get("url") and e["name"] in used]
+        planets = next(e for e in self.man["files"] if e.get("shared"))
+        keys = sorted(self.from_file)
+        text = "\n".join(json.dumps([k, self.rows[k][2], self.rows[k][3]]) for k in keys)
+        return {"id": sid, "type": "spice", "target": self.target.strip("'"), "record": self.man["record"],
+                "revision": self.man["horizonsRevised"], "fitThrough": self.fit_through(), "recordFitThrough": self.man["trackedThrough"], "producer": self.man["producer"],
+                "files": files, "planets": {"name": planets["name"], "url": planets["url"], "sha256": planets["sha256"]},
+                "check": f"data/horizons-check/{self.craft}/flags.json ({self.flags['tool']})",
+                "how": "states of the mission's own files, interpolated only inside the stretches the check left unflagged "
+                       "(tools/clean_record.py); turned from equatorial to ecliptic J2000 (84381.448 arcseconds), km to AU",
+                "fetched": hf.iso(self.fetched), "rows": len(keys), "sha256": hashlib.sha256(text.encode()).hexdigest()}

@@ -30,6 +30,13 @@ The pilot of the full audit (docs/flight-audit-checklist.md; user, 2026-12-18). 
 
 ### What the drawn path is now (staged)
 
+**Re-placed 2026-12-23 from the checked file** (`pull_horizons.py@5d1d377ab1d7`, engine 0.31.0; the live file). The path is now read from the mission's own trajectory files, inside the stretches the data check left unflagged (`tools/clean_record.py`; `data/horizons-check/lucy/`), instead of Horizons' rows. No burn is flown where the record's position jumps; the path breaks at a jump only where a coast would otherwise leave the bound (user, 2026-12-22). **27 fixes** (it had 120, joined by two-body arcs), 18 n-body coasts, 4 midway fixes (2022-02-02, 2022-05-03, 2024-06-30, and 2026-11-05), and **21 kicks**, 17 of them named in Horizons' object page and one that no list has: 4.048 m/s on 2024-12-23 17:00 UTC.
+
+- **Light pressure** (`physical.srp`, `tools/area_fit.py@b034b7687193`): an effective area by distance from the Sun, 80.9 m^2 at 1 AU, 70.5 at 2.2, and 100.6 at 5.5 (cr 1.3), 1.395 times that after the burn of 2024-02-03. It is a fit, not a measured area: the mass is held at its launch value, 1,550 kg, so the step carries the propellant used.
+- **Bound:** every tracked leg is inside (at 1,327 random moments a median 204 km and at most 724 km off, 0.68 of the bound). In the plan after 2026, two long coasts between flybys miss it: 2028-11-11 to 2030-12-26 by up to 33,073 km, and 2030-12-26 to 2033-02-27 by 8,611 km. No push listed there explains it; something in the plan's last year before Earth differs from our light pressure. Predictions get no extra fixes, and each flyby itself is a fix.
+
+What follows describes the version of 2026-12-19.
+
 120 Horizons fixes, Sun-centred, joined by the engine's two-body Lambert arcs (the same way Cassini's cruise is drawn), with the three Earth passes as flyby markers. Why each fix is there: drift 57, burn 28, flyby 10, encounter 7, SOI 6, gravity sphere 6, fit 4, launch 1, end 1. Every leg meets the §7.1 bounds when the engine is run at all 22,601 Horizons samples, and `check_horizons.py` gives 0.000 AU on every leg. 47 of the 120 fixes are predictions (after 2026-11-22).
 
 The old file had 16 legs: Lambert arcs between body positions and Horizons waypoints, three patched gravity assists, and asteroid-to-asteroid arcs to recorded dates.
