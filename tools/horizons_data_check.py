@@ -978,20 +978,21 @@ def held_rows(target, revised):
     return et, np.hstack([x[:, :3] @ m.T, x[:, 3:] @ m.T])
 
 
-def between(tr, a, b, et):
-    """The file's path from row a to row b, using no row outside them."""
+def between(tr, a, b, et, less=0):
+    """The file's path from row a to row b, using no row outside them. less: that many rows fewer in each interpolation
+    (what the two disagree by is about the error of the smaller one)."""
     if not tr.plain:
         out = tr.states(et)                         # its pieces end at most breaks; where one runs across, redo it
         table = tr.table_at(tr.t[a], tr.t[b])
         if table is not None:
             ep, st, w, how = table
             i, j = np.searchsorted(ep, tr.t[a]), np.searchsorted(ep, tr.t[b])
-            out = how(ep[i:j + 1], st[i:j + 1], w, et)
+            out = how(ep[i:j + 1], st[i:j + 1], max(w - less, 2), et)
         return out
-    return hermite(tr.t[a:b + 1], tr.x[a:b + 1], 6, et)
+    return hermite(tr.t[a:b + 1], tr.x[a:b + 1], 6 - less, et)
 
 
-def clean_states(spans, result, et):
+def clean_states(spans, result, et, less=0):
     """States from the raw rows, interpolated inside each stretch only (NaN inside a flagged step)."""
     out = np.full((len(et), 6), np.nan)
     tracks = {s["name"]: (s["track"], s) for s in spans}
@@ -1000,7 +1001,7 @@ def clean_states(spans, result, et):
         a, b = k["rows"]
         m = np.where((et >= max(tr.t[a], s["start"])) & (et <= min(tr.t[b], s["end"])))[0]
         if len(m) and b > a:
-            out[m] = between(tr, a, b, et[m])
+            out[m] = between(tr, a, b, et[m], less)
     return out
 
 

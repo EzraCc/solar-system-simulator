@@ -4,6 +4,22 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-23
+
+- **Five missions now fly on the missions' own trajectory files.** STEREO-A,
+  STEREO-B, Parker Solar Probe, BepiColombo, and Lucy are drawn from the
+  files JPL Horizons merges, read only where our data check found them
+  sound. Where a record jumps from one orbit solution to the next, the path
+  breaks there instead of inventing an engine burn.
+- **Parker Solar Probe: up to 237,000 km closer to where it really was.**
+  From October 2024 to September 2026 Horizons still serves a plan made in
+  advance; we now use the mission's reconstructed trajectory. It puts the
+  record pass of the Sun on 24 December 2024 at 11:53:48 UTC, the published
+  time to the second.
+- **Lucy flies on physics.** Its path needs 27 fixed points instead of 120:
+  the engine flies the coasts and the burns between them, with sunlight
+  pressure on its large arrays.
+
 ## 2026-12-21
 
 - **Engine 0.19.0: ion engines in the physics (no app or data change yet).**

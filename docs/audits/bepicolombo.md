@@ -28,6 +28,8 @@ Fourth mission of the full audit (docs/flight-audit-checklist.md; format: docs/a
 
 ### What the drawn path is now (2026-12-22)
 
+**Re-placed 2026-12-23 from the checked file** (`pull_horizons.py@5d1d377ab1d7`, engine 0.31.0; the live file). The path is now read from the mission's own trajectory files, inside the stretches the data check left unflagged (`tools/clean_record.py`; `data/horizons-check/bepicolombo/`), instead of Horizons' rows. No burn is flown where the record's position jumps; the path breaks at a jump only where a coast would otherwise leave the bound (user, 2026-12-22). **28 fixes**, 16 n-body coasts, and **no midway fixes**: the path breaks at four position jumps instead (2020-02-26, 2021-04-12, 2022-05-19, and 2023-05-19). Eight of the 33 short firings went because they are such jumps (2020-02-26, 2021-01-27, 2021-04-12, 2021-07-30, 2022-05-19, 2023-02-16, 2023-05-19, 2024-11-08); three real burns ESA's file shows were fitted anew, so 28 stand, with the same 65 engine arcs. At 3,000 random moments the drawn path is a median 225 km and at most 1,553 km from the file, at most 0.48 of the bound. What follows describes the version of 2026-12-22.
+
 **23 Horizons fixes, 15 n-body coast legs, 3 midway fixes.** The staged version of 2026-12-20 had 446 fixes and no coasts. Fixes sit at launch and its first three days (8), closest approaches (11: the nine assists and the distant Mercury passes of 2024-10-12 and 2026-10-26), midway (3), and the end of the cruise, 2026-11-15. All are tracked.
 
 - **Bound:** 60 s along the path and 1,000 km off it. Every fitted leg is inside. The coast with the largest miss is 2023-06-19 to 2024-09-04: 2,218 km, 41.0 s, 0.68 of the bound. The two-body legs of launch day reach 1.00.
@@ -41,7 +43,7 @@ Fourth mission of the full audit (docs/flight-audit-checklist.md; format: docs/a
 `tools/thrust_refit.py` fits the thrust inside the engine's own coasts. ESA's thrust schedule was not found, so nothing here is ESA's.
 
 - **Thrust:** 65 arcs, 2018-11-28 to 2026-06-15, 710 days with the engines on (a quarter of the cruise), at most 252 mN against 290 mN published. ESA switched the engines off for the last time on 2026-06-15 at 13:24 UTC; the fit ends within 20 minutes of that.
-- **Short firings:** 33, 85 m/s in all. Five are taken as chemical: 2023-05-19 (6.8 m/s, confirmed by ESA), 2024-07-31 (31.0 m/s, no ESA text found), 2026-07-24 (5.9), 2026-08-12 (4.0), and 2026-09-24 (11.9). Four just after flybys (2021-08-20, 2021-10-31, 2023-07-09, and 2023-07-10) absorb what the model gets wrong at the flyby and may not be real.
+- **Short firings:** 33, 85 m/s in all. Five are taken as chemical: 2023-05-19 (6.8 m/s, confirmed by ESA), 2024-07-31 (31.0 m/s, no ESA text found), 2026-07-24 (5.9), 2026-08-12 (4.0), and 2026-09-24 (11.9). Four just after flybys (2021-08-20, 2021-10-31, 2023-07-09, and 2023-07-10) looked like corrections for the flybys, but **they are real** (checked 2026-12-23): ESA's file shows the ion engine's steady push, about 0.22 m/s an hour, at each date, 0.73, 0.68, and 5.46 m/s in all against the fitted 0.67, 0.87, and 5.53.
 - **Sunlight:** cr 1.3 is assumed. The fitted area grows with distance from the Sun: 27.7 m^2 at 0.33 AU, 32.2 at 0.45, 32.4 at 0.65, 46.2 at 1.05. ESA gives 42 m^2 for the module's two wings, turned away from the Sun close in. The bodies and MPO's own array may account for the rest; that was not tested. Without the module, 42.6% of it.
 - **Before the refit**, a constant 30.2 m^2 and 580 kg of xenon used were assumed. Both are replaced.
 

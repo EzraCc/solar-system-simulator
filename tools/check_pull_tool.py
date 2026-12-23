@@ -9,6 +9,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import clean_record as cr  # noqa: E402
 import horizons_fit as hf  # noqa: E402
 import planet_encounters as pe  # noqa: E402
 import pull_horizons as ph  # noqa: E402
@@ -94,8 +95,30 @@ def spots():
           f"the spot check finds the kept fix that moved: {r['moved']}")
 
 
+def clean():
+    """What the placement takes from the data check (tools/clean_record.py), from the tracked flags alone."""
+    e = lambda a, b, *flags, **kw: {"file": "f", "rows": [a, b], "flags": list(flags), **kw}  # noqa: E731
+    ev = [e(5, 6, "possible-burn"), e(9, 10, "solution-jump"), e(12, 13, "possible-burn", dontInterpolate={})]
+    st = [{"file": "f", "rows": r} for r in ([1, 5], [6, 9], [10, 12], [13, 20])]
+    check([k["rows"] for k in cr.unbroken(ev, st)] == [[1, 9], [10, 12], [13, 20]],
+          "the file is read straight through a plain burn, never across a jump or a stretch marked unsafe to interpolate")
+    j = [(2459000.0, 2459000.1, 0.3, 0.35)]
+    k = lambda jd, ms: {"t": hf.iso(hf.dt_of_jd_utc(jd)), "dvMs": [0, ms, 0]}  # noqa: E731
+    ks = [k(2459000.05, 0.36), k(2459000.4, 3.6), k(2459002.0, 0.35)]
+    check(ph.kicks_on_jumps(ks, j) == [ks[0]["t"]], "a modelled kick that is a position jump goes; a bigger burn beside it and one days away stay")
+    off = ph.kicks_on_jumps([{"t": "2021-10-31T20:31:38Z", "dvMs": [0, .874, 0]}, {"t": "2023-02-16T23:58:52Z", "dvMs": [0, .023, 0]}], cr.jumps("bepicolombo"))
+    check(off == ["2023-02-16T23:58:52Z"], "BepiColombo: the short ion firing of 2021-10-31 stays, the 2023-02-17 jump's step goes")
+    near = [{"t": "2006-12-21T16:06:46Z", "dvMs": [2.9, -3.5, -10.1]}, {"t": "2006-11-14T16:13:11Z", "dvMs": [16.3, 11.6, 20.1]}]
+    check(ph.kicks_on_jumps(near, cr.jumps("stereo_b"), days=0.05) == ["2006-12-21T16:06:46Z"],
+          "STEREO-B: a fit that lands minutes beside a jump is the jump's step; A2+, with none near, is a burn")
+    b = [hf.iso(hf.dt_of_jd_utc(q["jd0"]))[:10] for q in cr.burns("lucy")]
+    check("2024-12-23" in b and "2025-01-24" in b, "Lucy's burn ten days after Earth is handed to the fit")
+    check(cr.jumps("no_such_craft") == [] and cr.burns("no_such_craft") == [], "a craft not yet checked has neither")
+
+
 encounters()
 burns()
+clean()
 ids()
 spots()
 for body in pe.PLANETS + ("Moon",):

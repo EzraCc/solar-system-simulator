@@ -443,6 +443,13 @@ tools/.venv/bin/python tools/pull_horizons.py cassini --part tour-measure      #
 tools/.venv/bin/python tools/check_schema2.py cassini
 ```
 
+For a craft whose record has been checked (`data/horizons-check/<craft>/`), `--coast` reads the path from the
+mission's own files through `clean_record.py`, never across a flagged jump, and asks Horizons only for the dates no
+file covers (`--served` reads Horizons' rows as before). At a position jump there is no burn: the path breaks there
+(a fix either side) only where a coast would otherwise miss the bound, and another tool's kick that is really a jump is
+taken out. Burns the check found and the detector missed are fitted too. `area_fit.py` fits a craft's effective area for
+sunlight by distance from the Sun, for craft with no engine arcs (Lucy).
+
 Pulls Horizons on UTC (`TIME_TYPE=UT`), places fixes under the §7.1 bounds
 (forward-horizon seeding, refine, thin, then an engine-verified pass), and
 writes `sources` / `fixes` / legs / `calculated` per `data/README.md`.
