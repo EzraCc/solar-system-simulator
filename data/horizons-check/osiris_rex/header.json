@@ -1,0 +1,29 @@
+{
+ "note": "Corrections to the Horizons object page for -64, as revised 2025-09-18.",
+ "corrections": [
+  {
+   "field": "Stop of orx_181203_190302_190104_od085-N-M0D-P_v1 and start of orx_181231_190305_190215_od099-N-M0D-P-M1D_v1",
+   "now": "2019-Dec-31",
+   "correct": "2018-Dec-31",
+   "evidence": "both files end by March 2019, and the next file in the list starts 2019-Feb-01"
+  },
+  {
+   "field": "Trajectory list, 2018-Mar-01 to 2018-Aug-01",
+   "now": "no file",
+   "correct": "orx_180301_181201_180921_od044_v1",
+   "evidence": "Horizons' rows from 2018-03-02 to 2018-07-30, one every 10 days, match this file; the file listed before it (od030) is 43 to 2,052 km away"
+  },
+  {
+   "field": "Note of 2024-Apr-19: 'There is large jump at the 2026 merge right now'",
+   "now": "still on the page",
+   "correct": "no jump in 2026",
+   "evidence": "one file (od398) runs from 2024-Oct-09 to 2028-Dec-31. The large jumps are on 2023-10-23, 2024-02-09, and 2024-10-09"
+  },
+  {
+   "field": "64_pred_20210424_20231001_od317_v0.1",
+   "now": "listed, not public",
+   "correct": "orx_210115_230917_230915_merged_v1 covers it",
+   "evidence": "Horizons' rows from 2021-04-24 to 2021-11-01 are within 21 km of the public reconstruction"
+  }
+ ]
+}

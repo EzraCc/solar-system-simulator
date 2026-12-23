@@ -6,6 +6,9 @@ published package), so entries are dated instead.
 
 ## 2026-12-23
 
+- **OSIRIS-REx's Horizons record checked** (`data/horizons-check/osiris_rex/`).
+  All 12 published burns were found. Three jumps of 939 to 2,574 km sit where
+  one prediction hands over to the next. The drawn path is unchanged for now.
 - **Psyche audited.** The path is flown with physics from the navigation
   team's own files: 25 points where there were legs between bodies, with the
   electric thrust fitted to the record and the Mars gravity assist of May 2026
