@@ -885,7 +885,7 @@ def run_check(craft, jobs=JOBS):
     blind = [p for p in merged if p.get("low")]
     if blind:           # where only file joins, the file's own records and the row faults are checked
         result["notTested"] = [{"body": p["body"], "from": iso(p["low"][0]), "to": iso(p["low"][1]), "days": round(p["low"][2] / 86400, 1),
-                                "underKm": round(float(too_low(pl, p["body"], np.zeros(1))[0])), "why": "this close to its centre, "
+                                "underKm": round(float(too_low(pl, p["body"], np.array([p["closest"]]))[0])), "why": "this close to its centre, "
                                 "the uneven gravity past J2 is too strong for the step test"} for p in blind]
     plans = [planned_part(craft, man, e, tr, de) for e in man["files"] if e.get("plannedFrom") for tr in [next(s for s in spans if s["name"] == e["name"])]]
     if plans:
