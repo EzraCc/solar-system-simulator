@@ -213,15 +213,12 @@ def update_todo(today):
     if dates:
         last = max(dates)
         age = (today - last).days
-        due = last + dt.timedelta(days=DUE_DAYS)
         lines = [f"**Last data pull: {last.isoformat()}** ({age} day{'s' if age != 1 else ''} ago; "
                  f"log: `docs/data-pulls.md`)."]
         if age > DUE_DAYS:
             lines.append(f"- [ ] **Data pull due.** The last one was {age} days ago (more than {DUE_DAYS}). "
                          "Follow the steps in `docs/data-pulls.md`, then log it with "
                          "`refresh_check.py --update-baseline --log ...`.")
-        else:
-            lines.append(f"Next pull due after {due.isoformat()}.")
     else:
         lines = ["- [ ] **Data pull due.** No pull logged yet in `docs/data-pulls.md`."]
     block = "\n".join(lines)
