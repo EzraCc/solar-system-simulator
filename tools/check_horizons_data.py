@@ -144,6 +144,27 @@ def part1_small():
         C.LUMPS.pop("Rock", None)
 
 
+def part1_systems():
+    """A planet's system taken apart, and back to one point for the next craft."""
+    from spk_arrays import Planets
+    pl = Planets.__new__(Planets)
+    flat = lambda p: (0.0, 1e9, np.array([[0.0, 1e9, p[0], 0.0, p[1], 0.0, p[2], 0.0]]))      # stands still
+    pl.seg, pl.small = {9: flat((1e6, 0, 0)), 10: flat((10.0, 0, 0))}, {}
+    pl.apart = {"Pluto": (9, [(0.0, 100.0, flat((-2.0, 0, 0)))])}
+    got = pl.from_sun("Pluto", np.array([50.0, 500.0]))
+    ok(np.allclose(got, [[1e6 - 12, 0, 0], [1e6 - 10, 0, 0]]), "a planet read about its system's centre; outside its file it stands at the centre")
+    whole = dict(C.GM)
+    files = [{"name": "none", "shared": True, "file": "none"}]
+    read, C.with_small = C.with_small, lambda *a: None
+    try:
+        C.add_small("none", {"files": files, "systems": [{"bodies": [{"name": "Jupiter", "gmKm3s2": 1.0}, {"name": "Io", "gmKm3s2": 2.0}]}]})
+        ok(C.GM["Jupiter"] == 1.0 and C.GM["Io"] == 2.0, "planet and moon pull with their own mass")
+        C.add_small("none", {"files": files})
+        ok(C.GM == whole and not C.SYSTEMS, "the next craft gets the whole planet back")
+    finally:
+        C.with_small = read
+
+
 def part1_apart():
     """A long event close to a planet: a miss that only adds up across it is our model's, not the record's."""
     pl, h = CirclePlanets(), 60.0
@@ -246,6 +267,7 @@ if __name__ == "__main__":
         sys.exit(1 if FAILS else 0)
     part1()
     part1_small()
+    part1_systems()
     part1_apart()
     craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
     with ThreadPoolExecutor(5) as pool:

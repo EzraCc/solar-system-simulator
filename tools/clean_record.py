@@ -77,6 +77,12 @@ def jumps(craft, folder=None):
         return []
     out = [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in in_use(flags)[0]
            if "solution-jump" in e["flags"] or ("file-join" in e["flags"] and e["gapKm"] > JUMP_KM)]
+    with open(os.path.join(folder or CHECKS, craft, "files.json")) as f:
+        if json.load(f).get("pathOn") == "horizons":    # the path breaks where a file passes from one centre to another
+            sec, z = dt.timedelta(seconds=1), flags.get("cleaned")
+            at = [q for q in flags.get("horizonsPlanetJumps", []) if not z or q["at"] < z["from"]] + (z or {}).get("horizonsPlanetJumps", [])
+            out += [((hf.utc(q["at"]) - sec).strftime("%Y-%m-%dT%H:%M:%SZ"), (hf.utc(q["at"]) + sec).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     q["servedKm"], 0.0) for q in at]
     for z in flags.get("horizonsOnly", []):
         if flags.get("cleaned") and z["from"] < flags["cleaned"]["to"]:
             out += [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in z.get("events", [])
@@ -110,8 +116,11 @@ class CleanPull(hf.Pull):
         if self.man.get("cleaned"):
             ours = C.cleaned_files(self.man, craft)
             spans = [s for s in spans if s["start"] < ours[0]["start"]]
-            spans[-1]["end"] = min(spans[-1]["end"], ours[0]["start"])
+            if spans:
+                spans[-1]["end"] = min(spans[-1]["end"], ours[0]["start"])
             spans += ours
+        if self.man.get("pathOn") == "horizons":        # planet-centred parts on Horizons' planets, the ones we draw
+            spans = C.on_horizons_planets(craft, spans)[0]
         self.spans = spans
         self.planets = C.planets_for(C.de_path(craft, self.man))      # the craft's own; a file made with another one names it
         self.runs = unbroken(*in_use(self.flags))

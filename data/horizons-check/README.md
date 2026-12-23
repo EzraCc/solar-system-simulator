@@ -26,7 +26,19 @@ One folder per craft:
 | Parker Solar Probe | 392,940 | 38 | 14 km | 252 | all 15 published maneuvers found; jumps are at the monthly joins |
 | Psyche | 252,192 | 22 | 31,380 km | 35 | ion thrust in 74 spans of a day or more; the largest is where the plan from 2027-01-05 begins |
 | Dawn | 6.31 million | 116 | 542 km | 2,250 | ion thrust in 156 spans; the step test isn't run within about 800 km of the centre of Vesta or Ceres |
+| New Horizons | 13,300 integrator records | 3 | 4,719 km | 18 | all 18 published burns found, in the mission's reconstructions; about 500 thruster pulses of 5 cm/s or less |
 
+- **New Horizons:** Horizons serves old predictions for three stretches that the navigation team has since reconstructed: 2006 (up to
+  1,159 km off), 2007-03-19 to 2012-05-01 (up to 198 km), and 2019-12-14 to 2021-10-01 (up to 4,760 km). That is where its two large jumps
+  come from: 1,205 km on 2007-01-01 and 4,719 km on 2021-10-01. We use the reconstructions from launch to 2025-04-18
+  (`cleaned` in `flags.json`); their largest jump is 100 km. After that no newer file is public, and Horizons' own rows hold the
+  tracking to 2026-07-20.
+  - Near Pluto the files give the craft's path relative to Pluto. The navigation team solved for Pluto's place too, and
+    Horizons puts it 193 to 332 km elsewhere, so the served path jumps by that much on 2014-11-29, 2014-12-08, and
+    2016-02-17, where the files change centre (54 km at Jupiter on 2007-01-28). Distances to Pluto are right. We keep Horizons'
+    Pluto, the one we draw, and break the path there.
+  - The files' own notes give the push of the nuclear source's heat: 1.21 to 1.27e-9 m/s^2.
+  - `continuousThrust` in its flags is not an engine: it is many small thruster pulses close together.
 - **Parker:** from 2024-10-19 to 2025-06-25 Horizons serves the plan made before the last Venus flyby, though its page calls it tracked.
   It is off the mission's own reconstruction by 19,580 km (median) and up to 211,100 km. Don't use those rows.
   The mission's reconstructions replace them, and Horizons' predictions after them, from 2024-10-19 to 2026-09-30 (`cleaned` in

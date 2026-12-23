@@ -3,7 +3,7 @@
  "horizonsId": "-255",
  "record": "Psyche",
  "horizonsRevised": "2026-12-10",
- "tool": "tools/horizons_data_check.py v5",
+ "tool": "tools/horizons_data_check.py v6",
  "timeScale": "UTC",
  "trackedThrough": "2026-11-10",
  "files": [

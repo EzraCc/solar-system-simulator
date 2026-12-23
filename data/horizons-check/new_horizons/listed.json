@@ -1,0 +1,97 @@
+{
+ "source": "To 2015-11-04: Guo, Williams, Pelletier, McAdams & Shyong 2015 (navigation team paper). After that: Johns Hopkins APL news of 2017-02-01, 2017-12-09, 2018-10-05, 2018-12-04, and 2018-12-22. Full citations: data/flights/new_horizons.json (sources).",
+ "accessed": "2026-12-22",
+ "note": "Sizes are the navigation team's estimates where the paper gives one, otherwise the planned size or the news value. A date alone means no start time was published. The small thruster pulses that turn and steady the craft (a few cm/s and less) are not listed anywhere we found.",
+ "burns": [
+  {
+   "utc": "2006-01-28",
+   "name": "TCM-1A",
+   "dvMs": 5.0
+  },
+  {
+   "utc": "2006-01-30",
+   "name": "TCM-1B",
+   "dvMs": 13.3
+  },
+  {
+   "utc": "2006-03-09",
+   "name": "TCM-3",
+   "dvMs": 1.16
+  },
+  {
+   "utc": "2007-09-25",
+   "name": "TCM-8",
+   "dvMs": 2.37
+  },
+  {
+   "utc": "2010-06-30T19:00:00Z",
+   "name": "TCM-11",
+   "dvMs": 0.44
+  },
+  {
+   "utc": "2014-07-15",
+   "name": "TCM-15",
+   "dvMs": 1.0778
+  },
+  {
+   "utc": "2015-03-10T09:15:00Z",
+   "name": "TCM-15B2",
+   "dvMs": 1.1434
+  },
+  {
+   "utc": "2015-06-14",
+   "name": "TCM-16B2",
+   "dvMs": 0.5273
+  },
+  {
+   "utc": "2015-06-30",
+   "name": "TCM-17B1",
+   "dvMs": 0.2722
+  },
+  {
+   "utc": "2015-10-22",
+   "name": "TCM-20A",
+   "dvMs": 10.29
+  },
+  {
+   "utc": "2015-10-25",
+   "name": "TCM-20B",
+   "dvMs": 15.94
+  },
+  {
+   "utc": "2015-10-28",
+   "name": "TCM-20C",
+   "dvMs": 18.67
+  },
+  {
+   "utc": "2015-11-04",
+   "name": "TCM-20D",
+   "dvMs": 12.11
+  },
+  {
+   "utc": "2017-02-01",
+   "name": "2017-02",
+   "dvMs": 0.44
+  },
+  {
+   "utc": "2017-12-09",
+   "name": "2017-12",
+   "dvMs": 1.51
+  },
+  {
+   "utc": "2018-10-03",
+   "name": "2018-10",
+   "dvMs": 2.1
+  },
+  {
+   "utc": "2018-12-02",
+   "name": "2018-12-02",
+   "dvMs": 1.0
+  },
+  {
+   "utc": "2018-12-18",
+   "name": "2018-12-18",
+   "dvMs": 0.26
+  }
+ ]
+}
