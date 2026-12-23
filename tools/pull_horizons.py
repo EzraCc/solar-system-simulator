@@ -228,7 +228,8 @@ PLANS = {
         "sourceNote": ("Horizons record 'New Horizons Spacecraft' (-98), revised 2026-09-01: nine navigation-team trajectory files "
                        "(KinetX) joined by Horizons, tracking data to 2026-07-20, prediction after; fixes after fitThrough are kind "
                        "'predicted' (drawn as projected). The joins of 2007-01-01 and 2021-10-01 move the craft 1,205 and 4,719 km in "
-                       "one step. The header gives the second file's start as 2007-Dec-31, after its own stop: read as 2006-Dec-31, "
+                       "one step; the path is read from the mission's reconstructions instead, "
+                       "to 2025-04-18. The header gives the second file's start as 2007-Dec-31, after its own stop: read as 2006-Dec-31, "
                        "where the first file ends and the track jumps. Asked Sun-centred."),
         "speedRelaxedIn": "burn windows, first 3 days after launch",
         "cruise": {
