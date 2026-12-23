@@ -6,6 +6,11 @@ published package), so entries are dated instead.
 
 ## 2026-12-23
 
+- **Engine 0.32.0: Vesta and Ceres pull on a craft (no path change yet).** A
+  coast can now feel an asteroid's gravity: its mass and its flattening.
+  Checked against Dawn's record: a day's flight 3,000 km from Vesta ends within
+  0.5 km of where Dawn was, instead of 6,280 km off without the pull. Dawn's
+  own path comes next.
 - **OSIRIS-REx's Horizons record checked** (`data/horizons-check/osiris_rex/`).
   All 12 published burns were found. Three jumps of 939 to 2,574 km sit where
   one prediction hands over to the next. The drawn path is unchanged for now.

@@ -43,6 +43,7 @@ calculated), checks:
     in time order with a source (known) or how (calculated); a sub-craft's
     planetOrbit has primaryBody, contiguous phases with elements, starts at
     its separation, and `calculated` (if given) is a boolean.
+  - physical.smallBodies (asteroids that pull, engine 0.32.0) each have a window for the flight in small_body_fixes.json.
   - craft[].shortName (if given) is 1-24 characters; separation.status (if
     given) is flown, planned or failed.
 
@@ -70,6 +71,12 @@ ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
 def to_dt(s):
     import datetime as dt
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def small_body_windows():
+    """{body: its windows} of data/bodies/small_body_fixes.json."""
+    with open(os.path.join(hf.ROOT, "data", "bodies", "small_body_fixes.json")) as f:
+        return {k: b["windows"] for k, b in json.load(f)["bodies"].items()}
 
 
 def is_vec(v):
@@ -195,6 +202,9 @@ def check(key, raw):
             last = p["t"]
     if phys is not None:
         mass_points(phys.get("mass", []), "physical.mass")
+        for b in phys.get("smallBodies", []):    # engine 0.32.0: an asteroid pulls from its fixes, so the flight needs them
+            if not any(w["flight"] == raw.get("key") for w in small_body_windows().get(b, [])):
+                errs.append(f"physical.smallBodies: {b} has no window for this flight in data/bodies/small_body_fixes.json")
         th = phys.get("thrust")
         if th is not None:   # engine 0.19.0: rows [from, to, dv1, dv2, dv3], in time order, not overlapping
             if th.get("frame", "rtn") not in ("rtn", "inertial"):

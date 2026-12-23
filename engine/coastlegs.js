@@ -43,7 +43,8 @@
 //                          "alphaDeg": [...], "betaDeg": [...]}, ...],          // laws (the physics)
 //                "kicks": [{"t": "...Z", "dvMs": [dR, dT, dN], "kind": "chemical"}, ...],
 //                "rows": [[from, to, dvR, dvT, dvN], ...],                      // or per-row pushes (the detector's)
-//                "source": "derived", "tool": "tools/thrust_model.py", "commit": "...", "isp": 4300}
+//                "source": "derived", "tool": "tools/thrust_model.py", "commit": "...", "isp": 4300},
+//     "smallBodies": ["vesta", "ceres"]           // asteroids whose gravity pulls on the craft (engine 0.32.0)
 //   }
 // Mass and area are linear between points and held beyond the ends; two
 // points at the same time are a step (a module jettisoned). `kind` is
@@ -119,12 +120,12 @@ import { getRaw } from './registry.js';
 import { AU_KM, GM_SUN_AU3_DAY2 } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { makeSystem, integrate, keplerDrift, accelerations } from './nbody.js';
-import { PLANET_PERTURBERS } from './smallbodyfixes.js';
-import { stateVectorToElements, computeSatelliteOffsetAnalytic } from './kepler.js';
+import { PLANET_PERTURBERS, smallBodyFixesEpoch, smallBodyPending } from './smallbodyfixes.js';
+import { stateVectorToElements, computeSatelliteOffsetAnalytic, computeSmallBodyState } from './kepler.js';
 import { BODY_ROTATION, eqToEcl } from './axes.js';
 import { ttMinusUtcSeconds, planetBarycentreAt, planetFixesEpoch, MOON_GM } from './planetfixes.js';
 import { moonGeocentricKm } from './lunar.js';
-import { GM_MOON_KM3_S2, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
+import { GM_MOON_KM3_S2, OUTER_MOONS, CHARON_ELEMENTS, SMALL_BODIES } from './bodies.js';
 import { GM_EARTH_KM3_S2, GM_SUN_KM3_S2, GM_SYSTEM_KM3_S2, SEC_PER_DAY } from './constants.js';
 
 export const COAST_TOL = 1e-12;       // rkf78 relative tolerance (1e-11: up to 67 km off near Venus passes; 1e-12: 32 km, +8% time)
@@ -141,7 +142,8 @@ const EARTH_K = COAST_PLANETS.findIndex((q) => q[0] === 'Earth');
 export const COAST_BODIES = [...COAST_PLANETS.map(([n, gm]) => (n === 'Earth' ? [n, GM_EARTH_KM3_S2 * KM3S2] : [n, gm])),
   ['Moon', GM_MOON_KM3_S2 * KM3S2]];
 // radius of the sphere where each body's pull is 1% of the Sun's, over the craft's distance from the Sun
-const NEAR_K = COAST_BODIES.map(([, gm]) => 10 * Math.sqrt(gm / (GM_SUN_KM3_S2 * KM3S2)));
+const nearK = (gm) => 10 * Math.sqrt(gm / (GM_SUN_KM3_S2 * KM3S2));
+const NEAR_K = COAST_BODIES.map(([, gm]) => nearK(gm));
 // Close up, a planet is not a point at its system's barycentre (engine 0.28.0). Its moons, and its flattening J2,
 // push a craft at distance d by up to (3 S + 1.5 J2 GM R^2) / d^4 more, S the sum of moon GM x orbit radius^2. Where
 // that passes CLOSE_ACC (the size at which planet_encounters.py calls a pass an encounter) the planet is taken
@@ -157,16 +159,33 @@ export const CLOSE_ACC = 1e-9;   // m/s^2
 const J2_KM = { Mercury: [5.03e-5, 2440.5], Venus: [4.458e-6, 6051.8], Earth: [1.08262539e-3, 6378.1366],
   Mars: [1.956608633534895e-3, 3396.0], Jupiter: [1.46965063e-2, 71492], Saturn: [1.629061510215236e-2, 60330],
   Uranus: [3.508966976546036e-3, 25559], Neptune: [3.536205996177839e-3, 24764] };
+const D2R = Math.PI / 180;
+const poleOf = ([ra, dec]) => eqToEcl([Math.cos(dec * D2R) * Math.cos(ra * D2R), Math.cos(dec * D2R) * Math.sin(ra * D2R), Math.sin(dec * D2R)]);
+const closeReach = (q) => (q / (CLOSE_ACC / 1000)) ** 0.25 / AU_KM;   // q: 3 S + 1.5 J2 GM R^2, km^5/s^2
+// Asteroids that pull (engine 0.32.0): the flight names them in physical.smallBodies (Dawn: vesta, ceres), and
+// SMALL_BODIES gives each a `gravity` {gmKm3s2, j2, radiusKm, poleRaDecDeg}. They stand in the table after the
+// planets and the Moon, at the drawn position (their fixes, smallbodyfixes.js), and pull like a planet: a point,
+// and J2 inside the radius the rule above gives (Vesta 19,000 km, Ceres 27,000). The lumps past J2 are left out:
+// up to 4% of Vesta's pull and 0.3% of Ceres's at the surface, falling with distance.
+const _pulls = {};
+export function smallBodyPull(key) {
+  if (_pulls[key]) return _pulls[key];
+  const g = SMALL_BODIES[key] && SMALL_BODIES[key].gravity;
+  if (!g || !(g.gmKm3s2 > 0)) throw new Error('coast legs: ' + key + ' has no gravity in SMALL_BODIES');
+  const flat = g.j2 > 0;
+  return (_pulls[key] = { name: key, gm: g.gmKm3s2 * KM3S2, reach: flat ? closeReach(1.5 * g.j2 * g.gmKm3s2 * g.radiusKm ** 2) : 0, moons: [],
+    j2: flat ? 1.5 * g.j2 * (g.radiusKm / AU_KM) ** 2 : 0, pole: flat ? poleOf(g.poleRaDecDeg) : [0, 0, 1] });
+}
 let _close = null;   // built at first use: the modules it reads import each other, so at load time they may not be ready
 export const closeBodies = () => (_close ||= COAST_PLANETS.map(([name, gm], k) => {
   const list = name === 'Pluto' ? [[CHARON_ELEMENTS, 106.1]] : (OUTER_MOONS[name] || []).filter((m) => MOON_GM[m.name]).map((m) => [m.elements, MOON_GM[m.name]]);
-  const [J2, R] = J2_KM[name] || [0, 0], rot = BODY_ROTATION[name], D = Math.PI / 180;
+  const [J2, R] = J2_KM[name] || [0, 0], rot = BODY_ROTATION[name];
   const gmKm = name === 'Earth' ? GM_EARTH_KM3_S2 : gm / KM3S2;
   const S = list.reduce((s, [el, g]) => s + g * el.aKm * el.aKm, 0), q = 3 * S + 1.5 * J2 * gmKm * R * R;
-  const reach = (q / (CLOSE_ACC / 1000)) ** 0.25 / AU_KM;
+  const reach = closeReach(q);
   return { name, k, gm: gmKm * KM3S2, reach, moons: list.map(([el, g]) => ({ el, gm: g * KM3S2, mu: g / gmKm })),
     j2: 1.5 * J2 * (R / AU_KM) ** 2,
-    pole: eqToEcl([Math.cos(rot.dec * D) * Math.cos(rot.ra * D), Math.cos(rot.dec * D) * Math.sin(rot.ra * D), Math.sin(rot.dec * D)]) };
+    pole: poleOf([rot.ra, rot.dec]) };
 }).filter((b) => b.reach > 0));
 const MASS_KINDS = ['known', 'calculated'];
 const TERM_DEFAULTS = { planets: true, moon: true, relativity: true, thermal: false };
@@ -254,7 +273,10 @@ export function coastForces(raw, leg) {
     if (!phys.thrust) throw new Error('coast legs: thrust is on but the flight has no physical.thrust');
     thrust = thrustSpec(phys.thrust, mass);
   }
-  return { planets: !!f.planets, moon: !!f.moon, relativity: !!f.relativity, srp, thermal, thrust };
+  const bodies = f.planets ? phys.smallBodies || [] : [];
+  if (!Array.isArray(bodies)) throw new Error('coast legs: physical.smallBodies is a list of small-body keys');
+  bodies.forEach(smallBodyPull);   // each needs its gravity
+  return { planets: !!f.planets, moon: !!f.moon, relativity: !!f.relativity, bodies, srp, thermal, thrust };
 }
 
 // physical.thrust -> an nbody particle `thrust` (acceleration form, TT days,
@@ -307,7 +329,8 @@ export function thrustSpec(th, mass = null) {
 // x[q..q+2] from it (heliocentric: direct term minus the body's pull on the
 // Sun). The planets are the drawn ones (planetBarycentreAt).
 // moon false: Earth and the Moon as one point at the barycentre (before 0.23.0; for comparisons).
-export function planetTable(ta, tb, step = PLANET_TABLE_DAYS, moon = true) {
+// bodies: small-body keys that pull too (engine 0.32.0), tabulated with the planets' step from where the app draws them.
+export function planetTable(ta, tb, step = PLANET_TABLE_DAYS, moon = true, bodies = []) {
   const t0 = Math.floor(Math.min(ta, tb) / step) * step - 2 * step;
   const n = Math.ceil((Math.max(ta, tb) + 2 * step - t0) / step) + 1;
   const np = COAST_PLANETS.length, X = new Float64Array(n * np * 3);
@@ -315,7 +338,14 @@ export function planetTable(ta, tb, step = PLANET_TABLE_DAYS, moon = true) {
   const ms = MOON_TABLE_DAYS, m0 = Math.floor(Math.min(ta, tb) / ms) * ms - 2 * ms;
   const mn = Math.ceil((Math.max(ta, tb) + 2 * ms - m0) / ms) + 1, M = new Float64Array(mn * 3);
   for (let i = 0; i < mn; i++) { const g = moonGeocentricKm(m0 + i * ms); for (let j = 0; j < 3; j++) M[i * 3 + j] = g[j] / AU_KM; }
-  return { t0, step, n, np, X, m0, ms, mn, M, moon };
+  const nc = COAST_BODIES.length, small = bodies.map((key, q) => {
+    if (smallBodyPending(key)) throw new Error('coast legs: the positions of ' + key + ' are not loaded');
+    const p = smallBodyPull(key), S = new Float64Array(n * 3), el = SMALL_BODIES[key].elements;
+    for (let i = 0; i < n; i++) S.set(computeSmallBodyState(el, toUTC(t0 + i * step)).pos, i * 3);
+    return { ...p, k: nc + q, X: S };
+  });
+  return { t0, step, n, np, X, m0, ms, mn, M, moon, small, gms: [...COAST_BODIES.map((q) => q[1]), ...small.map((q) => q.gm)],
+    nears: [...NEAR_K, ...small.map((q) => nearK(q.gm))] };
 }
 // 6-point Lagrange weights at s, nodes 0..5 (half-day nodes; one a day left Mercury up to a few km off near perihelion)
 const lag6 = (s) => {
@@ -323,8 +353,8 @@ const lag6 = (s) => {
   return [-b * c * d * e * f / 120, a * c * d * e * f / 24, -a * b * d * e * f / 12, a * b * c * e * f / 12, -a * b * c * d * f / 24, a * b * c * d * e / 120];
 };
 const lagW = (s) => [-(s - 1) * (s - 2) * (s - 3) / 6, s * (s - 2) * (s - 3) / 2, -s * (s - 1) * (s - 3) / 2, s * (s - 1) * (s - 2) / 6];
-// Every coast body's position at t (TT days), AU, into out (COAST_BODIES order, 3 per body).
-export function tableBodies(tab, t, out = new Float64Array(COAST_BODIES.length * 3)) {
+// Every coast body's position at t (TT days), AU, into out (COAST_BODIES order, then the table's small bodies; 3 per body).
+export function tableBodies(tab, t, out = new Float64Array(tab.gms.length * 3)) {
   const { t0, step, n, np, X, m0, ms, mn, M, moon } = tab;
   let i = Math.max(0, Math.min(n - 6, Math.floor((t - t0) / step) - 2));   // nodes i..i+5 around t
   const w = lag6((t - t0) / step - i), d = np * 3;
@@ -332,6 +362,11 @@ export function tableBodies(tab, t, out = new Float64Array(COAST_BODIES.length *
     const b = (i * np + k) * 3;
     for (let j = 0; j < 3; j++) out[k * 3 + j] = w[0] * X[b + j] + w[1] * X[b + j + d] + w[2] * X[b + j + 2 * d] + w[3] * X[b + j + 3 * d]
       + w[4] * X[b + j + 4 * d] + w[5] * X[b + j + 5 * d];
+  }
+  for (const q of tab.small) for (let j = 0; j < 3; j++) {
+    let s = 0;
+    for (let m = 0; m < 6; m++) s += w[m] * q.X[(i + m) * 3 + j];
+    out[q.k * 3 + j] = s;
   }
   if (!moon) { for (let j = 0; j < 3; j++) out[np * 3 + j] = out[EARTH_K * 3 + j]; return out; }
   i = Math.max(0, Math.min(mn - 4, Math.floor((t - m0) / ms) - 1));
@@ -345,14 +380,18 @@ export function tableBodies(tab, t, out = new Float64Array(COAST_BODIES.length *
 }
 function tablePull(tab, t, x, out, q, buf) {
   tableBodies(tab, t, buf);
-  const nb = tab.moon ? COAST_BODIES.length : COAST_BODIES.length - 1;
+  const nb = tab.gms.length;
   for (let k = 0; k < nb; k++) {
-    const gm = !tab.moon && k === EARTH_K ? COAST_PLANETS[EARTH_K][1] : COAST_BODIES[k][1], px = buf[k * 3], py = buf[k * 3 + 1], pz = buf[k * 3 + 2];
+    if (!tab.moon && k === tab.np) continue;   // the Moon is in Earth's point
+    const gm = !tab.moon && k === EARTH_K ? COAST_PLANETS[EARTH_K][1] : tab.gms[k], px = buf[k * 3], py = buf[k * 3 + 1], pz = buf[k * 3 + 2];
     const dx = px - x[q], dy = py - x[q + 1], dz = pz - x[q + 2];
     const d3 = (dx * dx + dy * dy + dz * dz) ** 1.5, p3 = (px * px + py * py + pz * pz) ** 1.5;
     out[q] += gm * (dx / d3 - px / p3); out[q + 1] += gm * (dy / d3 - py / p3); out[q + 2] += gm * (dz / d3 - pz / p3);
   }
-  if (tab.close !== false) for (const c of closeBodies()) closePull(c, t, x, out, q, buf);
+  if (tab.close !== false) {
+    for (const c of closeBodies()) closePull(c, t, x, out, q, buf);
+    for (const c of tab.small) if (c.reach) closePull(c, t, x, out, q, buf);
+  }
 }
 // What a planet taken apart adds to its point: centre and moons less the barycentre's pull, and J2.
 function closePull(c, t, x, out, q, buf) {
@@ -376,11 +415,11 @@ function closePull(c, t, x, out, q, buf) {
   for (let j = 0; j < 3; j++) out[q + j] += w * a[j];
 }
 // Which body the craft at r (heliocentric, AU) is near (inside its 1% sphere), or -1; the nearest by r / radius.
-function nearBody(bodies, r) {
+function nearBody(bodies, r, nears) {
   const R = Math.hypot(r[0], r[1], r[2]);
   let best = -1, q = 1;
-  for (let k = 0; k < COAST_BODIES.length; k++) {
-    const d = Math.hypot(r[0] - bodies[k * 3], r[1] - bodies[k * 3 + 1], r[2] - bodies[k * 3 + 2]) / (NEAR_K[k] * R);
+  for (let k = 0; k < nears.length; k++) {
+    const d = Math.hypot(r[0] - bodies[k * 3], r[1] - bodies[k * 3 + 1], r[2] - bodies[k * 3 + 2]) / (nears[k] * R);
     if (d < q) { q = d; best = k; }
   }
   return best;
@@ -390,10 +429,10 @@ function nearBody(bodies, r) {
 // heliocentric ecliptic J2000, AU and AU/day). Returns {ts, P, V, near} in
 // time order (samples at every accepted step, the turn between samples
 // capped at dTheta about the Sun, and about a body the craft is near; near[k]
-// is the index in COAST_BODIES of that body, or -1) and stats.
+// is that body's index in COAST_BODIES, past its end a small body in the order of `bodies`, or -1) and stats.
 // Exported for the tools' checks against Horizons.
 export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = true, srp = null, thermal = null, thrust = null,
-  tol = COAST_TOL, dTheta = COAST_DTHETA, maxStepDays = COAST_MAX_STEP, table = null, moon = true }) {
+  tol = COAST_TOL, dTheta = COAST_DTHETA, maxStepDays = COAST_MAX_STEP, table = null, moon = true, bodies = [] }) {
   const part = { name: 'craft', pos, vel };
   if (srp) part.srp = srp;
   if (thermal) part.thermal = thermal;
@@ -404,8 +443,9 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
     if (spans.length || kicks.length) part.thrust = { ...thrust, spans, kicks };
   }
   const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [part], epoch: t0 });
-  const tab = planets ? table || planetTable(t0, t1, PLANET_TABLE_DAYS, moon) : null;
-  const buf = new Float64Array(COAST_BODIES.length * 3), bA = new Float64Array(buf.length), bB = new Float64Array(buf.length);
+  const tab = planets ? table || planetTable(t0, t1, PLANET_TABLE_DAYS, moon, bodies) : null;
+  if (tab && bodies.join() !== tab.small.map((q) => q.name).join()) throw new Error('coast legs: the table was made for other small bodies than ' + bodies.join());
+  const buf = new Float64Array((tab ? tab.gms.length : 0) * 3), bA = new Float64Array(buf.length), bB = new Float64Array(buf.length);
   const forces = planets ? [(t, x, v, out) => tablePull(tab, t, x, out, 3, buf)] : [];
   const rel = (s) => [s.x[3] - s.x[0], s.x[4] - s.x[1], s.x[5] - s.x[2]];
   const relV = (s) => [s.v[3] - s.v[0], s.v[4] - s.v[1], s.v[5] - s.v[2]];
@@ -419,7 +459,7 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
     if (!tab) return { k: -1, w: 0 };
     const r = rel(s);
     tableBodies(tab, s.t, buf);
-    const k = nearBody(buf, r);
+    const k = nearBody(buf, r, tab.nears);
     if (k < 0) return { k, w: 0 };
     tableBodies(tab, s.t - DT, bA); tableBodies(tab, s.t + DT, bB);
     // speed over distance about the body (not the turn alone: an escape is near radial)
@@ -476,7 +516,8 @@ const stateOf = (b, what) => {
 const _coastLegCache = {};
 export function getNbodyLeg(flightKey, legIndex) {
   const ck = flightKey + ':' + legIndex;
-  const raw = getRaw(flightKey), leg = raw.legs[legIndex], hit = _coastLegCache[ck], planets = planetFixesEpoch();
+  const raw = getRaw(flightKey), leg = raw.legs[legIndex], hit = _coastLegCache[ck];
+  const pulls = (raw.physical && raw.physical.smallBodies) || [], planets = planetFixesEpoch() + pulls.map((k) => ':' + smallBodyFixesEpoch(k)).join('');
   if (hit && hit.leg === leg && hit.physical === raw.physical && hit.planets === planets) return hit.solved;
   if (!isNbodyLeg(leg)) throw new Error('getNbodyLeg: leg ' + legIndex + ' of "' + flightKey + '" is not an nbody leg');
   const solved = solveCoast(leg, coastForces(raw, leg));
@@ -492,7 +533,7 @@ export function solveCoast(leg, forces, opts = {}) {
   const d0 = utcDays(leg.departDate), d1 = utcDays(leg.arrivalDate);
   const T0 = toTT(d0), T1 = toTT(d1);
   const run = { ...forces, ...opts };
-  if (run.planets && !run.table) run.table = planetTable(T0, T1, PLANET_TABLE_DAYS, run.moon !== false);
+  if (run.planets && !run.table) run.table = planetTable(T0, T1, PLANET_TABLE_DAYS, run.moon !== false, run.bodies || []);
   const fwd = integrateCoast({ ...run, t0: T0, pos: a.pos, vel: a.vel, t1: T1 });
   const nF = fwd.ts.length - 1;
   const missF = Math.hypot(...[0, 1, 2].map((j) => fwd.P[nF][j] - b.pos[j])) * AU_KM;

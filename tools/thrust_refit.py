@@ -65,7 +65,7 @@ async (a) => {
   const base = C.coastForces({ physical: a.phys }, { type: 'lambert', model: 'nbody', forces: { thrust: false } });
   const mass = C.massSchedule({ physical: a.phys });
   const lo = Math.min(a.t, ...a.times), hi = Math.max(a.t, ...a.times), key = lo + ':' + hi;
-  if (!window.__tab || window.__tab.key !== key) window.__tab = { key, table: C.planetTable(lo - 1, hi + 1, C.PLANET_TABLE_DAYS) };
+  if (!window.__tab || window.__tab.key !== key) window.__tab = { key, table: C.planetTable(lo - 1, hi + 1, C.PLANET_TABLE_DAYS, true, base.bodies) };
   const P = [], V = [];
   for (const part of a.parts) {
     const F = { ...base, thrust: part.spans.length || part.kicks.length ? { frame: 'rtn', spans: part.spans, kicks: part.kicks, massKg: mass } : null };
