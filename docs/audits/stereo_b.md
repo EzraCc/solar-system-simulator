@@ -9,6 +9,7 @@ Twin of STEREO-A; the shared launch, sources, and light-pressure model are in `d
 | Tools | `tools/pull_horizons.py` (coast placement, kicks), `tools/event_points.py`, `tools/arc_fit.py`; the flight file is stamped `pull_horizons.py@e015c9bbbc53` |
 | Horizons record | -235, "STEREO-B_merged", revised 2023-02-08, no fit-through line. Tracked to 2014-09-28; predictions after it, except `behind_2016_256_01.depm`, made from the 2016 recovery's tracking |
 | Output | `data/flights/stereo_b.json` (schema 2); audit work in `staging/stereo_b/` (git-ignored) |
+| Text checked | 2026-12-23, against the mission pages: nothing to change |
 
 ## Sections done, deferred, and why
 

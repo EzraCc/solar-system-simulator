@@ -10,6 +10,7 @@ Second mission of the full audit (docs/flight-audit-checklist.md; pilot: docs/au
 | Horizons record | -234, "STEREO-A_merged", revised 2026-12-08, source DE441, fit to tracking through 2026-12-02, planning prediction after; 35 navigation-team segments `ahead_*.depm` from 2006-10-26, the last an `.epm` to 2027-04-02. Pulled again 2026-12-22 for the data file: same revision and fit-through |
 | Output | `data/flights/stereo_a.json` (schema 2); run numbers `staging/coast/engine-0.24/stereo_a.{json,log}` (git-ignored); audit work in `staging/stereo_a/` (git-ignored) |
 | Status | in `data/` (data PR after #97 and #98) |
+| Text checked | 2026-12-23, against the mission pages: status now rests on NASA's page of 2026-12-17 and RAL Space's 20-year article; two loose phrases in the story fixed |
 
 ## Sections done, deferred, and why
 

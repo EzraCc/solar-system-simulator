@@ -1,5 +1,5 @@
 {
-  "operatingAsOf": "2026-12-01",
+  "operatingAsOf": "2026-12-07",
   "operatingSource": "nasa-30th-2026",
   "key": "psp",
   "name": "Parker Solar Probe",
@@ -1449,7 +1449,11 @@
     }
   ],
   "dataSources": [
-    {"title": "NASA Space Physics Data Facility: Parker Solar Probe trajectory files (reconstructions and plan)", "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/", "note": "the drawn path is read from these; the reconstructions replace the plan Horizons serves for 2024-10-19 to 2026-09-29"},
+    {
+      "title": "NASA Space Physics Data Facility: Parker Solar Probe trajectory files (reconstructions and plan)",
+      "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/",
+      "note": "the drawn path is read from these; the reconstructions replace the plan Horizons serves for 2024-10-19 to 2026-09-29"
+    },
     {
       "title": "JPL Horizons, spacecraft -96 (Parker Solar Probe)",
       "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-96%27",
@@ -1696,7 +1700,7 @@
       "url": "https://science.nasa.gov/blogs/parker-solar-probe/2026/12/09/nasas-parker-solar-probe-marks-30th-solar-encounter/",
       "tier": "primary",
       "note": "30th close approach on 2026-12-01 (encounter 27 Nov to 6 Dec); mission extended through 2029; operated from APL, where it was designed and built.",
-      "accessed": "2026-12-20"
+      "accessed": "2026-12-23"
     },
     {
       "id": "hz-96-sun-2026-12-22",
@@ -1868,9 +1872,9 @@
   "related": [],
   "statusDetail": {
     "state": "operating",
-    "asOf": "2026-12-01",
+    "asOf": "2026-12-07",
     "source": "nasa-30th-2026",
-    "text": "30th close approach to the Sun on 2026-12-01; mission extended through 2029.",
+    "text": "30th close approach to the Sun on 2026-12-01, the ninth at 6.1 million kilometres from the surface. A beacon on 2026-12-05 showed it healthy, and telemetry resumed on 2026-12-07; the science data of the pass is due from 4 to 26 January 2027. Mission extended through 2029.",
     "extraSource": "hz-96-header"
   },
   "launch": {
@@ -2157,7 +2161,7 @@
     {
       "date": "2026-12-01",
       "label": "Perihelion 30",
-      "text": "The 30th close approach; the mission is extended through 2029.",
+      "text": "The 30th close approach, the ninth at the closest distance; the mission is extended through 2029.",
       "source": ["nasa-30th-2026", "hz-96-header"]
     }
   ],

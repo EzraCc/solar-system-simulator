@@ -10,6 +10,7 @@ Fourth mission of the full audit (docs/flight-audit-checklist.md; format: docs/a
 | Horizons record | -121, revised 2026-12-15, kernel `bc_mpo_fcp_00253_20181020_20270411_v02`: tracked through 2026-12-14, ESA's prediction to 2027-04-10. It is the whole stack until the separation of 2026-12-09, and the Mercury Planetary Orbiter (MPO) alone after |
 | Output | `data/flights/bepicolombo.json` (schema 2) |
 | Status | in `data/` |
+| Text checked | 2026-12-23, against the mission pages: sunshield text and status now follow ESA's own updates page (read 2026-12-23, newest entry 2026-12-18), replacing two second-hand sources; launch mass in the story given as ESA's 4,100 kg |
 
 ## Sections done, deferred, and why
 

@@ -9,7 +9,8 @@ The pilot of the full audit (docs/flight-audit-checklist.md; user, 2026-12-18). 
 | Tools | `tools/arc_fit.py`, `tools/event_points.py`, `tools/pull_horizons.py` (commit e331118) |
 | Horizons record | -49, "Lucy_merged_DE430", revised 2026-12-01, data fit through 2026-11-22, prediction after; one kernel, `lcy_211016_330313_260731_OD100-R-DSM3-P-TCM37a-P_v3`, 2021-10-16 to 2033-03-13 |
 | Staged output | `staging/lucy/` (git-ignored): `lucy.json` (the flight file as it would ship), `events.json`, `arcs-*.json`, `audit-fields.json`, `story.md`, logs |
-| Status | **staged, waiting for the maintainer's review**; nothing in `data/` changed |
+| Status | in `data/` |
+| Text checked | 2026-12-23, against the mission pages: route names both burns of early 2024; status gives the first Trojan flyby date (NASA, 2026-10-28, still its newest post) |
 
 ## Sections done, deferred, and why
 
