@@ -210,9 +210,12 @@ def reader(craft):
         de = C.file_planets(craft, man, e)
         tr = C.track_for(p, target, de)
         types |= set(tr.types)
-        et = np.sort(rng.uniform(tr.t[0] + 1, tr.t[-1] - 1, 1500 // len(paths) + 50))
+        cover = sp.stypes.SPICEDOUBLE_CELL(2000)
+        sp.spkcov(de, 3, cover)         # a prediction can run past its own planet file
+        end = min(tr.t[-1], sp.wnfetd(cover, sp.wncard(cover) - 1)[1])
+        et = np.sort(rng.uniform(tr.t[0] + 1, end - 1, 1500 // len(paths) + 50))
         sp.kclear()
-        for q in (de, *bodies, p):
+        for q in (de, p, *bodies):       # the manifest's asteroid orbit wins over the one a file carries, as in our reading
             sp.furnsh(q)
         ref = np.array([sp.spkgeo(target, t, "J2000", tr.centre)[0] for t in et])
         worst = max(worst, float(np.nanmax(np.linalg.norm(tr.states(et)[:, :3] - ref[:, :3], axis=1))))
@@ -249,6 +252,8 @@ def part2(craft):
     if os.path.isdir(os.path.join(C.source_store.HORIZONS, "fit_horizons_path")):
         h = C.compare_horizons(spans, r, r["horizonsId"])
         ok(h["rows"] and h["worstKm"] < 0.002, f"{craft}: {h['rows']} held Horizons rows are the files' own values (worst {h['worstKm'] * 1000:.1f} m)")
+        for w in h["differs"]:
+            ok(w["km"] <= w["maxKm"], f"{craft}: {w['from'][:10]} to {w['to'][:10]}, {w['rows']} rows of a file we don't hold, within {w['km']:.1f} km (limit {w['maxKm']})")
         ok(not h["unexplained"], f"{craft}: every wrong Horizons row ({h['spoiled']}) is in a flagged window {h['unexplained'][:5]}")
 
 

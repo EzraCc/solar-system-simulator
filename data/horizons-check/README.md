@@ -27,6 +27,7 @@ One folder per craft:
 | Psyche | 252,192 | 22 | 31,380 km | 35 | ion thrust in 74 spans of a day or more; the largest is where the plan from 2027-01-05 begins |
 | Dawn | 6.31 million | 116 | 542 km | 2,250 | ion thrust in 156 spans; the step test isn't run within about 800 km of the centre of Vesta or Ceres |
 | New Horizons | 13,300 integrator records | 3 | 4,719 km | 18 | all 18 published burns found, in the mission's reconstructions; about 500 thruster pulses of 5 cm/s or less |
+| OSIRIS-REx / OSIRIS-APEX | 1.11 million | 50 | 2,574 km | 160 | all 12 published burns found, most within 1% of their size; planned from 2025-01-27 |
 
 - **New Horizons:** Horizons serves old predictions for three stretches that the navigation team has since reconstructed: 2006 (up to
   1,159 km off), 2007-03-19 to 2012-05-01 (up to 198 km), and 2019-12-14 to 2021-10-01 (up to 4,760 km). That is where its two large jumps
@@ -60,6 +61,13 @@ One folder per craft:
   what J2 could leave out; most are a few mm/s, the size of a momentum unload, and none was matched to a published list.
   In the cruise, Horizons' copy also jumps by 0.2 to 0.7 km on 2007-09-30, 2009-02-15 and 2009-02-20,
   where the file passes from one centre to another and Horizons uses other planet positions than the navigation team.
+- **OSIRIS-REx / OSIRIS-APEX:** the three large jumps come where one prediction hands over to the next: 1,125 km on 2023-10-23,
+  939 km on 2024-02-09, and 2,574 km on 2024-10-09. The file served from 2024-02-09 to 2024-10-09 was made on 2024-04-10, so its last six
+  months are a prediction. No newer public file covers those months, so nothing replaces them yet.
+  From 2021-01-15 to 2023-09-17 what Horizons serves is within about 28 km of the mission's merged reconstruction (checked every 15 days).
+  - Near Bennu the step test isn't run inside its sphere of influence, 2 to 3 km from the centre: our model has its mass only.
+    Joins between files are still checked there.
+  - The Horizons page has two wrong dates, leaves out one file, and warns of a jump that is no longer there (`header.json`).
 - **Parker's planet changes:** Horizons' copy jumps by 0.12 to 0.17 km at 13 changes of centre near Venus and at launch, for the
   same reason (`horizonsPlanetJumps`).
 - **Lucy, Parker, BepiColombo:** every jump in the files Horizons uses sits where two pieces or records meet, so nothing is interpolated

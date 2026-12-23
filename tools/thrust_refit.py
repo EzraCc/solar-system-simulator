@@ -292,6 +292,8 @@ def main():
     ap.add_argument("--kick", action="append", default=[], metavar="T", help="a burn the first fit doesn't cover, at T (UTC): its delta-v is fitted freely")
     ap.add_argument("--passes", type=int, default=3, help="fits, each with the mass the last one left")
     ap.add_argument("--start", help="first anchor, UTC (default: 3 days after the plan's start)")
+    ap.add_argument("--checked", action="store_true", help="read the record from the mission's checked files (tools/clean_record.py), "
+                                                                  "between --start and --stop even outside the plan")
     ap.add_argument("--stop", help="last anchor, UTC (default: the plan's end); needed where the thrust model ends sooner")
     ap.add_argument("--short-kick-isp", type=float, help="short kicks take xenon at this Isp (s): a craft with no chemical engine, as thrust_model.py")
     ap.add_argument("--refine", type=float, default=0.6, help="add a missed push or a steering knot where a span is over this fraction of the bound")
@@ -313,7 +315,10 @@ def main():
 
     # Horizons, as pull_horizons.py samples it (archived responses): 6-hourly, and the anchors' own states
     plan = ph.PLANS[args.flight]
-    pull, zones, t_h = ph.cruise_truth(plan["cruise"], plan["target"], True)
+    cruise = dict(plan["cruise"])
+    if args.checked:        # the mission's own files hold any stretch: a second cruise past the plan's end too
+        cruise.update({k: v for k, v in (("start", args.start), ("stop", args.stop)) if v})
+    pull, zones, t_h = ph.cruise_truth(cruise, plan["target"], True, args.flight if args.checked else None)
     ds, _, pos, vel = pull.arrays(until=min(t_h, hf.utc(args.stop)) if args.stop else t_h)
     cas = ph.closest_approaches(ds, pos, zones, vel)
     t0 = hf.utc(args.start) if args.start else next(d for d in ds if (d - ds[0]).days >= 3 and d.hour % 6 == 0 and d.minute == 0)

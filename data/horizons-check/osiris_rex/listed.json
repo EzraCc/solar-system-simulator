@@ -1,0 +1,67 @@
+{
+ "source": "Antreasian et al. 2019 (AAS 19-035, DSM-2 to AAM-4, reconstructed sizes); Getzandanner et al. 2021 (DSM-1, 'approximately 430'); Wibben et al. 2024 (AAS 24-058, from 2021 on). Full citations: sources/pdfs/CITATIONS.md.",
+ "accessed": "2026-12-23",
+ "note": "Dates only: start times not taken from the papers. The team flew over 130 maneuvers by 2021; the small ones at Bennu are not listed here.",
+ "burns": [
+  {
+   "utc": "2016-12-28",
+   "name": "DSM-1",
+   "dvMs": 430
+  },
+  {
+   "utc": "2018-06-28",
+   "name": "DSM-2",
+   "dvMs": 16.6302
+  },
+  {
+   "utc": "2018-10-01",
+   "name": "AAM-1",
+   "dvMs": 351.2821
+  },
+  {
+   "utc": "2018-10-15",
+   "name": "AAM-2",
+   "dvMs": 137.0702
+  },
+  {
+   "utc": "2018-10-29",
+   "name": "AAM-3",
+   "dvMs": 5.1428
+  },
+  {
+   "utc": "2018-11-05",
+   "name": "AAM-3a",
+   "dvMs": 0.0602
+  },
+  {
+   "utc": "2018-11-12",
+   "name": "AAM-4",
+   "dvMs": 0.1704
+  },
+  {
+   "utc": "2021-05-10",
+   "name": "ADM (Bennu departure)",
+   "dvMs": 265
+  },
+  {
+   "utc": "2022-09-21",
+   "name": "TCM-9",
+   "dvMs": 0.25
+  },
+  {
+   "utc": "2023-07-26",
+   "name": "TCM-10",
+   "dvMs": 0.56
+  },
+  {
+   "utc": "2023-09-10",
+   "name": "TCM-11",
+   "dvMs": 0.2404
+  },
+  {
+   "utc": "2023-09-24",
+   "name": "divert after the capsule's release",
+   "dvMs": 65.487
+  }
+ ]
+}
