@@ -386,6 +386,9 @@ export const SMALL_BODIES = {
                 OmDeg: 103.701293265032, wDeg: 151.4686478221564, M0Deg: 81.19015607686903,
                 epochDays: 9655.5 },
     meta: { color: '#b0a898', radiusKm: 261.4 },
+    // gravity: pulls on a craft that names it in physical.smallBodies (coastlegs.js). Dawn's gravity solutions, JPL:
+    // GM and pole dawn_vesta_grv221108_v1.tpc (NAIF), J2 from JGDWN_VES26J (PDS); docs/CREDITS.md.
+    gravity: { gmKm3s2: 17.2882844, j2: 0.071061, radiusKm: 265, poleRaDecDeg: [309.06109533, 42.23238611] },
     targetOfFlights: ['dawn'],
   },
   ceres: {
@@ -397,6 +400,8 @@ export const SMALL_BODIES = {
                 OmDeg: 80.24862682043221, wDeg: 73.29421453021587, M0Deg: 274.4193463761342,
                 epochDays: 9655.5 },
     meta: { color: '#8a8580', radiusKm: 469.7 },
+    // as Vesta's: dawn_ceres_grv171219_v1.tpc, J2 from JGDWN_CER18D
+    gravity: { gmKm3s2: 62.6290536056, j2: 0.02649974, radiusKm: 470, poleRaDecDeg: [291.42762555, 66.76033398] },
     targetOfFlights: ['dawn'],
   },
   tempel1: {

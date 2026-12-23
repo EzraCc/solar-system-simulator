@@ -47,6 +47,7 @@ import { SMALL_BODIES, PLANET_ELEMENTS } from './bodies.js';
 import { computeSmallBodyStateAnalytic, computeStateVectorAnalytic, stateVectorToElements } from './kepler.js';
 import { keplerDrift, makeSystem, integrate } from './nbody.js';
 import { clearCaches } from './registry.js';
+import { ttMinusUtcSeconds } from './planetfixes.js';
 
 const J2000 = 2451545.0;
 export const SMALL_BODY_SAMPLE_DAYS = 16;   // Hermite error ~5 km at 2 AU (tested 4, 8, 16 d on Lucy's targets)
@@ -63,6 +64,14 @@ const _ext = {};       // key -> [{t0, t1, ts, P, V}] integrated spans outside w
 const _declared = new Set();
 let _generation = 0;
 export function smallBodyFixesGeneration() { return _generation; }
+// For coasts a body pulls on (coastlegs.js, engine 0.32.0): a count that changes when this body's own fixes do, and
+// whether its declared fixes are still on their way (a coast isn't flown on its rough orbit then).
+const _epochs = {};
+export function smallBodyFixesEpoch(key) { return _epochs[key] || 0; }
+export function smallBodyPending(key) { return !_rows[key] && _declared.has(key); }
+// Time between two UT dates as the body lives it: a leap second between them counts (17 km for Vesta). Used between
+// fixes; past the outer ones the body is only roughly placed, or hidden.
+const elapsed = (from, to) => to - from + (ttMinusUtcSeconds(to) - ttMinusUtcSeconds(from)) / 86400;
 
 // The planets' pull on the particle at x[q..q+2], heliocentric (a
 // star-centred frame: the direct term minus the planet's pull on the Sun).
@@ -134,18 +143,18 @@ function build(key) {
   }
   _ext[key] = ext;
   const span = (g) => g.seg || (g.seg = integrateSmallBody(ts[g.from], P[g.from], V[g.from], g.to));
-  const drift = (k, t) => keplerDrift(GM_SUN_AU3_DAY2, P[k], V[k], t - ts[k]);
+  const drift = (k, dt) => keplerDrift(GM_SUN_AU3_DAY2, P[k], V[k], dt);
   el._fix = (t) => {
     let s;
     const seg = inWindow(key, t) ? null : ext.find((g) => t >= g.t0 && t <= g.t1);
     if (seg) s = hermiteSample(span(seg), t);
-    else if (t <= ts[0]) s = drift(0, t);
-    else if (t >= ts[n - 1]) s = drift(n - 1, t);
+    else if (t <= ts[0]) s = drift(0, t - ts[0]);
+    else if (t >= ts[n - 1]) s = drift(n - 1, t - ts[n - 1]);
     else {
       let lo = 0, hi = n - 1;
       while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
-      const h = ts[hi] - ts[lo], u = (t - ts[lo]) / h, w = u * u * (3 - 2 * u), dw = 6 * u * (1 - u) / h;
-      const a = drift(lo, t), b = drift(hi, t);
+      const h = elapsed(ts[lo], ts[hi]), u = elapsed(ts[lo], t) / h, w = u * u * (3 - 2 * u), dw = 6 * u * (1 - u) / h;
+      const a = drift(lo, elapsed(ts[lo], t)), b = drift(hi, elapsed(ts[hi], t));
       s = { pos: [0, 1, 2].map((j) => (1 - w) * a.pos[j] + w * b.pos[j]),
             vel: [0, 1, 2].map((j) => (1 - w) * a.vel[j] + w * b.vel[j] + dw * (b.pos[j] - a.pos[j])) };
     }
@@ -166,6 +175,7 @@ export function addSmallBodyFixes(bodies) {
     if (!SMALL_BODIES[key] || !b.fixes || !b.fixes.length) continue;
     if (!_rows[key]) _rows[key] = new Map();
     for (const r of b.fixes) _rows[key].set(r[0], r);
+    _epochs[key] = (_epochs[key] || 0) + 1;
     const have = new Set((_windows[key] || []).map((w) => w.flight + '@' + w.ca));
     _windows[key] = [...(_windows[key] || []), ...(b.windows || []).filter((w) => !have.has(w.flight + '@' + w.ca))];
     build(key);
@@ -178,6 +188,7 @@ export function addSmallBodyFixes(bodies) {
 export function setSmallBodyFixes(data) {
   for (const key of Object.keys(_rows)) {
     delete _rows[key]; delete _windows[key]; delete _orbits[key]; delete _ext[key];
+    _epochs[key] = (_epochs[key] || 0) + 1;
     if (SMALL_BODIES[key]) delete SMALL_BODIES[key].elements._fix;
   }
   _declared.clear();

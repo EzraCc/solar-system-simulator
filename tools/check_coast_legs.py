@@ -59,6 +59,10 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      ends of every coast over an hour long is the orbit of the Horizons fix there; a solved
      coast is kept when other data loads and dropped when its craft changes.
  16. A coast across a leap second reads the integrated path on both sides.
+ 17. Asteroids that pull (engine 0.32.0, physical.smallBodies): an orbit 3,000 km from Vesta keeps its two-body
+     period, and its plane turns at the rate J2 theory gives; without the name in physical.smallBodies nothing
+     pulls; a body without gravity, a table made for other bodies, and fixes still on their way are refused; new
+     fixes for the body solve the coast again.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
@@ -446,6 +450,62 @@ JS = r"""async ({ FLIGHTS, FIXES }) => {
       w = Math.max(w, dist(E.nbodyLegState(s, t).pos, E.keplerDrift(E.GM_SUN_AU3_DAY2, s0.pos, s0.vel, dt).pos) * AU);
     }
     check('a coast across a leap second reads the integrated path on both sides', w < 0.5, `worst ${w.toFixed(3)} km`);
+  }
+  // 17. asteroids that pull (engine 0.32.0)
+  {
+    E.setPlanetFixes(FIXES); E.setSmallBodyFixes(null);
+    const g = E.SMALL_BODIES.vesta.gravity, t0 = 4300, r = 3000, KM = 1 / AU, VS = 86400 / AU;
+    // Vesta on its own orbit, a fix a day
+    const el = E.SMALL_BODIES.vesta.elements, fixes = [];
+    for (let t = t0 - 5; t <= t0 + 25; t++) { const s = E.computeSmallBodyStateAnalytic(el, t); fixes.push([t + 2451545, ...s.pos, ...s.vel]); }
+    const data = { bodies: { vesta: { fixes, windows: [{ from: t0 - 5, to: t0 + 25, flight: 'x', ca: t0 }] } } };
+    E.setSmallBodyFixes(data);
+    const pole = E.smallBodyPull('vesta').pole, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit = (a) => a.map((x) => x / Math.hypot(...a));
+    // a circular orbit 40 degrees from Vesta's equator
+    const e1 = unit(cross(pole, [1, 0, 0])), e2 = cross(pole, e1), inc = 40 * Math.PI / 180;
+    const w = [0, 1, 2].map((j) => Math.cos(inc) * e2[j] + Math.sin(inc) * pole[j]);
+    const v = Math.sqrt(g.gmKm3s2 / r), n = v / r * 86400, tt = (t) => t + E.ttMinusUtcSeconds(t) / 86400;
+    const V0 = E.computeSmallBodyState(el, t0), days = 20;
+    const fly = (bodies, j2) => {
+      const table = E.planetTable(tt(t0), tt(t0 + days), E.PLANET_TABLE_DAYS, true, bodies);
+      if (!j2) for (const q of table.small) q.reach = 0;
+      return E.integrateCoast({ t0: tt(t0), pos: V0.pos.map((x, j) => x + r * KM * e1[j]), vel: V0.vel.map((x, j) => x + v * VS * w[j]), t1: tt(t0 + days), table, bodies });
+    };
+    const about = (seg, k) => {
+      const c = E.computeSmallBodyState(el, seg.ts[k] - E.ttMinusUtcSeconds(t0) / 86400);
+      return { x: seg.P[k].map((q, j) => (q - c.pos[j]) * AU), u: seg.V[k].map((q, j) => (q - c.vel[j]) / VS) };
+    };
+    // the node's turn about the pole over the run, degrees a day
+    const turn = (seg) => {
+      const node = (k) => { const s = about(seg, k), h = unit(cross(s.x, s.u)), q = cross(pole, h); return Math.atan2(dot(q, e2), dot(q, e1)); };
+      let a = node(seg.ts.length - 1) - node(0);
+      a -= 2 * Math.PI * Math.round(a / (2 * Math.PI));
+      return a * 180 / Math.PI / days;
+    };
+    const point = fly(['vesta'], false), full = fly(['vesta'], true), none = fly([], true);
+    let far = 0;
+    for (let k = 0; k < point.ts.length; k++) far = Math.max(far, Math.abs(Math.hypot(...about(point, k).x) - r));
+    const gone = Math.hypot(...about(none, none.ts.length - 1).x);
+    const theory = -1.5 * n * g.j2 * (g.radiusKm / r) ** 2 * Math.cos(inc) * 180 / Math.PI, got = turn(full) - turn(point);
+    const refuse = (f) => { try { f(); return false; } catch (e) { return true; } };
+    const r1 = refuse(() => E.coastForces(flight([], { physical: { smallBodies: ['bennu'] } }), coast({ forces: {} })));
+    const r2 = refuse(() => E.integrateCoast({ t0: tt(t0), pos: V0.pos, vel: V0.vel, t1: tt(t0 + 1), bodies: ['vesta'], table: E.planetTable(tt(t0), tt(t0 + 1)) }));
+    // through a flight's own leg: kept until its body's fixes change
+    const a = { fixedPos: full.P[0], fixedVel: full.V[0] }, last = full.ts.length - 1, b = { fixedPos: full.P[last], fixedVel: full.V[last] };
+    E.registerFlight('rock_check', flight([{ type: 'lambert', model: 'nbody', fromBody: a, toBody: b, departDate: iso(t0), arrivalDate: iso(t0 + days), join: 'forward' }],
+      { key: 'rock_check', physical: { smallBodies: ['vesta'] } }));
+    const s1 = E.getNbodyLeg('rock_check', 0), miss = s1.missKm[0], kept = E.getNbodyLeg('rock_check', 0) === s1;
+    E.addSmallBodyFixes(data.bodies);
+    const again = E.getNbodyLeg('rock_check', 0) !== s1;
+    E.setSmallBodyFixes(null); E.declareSmallBodyFixes(['vesta']);
+    const r3 = refuse(() => E.planetTable(tt(t0), tt(t0 + 1), E.PLANET_TABLE_DAYS, true, ['vesta']));
+    E.setSmallBodyFixes(null); E.setPlanetFixes(null);
+    check('asteroids that pull (physical.smallBodies): a circular orbit about Vesta holds, its plane turns as J2 theory says; refusals; solved again when its fixes change',
+          far < 30 && gone > 1e5 && Math.abs(got / theory - 1) < 0.02 && r1 && r2 && r3 && miss < 0.1 && kept && again,
+          `radius off by ${far.toFixed(2)} km of ${r} in ${days} d by mass alone (without Vesta ${gone.toFixed(0)} km away); node ${got.toFixed(4)} deg/d, theory ${theory.toFixed(4)}; ` +
+          `leg miss ${miss.toExponential(1)} km; refused ${r1}, ${r2}, ${r3}; kept ${kept}, solved again ${again}`);
   }
   return out;
 }"""

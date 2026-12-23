@@ -31,6 +31,7 @@ QUICK = {
     "check_earth_moon_coasts": "coasts near Earth against Horizons",
     "check_encounters": "planets at every encounter; flybys flown against Horizons",
     "check_coast_legs": "coast legs",
+    "check_asteroid_gravity": "Vesta and Ceres pulling on Dawn, against its record",
     "check_horizons_data": "Horizons data check: made-up cases, committed flags, held Horizons rows",
     "check_pull_tool": "Horizons tool: encounters found, fix ids",
     "check_frames": "frame and sign conventions",
