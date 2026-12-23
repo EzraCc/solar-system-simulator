@@ -39,7 +39,9 @@ TOL_AU = 1e-9
 # BepiColombo's coasts start at closest approach, 165-236 km above Mercury, where 1.2 m counts for more: 23.9 km at the
 # end of the 443 days from 2023-06-19. Rounding the whole planet table the same way gives 24.1 km there (2026-12-22),
 # so it is the rounding, not a missing chunk (that would be thousands of km).
-COAST_TOL_KM = {"bepicolombo": 30.0}
+# Lucy's coasts start and end at Earth flybys, in 2030 at 7,099 km from its centre: the same rounding alone gives 29.4 km at the
+# end of 2031 and 6.4 km in December 2024 (2026-12-23); this check's own dates see 21.5 km.
+COAST_TOL_KM = {"bepicolombo": 30.0, "lucy": 30.0}
 
 JS = """async (only) => {
   const E = await import('/engine/index.js');
