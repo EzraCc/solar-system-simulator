@@ -112,6 +112,56 @@ def part1():
        and C.burn_split(np.array([-1.0, 0, 0]), np.array([0.01, 0, 0]), 600)[1] == 1, "a burn moves a craft between 0 and dv x step, forwards")
 
 
+def part1_small():
+    """An asteroid without a field model: inside its sphere of influence only the file's own records can show a jump."""
+    beside = made_up()[2][300]                  # taken now: made_up can't fly with a body it has no orbit for
+
+    class With(CirclePlanets):
+        def from_sun(self, b, et):
+            if b == "Rock":
+                et = np.asarray(et, float)          # beside the track of made_up for its middle rows
+                return beside[:3] + [0, 0, 10.0] + np.outer(et - 300 * 600.0, beside[3:])
+            return super().from_sun(b, et)
+    pl, t, x = made_up(kick=(180250.0, [5e-5, 6e-5, 0]))
+    ok(found((pl, t, x)) != [], "kick found before the asteroid is added")
+    C.SMALL.append("Rock")
+    C.GM["Rock"] = 17.3
+    try:
+        inside = C.untested(With(), "Sun", t, x)
+        ok(inside[300] and not inside[0] and not inside[-1], "steps inside its sphere of influence are told from the rest")
+        ok(found((With(), t, x)) == [], "a kick inside it isn't judged")
+        seam = np.zeros(len(t))
+        seam[301] = 0.05
+        ok([e[1] for e in C.step_flags(With(), "Sun", t, x, seam)[0]] == [301], "two records 50 m apart there are still flagged")
+    finally:
+        C.SMALL.remove("Rock")
+        del C.GM["Rock"]
+
+
+def part1_apart():
+    """A long event close to a planet: a miss that only adds up across it is our model's, not the record's."""
+    pl, h = CirclePlanets(), 60.0
+    e = pl.from_sun("Earth", np.array([-1.0, 0.0, 1.0]))
+    r = 20000.0
+    s = np.hstack([e[1] + [r, 0, 0], (e[2] - e[0]) / 2 + [0, np.sqrt(C.GM["Earth"] / r), 0]])[None]
+    t, rows = np.arange(21) * h, [s[0]]
+    for i in range(20):
+        s = C.fly(pl, "Sun", t[i:i + 1], s, t[i + 1:i + 2], 8)
+        if i == 5:
+            s[0, 3:] += [0, 0, 1e-5]                       # a real 0.01 m/s step
+        s[0, 3:] += [2e-6, 0, 0]                           # 2 mm/s a step we don't model
+        s[0, :3] += np.array([2e-6, 0, 0]) * h / 2
+        rows.append(s[0].copy())
+    x, none, acc = np.array(rows), np.zeros(21), np.zeros((20, 3))
+    lim = np.full(20, 0.001), np.full(20, 5e-6)            # 5 mm/s a step
+    got = C.flown_apart(pl, "Sun", t, x, none, acc, *lim, 2, 20)
+    ok(got == [(5, 6)], f"an event near a planet is cut to its own step when the rest is unmodelled gravity {got}")
+    far = made_up(kick=(180250.0, [5e-5, 6e-5, 0]))
+    z, a = np.zeros(600), np.zeros((599, 3))
+    got = C.flown_apart(far[0], "Sun", far[1], far[2], z, a, np.full(599, 0.01), np.full(599, 1e-6), 298, 304)
+    ok(got == [(298, 304)], "far from every body an event stays whole")
+
+
 def reader(craft):
     """Our reading of each file against NAIF's own toolkit at 1,500 moments, for every file type we meet."""
     try:
@@ -121,18 +171,22 @@ def reader(craft):
         return
     with open(manifest_path(craft)) as f:
         man = json.load(f)
-    paths = [local_path(craft, e) for e in man["files"] if e.get("url") and not e.get("shared")]
+    entries = [e for e in man["files"] if e.get("url") and not e.get("shared")]
+    paths = [local_path(craft, e) for e in entries]
     if not all(map(os.path.exists, paths)):
         return
+    C.add_small(craft, man)
     de, target = C.de_path(craft, man), int(man["horizonsId"])
+    bodies = [local_path(craft, e) for e in man["files"] if e["name"] in {b["ephemeris"] for b in man.get("smallBodies", [])}]
     rng, worst, types = np.random.default_rng(1), 0.0, set()
-    for p in paths:
+    for p, e in zip(paths, entries):
+        de = C.file_planets(craft, man, e)
         tr = C.track_for(p, target, de)
         types |= set(tr.types)
         et = np.sort(rng.uniform(tr.t[0] + 1, tr.t[-1] - 1, 1500 // len(paths) + 50))
         sp.kclear()
-        sp.furnsh(de)
-        sp.furnsh(p)
+        for q in (de, *bodies, p):
+            sp.furnsh(q)
         ref = np.array([sp.spkgeo(target, t, "J2000", tr.centre)[0] for t in et])
         worst = max(worst, float(np.nanmax(np.linalg.norm(tr.states(et)[:, :3] - ref[:, :3], axis=1))))
     sp.kclear()
@@ -154,12 +208,13 @@ def part2(craft):
     if os.path.exists(p):
         with open(p) as f:
             known = json.load(f)
-        win = [(e["dontInterpolate"]["from"], e["dontInterpolate"]["to"]) for e in ev if "dontInterpolate" in e]
-        miss = [t for t in known["velocitySpikes"]["epochsUtc"] if not any(a <= t <= b for a, b in win)]
-        ok(not miss, f"{craft}: all {len(known['velocitySpikes']['epochsUtc'])} known velocity spikes are in a flagged window {miss}")
+        if "velocitySpikes" in known:
+            win = [(e["dontInterpolate"]["from"], e["dontInterpolate"]["to"]) for e in ev if "dontInterpolate" in e]
+            miss = [t for t in known["velocitySpikes"]["epochsUtc"] if not any(a <= t <= b for a, b in win)]
+            ok(not miss, f"{craft}: all {len(known['velocitySpikes']['epochsUtc'])} known velocity spikes are in a flagged window {miss}")
         miss, joins = [], [e for e in ev if e["flags"][0] in ("solution-jump", "file-join")]
         for c in known["positionJumps"]["cases"]:
-            day = c["from"][:10] if c["from"] in known["positionJumps"]["exceptions"] else None
+            day = c["from"][:10] if c["from"] in known["positionJumps"].get("exceptions", {}) else None
             q = [e["gapKm"] for e in joins if (e["from"][:10] == day if day else c["from"] <= e["to"] and e["from"] <= c["to"])]
             if not q or max(q) < 0.5 * c["gapKm"]:
                 miss.append((c["from"], c["gapKm"], q))
@@ -184,6 +239,8 @@ if __name__ == "__main__":
         part3(sys.argv[1])
         sys.exit(1 if FAILS else 0)
     part1()
+    part1_small()
+    part1_apart()
     craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
     with ThreadPoolExecutor(5) as pool:
         for c, r in zip(craft, pool.map(lambda c: subprocess.run([sys.executable, __file__, c], capture_output=True, text=True), craft)):

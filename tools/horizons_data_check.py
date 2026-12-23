@@ -12,7 +12,8 @@ and row number.
     tools/.venv/bin/python tools/horizons_data_check.py stereo_a --horizons # also compare with the held Horizons responses
 
 The step test. From row i the state is flown to row i+1 under the gravity of
-the Sun, planets and Moon (each craft's own JPL planet file), Earth's and
+the Sun, planets and Moon (each craft's own JPL planet file, or each file's own where the manifest names one,
+"planets"), the manifest's asteroids ("smallBodies") as point masses, Earth's, Mars's and
 Mercury's flattening and the Sun's relativity; the slow remainder (sunlight
 pressure, ion thrust) is a running median scaled by distance from the Sun
 squared, and may change level where an engine starts or stops. This is a
@@ -21,6 +22,11 @@ position miss dp and a velocity miss dv. A velocity change at any moment
 inside a step of length h gives dp = s dv with 0 <= s <= h. So the part of
 dp that no such s explains (the gap) can't be a burn: two different orbit
 solutions meet there.
+
+Not tested: inside an asteroid's sphere of influence we have no model of its gravity field, so the step test isn't
+run there (listed as notTested). File joins, two records of a file that disagree at one moment (marked untested)
+and the row faults are still found. Near a planet our model is rough too: an event whose own flagged steps hold far
+less than one flight across it is cut to those steps.
 
 Flags
   file-join        the record passes from one file to the next here
@@ -34,13 +40,16 @@ Flags
   rough-rows       many rows in a row with noise on them, back and forth (gapKm, dvMs: the worst single step)
   before-launch    rows from before liftoff (files.json: "liftoff"): the orbit run backwards, not the craft's motion
   possible-burn    a velocity step without a position jump, and nothing published
+  horizonsPlanetJumps  jumps only Horizons' serving has, where a file passes from one centre to another and Horizons'
+                   planet positions aren't the file's
   overlap between files, gravity pass, continuous thrust, prediction, and
   missing, frozen or zero rows are listed in their own sections.
 Some files hold an integrator's own records (type 1): there a jump shows
 directly, as two records giving two positions for one moment.
 Where no public file exists, the held Horizons rows are checked by themselves
 (horizonsOnly). plannedButServed: a stretch the record calls tracked that is
-the plan made before it was flown. cleaned: the mission's own reconstructions
+the plan made before it was flown, compared with the mission's reconstructions or the files the manifest names
+("against"). cleaned: the mission's own reconstructions
 that we use from there on, checked the same way.
 Every solution jump and burn also spoils the interpolation around it (the
 files use a 6-row window), so each carries the time window in which
@@ -68,19 +77,23 @@ from spk_type13 import OBLIQUITY_J2000_DEG  # noqa: E402
 import horizons_fit as hf  # noqa: E402
 import source_store  # noqa: E402
 
-VERSION = 3
+VERSION = 4
 AU_KM = 149597870.7
 # GM km^3/s^2, DE440 (Park et al. 2021, Table 2); Mars to Neptune with their moons
 GM = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507,
       "Moon": 4902.800118, "Mars": 42828.375816, "Jupiter": 126712764.1, "Saturn": 37940584.8418,
       "Uranus": 5794556.4, "Neptune": 6836527.10058}
-# Flattening: J2, radius km, pole (equatorial J2000). Mercury: Mazarico et al. 2014 (HgM005) and IAU 2015 pole
-FLAT = {"Earth": (1.0826253e-3, 6378.1366, (0., 0., 1.)), "Mercury": (5.03216e-5, 2439.4, (0.0914791, -0.4644894, 0.8808353))}
+# Flattening: J2, radius km, pole (equatorial J2000). Mercury: Mazarico et al. 2014 (HgM005) and IAU 2015 pole.
+# Mars: JPL's MAR099 header (J402, radius, pole at J2000: ZACPL4 317.6808573, ZDEPL4 52.8864445)
+FLAT = {"Mars": (1.956608633534895e-3, 3396.0, (0.4461552, -0.4062426, 0.7974412)),
+        "Earth": (1.0826253e-3, 6378.1366, (0., 0., 1.)), "Mercury": (5.03216e-5, 2439.4, (0.0914791, -0.4644894, 0.8808353))}
 C_KMS = 299792.458
 # Gravity left out near a body, as a share of its pull at the surface distance (falls with the square of distance):
 # Earth's field past J2, the Moon's lumps. A miss below this is our model's, not the record's.
-LUMPS = {"Earth": (3e-5, 6378.1366), "Moon": (3e-4, 1737.4), "Venus": (3e-5, 6051.8), "Mercury": (5e-5, 2439.4)}
+LUMPS = {"Earth": (3e-5, 6378.1366), "Moon": (3e-4, 1737.4), "Venus": (3e-5, 6051.8), "Mercury": (5e-5, 2439.4),
+         "Mars": (1e-3, 3396.0)}       # its higher harmonics (MAR099: C22, J3 and on, a few 1e-5 each, times their degree)
 CENTRES = {10: "Sun", 399: "Earth"}
+SMALL = []          # asteroids of the craft being checked (files.json "smallBodies"): point masses, their fields not modelled
 J2000 = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 MIN_GAP_KM, MIN_DV_MS = 0.010, 0.001     # smallest jump and velocity step reported
 NOISE = 12                               # and at least this many times the file's own scatter
@@ -160,7 +173,7 @@ def fly(planets, centre, t0, state, t1, sub=1):
 def substeps(planets, centre, t, x, h):
     """1 far from everything; more where the craft turns fast (near a planet, the Moon or the Sun) or the step is long."""
     rate = np.zeros(len(t))
-    for b in ("Sun", "Earth", "Moon", "Venus", "Mercury"):
+    for b in ("Sun", "Earth", "Moon", "Venus", "Mercury", "Mars", *SMALL):
         # the nearest the step can come: a long step may start far away and end close
         r = np.linalg.norm(x[:, :3] - (planets.from_sun(b, t) - planets.from_sun(centre, t)), axis=1)
         rate = np.maximum(rate, np.sqrt(GM[b] / r ** 3))
@@ -200,16 +213,34 @@ def burn_split(dp, dv, h):
 def near_body(planets, centre, t, x, h):
     """Rows close enough to a planet or the Moon for its uneven gravity to show."""
     rate = np.zeros(len(t))
-    for b in ("Earth", "Moon", "Venus", "Mercury"):
+    for b in ("Earth", "Moon", "Venus", "Mercury", "Mars", *SMALL):
         r = np.linalg.norm(x[:, :3] - (planets.from_sun(b, t) - planets.from_sun(centre, t)), axis=1)
         rate = np.maximum(rate, np.sqrt(GM[b] / r ** 3))
     return rate * h >= 0.002
 
 
-def background(a, r2):
+def sphere(planets, body, et):
+    """Radius of the body's sphere of influence, km, at each time."""
+    parent = planets.from_sun(body, et) - (planets.from_sun("Earth", et) if body == "Moon" else 0)
+    return np.linalg.norm(parent, axis=1) * (GM[body] / GM["Earth" if body == "Moon" else "Sun"]) ** 0.4
+
+
+def untested(planets, centre, t, x):
+    """Steps with an end inside the sphere of influence of an asteroid whose field we have no model of: flying them
+    under a point mass would show our shortfall as the record's error."""
+    here = x[:, :3] + planets.from_sun(centre, t)
+    inside = np.zeros(len(t), bool)
+    for b in SMALL:
+        inside |= np.linalg.norm(here - planets.from_sun(b, t), axis=1) < sphere(planets, b, t)
+    return inside[1:] | inside[:-1]
+
+
+def background(a, r2, skip=None):
     """Slow push of each step, km/s^2: the running median of what's left, scaled by distance from the Sun squared
     (sunlight pressure follows that law, so it stays level through a perihelion). Burns are kept out of it."""
     calm = np.linalg.norm(a, axis=1) * 1000 < STEADY_MS2
+    if skip is not None:
+        calm &= ~skip
     k = np.arange(len(a))
     q = a * r2
     if not calm.all() and calm.sum() > 2:
@@ -243,16 +274,19 @@ def step_flags(planets, centre, t, x, seam=None, floor=(MIN_GAP_KM, MIN_DV_MS)):
     h = np.diff(t)
     d = misses(planets, centre, t[:-1], x[:-1], t[1:], x[1:])
     r2 = (np.linalg.norm(x[:-1, :3] + planets.from_sun(centre, t[:-1]), axis=1)[:, None] / AU_KM) ** 2
-    acc = background(d[:, 3:] / h[:, None], r2)
+    blind = untested(planets, centre, t, x)
+    acc = background(d[:, 3:] / h[:, None], r2, blind)
+    acc[blind] = 0
     dp, dv = d[:, :3] - acc * h[:, None] ** 2 / 2, d[:, 3:] - acc * h[:, None]
     P, V = np.linalg.norm(dp, axis=1), np.linalg.norm(dv, axis=1)
     near = near_body(planets, centre, t[:-1], x[:-1], h)
-    far = ~near if (~near).sum() > 100 else np.ones(len(P), bool)
-    noise = float(np.median(P[far])), float(np.median(V[far]))
+    far = ~near & ~blind
+    far = far if far.sum() > 100 else ~blind
+    noise = (float(np.median(P[far])), float(np.median(V[far]))) if far.any() else (0.0, 0.0)
     limP = np.full(len(P), max(floor[0], NOISE * noise[0]))
     limV = np.full(len(P), max(floor[1] / 1000, NOISE * noise[1]))
     long = h > 2 * np.median(h)         # a longer step gathers more of a slow push we don't model
-    if long.any():
+    if long.any() and far.any():
         drift = NOISE * np.median((V / h)[far])
         limP[long] = np.maximum(limP, drift * h ** 2 / 2)[long]
         limV[long] = np.maximum(limV, drift * h)[long]
@@ -262,7 +296,7 @@ def step_flags(planets, centre, t, x, seam=None, floor=(MIN_GAP_KM, MIN_DV_MS)):
     limP, limV = limP + slow * h ** 2 / 2, limV + slow * h
     if near.any():      # close to a planet or the Moon the files' own force model differs from ours: use the local scatter
         k = np.arange(len(h))
-        calm = V / h * 1000 < STEADY_MS2            # a long burn mustn't raise the scatter that hides it
+        calm = (V / h * 1000 < STEADY_MS2) & ~blind  # a long burn mustn't raise the scatter that hides it
         lp, lv = (running_median((np.interp(k, k[calm], q[calm]) if 2 < calm.sum() < len(k) else q)[:, None], 18, 3)[:, 0]
                   for q in (P, V))
         limP[near] = np.maximum(limP, NOISE * lp)[near]
@@ -273,7 +307,7 @@ def step_flags(planets, centre, t, x, seam=None, floor=(MIN_GAP_KM, MIN_DV_MS)):
             a = share * GM[b] / r ** 2 * (radius / r) ** 2
             limP[near] += a * h[near] ** 2 / 2
             limV[near] += a * h[near]
-    miss = (P > limP) | (V > limV)
+    miss = ((P > limP) | (V > limV)) & ~blind      # there only the file's own records can show a jump
     bad = np.where(miss)[0]
     miss[bad[thrust_edges(d, h, r2, bad, limP, limV)]] = False
     if seam is not None:
@@ -285,6 +319,29 @@ def step_flags(planets, centre, t, x, seam=None, floor=(MIN_GAP_KM, MIN_DV_MS)):
         else:
             events.append([i, i + 1])
     return events, acc, noise, limP, limV
+
+
+def flown_apart(planets, centre, t, x, seam, acc, limP, limV, a, b):
+    """The event a to b as it stands, or cut to its own flagged steps. Close to a body our model of its gravity is
+    rough: each step stays inside its allowance, but the miss adds up over a long event, and one flight across it then
+    finds far more than the flagged steps hold. That surplus is ours, not the record's."""
+    if b - a < 2 or not near_body(planets, centre, t[a:b], x[a:b], np.diff(t[a:b + 1])).any():
+        return [(a, b)]
+    m = misses(planets, centre, t[a:b], x[a:b], t[a + 1:b + 1], x[a + 1:b + 1])
+    h = np.diff(t[a:b + 1])[:, None]
+    dp, dv = m[:, :3] - acc[a:b] * h ** 2 / 2, m[:, 3:] - acc[a:b] * h
+    own = (np.linalg.norm(dp, axis=1) > limP[a:b]) | (np.linalg.norm(dv, axis=1) > limV[a:b]) | (seam[a + 1:b + 1] > SEAM_KM)
+    whole_dv = measure(planets, centre, t[a], x[a], t[b], x[b], acc[max(0, a - 1)])[1]
+    surplus = float(np.linalg.norm(whole_dv - dv[own].sum(axis=0)))
+    if not own.any() or surplus <= max(float(np.median(limV[a:b])), float(np.linalg.norm(dv[own].sum(axis=0)))):
+        return [(a, b)]
+    out = []
+    for i in np.where(own)[0] + a:
+        if out and out[-1][1] == i:
+            out[-1] = (out[-1][0], int(i) + 1)
+        else:
+            out.append((int(i), int(i) + 1))
+    return out
 
 
 def rtn(state, v):
@@ -362,16 +419,17 @@ def spoiled(track, i0, i1, planets):
 def used_files(man, craft):
     """Files in Horizons' order. Each takes over at its first row, or where the one before ends if it reaches back
     over the header's own start day (the prediction file does)."""
+    add_small(craft, man)
     es = [e for e in man["files"] if e.get("url") and e.get("horizonsStart")]
     spans = []
     for e in es:
-        tr = track_for(local_path(craft, e), int(man["horizonsId"]), de_path(craft, man))
+        tr = track_for(local_path(craft, e), int(man["horizonsId"]), file_planets(craft, man, e))
         day = et_of(dt.datetime.strptime(e["horizonsStart"], "%Y-%b-%d").replace(tzinfo=dt.timezone.utc))
         start = tr.t[0] if tr.t[0] >= day - 86400 else spans[-1]["end"]
         if spans and man.get("filesRunToTheirEnd"):     # this record keeps each file to its last row (found by matching served rows)
             start = max(start, spans[-1]["end"])
         spans.append({"name": e["name"], "file": e["file"], "kind": e["kind"], "start": start, "end": tr.t[-1], "track": tr,
-                      "headerStart": e["horizonsStart"]})
+                      "headerStart": e["horizonsStart"], "de": file_planets(craft, man, e)})
         if e.get("usedTo"):             # the header gives the hour the next file takes over
             spans[-1]["end"] = min(tr.t[-1], (dt.datetime.fromisoformat(e["usedTo"]) - J2000.replace(tzinfo=None)).total_seconds())
     for a, b in zip(spans, spans[1:]):
@@ -385,6 +443,34 @@ PLANETS, TRACKS = {}, {}
 def de_path(craft, man):
     """The planet file named in the manifest: the one the craft's navigation used, where we know it."""
     return next(local_path(craft, e) for e in man["files"] if e.get("shared"))
+
+
+def file_planets(craft, man, entry):
+    """The planet file one source file was made with: its own where the manifest names one ("planets"), else the craft's."""
+    name = entry.get("planets")
+    return local_path(craft, next(e for e in man["files"] if e["name"] == name)) if name else de_path(craft, man)
+
+
+def with_small(craft, man, path):
+    """A planet file with the manifest's asteroids added."""
+    pl = planets_for(path)
+    pl.small = {}
+    for b in man.get("smallBodies", []):
+        e = next(e for e in man["files"] if e["name"] == b["ephemeris"])
+        pl.add_small(b["name"], b["naifId"], local_path(craft, e))
+    return pl
+
+
+def add_small(craft, man):
+    """The manifest's asteroids, put where the planet positions are kept and into the pull on the craft."""
+    for b in SMALL:
+        GM.pop(b, None)
+    SMALL.clear()
+    for b in man.get("smallBodies", []):
+        GM[b["name"]] = b["gmKm3s2"]
+        SMALL.append(b["name"])
+    for path in {file_planets(craft, man, e) for e in man["files"]}:
+        with_small(craft, man, path)
 
 
 def track_for(path, target, de):
@@ -427,12 +513,16 @@ def check_file(job):
     t, x, seam = tr.t[lo:hi + 1], tr.x[lo:hi + 1], tr.seam[lo:hi + 1]
     events, acc, noise, limP, limV = step_flags(pl, centre, t, x, seam)
     out = []
-    for a, b in events:
+    for a, b in (q for e in events for q in flown_apart(pl, centre, t, x, seam, acc, limP, limV, *e)):
         if not (i0 <= a + lo < i1 or (a + lo == i1 == final)):
+            continue
+        step = float(seam[a + 1:b + 1].max())
+        if untested(pl, centre, t[a:b + 1], x[a:b + 1]).any():       # no flight: two records of the file at one moment
+            out.append({"t0": t[a], "t1": t[b], "rows": [int(a + lo), int(b + lo)], "jump": True, "gapKm": step, "dvMs": None,
+                        "spoiled": None, "back": None, "rough": None, "seconds": None, "atSeam": True})
             continue
         dp, dv, s, gap = measure(pl, centre, t[a], x[a], t[b], x[b], acc[max(0, a - 1)])
         big = is_jump(gap, dv, t[b] - t[a], limP[a:b].max())
-        step = float(seam[a + 1:b + 1].max())
         if tr.exact[a + lo:b + lo + 1].all():       # an integrator's path only jumps between two records, and there we see it
             big, gap = step > SEAM_KM, step if step > SEAM_KM else gap
         elif step > max(MIN_GAP_KM, 2 * SEAM_KM):   # two pieces of the file disagree at their shared moment
@@ -466,7 +556,7 @@ def check_file(job):
     t, x, acc = t[own], x[own], acc[i0 - lo:i1 - lo]
     r_au = np.linalg.norm(x[:-1, :3] + pl.from_sun(centre, t[:-1]), axis=1) / AU_KM
     push = np.linalg.norm(acc, axis=1) * 1000 * r_au ** 2
-    push[near_body(pl, centre, t[:-1], x[:-1], np.diff(t))] = 0       # near a planet it is our model's miss
+    push[near_body(pl, centre, t[:-1], x[:-1], np.diff(t)) | untested(pl, centre, t, x)] = 0   # there it is our model's miss
     return {"rows": [i0, i1], "stepS": step, "centre": centre, "events": out, "faults": faults,
             "noise": [noise[0] * 1000, noise[1] * 1e6], "smallest": [float(np.median(limP)), float(np.median(limV)) * 1000],
             "thrust": runs(t, push > THRUST_MS2), "passes": passes(pl, centre, t, x)}
@@ -514,9 +604,7 @@ def passes(pl, centre, t, x):
             continue
         q = pl.from_sun(b, t)
         r = np.linalg.norm(here - q, axis=1)
-        parent = np.linalg.norm(q - pl.from_sun("Earth", t), axis=1) if b == "Moon" else np.linalg.norm(q, axis=1)
-        soi = parent * (GM[b] / GM["Earth" if b == "Moon" else "Sun"]) ** 0.4
-        for a, z in runs(t, r < soi):
+        for a, z in runs(t, r < sphere(pl, b, t)):
             m = (t >= a) & (t <= z)
             k = np.where(m)[0][np.argmin(r[m])]
             out.append({"body": b, "from": a, "to": z, "closest": t[k], "km": float(r[k])})
@@ -585,7 +673,7 @@ def match_listed(listed, events):
             off = abs(e["et"] - b["et"])
             if off > b["halfWidth"]:
                 continue
-            size = max(e["dvMs"], 1e-6)
+            size = max(e.get("dvMs", 0), 1e-6)
             if b.get("dvMs") and not 0.02 < size / b["dvMs"] < 50:      # not the same thing at all
                 continue
             pairs.append(((abs(math.log(size / b["dvMs"])) if b.get("dvMs") else -math.log(size)) + off / 43200, i, k))
@@ -603,8 +691,7 @@ JOBS = max(1, min(10, (os.cpu_count() or 2) // 2))
 def check_spans(craft, man, spans, jobs, before=None):
     """Every file of a chain checked over the rows it is used for: (files, events, row faults, thrust, gravity passes).
     before: the file the first one takes over from, if any."""
-    de = de_path(craft, man)
-    pl = planets_for(de)
+    pl = planets_for(de_path(craft, man))
     todo, owner = [], []
     for k, s in enumerate(spans):
         p, t = local_path(craft, s), s["track"].t
@@ -612,7 +699,7 @@ def check_spans(craft, man, spans, jobs, before=None):
         ENDS[p] = (i0, i1)
         cuts = [i0, i1] if i1 - i0 < BIG else [*range(i0, i1 - CHUNK // 2, CHUNK), i1]
         for a, b in zip(cuts, cuts[1:]):
-            todo.append((p, int(man["horizonsId"]), a, b, de))
+            todo.append((p, int(man["horizonsId"]), a, b, s["de"]))
             owner.append(k)
     with concurrent.futures.ProcessPoolExecutor(jobs, mp_context=multiprocessing.get_context("fork")) as pool:
         parts = list(pool.map(check_file, todo))
@@ -633,8 +720,13 @@ def check_spans(craft, man, spans, jobs, before=None):
                            "files": [last["name"], s["name"]], "gapKm": sig(gap), "dvMs": sig(dv)})
         for e in g["events"]:
             v = {"flags": [], "from": iso(e["t0"]), "to": iso(e["t1"]), "et": e["t0"], "file": s["name"], "rows": e["rows"],
-                 "gapKm": sig(e["gapKm"]), "dvMs": sig(e["dvMs"]), "rtnMs": [sig(q, 3) for q in e["rtnMs"]]}
-            if e["back"]:
+                 "gapKm": sig(e["gapKm"])}
+            if not e.get("atSeam"):
+                v.update(dvMs=sig(e["dvMs"]), rtnMs=[sig(q, 3) for q in e["rtnMs"]])
+            if e.get("atSeam"):
+                v["flags"].append("solution-jump")
+                v["untested"] = True
+            elif e["back"]:
                 v["flags"].append("misplaced-row")
                 v["rowAt"], v["secondsLate"] = iso(e["back"]["rowTime"]), sig(e["back"]["secondsLate"])
             elif e["rough"]:
@@ -676,7 +768,8 @@ def cleaned_files(man, craft):
         tr = track_for(local_path(craft, e), int(man["horizonsId"]), de_path(craft, man))
         if tr.t[0] > at or tr.t[-1] <= at:
             raise SystemExit(f"{craft}: {name} doesn't carry on from {iso(at)}")
-        out.append({"name": name, "file": e["file"], "kind": e["kind"], "start": at, "end": tr.t[-1], "track": tr})
+        out.append({"name": name, "file": e["file"], "kind": e["kind"], "start": at, "end": tr.t[-1], "track": tr,
+                    "de": file_planets(craft, man, e)})
         at = tr.t[-1]
     return out
 
@@ -720,7 +813,7 @@ def run_check(craft, jobs=JOBS):
     used = {s["name"] for s in spans}
     for e in man["files"]:          # public files Horizons doesn't list, against each listed one they overlap
         if e.get("url") and not e.get("shared") and e["name"] not in used:
-            x = {"name": e["name"], "track": track_for(local_path(craft, e), int(man["horizonsId"]), de)}
+            x = {"name": e["name"], "track": track_for(local_path(craft, e), int(man["horizonsId"]), file_planets(craft, man, e))}
             laps += [q for s in spans if (q := overlap(s, x))]
     merged = []
     for p in sorted(passed, key=lambda p: (p["body"], p["from"])):
@@ -741,6 +834,12 @@ def run_check(craft, jobs=JOBS):
               "continuousThrust": thrust, "rowFaults": faults}
     if only:
         result["horizonsOnly"] = only
+    if jumps := planet_jumps(craft, man, spans):
+        result["horizonsPlanetJumps"] = jumps
+    blind = [p for p in merged if p["body"] in SMALL]
+    if blind:           # where only file joins, the file's own records and the row faults are checked
+        result["notTested"] = [{"body": p["body"], "from": iso(p["from"]), "to": iso(p["to"]), "why": "inside its sphere of "
+                                "influence; we have no model of its gravity field, so the step test isn't run"} for p in blind]
     plans = [planned_part(craft, man, e, tr, de) for e in man["files"] if e.get("plannedFrom") for tr in [next(s for s in spans if s["name"] == e["name"])]]
     if plans:
         result["plannedButServed"] = plans
@@ -755,8 +854,9 @@ def planned_part(craft, man, entry, span, de):
     a, b = et_of(hf.utc(entry["plannedFrom"]["utc"])), span["end"]
     days = np.arange(a, b, 86400.0)
     d, who = np.full(len(days), np.nan), [None] * len(days)
+    names = entry["plannedFrom"].get("against")
     for e in man["files"]:
-        if "recon" in e["name"]:
+        if e["name"] in names if names else "recon" in e["name"]:
             q = np.linalg.norm(track_for(local_path(craft, e), int(man["horizonsId"]), de).states(days)[:, :3] - span["track"].states(days)[:, :3], axis=1)
             for i in np.where(~np.isnan(q))[0]:
                 d[i], who[i] = q[i], e["name"]
@@ -912,12 +1012,29 @@ def on_horizons_planets(craft, spans):
     e = next((e for e in man["files"] if e.get("role", "").startswith("Horizons' planet")), None)
     if not e:
         return spans, 0.0
-    pl, out, off = planets_for(local_path(craft, e)), [], 0.0
+    pl, out, off = with_small(craft, man, local_path(craft, e)), [], 0.0
     for s in spans:
         tr = RawTrack(local_path(craft, s), int(man["horizonsId"]), pl)
         off = max(off, float(np.linalg.norm(tr.x[:, :3] - s["track"].x[:, :3], axis=1).max()))
         out.append({**s, "track": tr})
     return out, off
+
+
+def planet_jumps(craft, man, spans):
+    """Jumps only Horizons' serving has: where a file passes from one centre to another, Horizons adds its own planet
+    positions, not the ones the file was made with, and the two halves no longer meet."""
+    e = next((e for e in man["files"] if e.get("role", "").startswith("Horizons' planet")), None)
+    if not e:
+        return []
+    pl, out = with_small(craft, man, local_path(craft, e)), []
+    for s in spans:
+        if s["track"].shift is None:
+            continue
+        tr = RawTrack(local_path(craft, s), int(man["horizonsId"]), pl)
+        for i in np.where(np.abs(tr.seam - s["track"].seam) > MIN_GAP_KM)[0]:
+            if s["start"] <= tr.t[i] <= s["end"]:
+                out.append({"at": iso(tr.t[i]), "file": s["name"], "servedKm": sig(tr.seam[i]), "inFileKm": sig(s["track"].seam[i])})
+    return out
 
 
 def compare_horizons(spans, result, target):
@@ -971,13 +1088,17 @@ def summary(r):
     print(f"  {len(s)} continuous stretches; {len(r['gravityPasses'])} gravity passes; continuous thrust {len(r['continuousThrust'])}; "
           f"row faults {len(r['rowFaults'])}")
     for z in r.get("plannedButServed", []):
-        print(f"  PLANNED, not tracked: {z['file']} from {z['from'][:10]} to {z['to'][:10]}; off the mission's reconstruction by "
+        print(f"  PLANNED, not tracked: {z['file']} from {z['from'][:10]} to {z['to'][:10]}; off the mission's later files by "
               f"{z['medianKm']:,.0f} km (median), {z['maxKm']:,.0f} km at most ({z['maxAt'][:10]})")
     z = r.get("cleaned")
     if z:
         g = {f: [e["gapKm"] for e in z["events"] if f in e["flags"]] for f in ("file-join", "solution-jump", "possible-burn", "rough-rows")}
         print(f"  REPLACED from {z['from'][:10]} to {z['to'][:10]} by {len(z['files'])} reconstructions: " + ", ".join(
             f"{len(q)} {f} (largest gap {max(q or [0]):.3g} km)" for f, q in g.items()) + f"; row faults {len(z['rowFaults'])}")
+    for z in r.get("horizonsPlanetJumps", []):
+        print(f"  Horizons only: {z['servedKm']:.3g} km jump at {z['at']} from its planet positions ({z['inFileKm']:.3g} km in the file)")
+    for z in r.get("notTested", []):
+        print(f"  step test not run near {z['body']}, {z['from'][:10]} to {z['to'][:10]}")
     for z in r.get("horizonsOnly", []):
         ev = z.get("events", [])
         print(f"  Horizons only, {z['from'][:10]} to {z['to'][:10]}: {z['rows']} rows held; " + (f"{sum('file-join' in e['flags'] for e in ev)} joins and "
