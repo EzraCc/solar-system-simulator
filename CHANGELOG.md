@@ -6,6 +6,11 @@ published package), so entries are dated instead.
 
 ## 2026-12-23
 
+- **Psyche audited.** The path is flown with physics from the navigation
+  team's own files: 25 points where there were legs between bodies, with the
+  electric thrust fitted to the record and the Mars gravity assist of May 2026
+  at 4,611 km. New text, chapters, and story. The guessed last leg to the
+  asteroid is gone: no trajectory is published past February 2029.
 - **New Horizons flies on its navigation team's reconstructions.** JPL
   Horizons still serves old predictions for 2006, for March 2007 to May 2012,
   and for December 2019 to October 2021, up to about 4,800 km from where the
