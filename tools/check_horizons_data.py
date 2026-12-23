@@ -94,9 +94,45 @@ def part1():
     ok(len(f) == 1 and f[0][2], "kick with a 0.5 km jump: a solution jump (the burn could move it 0.05 km)")
     f = found(made_up(burn=(180000.0, 182400.0, [0.03, -0.03, 0.01])))
     ok(len(f) == 1 and not f[0][2] and abs(f[0][4] - 43.6) < 0.2, "40-minute, 44 m/s burn: one burn, not a jump")
+    f = found(made_up(n=1200, burn=(180000.0, 480000.0, [0.0, -0.018, 0.0])))
+    ok(f == [], f"3.5 days of steady ion thrust (6e-5 m/s2): neither its start nor its end is a burn or jump {f}")
+    pl, t, x = made_up()
+    seam = np.zeros(len(t))
+    seam[200] = 0.05
+    ok([e[1] for e in C.step_flags(pl, "Sun", t, x, seam)[0]] == [200], "two pieces of a file 50 m apart at one moment: flagged")
+    v = x[10, 3:]
+    ok(C.whole_seconds(1.002 * v, v) == 1 and C.whole_seconds(-v, v) == -1 and C.whole_seconds(1.3 * v, v) is None
+       and C.whole_seconds(17 * v, v) is None, "a miss of one second of motion is recognized, other sizes aren't")
     ok(C.burn_split(np.array([6.0, 0, 0]), np.array([0.01, 0, 0]), 600)[1] < 1e-9
        and abs(C.burn_split(np.array([7.0, 0, 0]), np.array([0.01, 0, 0]), 600)[1] - 1) < 1e-9
        and C.burn_split(np.array([-1.0, 0, 0]), np.array([0.01, 0, 0]), 600)[1] == 1, "a burn moves a craft between 0 and dv x step, forwards")
+
+
+def reader(craft):
+    """Our reading of each file against NAIF's own toolkit at 1,500 moments, for every file type we meet."""
+    try:
+        import spiceypy as sp
+    except ImportError:
+        print("skip reader test: spiceypy not installed")
+        return
+    with open(manifest_path(craft)) as f:
+        man = json.load(f)
+    paths = [local_path(craft, e) for e in man["files"] if e.get("url") and not e.get("shared")]
+    if not all(map(os.path.exists, paths)):
+        return
+    de, target = C.de_path(craft, man), int(man["horizonsId"])
+    rng, worst, types = np.random.default_rng(1), 0.0, set()
+    for p in paths:
+        tr = C.track_for(p, target, de)
+        types |= set(tr.types)
+        et = np.sort(rng.uniform(tr.t[0] + 1, tr.t[-1] - 1, 1500 // len(paths) + 50))
+        sp.kclear()
+        sp.furnsh(de)
+        sp.furnsh(p)
+        ref = np.array([sp.spkgeo(target, t, "J2000", tr.centre)[0] for t in et])
+        worst = max(worst, float(np.nanmax(np.linalg.norm(tr.states(et)[:, :3] - ref[:, :3], axis=1))))
+    sp.kclear()
+    ok(worst < 2e-5, f"{craft}: file types {sorted(types)} read as NAIF's toolkit reads them (worst {worst * 1e5:.2f} cm)")
 
 
 def part2(craft):
@@ -141,6 +177,7 @@ if __name__ == "__main__":
     part1()
     for c in sorted(os.listdir(C.CHECKS)):
         if os.path.exists(os.path.join(C.CHECKS, c, "flags.json")):
+            reader(c)
             part2(c)
             part3(c)
     print(f"{len(FAILS)} failed" if FAILS else "all passed")

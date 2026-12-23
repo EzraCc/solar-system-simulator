@@ -12,8 +12,11 @@ and row number.
     tools/.venv/bin/python tools/horizons_data_check.py stereo_a --horizons # also compare with the held Horizons responses
 
 The step test. From row i the state is flown to row i+1 under the gravity of
-the Sun, planets and Moon (JPL DE440) and Earth's flattening; the slow
-remainder (sunlight pressure) is a running median. What is left over is a
+the Sun, planets and Moon (each craft's own JPL planet file), Earth's and
+Mercury's flattening and the Sun's relativity; the slow remainder (sunlight
+pressure, ion thrust) is a running median scaled by distance from the Sun
+squared, and may change level where an engine starts or stops. This is a
+test of the record only: it has nothing to do with engine/. What is left over is a
 position miss dp and a velocity miss dv. A velocity change at any moment
 inside a step of length h gives dp = s dv with 0 <= s <= h. So the part of
 dp that no such s explains (the gap) can't be a burn: two different orbit
@@ -26,10 +29,17 @@ Flags
                    also holds the change of orbit solution, so neither can be read off it alone
   misplaced-row    one or more rows out of place, then right again (gapKm: how far; secondsLate: the time error
                    that would explain it, 1.000 at two leap seconds)
+                   A miss equal to the craft's motion in a whole number of seconds is marked wholeSeconds: a leap second
+                   applied where there was none, or the reverse
   before-launch    rows from before liftoff (files.json: "liftoff"): the orbit run backwards, not the craft's motion
   possible-burn    a velocity step without a position jump, and nothing published
   overlap between files, gravity pass, continuous thrust, prediction, and
   missing, frozen or zero rows are listed in their own sections.
+Some files hold an integrator's own records (type 1): there a jump shows
+directly, as two records giving two positions for one moment.
+Where no public file exists, the held Horizons rows are checked by themselves
+(horizonsOnly). plannedButServed: a stretch the record calls tracked that is
+the plan made before it was flown.
 Every solution jump and burn also spoils the interpolation around it (the
 files use a 6-row window), so each carries the time window in which
 Horizons' own values shouldn't be used, and the largest velocity error there.
@@ -40,11 +50,13 @@ import datetime as dt
 import glob
 import json
 import math
+import multiprocessing
 import os
 import re
 import sys
 
-import numpy as np
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")      # the work is already split over processes
+import numpy as np  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -54,22 +66,29 @@ from spk_type13 import OBLIQUITY_J2000_DEG  # noqa: E402
 import horizons_fit as hf  # noqa: E402
 import source_store  # noqa: E402
 
-VERSION = 2
+VERSION = 3
 AU_KM = 149597870.7
 # GM km^3/s^2, DE440 (Park et al. 2021, Table 2); Mars to Neptune with their moons
 GM = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507,
       "Moon": 4902.800118, "Mars": 42828.375816, "Jupiter": 126712764.1, "Saturn": 37940584.8418,
       "Uranus": 5794556.4, "Neptune": 6836527.10058}
-EARTH_J2, EARTH_RE = 1.0826253e-3, 6378.1366
+# Flattening: J2, radius km, pole (equatorial J2000). Mercury: Mazarico et al. 2014 (HgM005) and IAU 2015 pole
+FLAT = {"Earth": (1.0826253e-3, 6378.1366, (0., 0., 1.)), "Mercury": (5.03216e-5, 2439.4, (0.0914791, -0.4644894, 0.8808353))}
+C_KMS = 299792.458
 # Gravity left out near a body, as a share of its pull at the surface distance (falls with the square of distance):
 # Earth's field past J2, the Moon's lumps. A miss below this is our model's, not the record's.
-LUMPS = {"Earth": (3e-5, EARTH_RE), "Moon": (3e-4, 1737.4)}
+LUMPS = {"Earth": (3e-5, 6378.1366), "Moon": (3e-4, 1737.4), "Venus": (3e-5, 6051.8), "Mercury": (5e-5, 2439.4)}
 CENTRES = {10: "Sun", 399: "Earth"}
 J2000 = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 MIN_GAP_KM, MIN_DV_MS = 0.010, 0.001     # smallest jump and velocity step reported
 NOISE = 12                               # and at least this many times the file's own scatter
 MERGE_S = 3600                           # flagged steps closer than this are one event
-THRUST_MS2 = 5e-7                        # steady push at 1 AU above any sunlight pressure
+THRUST_MS2 = 2e-6                        # steady push, scaled to 1 AU, above any sunlight pressure
+STEADY_MS2 = 1e-3                        # a push above this is a burn, below it can be ion thrust
+SEAM_KM = 0.001                          # two integrator records that differ by more than this at one moment: a jump
+SERVED_FLOOR = 0.5, 0.01                 # km, m/s: smallest step reported where only Horizons' rows, hours apart, exist
+CHUNK = 60000                            # rows per job in files longer than BIG
+BIG = 150000
 
 
 def utc(et):
@@ -93,20 +112,27 @@ def body_table(planets, centre, et):
     return pos, own
 
 
-def accel(x, table):
+def accel(x, table, v=None):
     pos, own = table
     a = -own
     for b, q in pos.items():
         d = q - x
         a = a + GM[b] * d / np.linalg.norm(d, axis=1)[:, None] ** 3
-    r = x - pos["Earth"]
-    rr = np.linalg.norm(r, axis=1)
-    near = rr < 1e6
-    if near.any():
-        e, rn = r[near], rr[near][:, None]
-        k = -1.5 * EARTH_J2 * GM["Earth"] * EARTH_RE ** 2 / rn ** 5
-        z2 = 5 * (e[:, 2:] / rn) ** 2
-        a[near] += k * e * np.hstack([1 - z2, 1 - z2, 3 - z2])
+    for b, (j2, radius, pole) in FLAT.items():
+        r = x - pos[b]
+        rr = np.linalg.norm(r, axis=1)
+        near = rr < 1e6
+        if near.any():
+            e, rn = r[near], rr[near][:, None]
+            z = (e @ np.array(pole))[:, None]
+            k = -1.5 * j2 * GM[b] * radius ** 2 / rn ** 5
+            a[near] += k * (e * (1 - 5 * (z / rn) ** 2) + 2 * z * np.array(pole))
+    if v is not None:           # the Sun's relativity (one body, isotropic coordinates, as in JPL's planet files)
+        r = x - pos["Sun"]
+        rn = np.linalg.norm(r, axis=1)[:, None]
+        mu = GM["Sun"]
+        a = a + mu / (C_KMS ** 2 * rn ** 3) * ((4 * mu / rn - np.sum(v * v, axis=1)[:, None]) * r
+                                              + 4 * np.sum(r * v, axis=1)[:, None] * v)
     return a
 
 
@@ -116,25 +142,28 @@ def fly(planets, centre, t0, state, t1, sub=1):
     h = (t1 - t0) / sub
     H = h[:, None]
     tab = body_table(planets, centre, t0)
+    rel = centre == "Sun"
     for k in range(sub):
         t = t0 + k * h
         mid, end = body_table(planets, centre, t + h / 2), body_table(planets, centre, t + h)
-        a1 = accel(x, tab)
-        a2 = accel(x + H / 2 * v, mid)
-        a3 = accel(x + H / 2 * v + H * H / 4 * a1, mid)
-        a4 = accel(x + H * v + H * H / 2 * a2, end)
+        a1 = accel(x, tab, v if rel else None)
+        a2 = accel(x + H / 2 * v, mid, v + H / 2 * a1 if rel else None)
+        a3 = accel(x + H / 2 * v + H * H / 4 * a1, mid, v + H / 2 * a2 if rel else None)
+        a4 = accel(x + H * v + H * H / 2 * a2, end, v + H * a3 if rel else None)
         x, v = x + H * v + H * H / 6 * (a1 + a2 + a3), v + H / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
         tab = end
     return np.hstack([x, v])
 
 
 def substeps(planets, centre, t, x, h):
-    """1 far from everything; more where the craft turns fast (near Earth or the Moon)."""
+    """1 far from everything; more where the craft turns fast (near a planet, the Moon or the Sun) or the step is long."""
     rate = np.zeros(len(t))
-    for b in ("Earth", "Moon", "Venus"):
+    for b in ("Sun", "Earth", "Moon", "Venus", "Mercury"):
+        # the nearest the step can come: a long step may start far away and end close
         r = np.linalg.norm(x[:, :3] - (planets.from_sun(b, t) - planets.from_sun(centre, t)), axis=1)
         rate = np.maximum(rate, np.sqrt(GM[b] / r ** 3))
-    return np.where(rate * h < 0.002, 1, np.where(rate * h < 0.05, 8, 64))
+    turn = rate * h
+    return np.where(turn < 0.002, 1, np.where(turn < 0.05, 8, np.where(turn < 0.4, 16, np.where(turn < 1.6, 64, 1024))))
 
 
 def misses(planets, centre, t0, x0, t1, x1):
@@ -166,20 +195,74 @@ def burn_split(dp, dv, h):
     return s, float(np.linalg.norm(dp - s * dv))
 
 
-def step_flags(planets, centre, t, x):
-    """Flagged steps of one run of rows: ([(first row, last row)], background acceleration km/s^2, noise)."""
+def near_body(planets, centre, t, x, h):
+    """Rows close enough to a planet or the Moon for its uneven gravity to show."""
+    rate = np.zeros(len(t))
+    for b in ("Earth", "Moon", "Venus", "Mercury"):
+        r = np.linalg.norm(x[:, :3] - (planets.from_sun(b, t) - planets.from_sun(centre, t)), axis=1)
+        rate = np.maximum(rate, np.sqrt(GM[b] / r ** 3))
+    return rate * h >= 0.002
+
+
+def background(a, r2):
+    """Slow push of each step, km/s^2: the running median of what's left, scaled by distance from the Sun squared
+    (sunlight pressure follows that law, so it stays level through a perihelion). Burns are kept out of it."""
+    calm = np.linalg.norm(a, axis=1) * 1000 < STEADY_MS2
+    k = np.arange(len(a))
+    q = a * r2
+    if not calm.all() and calm.sum() > 2:
+        q = np.stack([np.interp(k, k[calm], q[calm, c]) for c in range(3)], axis=1)
+    return running_median(q) / r2
+
+
+def thrust_edges(d, h, r2, bad, limP, limV):
+    """Of the steps `bad`, those a steady push explains when it changes level inside or near the step: the level before
+    (median of the 12, or 3, steps before) up to some moment, the level after from then on."""
+    a = d[:, 3:] / h[:, None] * r2
+    good = np.zeros(len(bad), bool)
+    for n, i in enumerate(bad):
+        for m in (12, 3):
+            if i < 1 or i + 1 >= len(a) or good[n]:
+                continue
+            L = np.median(a[max(0, i - m):i], axis=0) / r2[i]
+            R = np.median(a[i + 1:i + 1 + m], axis=0) / r2[i]
+            if max(np.linalg.norm(L), np.linalg.norm(R)) * 1000 > STEADY_MS2:
+                continue
+            H, D = h[i], L - R
+            s = min(max(float((d[i, 3:] - R * H) @ D) / max(float(D @ D), 1e-40), 0.0), H)
+            dv = d[i, 3:] - L * s - R * (H - s)
+            dp = d[i, :3] - L * (s * H - s * s / 2) - R * (H - s) ** 2 / 2
+            good[n] = np.linalg.norm(dv) <= limV[i] and np.linalg.norm(dp) <= limP[i]
+    return good
+
+
+def step_flags(planets, centre, t, x, seam=None, floor=(MIN_GAP_KM, MIN_DV_MS)):
+    """Flagged steps of one run of rows: ([(first row, last row)], background acceleration km/s^2, noise, limits)."""
     h = np.diff(t)
     d = misses(planets, centre, t[:-1], x[:-1], t[1:], x[1:])
-    acc = running_median(d[:, 3:] / h[:, None])
+    r2 = (np.linalg.norm(x[:-1, :3] + planets.from_sun(centre, t[:-1]), axis=1)[:, None] / AU_KM) ** 2
+    acc = background(d[:, 3:] / h[:, None], r2)
     dp, dv = d[:, :3] - acc * h[:, None] ** 2 / 2, d[:, 3:] - acc * h[:, None]
     P, V = np.linalg.norm(dp, axis=1), np.linalg.norm(dv, axis=1)
-    near = substeps(planets, centre, t[:-1], x[:-1], h) > 1
+    near = near_body(planets, centre, t[:-1], x[:-1], h)
     far = ~near if (~near).sum() > 100 else np.ones(len(P), bool)
     noise = float(np.median(P[far])), float(np.median(V[far]))
-    limP = np.full(len(P), max(MIN_GAP_KM, NOISE * noise[0]))
-    limV = np.full(len(P), max(MIN_DV_MS / 1000, NOISE * noise[1]))
+    limP = np.full(len(P), max(floor[0], NOISE * noise[0]))
+    limV = np.full(len(P), max(floor[1] / 1000, NOISE * noise[1]))
+    long = h > 2 * np.median(h)         # a longer step gathers more of a slow push we don't model
+    if long.any():
+        drift = NOISE * np.median((V / h)[far])
+        limP[long] = np.maximum(limP, drift * h ** 2 / 2)[long]
+        limV[long] = np.maximum(limV, drift * h)[long]
+    # we know that push to a few percent; over a step of a day or more (planned paths) not even that well
+    push = np.linalg.norm(acc, axis=1)
+    slow = np.clip(h / 86400, 0.05, 1) * np.maximum(push, np.median(push * r2[:, 0]) / r2[:, 0])
+    limP, limV = limP + slow * h ** 2 / 2, limV + slow * h
     if near.any():      # close to a planet or the Moon the files' own force model differs from ours: use the local scatter
-        lp, lv = (running_median(q[:, None], 18, 3)[:, 0] for q in (P, V))
+        k = np.arange(len(h))
+        calm = V / h * 1000 < STEADY_MS2            # a long burn mustn't raise the scatter that hides it
+        lp, lv = (running_median((np.interp(k, k[calm], q[calm]) if 2 < calm.sum() < len(k) else q)[:, None], 18, 3)[:, 0]
+                  for q in (P, V))
         limP[near] = np.maximum(limP, NOISE * lp)[near]
         limV[near] = np.maximum(limV, NOISE * lv)[near]
         for b, (share, radius) in LUMPS.items():
@@ -188,9 +271,13 @@ def step_flags(planets, centre, t, x):
             a = share * GM[b] / r ** 2 * (radius / r) ** 2
             limP[near] += a * h[near] ** 2 / 2
             limV[near] += a * h[near]
-    bad = np.where((P > limP) | (V > limV))[0]
+    miss = (P > limP) | (V > limV)
+    bad = np.where(miss)[0]
+    miss[bad[thrust_edges(d, h, r2, bad, limP, limV)]] = False
+    if seam is not None:
+        miss |= seam[1:] > SEAM_KM
     events = []
-    for i in bad:
+    for i in np.where(miss)[0]:
         if events and t[i] - t[events[-1][1]] <= MERGE_S:
             events[-1][1] = i + 1
         else:
@@ -214,31 +301,50 @@ def measure(planets, centre, t0, x0, t1, x1, acc):
     return dp, dv, s, gap
 
 
+def whole_seconds(dp, v):
+    """n if the miss is the craft's own motion in a whole number of seconds (a leap second wrongly applied), or None."""
+    n = float(dp @ v) / float(v @ v)
+    k = round(n)
+    return k if abs(k) in (1, 2) and abs(n - k) < 0.05 and np.linalg.norm(dp - n * v) < 0.05 * np.linalg.norm(dp) else None
+
+
 def is_jump(gap, dv, h, lim):
     """A gap over the noise, and over a quarter of the distance the velocity step covers in the step itself
     (a long burn that turns leaves a little)."""
     return gap > max(lim, 0.25 * float(np.linalg.norm(dv)) * h)
 
 
-def spoiled(track, i0, i1):
+def spoiled(track, i0, i1, planets):
     """The interpolation around rows i0 -> i1: (from, to, largest velocity error m/s, of it, at)."""
-    for ep, st, w in track.segs:
-        if ep[0] <= track.t[i0] and track.t[i1] <= ep[-1]:
-            break
-    else:
+    table = track.table_at(track.t[i0], track.t[i1])
+    if table is None:
         return None                     # the break is at a segment end: the window never crosses it
+    ep, st, w, how = table
     a, b = np.searchsorted(ep, track.t[i0]), np.searchsorted(ep, track.t[i1])
     lo, hi = max(0, a - w // 2 + 1), min(len(ep) - 1, b + w // 2 - 1)
-    et = np.arange(ep[lo], ep[hi] + 1, 30.0)
+    et = np.arange(ep[lo], ep[hi] + 1, max(30.0, (ep[hi] - ep[lo]) / 5000))
     mid = (ep[a] + ep[b]) / 2
-    served = hermite(ep, st, w, et)
+    served = how(ep, st, w, et)
     clean = np.empty_like(served)
     m = et <= mid
+    if not track.plain:             # rows at uneven spacing don't extrapolate: fly from the last good row on each side
+        for k, side in ((a, m), (b, ~m)):
+            t0, x0, t1 = np.full(side.sum(), ep[k]), np.repeat(st[k:k + 1], side.sum(), axis=0), et[side]
+            n = substeps(planets, "Sun", t0, x0, np.abs(t1 - t0))
+            got = np.empty((len(t1), 6))
+            for q in np.unique(n):
+                j = n == q
+                got[j] = fly(planets, "Sun", t0[j], x0[j], t1[j], int(q))
+            clean[side] = got
+        m = np.zeros(len(et), bool)
+        a, b = -1, len(ep)
     if a + 1 >= 2 and m.any():
-        clean[m] = hermite(ep[max(0, a - 5):a + 1], st[max(0, a - 5):a + 1], w, et[m])
+        clean[m] = how(ep[max(0, a - 5):a + 1], st[max(0, a - 5):a + 1], w, et[m])
     if len(ep) - b >= 2 and (~m).any():
-        clean[~m] = hermite(ep[b:b + 6], st[b:b + 6], w, et[~m])
+        clean[~m] = how(ep[b:b + 6], st[b:b + 6], w, et[~m])
     e = np.linalg.norm(served[:, 3:] - clean[:, 3:], axis=1) * 1000
+    if not track.plain and i1 - i0 > 1:
+        e[(et > track.t[i0]) & (et < track.t[i1])] = 0          # a burn with rows of its own: the file follows it
     e[~np.isfinite(e)] = 0
     k = int(np.argmax(e))
     return ep[lo], ep[hi], float(e[k]), et[k]
@@ -251,17 +357,33 @@ def used_files(man, craft):
     es = [e for e in man["files"] if e.get("url") and e.get("horizonsStart")]
     spans = []
     for e in es:
-        tr = RawTrack(local_path(craft, e), int(man["horizonsId"]))
+        tr = track_for(local_path(craft, e), int(man["horizonsId"]), de_path(craft, man))
         day = et_of(dt.datetime.strptime(e["horizonsStart"], "%Y-%b-%d").replace(tzinfo=dt.timezone.utc))
         start = tr.t[0] if tr.t[0] >= day - 86400 else spans[-1]["end"]
+        if spans and man.get("filesRunToTheirEnd"):     # this record keeps each file to its last row (found by matching served rows)
+            start = max(start, spans[-1]["end"])
         spans.append({"name": e["name"], "file": e["file"], "kind": e["kind"], "start": start, "end": tr.t[-1], "track": tr,
                       "headerStart": e["horizonsStart"]})
+        if e.get("usedTo"):             # the header gives the hour the next file takes over
+            spans[-1]["end"] = min(tr.t[-1], (dt.datetime.fromisoformat(e["usedTo"]) - J2000.replace(tzinfo=None)).total_seconds())
     for a, b in zip(spans, spans[1:]):
         a["end"] = min(a["end"], b["start"])
     return spans
 
 
-PLANETS = {}
+PLANETS, TRACKS = {}, {}
+
+
+def de_path(craft, man):
+    """The planet file named in the manifest: the one the craft's navigation used, where we know it."""
+    return next(local_path(craft, e) for e in man["files"] if e.get("shared"))
+
+
+def track_for(path, target, de):
+    """Read once; the worker processes inherit it."""
+    if path not in TRACKS:
+        TRACKS[path] = RawTrack(path, target, planets_for(de))
+    return TRACKS[path]
 
 
 def planets_for(path):
@@ -276,7 +398,8 @@ def rows_check(tr, i0, i1):
     h = np.diff(t)
     step = float(np.median(h))
     out = []
-    for i in np.where(h > 1.5 * step)[0]:
+    even = float(np.mean(np.abs(h - step) < 0.01 * step)) > 0.9       # integrator records come at any spacing
+    for i in np.where(h > 1.5 * step)[0] if even else []:
         out.append({"flag": "missing-rows", "from": iso(t[i]), "to": iso(t[i + 1]), "row": int(i + i0)})
     for i in np.where(np.all(np.diff(x[:, :3], axis=0) == 0, axis=1))[0]:
         out.append({"flag": "frozen-row", "from": iso(t[i]), "to": iso(t[i + 1]), "row": int(i + i0)})
@@ -286,37 +409,77 @@ def rows_check(tr, i0, i1):
 
 
 def check_file(job):
-    """One file's used rows: its events, background push, noise and row faults."""
-    path, target, start, end, de = job
-    tr, pl = RawTrack(path, target), planets_for(de)
+    """Rows i0 to i1 of one file: events, background push, noise and row faults. A long file comes in several jobs, each
+    read with some rows to spare on both sides."""
+    path, target, i0, i1, de = job
+    tr, pl = track_for(path, target, de), planets_for(de)
     centre = CENTRES[tr.centre]
-    i0, i1 = int(np.searchsorted(tr.t, start - 1)), int(np.searchsorted(tr.t, end + 1, side="right")) - 1
-    t, x = tr.t[i0:i1 + 1], tr.x[i0:i1 + 1]
-    events, acc, noise, limP, limV = step_flags(pl, centre, t, x)
+    first, final = job_ends(tr, job)
+    lo, hi = max(first, i0 - 400), min(final, i1 + 400)
+    t, x, seam = tr.t[lo:hi + 1], tr.x[lo:hi + 1], tr.seam[lo:hi + 1]
+    events, acc, noise, limP, limV = step_flags(pl, centre, t, x, seam)
     out = []
     for a, b in events:
+        if not (i0 <= a + lo < i1 or (a + lo == i1 == final)):
+            continue
         dp, dv, s, gap = measure(pl, centre, t[a], x[a], t[b], x[b], acc[max(0, a - 1)])
         big = is_jump(gap, dv, t[b] - t[a], limP[a:b].max())
+        step = float(seam[a + 1:b + 1].max())
+        if tr.exact[a + lo:b + lo + 1].all():       # an integrator's path only jumps between two records, and there we see it
+            big, gap = step > SEAM_KM, step if step > SEAM_KM else gap
+        elif step > max(MIN_GAP_KM, 2 * SEAM_KM):   # two pieces of the file disagree at their shared moment
+            big, gap = True, max(step, gap) if big else step
         back = None
         if not big and np.linalg.norm(dv) < limV[a:b].max():     # rows out of place, then right again
-            m = misses(pl, centre, np.full(b - a - 1, t[a]), np.repeat(x[a:a + 1], b - a - 1, axis=0), t[a + 1:b], x[a + 1:b])
-            if not len(m):
+            if b - a < 2:
                 continue
+            m = misses(pl, centre, np.full(b - a - 1, t[a]), np.repeat(x[a:a + 1], b - a - 1, axis=0), t[a + 1:b], x[a + 1:b])
             k = int(np.argmax(np.linalg.norm(m[:, :3], axis=1)))
             v = x[a + 1 + k, 3:]
             gap = float(np.linalg.norm(m[k, :3]))
             back = {"rowTime": t[a + 1 + k], "secondsLate": -float(m[k, :3] @ v) / float(v @ v)}
-        sp = spoiled(tr, a + i0, b + i0)
-        out.append({"t0": t[a], "t1": t[b], "rows": [int(a + i0), int(b + i0)], "jump": bool(big), "gapKm": gap,
+        whole_s = whole_seconds(dp, x[a, 3:]) if big else None
+        sp = spoiled(tr, a + lo, b + lo, pl)
+        out.append({"t0": t[a], "t1": t[b], "rows": [int(a + lo), int(b + lo)], "jump": bool(big), "gapKm": gap,
                     "missKm": float(np.linalg.norm(dp)), "dvMs": float(np.linalg.norm(dv)) * 1000,
-                    "rtnMs": [q * 1000 for q in rtn(x[a], dv)], "burnAt": t[b] - s, "spoiled": sp, "back": back})
+                    "rtnMs": [q * 1000 for q in rtn(x[a], dv)], "burnAt": t[b] - s, "spoiled": sp, "back": back,
+                    "seconds": whole_s})
     step, faults = rows_check(tr, i0, i1)
+    own = slice(i0 - lo, i1 - lo + 1)
+    t, x, acc = t[own], x[own], acc[i0 - lo:i1 - lo]
     r_au = np.linalg.norm(x[:-1, :3] + pl.from_sun(centre, t[:-1]), axis=1) / AU_KM
     push = np.linalg.norm(acc, axis=1) * 1000 * r_au ** 2
-    push[substeps(pl, centre, t[:-1], x[:-1], np.diff(t)) > 1] = 0       # near a planet it is our model's miss
+    push[near_body(pl, centre, t[:-1], x[:-1], np.diff(t))] = 0       # near a planet it is our model's miss
     return {"rows": [i0, i1], "stepS": step, "centre": centre, "events": out, "faults": faults,
             "noise": [noise[0] * 1000, noise[1] * 1e6], "smallest": [float(np.median(limP)), float(np.median(limV)) * 1000],
-            "thrust": runs(t, push > THRUST_MS2, 86400), "passes": passes(pl, centre, t, x)}
+            "thrust": runs(t, push > THRUST_MS2), "passes": passes(pl, centre, t, x)}
+
+
+ENDS = {}
+
+
+def job_ends(tr, job):
+    """First and last row used of the whole file this job is part of."""
+    return ENDS.get(job[0], (job[2], job[3]))
+
+
+def whole(parts):
+    """The jobs of one file put together again."""
+    g = dict(parts[0])
+    g["rows"] = [parts[0]["rows"][0], parts[-1]["rows"][1]]
+    for k in ("events", "faults", "passes"):
+        g[k] = [q for p in parts for q in p[k]]
+    for k in ("noise", "smallest"):
+        g[k] = [float(np.median([p[k][i] for p in parts])) for i in (0, 1)]
+    g["stepS"] = float(np.median([p["stepS"] for p in parts]))
+    th = []
+    for a, b in (q for p in parts for q in p["thrust"]):
+        if th and a - th[-1][1] < 1:
+            th[-1][1] = b
+        else:
+            th.append([a, b])
+    g["thrust"] = [q for q in th if q[1] - q[0] >= 86400]
+    return g
 
 
 def runs(t, mask, shortest=0):
@@ -346,6 +509,8 @@ def passes(pl, centre, t, x):
 def join(pl, a, b):
     """Where the record passes from file a to file b: both evaluated at b's first moment."""
     t = b["start"]
+    if t - a["track"].t[-1] > 86400:
+        return None                     # nothing in between: see horizonsOnly
     sa = a["track"].states([t])[0]
     if np.isnan(sa[0]):                # no overlap: fly a's last row forward
         ta = a["track"].t[-1]
@@ -404,6 +569,8 @@ def match_listed(listed, events):
             if off > b["halfWidth"]:
                 continue
             size = max(e["dvMs"], 1e-6)
+            if b.get("dvMs") and not 0.02 < size / b["dvMs"] < 50:      # not the same thing at all
+                continue
             pairs.append(((abs(math.log(size / b["dvMs"])) if b.get("dvMs") else -math.log(size)) + off / 43200, i, k))
     got = {}
     for _, i, k in sorted(pairs):
@@ -419,12 +586,21 @@ JOBS = max(1, min(10, (os.cpu_count() or 2) // 2))
 def run_check(craft, jobs=JOBS):
     with open(manifest_path(craft)) as f:
         man = json.load(f)
-    de = next(local_path(craft, e) for e in man["files"] if e.get("shared"))
+    de = de_path(craft, man)
     spans = used_files(man, craft)
     pl = planets_for(de)
-    todo = [(local_path(craft, s), int(man["horizonsId"]), s["start"], s["end"], de) for s in spans]
-    with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
-        got = list(pool.map(check_file, todo))
+    todo, owner = [], []
+    for k, s in enumerate(spans):
+        p, t = local_path(craft, s), s["track"].t
+        i0, i1 = int(np.searchsorted(t, s["start"] - 1)), int(np.searchsorted(t, s["end"] + 1, side="right")) - 1
+        ENDS[p] = (i0, i1)
+        cuts = [i0, i1] if i1 - i0 < BIG else [*range(i0, i1 - CHUNK // 2, CHUNK), i1]
+        for a, b in zip(cuts, cuts[1:]):
+            todo.append((p, int(man["horizonsId"]), a, b, de))
+            owner.append(k)
+    with concurrent.futures.ProcessPoolExecutor(jobs, mp_context=multiprocessing.get_context("fork")) as pool:
+        parts = list(pool.map(check_file, todo))
+    got = [whole([p for p, o in zip(parts, owner) if o == k]) for k in range(len(spans))]
     listed = listed_burns(craft)
     tracked = et_of(dt.datetime.fromisoformat(man["trackedThrough"]).replace(tzinfo=dt.timezone.utc)) + 86400
     events, files, faults, thrust, passed = [], [], [], [], []
@@ -436,8 +612,9 @@ def run_check(craft, jobs=JOBS):
         if abs((utc(s["start"]).date() - head).days) > 1:
             files[-1]["headerSays"] = head.isoformat()
         if k:
-            gap, dv = join(pl, spans[k - 1], s)
-            events.append({"flags": ["file-join"], "from": iso(s["start"]), "to": iso(s["start"]), "et": s["start"],
+            gap, dv = join(pl, spans[k - 1], s) or (None, None)
+            if gap is not None:
+                events.append({"flags": ["file-join"], "from": iso(s["start"]), "to": iso(s["start"]), "et": s["start"],
                            "files": [spans[k - 1]["name"], s["name"]], "gapKm": sig(gap), "dvMs": sig(dv)})
         for e in g["events"]:
             v = {"flags": [], "from": iso(e["t0"]), "to": iso(e["t1"]), "et": e["t0"], "file": s["name"], "rows": e["rows"],
@@ -447,6 +624,8 @@ def run_check(craft, jobs=JOBS):
                 v["rowAt"], v["secondsLate"] = iso(e["back"]["rowTime"]), sig(e["back"]["secondsLate"])
             elif e["jump"]:
                 v["flags"].append("solution-jump")
+                if e["seconds"]:
+                    v["wholeSeconds"] = e["seconds"]
             else:
                 v["burnAt"] = iso(e["burnAt"])
             if e["spoiled"]:
@@ -470,15 +649,17 @@ def run_check(craft, jobs=JOBS):
             e["flags"].append("listed-burn")
         elif not e["flags"]:
             e["flags"].append("possible-burn")
+    planned = {e["name"]: et_of(hf.utc(e["plannedFrom"]["utc"])) for e in man["files"] if e.get("plannedFrom")}
     for n, e in enumerate(events, 1):
-        if e.pop("et") >= tracked:
+        t = e.pop("et")
+        if t >= tracked or t >= planned.get(e.get("file"), math.inf):
             e["flags"].append("prediction")
         e["id"] = f"e{n:03d}"
     laps = [q for a, b in zip(spans, spans[1:]) if (q := overlap(a, b))]
     used = {s["name"] for s in spans}
     for e in man["files"]:          # public files Horizons doesn't list, against each listed one they overlap
         if e.get("url") and not e.get("shared") and e["name"] not in used:
-            x = {"name": e["name"], "track": RawTrack(local_path(craft, e), int(man["horizonsId"]))}
+            x = {"name": e["name"], "track": track_for(local_path(craft, e), int(man["horizonsId"]), de)}
             laps += [q for s in spans if (q := overlap(s, x))]
     merged = []
     for p in sorted(passed, key=lambda p: (p["body"], p["from"])):
@@ -490,13 +671,36 @@ def run_check(craft, jobs=JOBS):
         else:
             merged.append(dict(p))
     merged.sort(key=lambda p: p["from"])
+    only = served_only(craft, man, spans, pl)
     result = {"craft": craft, "horizonsId": man["horizonsId"], "record": man["record"], "horizonsRevised": man["horizonsRevised"],
               "tool": f"tools/horizons_data_check.py v{VERSION}", "timeScale": "UTC", "trackedThrough": man["trackedThrough"],
               "files": files, "events": events, "stretches": stretches(spans, files, events), "listedWithNoStep": no_step, "overlaps": laps,
               "gravityPasses": [{"body": p["body"], "from": iso(p["from"]), "to": iso(p["to"]), "closestRow": iso(p["closest"]),
                                  "fromCentreKm": round(p["km"])} for p in merged],
               "continuousThrust": thrust, "rowFaults": faults}
+    if only:
+        result["horizonsOnly"] = only
+    plans = [planned_part(craft, man, e, tr, de) for e in man["files"] if e.get("plannedFrom") for tr in [next(s for s in spans if s["name"] == e["name"])]]
+    if plans:
+        result["plannedButServed"] = plans
     return result, spans
+
+
+def planned_part(craft, man, entry, span, de):
+    """A stretch the header calls tracked that is the plan made before it was flown: how far it is from the mission's own
+    later reconstructions, day by day."""
+    a, b = et_of(hf.utc(entry["plannedFrom"]["utc"])), span["end"]
+    days = np.arange(a, b, 86400.0)
+    d, who = np.full(len(days), np.nan), [None] * len(days)
+    for e in man["files"]:
+        if "recon" in e["name"]:
+            q = np.linalg.norm(track_for(local_path(craft, e), int(man["horizonsId"]), de).states(days)[:, :3] - span["track"].states(days)[:, :3], axis=1)
+            for i in np.where(~np.isnan(q))[0]:
+                d[i], who[i] = q[i], e["name"]
+    k = int(np.nanargmax(d))
+    return {"file": entry["name"], "from": iso(a), "to": iso(b), "why": entry["plannedFrom"]["why"], "days": len(days),
+            "daysCompared": int((~np.isnan(d)).sum()), "medianKm": sig(np.nanmedian(d)), "maxKm": sig(d[k]), "maxAt": iso(days[k]), "against": who[k],
+            "every10Days": [[iso(days[i])[:10], sig(d[i], 3)] for i in range(0, len(days), 10) if not np.isnan(d[i])]}
 
 
 def stretches(spans, files, events):
@@ -513,22 +717,78 @@ def stretches(spans, files, events):
     return out
 
 
-# ------------------------------------------------------------ against Horizons itself
-def held_rows(target, revised):
-    """(times ET, states km, km/s, equatorial) of every Sun-centred table we hold for the target, fetched since the
-    record's revision date."""
-    tag = f"({target})".encode()
+# ------------------------------------------------------------ where only Horizons has the path
+def served_only(craft, man, spans, pl):
+    """The stretches of the record no public file covers, checked on the Horizons rows we hold. Rows are hours apart, so
+    a small jump can pass for a burn there: such steps are only 'step', never a burn. None if no rows are held."""
+    zones, at = [], None
+    for z in man.get("servedOnly", []):
+        zones.append((et_of(hf.utc(z["from"] + "Z")), et_of(hf.utc(z["to"] + "Z")), z))
+    if not zones:
+        return None
+    rows = held_rows(int(man["horizonsId"]), man["horizonsRevised"])
+    out = []
+    for a, b, z in zones:
+        m = (rows[0] >= a - 1) & (rows[0] <= b + 1)
+        t, x = rows[0][m], rows[1][m]
+        keep = np.append(True, np.diff(t) > 60)         # rows asked for twice in different time scales
+        t, x = t[keep], x[keep]
+        v = {**z, "rows": len(t)}
+        out.append(v)
+        if len(t) < 20:
+            continue
+        events, acc, noise, limP, limV = step_flags(pl, "Sun", t, x, floor=SERVED_FLOOR)
+        joins = [et_of(hf.utc(q + "Z")) for q in z.get("joins", [])]
+        v["medianStepH"] = sig(np.median(np.diff(t)) / 3600, 3)
+        v["smallestFlagged"] = {"km": sig(np.median(limP), 2), "ms": sig(np.median(limV) * 1000, 2)}
+        v["events"] = []
+        for i, k in events:
+            dp, dv, s, gap = measure(pl, "Sun", t[i], x[i], t[k], x[k], acc[max(0, i - 1)])
+            here = [q for q in joins if t[i] - 60 <= q <= t[k] + 60]
+            jump = is_jump(gap, dv, t[k] - t[i], limP[i:k].max())
+            v["events"].append({"flags": (["file-join"] if here else []) + (["solution-jump"] if jump else [] if here else ["step"]),
+                                "from": iso(t[i]), "to": iso(t[k]), "missKm": sig(np.linalg.norm(dp)), "gapKm": sig(gap),
+                                "dvMs": sig(np.linalg.norm(dv) * 1000)})
+            if jump and (n := whole_seconds(dp, x[i, 3:])):
+                v["events"][-1]["wholeSeconds"] = n
+    return out
 
-    def is_ours(p):
+
+# ------------------------------------------------------------ against Horizons itself
+INDEX = {}
+
+
+def held_index(paths):
+    """{held response: the craft's Horizons number}, kept in a file beside them: opening thousands of files is slow."""
+    if INDEX:
+        return INDEX
+    keep = os.path.join(source_store.HORIZONS, ".targets.json")
+    if os.path.exists(keep):
+        with open(keep) as f:
+            INDEX.update(json.load(f))
+    new = [p for p in paths if os.path.relpath(p, source_store.HORIZONS) not in INDEX]
+
+    def whose(p):
         with open(p, "rb") as f:
             b = f.read(65536)
         i = b.find(b"Target body name:")
-        return i >= 0 and tag in b[i:i + 160]
+        m = re.search(rb"\((-?\d+)\)", b[i:i + 160]) if i >= 0 else None
+        return int(m.group(1)) if m else 0
+    if new:
+        with concurrent.futures.ThreadPoolExecutor(8) as ex:
+            INDEX.update(zip((os.path.relpath(p, source_store.HORIZONS) for p in new), ex.map(whose, new)))
+        with open(keep + ".part", "w") as f:
+            json.dump(INDEX, f)
+        os.replace(keep + ".part", keep)
+    return INDEX
 
-    paths = [p for d in ("arc_fit", "event_points", "extend_path", "fit_horizons_path")
+
+def held_rows(target, revised):
+    """(times ET, states km, km/s, equatorial) of every Sun-centred table we hold for the target, fetched since the
+    record's revision date."""
+    paths = [p for d in ("arc_fit", "event_points", "extend_path", "fit_horizons_path", "pull_horizons_psp", "bepicolombo_audit")
              for p in glob.glob(os.path.join(source_store.HORIZONS, d, "*.txt"))]
-    with concurrent.futures.ThreadPoolExecutor(8) as ex:
-        ours = [p for p, ok in zip(paths, ex.map(is_ours, paths)) if ok]
+    ours = [p for p in paths if held_index(paths).get(os.path.relpath(p, source_store.HORIZONS)) == target]
     rows = {}
     for p in ours:
         with open(p) as f:
@@ -555,6 +815,19 @@ def held_rows(target, revised):
     return et, np.hstack([x[:, :3] @ m.T, x[:, 3:] @ m.T])
 
 
+def between(tr, a, b, et):
+    """The file's path from row a to row b, using no row outside them."""
+    if not tr.plain:
+        out = tr.states(et)                         # its pieces end at most breaks; where one runs across, redo it
+        table = tr.table_at(tr.t[a], tr.t[b])
+        if table is not None:
+            ep, st, w, how = table
+            i, j = np.searchsorted(ep, tr.t[a]), np.searchsorted(ep, tr.t[b])
+            out = how(ep[i:j + 1], st[i:j + 1], w, et)
+        return out
+    return hermite(tr.t[a:b + 1], tr.x[a:b + 1], 6, et)
+
+
 def clean_states(spans, result, et):
     """States from the raw rows, interpolated inside each stretch only (NaN inside a flagged step)."""
     out = np.full((len(et), 6), np.nan)
@@ -564,28 +837,55 @@ def clean_states(spans, result, et):
         a, b = k["rows"]
         m = np.where((et >= max(tr.t[a], s["start"])) & (et <= min(tr.t[b], s["end"])))[0]
         if len(m) and b > a:
-            out[m] = hermite(tr.t[a:b + 1], tr.x[a:b + 1], 6, et[m])
+            out[m] = between(tr, a, b, et[m])
     return out
 
 
+def on_horizons_planets(craft, spans):
+    """The same path as Horizons serves it. Where a file gives the craft relative to Earth or Venus, Horizons adds its own
+    planet positions (DE441; DE440 is the same here), not the ones the navigation team used."""
+    with open(manifest_path(craft)) as f:
+        man = json.load(f)
+    e = next((e for e in man["files"] if e.get("role", "").startswith("Horizons' planet")), None)
+    if not e:
+        return spans, 0.0
+    pl, out, off = planets_for(local_path(craft, e)), [], 0.0
+    for s in spans:
+        tr = RawTrack(local_path(craft, s), int(man["horizonsId"]), pl)
+        off = max(off, float(np.linalg.norm(tr.x[:, :3] - s["track"].x[:, :3], axis=1).max()))
+        out.append({**s, "track": tr})
+    return out, off
+
+
 def compare_horizons(spans, result, target):
-    et, x = held_rows(target, result["horizonsRevised"])
+    spans, offset = on_horizons_planets(result["craft"], spans)
+    et, x = held_rows(int(target), result["horizonsRevised"])
     sun = [s for s in spans if s["track"].centre == 10]
-    m = (et > sun[0]["start"]) & (et < sun[-1]["end"])
+    m = np.zeros(len(et), bool)
+    for s in sun:
+        m |= (et > s["start"]) & (et < s["end"] - 0.01)
     et, x = et[m], x[m]
     served = np.full((len(et), 6), np.nan)
     for s in sun:
         k = (et >= s["start"]) & (et <= s["end"])
         served[k] = s["track"].states(et[k])
+    for s in sun:                       # a row at the very moment two pieces meet may be either one's
+        tr = s["track"]
+        k = np.clip(np.searchsorted(tr.t, et), 1, len(tr.t) - 1)
+        k = np.where(np.abs(tr.t[k - 1] - et) < np.abs(tr.t[k] - et), k - 1, k)
+        here = (np.abs(tr.t[k] - et) < 1e-3) & (tr.seam[k] > SEAM_KM)
+        served[here] = np.nan
     clean = clean_states(spans, result, et)
-    d = np.linalg.norm(served[:, :3] - x[:, :3], axis=1)
+    clean[np.isnan(served[:, 0])] = np.nan
+    # Horizons prints times to 0.1 ms, so a fast craft's row can be that much of its motion off
+    d = np.maximum(0, np.linalg.norm(served[:, :3] - x[:, :3], axis=1) - 1e-4 * np.linalg.norm(x[:, 3:], axis=1))
     dv = np.linalg.norm(clean[:, 3:] - x[:, 3:], axis=1) * 1000
     dp = np.linalg.norm(clean[:, :3] - x[:, :3], axis=1)
     win = [(e["dontInterpolate"]["from"], e["dontInterpolate"]["to"]) for e in result["events"] if "dontInterpolate" in e]
     lab = [iso(t) for t in et]
     spoil = np.array([any(a <= q <= b for a, b in win) for q in lab])
     wrong = (dv > 0.05) | (dp > 0.05)
-    return {"et": et, "rows": len(et), "sameAsFiles": int((d < 1e-3).sum()), "worstKm": float(np.nanmax(d)),
+    return {"et": et, "planetOffsetKm": offset, "atJoin": int(np.isnan(d).sum()), "rows": len(et), "sameAsFiles": int((d < 1e-3).sum()), "worstKm": float(np.nanmax(d)),
             "worstAt": lab[int(np.nanargmax(d))], "spoiled": int((wrong & spoil).sum()),
             "inJump": int(np.isnan(dv).sum()), "unexplained": [lab[i] for i in np.where(wrong & ~spoil)[0]],
             "maxMs": float(np.nanmax(dv)), "velocityErrorMs": dv, "spoiledMask": spoil}
@@ -607,6 +907,13 @@ def summary(r):
     s = r["stretches"]
     print(f"  {len(s)} continuous stretches; {len(r['gravityPasses'])} gravity passes; continuous thrust {len(r['continuousThrust'])}; "
           f"row faults {len(r['rowFaults'])}")
+    for z in r.get("plannedButServed", []):
+        print(f"  PLANNED, not tracked: {z['file']} from {z['from'][:10]} to {z['to'][:10]}; off the mission's reconstruction by "
+              f"{z['medianKm']:,.0f} km (median), {z['maxKm']:,.0f} km at most ({z['maxAt'][:10]})")
+    for z in r.get("horizonsOnly", []):
+        ev = z.get("events", [])
+        print(f"  Horizons only, {z['from'][:10]} to {z['to'][:10]}: {z['rows']} rows held; " + (f"{sum('file-join' in e['flags'] for e in ev)} joins and "
+              f"{sum('file-join' not in e['flags'] for e in ev)} other steps, largest gap {max([e['gapKm'] for e in ev] or [0]):.4g} km" if ev else "nothing flagged"))
     for f in r["files"]:
         if "headerSays" in f:
             print(f"  header says {f['name']} starts {f['headerSays']}; its first row is {f['used'][0]}")
@@ -640,6 +947,9 @@ def main():
         print(f"  Horizons: {c['sameAsFiles']} of {c['rows']} held rows are the files' own values within 1 m (worst {c['worstKm']:.3g} km, "
               f"{c['worstAt']})\n  {c['spoiled']} served rows are wrong because they interpolate across a flagged step (up to {c['maxMs']:.4g} m/s); "
               f"{c['inJump']} fall inside a step; {len(c['unexplained'])} differ with nothing flagged {c['unexplained'][:8]}")
+        if c["planetOffsetKm"] > 1e-3 or c["atJoin"]:
+            print(f"  {c['atJoin']} rows fall on a join, where the file has two answers; Horizons' planet positions move the path by up to "
+                  f"{c['planetOffsetKm'] * 1000:.0f} m where the file is relative to a planet")
     if a.write or a.out:
         path = a.out or os.path.join(CHECKS, a.craft, "flags.json")
         dump(r, path)
