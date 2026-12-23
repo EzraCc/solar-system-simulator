@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Test of the Horizons data check (tools/horizons_data_check.py).
+
+Part 1 needs no files: made-up tracks with a known burn, jump, long burn or
+nothing wrong. Part 2 runs where the raw files are held (sources/naif/,
+fetched by tools/fetch_trajectory_files.py): each craft's committed flags
+must come out again, and must cover the cases found by other means
+(known.json). Exit code 1 on any failure.
+"""
+import json
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import horizons_data_check as C  # noqa: E402
+from fetch_trajectory_files import local_path, manifest_path  # noqa: E402
+
+FAILS = []
+
+
+def ok(cond, what):
+    print(("ok   " if cond else "FAIL ") + what, flush=True)
+    if not cond:
+        FAILS.append(what)
+
+
+class CirclePlanets:
+    """Planets on circles: enough for flying test rows, no file needed."""
+
+    R = {"Mercury": .39, "Venus": .72, "Earth": 1., "Mars": 1.52, "Jupiter": 5.2, "Saturn": 9.5, "Uranus": 19.2, "Neptune": 30.}
+
+    def from_sun(self, b, et):
+        et = np.asarray(et, float)
+        if b == "Sun":
+            return np.zeros((len(et), 3))
+        if b == "Moon":
+            w = 2 * np.pi * et / (27.3 * 86400)
+            return self.from_sun("Earth", et) + 384400 * np.stack([np.cos(w), np.sin(w), 0 * w], 1)
+        r = self.R[b] * C.AU_KM
+        w = np.sqrt(C.GM["Sun"] / r ** 3) * et + self.R[b]
+        return r * np.stack([np.cos(w), np.sin(w), 0 * w], 1)
+
+
+def made_up(n=600, kick=None, jump=None, burn=None):
+    """n rows 10 minutes apart. kick: (time s, dv km/s); jump: (row, dx km); burn: (from, to, dv)."""
+    pl, h = CirclePlanets(), 600.0
+    r = 0.95 * C.AU_KM
+    s = np.array([[-r, 0, 0, 0, -np.sqrt(C.GM["Sun"] / r) * 1.01, 0.1]])
+    t, rows = 0.0, [s[0]]
+    for i in range(n - 1):
+        cuts = [t, t + h]
+        if kick and t < kick[0] < t + h:
+            cuts.insert(1, kick[0])
+        for a, b in zip(cuts, cuts[1:]):
+            s = C.fly(pl, "Sun", np.array([a]), s, np.array([b]))
+            if kick and b == kick[0]:
+                s[0, 3:] += kick[1]
+        if burn and burn[0] <= t < burn[1]:
+            dv = np.array(burn[2]) * h / (burn[1] - burn[0])
+            s[0, 3:] += dv
+            s[0, :3] += dv * h / 2
+        t += h
+        if jump and i + 1 == jump[0]:
+            s[0, :3] += jump[1]
+        rows.append(s[0].copy())
+    return pl, np.arange(n) * h, np.array(rows)
+
+
+def found(case):
+    pl, t, x = case
+    ev, acc, _, limP, _ = C.step_flags(pl, "Sun", t, x)
+    out = []
+    for a, b in ev:
+        dp, dv, s, gap = C.measure(pl, "Sun", t[a], x[a], t[b], x[b], acc[max(0, a - 1)])
+        out.append((t[a], t[b], C.is_jump(gap, dv, t[b] - t[a], limP[a:b].max()), gap, np.linalg.norm(dv) * 1000, t[b] - s))
+    return out
+
+
+def part1():
+    ok(found(made_up()) == [], "clean track: nothing flagged")
+    f = found(made_up(kick=(180250.0, [5e-5, 6e-5, 0])))
+    ok(len(f) == 1 and not f[0][2] and abs(f[0][4] - 0.0781) < 1e-3 and abs(f[0][5] - 180250) < 10,
+       "0.078 m/s kick inside a step: a burn, with its size and moment")
+    f = found(made_up(jump=(300, [0, 40.0, 5.0])))
+    ok(len(f) == 1 and f[0][2] and abs(f[0][3] - 40.3) < 0.2, "40 km jump, no velocity step: a solution jump")
+    pl, t, x = made_up()
+    x[300, :3] -= x[300, 3:]                 # one row a second late
+    f = found((pl, t, x))
+    ok(len(f) == 1 and not f[0][2] and f[0][4] < 1e-3, "one row a second out of place: neither a jump nor a burn across it")
+    f = found(made_up(kick=(180250.0, [5e-5, 6e-5, 0]), jump=(301, [0, 0, 0.5])))
+    ok(len(f) == 1 and f[0][2], "kick with a 0.5 km jump: a solution jump (the burn could move it 0.05 km)")
+    f = found(made_up(burn=(180000.0, 182400.0, [0.03, -0.03, 0.01])))
+    ok(len(f) == 1 and not f[0][2] and abs(f[0][4] - 43.6) < 0.2, "40-minute, 44 m/s burn: one burn, not a jump")
+    ok(C.burn_split(np.array([6.0, 0, 0]), np.array([0.01, 0, 0]), 600)[1] < 1e-9
+       and abs(C.burn_split(np.array([7.0, 0, 0]), np.array([0.01, 0, 0]), 600)[1] - 1) < 1e-9
+       and C.burn_split(np.array([-1.0, 0, 0]), np.array([0.01, 0, 0]), 600)[1] == 1, "a burn moves a craft between 0 and dv x step, forwards")
+
+
+def part2(craft):
+    folder = os.path.join(C.CHECKS, craft)
+    with open(manifest_path(craft)) as f:
+        man = json.load(f)
+    if not all(os.path.exists(local_path(craft, e)) for e in man["files"] if e.get("url")):
+        print(f"skip {craft}: raw files not held (tools/fetch_trajectory_files.py {craft})")
+        return
+    r, spans = C.run_check(craft)
+    with open(os.path.join(folder, "flags.json")) as f:
+        ok(json.loads(json.dumps(r)) == json.load(f), f"{craft}: committed flags come out again")
+    ev = r["events"]
+    p = os.path.join(folder, "known.json")
+    if os.path.exists(p):
+        with open(p) as f:
+            known = json.load(f)
+        win = [(e["dontInterpolate"]["from"], e["dontInterpolate"]["to"]) for e in ev if "dontInterpolate" in e]
+        miss = [t for t in known["velocitySpikes"]["epochsUtc"] if not any(a <= t <= b for a, b in win)]
+        ok(not miss, f"{craft}: all {len(known['velocitySpikes']['epochsUtc'])} known velocity spikes are in a flagged window {miss}")
+        miss, joins = [], [e for e in ev if e["flags"][0] in ("solution-jump", "file-join")]
+        for c in known["positionJumps"]["cases"]:
+            day = c["from"][:10] if c["from"] in known["positionJumps"]["exceptions"] else None
+            q = [e["gapKm"] for e in joins if (e["from"][:10] == day if day else c["from"] <= e["to"] and e["from"] <= c["to"])]
+            if not q or max(q) < 0.5 * c["gapKm"]:
+                miss.append((c["from"], c["gapKm"], q))
+        ok(not miss, f"{craft}: all {len(known['positionJumps']['cases'])} known position jumps found {miss}")
+    if os.path.isdir(os.path.join(C.source_store.HORIZONS, "fit_horizons_path")):
+        h = C.compare_horizons(spans, r, r["horizonsId"])
+        ok(h["rows"] and h["worstKm"] < 0.002, f"{craft}: {h['rows']} held Horizons rows are the files' own values (worst {h['worstKm'] * 1000:.1f} m)")
+        ok(not h["unexplained"], f"{craft}: every wrong Horizons row ({h['spoiled']}) is in a flagged window {h['unexplained'][:5]}")
+
+
+if __name__ == "__main__":
+    part1()
+    for c in sorted(os.listdir(C.CHECKS)):
+        if os.path.exists(os.path.join(C.CHECKS, c, "flags.json")):
+            part2(c)
+    print(f"{len(FAILS)} failed" if FAILS else "all passed")
+    sys.exit(1 if FAILS else 0)
