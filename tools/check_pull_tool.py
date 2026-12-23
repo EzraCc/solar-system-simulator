@@ -108,6 +108,9 @@ def clean():
     check(ph.kicks_on_jumps(ks, j) == [ks[0]["t"]], "a modelled kick that is a position jump goes; a bigger burn beside it and one days away stay")
     off = ph.kicks_on_jumps([{"t": "2021-10-31T20:31:38Z", "dvMs": [0, .874, 0]}, {"t": "2023-02-16T23:58:52Z", "dvMs": [0, .023, 0]}], cr.jumps("bepicolombo"))
     check(off == ["2023-02-16T23:58:52Z"], "BepiColombo: the short ion firing of 2021-10-31 stays, the 2023-02-17 jump's step goes")
+    near = [{"t": "2006-12-21T16:06:46Z", "dvMs": [2.9, -3.5, -10.1]}, {"t": "2006-11-14T16:13:11Z", "dvMs": [16.3, 11.6, 20.1]}]
+    check(ph.kicks_on_jumps(near, cr.jumps("stereo_b"), days=0.05) == ["2006-12-21T16:06:46Z"],
+          "STEREO-B: a fit that lands minutes beside a jump is the jump's step; A2+, with none near, is a burn")
     b = [hf.iso(hf.dt_of_jd_utc(q["jd0"]))[:10] for q in cr.burns("lucy")]
     check("2024-12-23" in b and "2025-01-24" in b, "Lucy's burn ten days after Earth is handed to the fit")
     check(cr.jumps("no_such_craft") == [] and cr.burns("no_such_craft") == [], "a craft not yet checked has neither")

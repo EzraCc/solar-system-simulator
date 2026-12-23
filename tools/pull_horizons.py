@@ -860,6 +860,25 @@ def cruise(args, plan, flight):
             k = lg["worstIdx"]
             if k in pts:
                 continue
+            # A coast over the bound that crosses a position jump of the record: break the path there (the largest jump
+            # first), before any midway fix, predictions included. Each coast then stays inside one orbit solution.
+            if lg["kind"] == "coast":
+                a, b = lg["pair"]
+                # what the jump can be to this coast: its own size, and its velocity step carried to the farther end
+                inside = [(km + ms * 86.4 * max(tr.t[i0] - tr.t[a], tr.t[b] - tr.t[i1]), km, i0, i1)
+                          for km, ms, i0, i1 in jump_at if a <= i0 and i1 <= b and (i0, i1) != (a, b)]
+                inside = [q for q in inside if q[0] >= JUMP_SHARE * lg["maxKm"]]
+                if inside:
+                    _, km, i0, i1 = max(inside)
+                    anchors.setdefault(i0, "seam")
+                    anchors.setdefault(i1, "seam")
+                    seam_fix.append((i0, i1))
+                    pts += [i for i in (i0, i1) if i not in pts]
+                    coast.discard((a, b))
+                    coast |= {(u, v) for u, v in ((a, i0), (i1, b)) if u < v}
+                    log(f"  break at the {km:,.1f} km jump {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: coast {hf.iso(ds[a])} .. "
+                        f"{hf.iso(ds[b])} missed by {lg['maxKm']:,.1f} km ({lg['ratioPosTiming']:.2f} of the bound)")
+                    continue
             # a planning prediction keeps its event fixes only: the miss is reported, no fix added
             if lg["kind"] == "coast" and fit_end is not None and ds[k] >= fit_end:
                 predicted_miss.append({"from": lg["from"], "to": lg["to"], "maxKm": round(lg["maxKm"], 1),
@@ -895,25 +914,6 @@ def cruise(args, plan, flight):
                     pts += [i for i in (i0, i1) if i not in pts]
                     coast.discard((a, b))
                     coast |= {(u, v) for u, v in ((a, i0), (i1, b)) if u < v}
-                    continue
-            # A coast over the bound that crosses a position jump of the record: break the path there (the largest jump
-            # first), before any midway fix. Each coast then stays inside one orbit solution.
-            if lg["kind"] == "coast":
-                a, b = lg["pair"]
-                # what the jump can be to this coast: its own size, and its velocity step carried to the farther end
-                inside = [(km + ms * 86.4 * max(tr.t[i0] - tr.t[a], tr.t[b] - tr.t[i1]), km, i0, i1)
-                          for km, ms, i0, i1 in jump_at if a <= i0 and i1 <= b and (i0, i1) != (a, b)]
-                inside = [q for q in inside if q[0] >= JUMP_SHARE * lg["maxKm"]]
-                if inside:
-                    _, km, i0, i1 = max(inside)
-                    anchors.setdefault(i0, "seam")
-                    anchors.setdefault(i1, "seam")
-                    seam_fix.append((i0, i1))
-                    pts += [i for i in (i0, i1) if i not in pts]
-                    coast.discard((a, b))
-                    coast |= {(u, v) for u, v in ((a, i0), (i1, b)) if u < v}
-                    log(f"  break at the {km:,.1f} km jump {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: coast {hf.iso(ds[a])} .. "
-                        f"{hf.iso(ds[b])} missed by {lg['maxKm']:,.1f} km ({lg['ratioPosTiming']:.2f} of the bound)")
                     continue
             pts.append(k)
             hz[k] = tr.horizon(k, bounds, speed_on)[1]
@@ -1111,7 +1111,7 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         bad[s0:max(s1, s0 + 1)] = True
     for x in cands:
         bad[x["i0"]:max(x["i1"], x["i0"] + 1)] = True
-    jumps = record_jumps(args.flight)
+    jumps, jump_steps = record_jumps(args.flight), cr.jumps(args.flight)
     for a, b in jumps:          # nothing is fitted or checked across a position jump
         bad[max(0, int(np.searchsorted(jd, a, "right")) - 1):min(n - 1, idx(b))] = True
     listed = ck.read_list(args.kick_list) if getattr(args, "kick_list", None) else []
@@ -1202,11 +1202,13 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
             if x["kind"] == "manoeuvre" and i1 - i0 > args.kick_max_steps and not x.get("hint"):
                 # A published day is a wide bracket: near a perigee the fit can slide along it (STEREO-B's P2, fired
                 # 10:03, fitted 11:51 on the far side of perigee, at twice its size). Look at each sample interval first.
+                firm = [k for k in range(i0, i1 + 1) if k in (i0, i1) or not (hasattr(pull, "is_rough") and pull.is_rough(ds[k]))]
                 st = eng.fit({"physical": phys_in, "checks": [], "lsq": 0,
-                              "pairs": [{"A": state(k), "B": state(k + 1)} for k in range(i0, i1)]})
-                w = burn_window([k["dvMs"] for k in st["kicks"]])
+                              "pairs": [{"A": state(k), "B": state(q)} for k, q in zip(firm, firm[1:])]})
+                # an interval the record jumps in shows the jump's step, not the burn's
+                w = burn_window([[0, 0, 0] if on_jump(jumps, jd[firm[n]], jd[firm[n + 1]]) else k["dvMs"] for n, k in enumerate(st["kicks"])])
                 if w:
-                    a, b = i0 + w[0], i0 + w[1] + 1
+                    a, b = firm[w[0]], firm[w[1] + 1]
                     tries.insert(0, ([(a, b, None)], checks(a, b, own=(i0, i1))))
             if 1 < i1 - i0 <= args.kick_max_steps:
                 tries.append(([(k, k + 1, None) for k in range(i0, i1)], chk))
@@ -1234,6 +1236,14 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                     best = max(win, gap)
                     why = (f"a kick misses by {max(win, gap):,.1f} km (gap {gap:,.1f}, window {win:,.1f}), tolerance {tol:,.1f} km"
                            + (f"; {len(pairs)} kicks, one per interval" if len(pairs) > 1 else ""))
+            # a real burn is in the velocity either side of it; a kick that isn't was made up to close the path
+            if res is not None and x["kind"] == "manoeuvre" and any(
+                    math.dist(k["dvMs"], k["dvMsStep"]) > 0.5 * math.hypot(*k["dvMs"]) for k in res["kicks"]):
+                res, why = None, "the kick that closes the path isn't in the velocity"
+                if any(a <= jd[i1] and b >= jd[i0] and ms >= 0.05 for a, b, _, ms in jump_steps):
+                    fails.append({**x, "join": True, "jump": True, "why": "its step comes with a position jump of the record (data check): not flown as a burn"})
+                    log(f"  {x['kind']} {x.get('name')} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: {fails[-1]['why']}")
+                    continue
             label = x["kind"] + (f" {x['name']}" if x.get("name") else "") + (f" #{x['n']}" if x.get("n") else "")
             if res is not None:
                 dv = max(math.hypot(*k["dvMs"]) for k in res["kicks"])
@@ -1252,9 +1262,18 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                                              "b": {**x["b"], "kind": "published", "jd0": float(jd[a]), "jd1": float(jd[b])}})
                     continue
             # a published date is a wide bracket, so it is judged by where its kick lands
-            if res is not None and any(on_jump(jumps, hf.jd_utc(hf.utc(k["t"])) - 1e-4, hf.jd_utc(hf.utc(k["t"])) + 1e-4)
-                                       for k in res["kicks"]):
-                res, join, why = None, True, "the record's position jumps where the burn falls (data check)"
+            # (or beside it: a step the record takes together with a jump is the jump's, whatever minute the fit gives it)
+            if res is not None and (kicks_on_jumps(res["kicks"], jump_steps, days=0.05) or any(
+                    on_jump(jumps, hf.jd_utc(hf.utc(k["t"])) - 1e-4, hf.jd_utc(hf.utc(k["t"])) + 1e-4) for k in res["kicks"])):
+                fails.append({**x, "join": True, "jump": True, "why": "the record's position jumps where the burn falls (data check): not flown as a burn"})
+                log(f"  {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: the step comes with a position jump of the record; not flown as a burn")
+                continue
+            # a published burn found days off its date is another burn (STEREO's first engineering burn found A1 again)
+            when = x.get("pubT") or (x["b"].get("t") if x["kind"] == "manoeuvre" else None)
+            if res is not None and when and not all(-0.5 <= hf.jd_utc(hf.utc(k["t"])) - np.floor(t_jd(when) - 0.5) - 0.5 <= 1.5 for k in res["kicks"]):
+                nostep.append({**x, "dvMs": 0.0})
+                log(f"  {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: no step of its own near its date; no kick, no fixes")
+                continue
             if res is None:
                 fails.append({**x, "why": why, "join": join})
                 log(f"  {'a join in the record, not a burn' if join else 'burn NOT a kick'}: {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])} ({x['b'].get('dv_ms', 0):.3f} m/s "

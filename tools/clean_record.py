@@ -29,6 +29,7 @@ import horizons_fit as hf  # noqa: E402
 from fetch_trajectory_files import CHECKS, local_path, manifest_path  # noqa: E402
 
 JUMP_KM = 0.01          # a file join that moves the craft less is no jump
+ROUGH_MS = 0.05         # an interpolated velocity this uncertain can't show a burn (the detector's own threshold)
 
 
 def checked(craft, folder=None):
@@ -120,7 +121,7 @@ class CleanPull(hf.Pull):
                 self.cover[-1][1] = max(self.cover[-1][1], q["end"])
             else:
                 self.cover.append([q["start"], q["end"]])
-        self.from_file, self.left_out = set(), set()
+        self.from_file, self.left_out, self.rough = set(), set(), set()
 
     def covered(self, et):
         return np.any([(et >= a) & (et <= b) for a, b in self.cover], axis=0)
@@ -143,29 +144,34 @@ class CleanPull(hf.Pull):
         if mine.any():
             i = np.where(mine)[0]
             x = self.states(et[i])
+            # Between a file's own rows the velocity is only as good as the interpolation: near a perigee, metres a second
+            # off next to a break. Kept for the path (the position is metres off at most), named for the burn search.
+            wild = np.linalg.norm(x[:, 3:] - self.states(et[i], less=2)[:, 3:], axis=1) * 1000 > ROUGH_MS if sec < 3600 else np.zeros(len(i), bool)
             e = math.radians(C.OBLIQUITY_J2000_DEG)
             m = np.array([[1, 0, 0], [0, math.cos(e), math.sin(e)], [0, -math.sin(e), math.cos(e)]])     # to the ecliptic
             p, v = x[:, :3] @ m.T / hf.AU_KM, x[:, 3:] @ m.T / hf.AU_KM * hf.SEC_PER_DAY
-            for k, a, b in zip(i, p, v):
+            for k, a, b, z in zip(i, p, v, wild):
                 key = round((ds[k] - hf.EPOCH).total_seconds() * 1000)
                 if np.isnan(a[0]):
                     self.left_out.add(key)
                 elif key not in self.rows:
                     self.rows[key] = (ds[k], hf.jd_utc(ds[k]), [float(q) for q in a], [float(q) for q in b])
                     self.from_file.add(key)
+                    if z:
+                        self.rough.add(key)
         self.header = {**(self.header or {}), "revised": self.man["horizonsRevised"], "fitThrough": self.fit_through()}
         if self.fetched is None:
             self.fetched = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
         return len(self.rows) - before
 
-    def states(self, et):
+    def states(self, et, less=0):
         """[n,6] km, km/s from the Sun, equatorial; NaN inside a flagged step. A file relative to Earth gets Earth's state
         from the planet file its check used."""
         out = np.full((len(et), 6), np.nan)
         for q in self.spans:
             m = np.where((et >= q["start"]) & (et <= q["end"]) & (et >= self.up))[0]
             if len(m):
-                x = C.clean_states([q], {"stretches": [k for k in self.runs if k["file"] == q["name"]]}, et[m])
+                x = C.clean_states([q], {"stretches": [k for k in self.runs if k["file"] == q["name"]]}, et[m], less)
                 if q["track"].centre != 10:
                     x += np.hstack(self.planets.state_from_sun(C.CENTRES[q["track"].centre], et[m]))
                 good = ~np.isnan(x[:, 0])
@@ -177,6 +183,9 @@ class CleanPull(hf.Pull):
         far = dt.datetime(2100, 1, 1, tzinfo=dt.timezone.utc)
         ends = [C.utc(b) for _, b in self.cover]
         return list(zip(ends, [C.utc(a) for a, _ in self.cover[1:]] + [far]))
+
+    def is_rough(self, d):
+        return round((d - hf.EPOCH).total_seconds() * 1000) in self.rough
 
     def is_file(self, d):
         return round((d - hf.EPOCH).total_seconds() * 1000) in self.from_file
