@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2026-12-23
 
+- **Mission text checked for the five missions flying on their own files.**
+  Parker Solar Probe's status now covers its 30th pass of the Sun and the
+  signal after it; BepiColombo's stuck sunshield follows ESA's own page;
+  STEREO-A's status is current to December 2026.
 - **Five missions now fly on the missions' own trajectory files.** STEREO-A,
   STEREO-B, Parker Solar Probe, BepiColombo, and Lucy are drawn from the
   files JPL Horizons merges, read only where our data check found them

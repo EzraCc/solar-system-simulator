@@ -451,7 +451,11 @@
     }
   ],
   "dataSources": [
-    {"title": "NAIF: Lucy trajectory file", "url": "https://naif.jpl.nasa.gov/pub/naif/LUCY/kernels/spk/", "note": "the files Horizons merges; the drawn path is read from them (exact names and checksums in sources[])"},
+    {
+      "title": "NAIF: Lucy trajectory file",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/LUCY/kernels/spk/",
+      "note": "the files Horizons merges; the drawn path is read from them (exact names and checksums in sources[])"
+    },
     {
       "title": "JPL Horizons, spacecraft -49 (Lucy)",
       "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-49%27",
@@ -745,7 +749,7 @@
       "title": "NASA's Lucy Reaches Trojan Asteroid Region 5 Years After Launch",
       "venue": "NASA Lucy mission blog, 2026-10-28",
       "url": "https://science.nasa.gov/blogs/lucy/2026/10/28/nasas-lucy-reaches-trojan-asteroid-region-5-years-after-launch/",
-      "accessed": "2026-12-18",
+      "accessed": "2026-12-23",
       "tier": "primary"
     },
     {
@@ -1120,7 +1124,7 @@
     "state": "operating",
     "asOf": "2026-10-28",
     "source": "nasa-trojans-2026",
-    "text": "Spacecraft and instruments operating as expected; entered the L4 Trojan region."
+    "text": "Entered the L4 Trojan region, five years after launch. First Trojan flyby: Eurybates, 11 August 2027."
   },
   "launch": {
     "t": "2021-10-16T09:34:00Z",
@@ -1134,7 +1138,7 @@
   },
   "summary": "Lucy is NASA's first mission to the Jupiter Trojans, the two swarms of asteroids that share Jupiter's orbit 60 degrees ahead of and behind the planet. Over a twelve-year tour it flies past eleven asteroids, counting their moons: three in the main belt and eight Trojans.",
   "goals": "The Trojans are thought to be leftovers from the outer Solar System's formation, held in place ever since. Lucy maps each target's geology, colour and composition, measures its mass and density, and searches for moons and rings, to ask how the giant planets formed and whether they migrated, and where primordial organic matter came from. Its name follows the 'Lucy' hominin fossil: the Trojans as fossils of planet formation.",
-  "route": "No single launch could reach both swarms, so Lucy borrows energy from Earth three times. A one-year loop brought it back for the first Earth gravity assist in October 2022. A 898 m/s deep-space manoeuvre in February 2024 and the second Earth pass in December 2024 threw it outward, past Donaldjohanson in April 2025 and into the leading (L4) swarm in October 2026. Four Trojan flybys follow in 2027-2028, then a third Earth pass in December 2030 that tilts the orbit by almost 9 degrees toward the trailing (L5) swarm and the Patroclus-Menoetius pair in 2033. After that, its six-year orbit is in resonance with Jupiter's twelve-year one, which leaves an extended mission possible.",
+  "route": "No single launch could reach both swarms, so Lucy borrows energy from Earth three times. A one-year loop brought it back for the first Earth gravity assist in October 2022. Two burns around 1 February 2024, about 900 m/s together, and the second Earth pass in December 2024 threw it outward, past Donaldjohanson in April 2025 and into the leading (L4) swarm in October 2026. Four Trojan flybys follow in 2027-2028, then a third Earth pass in December 2030 that tilts the orbit by almost 9 degrees toward the trailing (L5) swarm and the Patroclus-Menoetius pair in 2033. After that, its six-year orbit is in resonance with Jupiter's twelve-year one, which leaves an extended mission possible.",
   "routeSource": ["nssdca-lucy", "nasa-trojans-2026", "hz-49-sun-2026-12-19"],
   "findings": [
     {

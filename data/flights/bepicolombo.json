@@ -19,9 +19,9 @@
   "status": "Success",
   "statusDetail": {
     "state": "operating",
-    "asOf": "2026-12-20",
+    "asOf": "2026-12-18",
     "source": ["esa-arrival-updates", "jaxa-mio-separation-2026", "dlr-separation-2026"],
-    "text": "The composite stack ended at separation on 2026-12-09 22:47 UTC. The Mercury Planetary Orbiter (ESA) and Mio (JAXA, signal received 2026-12-10, health being checked) are in Mercury orbit. The sunshield was not released on 2026-12-16 as planned: ESA Operations said on 2026-12-18 that it is still attached and the spacecraft healthy, with next steps by mid-January. Science operations are planned for April 2027."
+    "text": "The composite stack ended at separation on 2026-12-09 22:47 UTC. The Mercury Planetary Orbiter (ESA) and Mio (JAXA, signal received 2026-12-10, health being checked) are in Mercury orbit. The sunshield was not released on 2026-12-16 as planned: ESA said on 2026-12-18 that it is still attached and the spacecraft safe, with an update by mid-January 2027. Science operations are planned for April 2027."
   },
   "agencies": [
     {
@@ -1832,12 +1832,12 @@
         "timePrecision": "day",
         "body": "Mercury",
         "note": "Planned for 16 December (ESA). ESA Operations, 18 December: the telemetry first confirmed the release, then other observations showed the sunshield is still attached. No cause is published. ESA says it will report next steps by mid-January.",
-        "source": ["esa-arrival-updates", "esa-arrival-2026-12-10", "esa-ops-mosif-2026-12-18", "starlust-mosif-2026-12", "spacenews-mosif-2026-12-18"]
+        "source": ["esa-arrival-updates", "esa-arrival-2026-12-10", "spacenews-mosif-2026-12-18"]
       },
       "end": {
         "type": "attached",
-        "note": "Still on MPO as of 2026-12-18 (ESA Operations, read as quoted by two outlets). Not a separate object: it has no track of its own, and its 125 kg stays in MPO's mass.",
-        "source": ["esa-ops-mosif-2026-12-18", "starlust-mosif-2026-12", "spacenews-mosif-2026-12-18"]
+        "note": "Still on MPO as of 2026-12-18 (ESA). Not a separate object: it has no track of its own, and its 125 kg stays in MPO's mass.",
+        "source": ["esa-arrival-updates", "spacenews-mosif-2026-12-18"]
       },
       "shortName": "Sunshield"
     }
@@ -1946,8 +1946,8 @@
       "date": "2026-12-16",
       "body": "Mercury",
       "published": "2026-12-18",
-      "text": "MPO was to drop Mio's sunshield (about 125 kilograms) on 16 December 2026. The first telemetry said it had gone; later observations showed it is still attached. The spacecraft is healthy, and ESA has not yet said what it means for the orbit or the science.",
-      "source": ["esa-ops-mosif-2026-12-18", "starlust-mosif-2026-12", "spacenews-mosif-2026-12-18"]
+      "text": "MPO was to drop Mio's sunshield (about 125 kilograms) on 16 December 2026. The first telemetry said it had gone; later analysis showed it is still attached. ESA says the spacecraft is safe and ready for the long eclipse season and the solar conjunction that come next, and promises an update by mid-January 2027. The extra mass could change how much propellant the descent needs, and the shield could affect the instruments.",
+      "source": ["esa-arrival-updates", "spacenews-mosif-2026-12-18"]
     }
   ],
   "modelNote": "Drawn from 28 points on ESA's own trajectory file, which is what JPL Horizons serves: launch and its first three days, each closest approach to Earth, Venus, and Mercury, four places where the record steps to a new orbit solution, and the end of the cruise. Between them the engine flies the stack with physics (planets, relativity, sunlight on the arrays, falling mass, and the ion engines' thrust) on 16 legs. The thrust, 65 engine arcs and 28 short firings, is fitted to that record, because ESA's thrust schedule is not published in what we read. Every fitted leg stays within 60 seconds along the path and 1,000 km to the side of the record. From 14 November 2026 orbit phases fitted to Horizons take over, and the stack ends at the separation of 9 December 2026, 22:47 UTC. The Mercury Planetary Orbiter continues on Horizons' record: tracked to 14 December, ESA's prediction after. Mio's path is calculated, not data: Horizons has no record for it, and the push at separation is not published. Horizons will replace it when it has one.",
@@ -1986,7 +1986,7 @@
       "date": "2026-12-16",
       "label": "Sunshield release failed",
       "text": "The sunshield stayed on the planetary orbiter. ESA first reported it released, then corrected that on 18 December.",
-      "source": ["esa-ops-mosif-2026-12-18", "starlust-mosif-2026-12", "spacenews-mosif-2026-12-18"]
+      "source": ["esa-arrival-updates", "spacenews-mosif-2026-12-18"]
     },
     {
       "date": "2027-04",
@@ -2134,10 +2134,10 @@
       "window": "the sunshield release that failed (2026-12-16) through the planetary orbiter's descent (predicted, March 2027) to the start of science (planned April 2027)",
       "story": "science-orbits",
       "status": "prediction",
-      "source": ["dlr-separation-2026", "esa-arrival-updates", "esa-ops-mosif-2026-12-18", "spacenews-mosif-2026-12-18", "starlust-mosif-2026-12", "jaxa-briefing-2026-12-04"]
+      "source": ["dlr-separation-2026", "esa-arrival-updates", "spacenews-mosif-2026-12-18", "jaxa-briefing-2026-12-04"]
     }
   ],
-  "story": "# BepiColombo: two orbiters, one long fall toward the Sun\n\nMercury is hard to reach for the opposite reason that Mars is: it is easy to fall toward, and nearly impossible to stop at. A spacecraft dropping sunward gathers speed, and Mercury, a small and fast world, does little to hold it. The answer for BepiColombo was patience: eight years, nine swing-bys, and the quiet blue glow of ion engines, lit for weeks at a time to nudge the path.\n\n## Launch\n\nOn 20 October 2018, at 01:45:28 UTC, an Ariane 5 left Kourou carrying four modules bolted into one stack: a European orbiter to map Mercury, a Japanese one to study the space around it, a sunshield for the Japanese orbiter, and an engine-and-solar-array module to do the pushing. Together they weighed about 4,074 kilograms, a third of it fuel.\n\n## Earth gravity assist\n\nIn April 2020 the stack returned to the neighbourhood it had left, sweeping past Earth on the tenth at 12,693 kilometres above the surface. The pass bent its path inward and began the long descent toward Venus.\n\n## Venus gravity assist 1\n\nOn 15 October 2020 the stack passed 10,722 kilometres above Venus's clouds with its instruments awake, while Japan's Akatsuki orbiter watched the same planet from a different place. It was the first chance to run the sensors of both orbiters in space.\n\n## Venus gravity assist 2\n\nTen months later, on 10 August 2021, the stack skimmed Venus at only 553 kilometres, close enough to touch the top of the atmosphere, and put its cameras and infrared spectrometer to work. Solar Orbiter had passed the same planet 33 hours earlier.\n\n## Mercury gravity assist 1\n\nOn 1 October 2021 the first Mercury flyby arrived at 23:34 UTC, 200 kilometres over the night side. The cameras took Mercury's first portraits from this mission, crescents of cratered ground under a thin Sun, the nearest from about a thousand kilometres out.\n\n## Mercury gravity assist 2\n\nOn 23 June 2022 the stack came back, 199 kilometres up, and looked at Heaney, a 125-kilometre crater flooded by smooth volcanic plains, where something that looks like a volcano sits on the floor.\n\n## Mercury gravity assist 3\n\nOn 19 June 2023 Mio, still folded inside its sunshield, ran its particle instruments through Mercury's magnetosphere in half an hour. Trapped hydrogen ions circled the planet in a ring, cold ions sat at lower energy, and a ragged layer marked the edge where the solar wind pushed in.\n\n## Mercury gravity assist 4\n\nThen the engines faltered. In April 2024, stray electric currents had cut the power reaching the ion thrusters, and the planned arrival in December 2025 was out of reach. Engineers rebuilt the route around the thrust that remained: the fourth flyby, on 4 September 2024, went 35 kilometres lower than first planned, at 165 kilometres, the closest planetary swing-by ever flown, and arrival moved to November 2026.\n\n## Mercury gravity assist 5\n\nThe fifth pass, on 1 December 2024, was a distant one by design, 37,600 kilometres up, and it let the thermal infrared spectrometer observe Mercury in mid-infrared light for the first time: surface temperatures near 420 degrees, and the crater Basho glowing against its surroundings.\n\n## Mercury gravity assist 6\n\nOn 8 January 2025, the last swing-by, the stack came in over the dark side at 295 kilometres and turned its cameras to the north pole, where the floors of craters such as Prokofiev and Kandinsky have not seen sunlight in billions of years. Nothing more would be borrowed from Mercury. The rest was up to the engines.\n\n## Mercury orbit insertion\n\nThe ion engines were switched off on 15 June 2026, and on 3 September the transfer module was let go. The stack crept in so slowly that for weeks it hovered at the edge of Mercury's grip, an approach built on weak stability capture, designed so that very little braking is left to do. On 21 November, at 18:24 UTC, the planetary orbiter's thrusters lit. A software fault cut the burn short; the stack settled into a 75-hour orbit instead of the planned 58, and the plan was adapted to fit.\n\n## Mercury Planetary Orbiter and Mio separate\n\nOn 9 December 2026, at 22:47 UTC, about 8,490 kilometres above Mercury, an automatic sequence cut the links between the two orbiters and a spring pushed Mio away. At 23:37 JAXA heard from Mio; at 00:36 ESA heard from the planetary orbiter. The next morning ESA called it a success.\n\n## Descent to the science orbits\n\nMio stays where it was released, spinning, in a long polar orbit that carries it out through the magnetosphere. The planetary orbiter has a closer job: to jettison Mio's sunshield, and on 16 December that release failed: the shield is still attached. It is then to lower itself to a tight polar orbit, 480 by 1,500 kilometres, in early 2027. Science begins in April 2027. From here on it is plan, not history.\n",
+  "story": "# BepiColombo: two orbiters, one long fall toward the Sun\n\nMercury is hard to reach for the opposite reason that Mars is: it is easy to fall toward, and nearly impossible to stop at. A spacecraft dropping sunward gathers speed, and Mercury, a small and fast world, does little to hold it. The answer for BepiColombo was patience: eight years, nine swing-bys, and the quiet blue glow of ion engines, lit for weeks at a time to nudge the path.\n\n## Launch\n\nOn 20 October 2018, at 01:45:28 UTC, an Ariane 5 left Kourou carrying four modules bolted into one stack: a European orbiter to map Mercury, a Japanese one to study the space around it, a sunshield for the Japanese orbiter, and an engine-and-solar-array module to do the pushing. Together they weighed about 4,100 kilograms, a third of it fuel.\n\n## Earth gravity assist\n\nIn April 2020 the stack returned to the neighbourhood it had left, sweeping past Earth on the tenth at 12,693 kilometres above the surface. The pass bent its path inward and began the long descent toward Venus.\n\n## Venus gravity assist 1\n\nOn 15 October 2020 the stack passed 10,722 kilometres above Venus's clouds with its instruments awake, while Japan's Akatsuki orbiter watched the same planet from a different place. It was the first chance to run the sensors of both orbiters in space.\n\n## Venus gravity assist 2\n\nTen months later, on 10 August 2021, the stack skimmed Venus at only 553 kilometres, close enough to touch the top of the atmosphere, and put its cameras and infrared spectrometer to work. Solar Orbiter had passed the same planet 33 hours earlier.\n\n## Mercury gravity assist 1\n\nOn 1 October 2021 the first Mercury flyby arrived at 23:34 UTC, 200 kilometres over the night side. The cameras took Mercury's first portraits from this mission, crescents of cratered ground under a thin Sun, the nearest from about a thousand kilometres out.\n\n## Mercury gravity assist 2\n\nOn 23 June 2022 the stack came back, 199 kilometres up, and looked at Heaney, a 125-kilometre crater flooded by smooth volcanic plains, where something that looks like a volcano sits on the floor.\n\n## Mercury gravity assist 3\n\nOn 19 June 2023 Mio, still folded inside its sunshield, ran its particle instruments through Mercury's magnetosphere in half an hour. Trapped hydrogen ions circled the planet in a ring, cold ions sat at lower energy, and a ragged layer marked the edge where the solar wind pushed in.\n\n## Mercury gravity assist 4\n\nThen the engines faltered. In April 2024, stray electric currents had cut the power reaching the ion thrusters, and the planned arrival in December 2025 was out of reach. Engineers rebuilt the route around the thrust that remained: the fourth flyby, on 4 September 2024, went 35 kilometres lower than first planned, at 165 kilometres, the closest planetary swing-by ever flown, and arrival moved to November 2026.\n\n## Mercury gravity assist 5\n\nThe fifth pass, on 1 December 2024, was a distant one by design, 37,600 kilometres up, and it let the thermal infrared spectrometer observe Mercury in mid-infrared light for the first time: surface temperatures near 420 degrees, and the crater Basho glowing against its surroundings.\n\n## Mercury gravity assist 6\n\nOn 8 January 2025, the last swing-by, the stack came in over the dark side at 295 kilometres and turned its cameras to the north pole, where the floors of craters such as Prokofiev and Kandinsky have not seen sunlight in billions of years. Nothing more would be borrowed from Mercury. The rest was up to the engines.\n\n## Mercury orbit insertion\n\nThe ion engines were switched off on 15 June 2026, and on 3 September the transfer module was let go. The stack crept in so slowly that for weeks it hovered at the edge of Mercury's grip, an approach built on weak stability capture, designed so that very little braking is left to do. On 21 November, at 18:24 UTC, the planetary orbiter's thrusters lit. A software fault cut the burn short; the stack settled into a 75-hour orbit instead of the planned 58, and the plan was adapted to fit.\n\n## Mercury Planetary Orbiter and Mio separate\n\nOn 9 December 2026, at 22:47 UTC, about 8,490 kilometres above Mercury, an automatic sequence cut the links between the two orbiters and a spring pushed Mio away. At 23:37 JAXA heard from Mio; at 00:36 ESA heard from the planetary orbiter. The next morning ESA called it a success.\n\n## Descent to the science orbits\n\nMio stays where it was released, spinning, in a long polar orbit that carries it out through the magnetosphere. The planetary orbiter has a closer job: to jettison Mio's sunshield, and on 16 December that release failed. The first signals said the shield was gone; two days later ESA found it still attached. The team will say by mid-January 2027 what comes next. The plan had the orbiter lower itself to a tight polar orbit, 480 by 1,500 kilometres, in early 2027. Science begins in April 2027. From here on it is plan, not history.\n",
   "legs": [
     {
       "type": "lambert",
@@ -3171,8 +3171,8 @@
       "year": 2026,
       "title": "Latest updates: BepiColombo's arrival at Mercury",
       "venue": "ESA Science and Exploration",
-      "url": "https://www.esa.int/Science_Exploration/Space_Science/BepiColombo/Latest_updates_BepiColombo_s_arrival_at_Mercury",
-      "accessed": "2026-12-20",
+      "url": "https://www.esa.int/articles/about-us/directorates/science/bepicolombo/latest-updates-bepicolombo-s-arrival-at-mercury",
+      "accessed": "2026-12-23",
       "tier": "primary",
       "note": "Read in full 2026-12-20. Transfer-module separation 2026-09-03 (Doppler 13:41 BST = 12:41 UTC, signal acquired 14:52 BST = 13:52 UTC); insertion start 2026-11-21 18:24 UTC ('An issue occurred during the thruster burn, causing the manoeuvre to end earlier than expected'; traced to a software glitch; spacecraft entered safe mode; 75-hour orbit instead of the planned 58 h; no extra burns); separation 2026-12-09/10 (Doppler bump 23:18 GMT, first Mio signal 23:37 GMT, first MPO signal 00:36 GMT, success confirmed 09:10 GMT); MOSIF release 'scheduled for 16 December' (29 Oct entry); science from April 2027. No burn percentage, no burn altitude, no separation altitude, no entry after 10 Dec."
     },
@@ -3576,18 +3576,6 @@
       "note": "Read: power malfunction in the MTM limits the ion engine's output; arrival moves from December 2025 to November 2026; science unchanged; new trajectory after the 4th flyby at a lower altitude."
     },
     {
-      "id": "esa-ops-mosif-2026-12-18",
-      "type": "publication",
-      "tier": "secondary",
-      "authors": ["ESA Operations (@esaoperations), via digg.com"],
-      "year": 2026,
-      "title": "BepiColombo's sunshield farewell was premature, ESA says",
-      "venue": "digg.com summary of an ESA Operations post, 2026-12-18",
-      "url": "https://digg.com/science/43hnne15",
-      "accessed": "2026-12-20",
-      "note": "Secondary report of ESA Operations' 2026-12-18 post (https://x.com/esaoperations/status/2133850799381864876, refused to load, HTTP 402): telemetry first indicated separation of MOSIF, later analysis of indirect observables concluded the sunshield is still attached. Not confirmed at ESA or DLR (DLR 2026-12-10 says only that MOSIF will be released in the coming months, before the orbit is lowered). 2026-12-21: the same words are quoted by Starlust, and SpaceNews (2026-12-18) reports the failed separation independently. No ESA web page carries it (ESA's updates page stops at 10 December)."
-    },
-    {
       "id": "nssdca-catalog",
       "type": "dataset",
       "tier": "catalog",
@@ -3641,18 +3629,6 @@
       "url": "https://spacenews.com/esa-investigating-failed-separation-of-bepicolombo-sunshield/",
       "accessed": "2026-12-21",
       "note": "Read the open first paragraph only (paywall): the sunshield failed to separate as planned, potentially impairing science operations."
-    },
-    {
-      "id": "starlust-mosif-2026-12",
-      "type": "publication",
-      "tier": "secondary",
-      "authors": ["Starlust"],
-      "year": 2026,
-      "title": "'Sunshield still attached': New twist in BepiColombo mission as ESA corrects its update",
-      "venue": "starlust.org, 2026-12",
-      "url": "https://starlust.org/sunshield-still-attached-new-twist-in-bepicolombo-mission-as-esa-corrects-its-update/",
-      "accessed": "2026-12-21",
-      "note": "Quotes the ESA Operations post of 2026-12-18: still attached; spacecraft healthy; next steps after solar conjunction, update by mid-January; final orbit by early March 2027, science in April."
     },
     {
       "id": "spk-121-sun-2026-12-23",
