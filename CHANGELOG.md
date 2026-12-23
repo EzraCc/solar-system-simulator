@@ -6,6 +6,11 @@ published package), so entries are dated instead.
 
 ## 2026-12-23
 
+- **New Horizons flies on its navigation team's reconstructions.** JPL
+  Horizons still serves old predictions for 2006, for March 2007 to May 2012,
+  and for December 2019 to October 2021, up to about 4,800 km from where the
+  craft was found to be. The jumps of 1,205 km and 4,719 km this caused in the
+  drawn path are gone.
 - **Five missions now fly on the missions' own trajectory files.** STEREO-A,
   STEREO-B, Parker Solar Probe, BepiColombo, and Lucy are drawn from the
   files JPL Horizons merges, read only where our data check found them
