@@ -69,7 +69,8 @@ export function smallBodyFixesGeneration() { return _generation; }
 const _epochs = {};
 export function smallBodyFixesEpoch(key) { return _epochs[key] || 0; }
 export function smallBodyPending(key) { return !_rows[key] && _declared.has(key); }
-// Time between two UT dates as the body lives it: a leap second between them counts (17 km for Vesta).
+// Time between two UT dates as the body lives it: a leap second between them counts (17 km for Vesta). Used between
+// fixes; past the outer ones the body is only roughly placed, or hidden.
 const elapsed = (from, to) => to - from + (ttMinusUtcSeconds(to) - ttMinusUtcSeconds(from)) / 86400;
 
 // The planets' pull on the particle at x[q..q+2], heliocentric (a
@@ -142,18 +143,18 @@ function build(key) {
   }
   _ext[key] = ext;
   const span = (g) => g.seg || (g.seg = integrateSmallBody(ts[g.from], P[g.from], V[g.from], g.to));
-  const drift = (k, t) => keplerDrift(GM_SUN_AU3_DAY2, P[k], V[k], elapsed(ts[k], t));
+  const drift = (k, dt) => keplerDrift(GM_SUN_AU3_DAY2, P[k], V[k], dt);
   el._fix = (t) => {
     let s;
     const seg = inWindow(key, t) ? null : ext.find((g) => t >= g.t0 && t <= g.t1);
     if (seg) s = hermiteSample(span(seg), t);
-    else if (t <= ts[0]) s = drift(0, t);
-    else if (t >= ts[n - 1]) s = drift(n - 1, t);
+    else if (t <= ts[0]) s = drift(0, t - ts[0]);
+    else if (t >= ts[n - 1]) s = drift(n - 1, t - ts[n - 1]);
     else {
       let lo = 0, hi = n - 1;
       while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
       const h = elapsed(ts[lo], ts[hi]), u = elapsed(ts[lo], t) / h, w = u * u * (3 - 2 * u), dw = 6 * u * (1 - u) / h;
-      const a = drift(lo, t), b = drift(hi, t);
+      const a = drift(lo, elapsed(ts[lo], t)), b = drift(hi, elapsed(ts[hi], t));
       s = { pos: [0, 1, 2].map((j) => (1 - w) * a.pos[j] + w * b.pos[j]),
             vel: [0, 1, 2].map((j) => (1 - w) * a.vel[j] + w * b.vel[j] + dw * (b.pos[j] - a.pos[j])) };
     }
