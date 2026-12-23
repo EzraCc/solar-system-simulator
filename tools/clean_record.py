@@ -209,7 +209,9 @@ class CleanPull(hf.Pull):
         """The last day of tracking in what we read. Where reconstructions end, so does the tracking: what Horizons
         serves after them is a plan."""
         z = self.flags.get("cleaned")
-        return (hf.utc(z["to"]) - dt.timedelta(days=1)).date().isoformat() if z else self.man["trackedThrough"]
+        if z and not (self.man.get("cleaned") or {}).get("trackedAfter"):         # after the reconstructions Horizons serves a plan, unless files.json says it has newer tracking
+            return (hf.utc(z["to"]) - dt.timedelta(days=1)).date().isoformat()
+        return self.man["trackedThrough"]
 
     def file_source(self, sid):
         """The sources[] entry of the rows read from the files."""

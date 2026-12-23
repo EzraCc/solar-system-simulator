@@ -6,6 +6,19 @@ published package), so entries are dated instead.
 
 ## 2026-12-23
 
+- **OSIRIS-REx's Horizons record checked** (`data/horizons-check/osiris_rex/`).
+  All 12 published burns were found. Three jumps of 939 to 2,574 km sit where
+  one prediction hands over to the next. The drawn path is unchanged for now.
+- **Psyche audited.** The path is flown with physics from the navigation
+  team's own files: 25 points where there were legs between bodies, with the
+  electric thrust fitted to the record and the Mars gravity assist of May 2026
+  at 4,611 km. New text, chapters, and story. The guessed last leg to the
+  asteroid is gone: no trajectory is published past February 2029.
+- **New Horizons flies on its navigation team's reconstructions.** JPL
+  Horizons still serves old predictions for 2006, for March 2007 to May 2012,
+  and for December 2019 to October 2021, up to about 4,800 km from where the
+  craft was found to be. The jumps of 1,205 km and 4,719 km this caused in the
+  drawn path are gone.
 - **Mission text checked for the five missions flying on their own files.**
   Parker Solar Probe's status now covers its 30th pass of the Sun and the
   signal after it; BepiColombo's stuck sunshield follows ESA's own page;

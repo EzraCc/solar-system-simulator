@@ -4,7 +4,7 @@ Fifth mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 
 | | |
 |---|---|
-| Audit date | 2026-12-22 |
+| Audit date | 2026-12-22; Horizons data checked, path placed again, and text checked 2026-12-23 |
 | Engine | placed on 0.29.0; drawn in the planet views since 0.30.0 |
 | Tools | `tools/pull_horizons.py` (coasts, kicks, automatic encounters), `tools/fit_small_body_fixes.py`, `tools/check_encounters.py` |
 | Horizons record | -98, revised 2026-09-01; nine navigation-team files (KinetX) joined by Horizons; tracking data to 2026-07-20, prediction after |
@@ -24,6 +24,13 @@ Fifth mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 
 ## Physics
 
+**Placed again 2026-12-23 from the checked files** (`pull_horizons.py`, engine 0.31.0; the live file). The path is read from the navigation team's reconstructions (`data/horizons-check/new_horizons/`), not Horizons' rows, until 2025-04-18. **27 fixes, 19 coasts, 18 burns, 6 midway fixes**, every leg within the bound (worst two-body leg 0.99 of it on day one, worst coast 0.93). The same 18 burns come out of the reconstructions, 86.5 m/s in all.
+- Horizons serves predictions where reconstructions are public: 2006 (up to 1,159 km off), 2007-03-19 to 2012-05-01 (198 km), 2019-12-14 to 2021-10-01 (4,760 km). Its jumps of 1,205 and 4,719 km come from there and are gone from our path; the largest left is 100 km (2015-09-27).
+- Near Pluto the path hangs on Horizons' Pluto, the one we draw, so the flyby distance is the navigation team's (13,676.3 km); the navigation team put Pluto itself 193 to 332 km elsewhere.
+- The light and heat model is the one fitted on 2026-12-22 to Horizons' rows. It holds on the reconstructions, so it was not refitted.
+
+What follows describes the version of 2026-12-22.
+
 **24 Horizons fixes, 20 coasts, 18 burns.** Four fixes are the flybys, nine sit at joins between navigation files, seven are midway fixes, and the rest are launch and end. Before the audit the file had about two dozen two-body legs after Pluto and no burns.
 
 - **Bound** (60 s along the path, 1,000 km off it): every leg is inside. Worst two-body leg 2,597 km, 59.7 s (day one). Worst coast 967 km, 56.3 s.
@@ -39,7 +46,7 @@ Fifth mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 
 **What this craft made the engine fix**
 - Jupiter and Pluto had to be taken apart close up: planet, moons, and flattening (engine 0.28.0).
-- **A steady push toward the Sun of 1.23 to 1.34e-9 m/s^2**, in every file from 2007 on. It doesn't fade with distance, so it isn't sunlight. It matches heat radiated unevenly by the nuclear power source; the only published estimate is about 1.15e-9 (Guerra et al. 2017, a preprint). Left out, the path drifts 600 km in a year and 9,700 km in four (engine 0.29.0).
+- **A steady push toward the Sun of 1.23 to 1.34e-9 m/s^2**, in every file from 2007 on. It doesn't fade with distance, so it isn't sunlight. It matches heat radiated unevenly by the nuclear power source; the navigation team's own files use 1.21 to 1.27e-9 (their notes: OD077, OD157A, OD164), and Guerra et al. 2017 (a preprint) estimate about 1.15e-9. Left out, the path drifts 600 km in a year and 9,700 km in four (engine 0.29.0).
 - Pluto turned the craft by only 10 m/s, so it is marked as a flyby, not a gravity assist.
 - The planet views only knew planet-centred legs, so a flyby on a Sun-centred path wasn't drawn there (engine 0.30.0).
 
@@ -67,7 +74,7 @@ Fifth mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 - Whether the two solar wind instruments, SWAP and PEPSSI, were switched off from 2026-10-01 as planned. Several reports give the plan (Planetary Society, 2026-09-15, and others), none its outcome. The lead scientist's update of 2026-12-18 says both returned data in 2026 and names new leads for both, without mentioning a shutdown.
 - The planned end of mission, and any next target: nothing primary found.
 - The masses after launch are read from a graph (Hersman et al. 2023, Fig. 10).
-- The navigation team's own values for heat recoil and sunlight: not published in anything we could read (several AAS papers are paywalled).
+- The navigation team's own value for sunlight: not published in anything we could read (several AAS papers are paywalled). Their heat recoil is in the notes of their trajectory files (found 2026-12-23).
 - Spencer et al. 2007 (Io): title and DOI checked, paper not read; the facts come from the mission site.
 - When Neptune was imaged.
 

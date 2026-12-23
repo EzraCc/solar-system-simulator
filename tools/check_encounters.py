@@ -36,14 +36,15 @@ from check_planets_horizons import run_engine_js  # noqa: E402
 
 HALF_DAYS = 1.5
 # craft, Horizons id, body, closest approach (UTC, to the hour). Closest approaches: the flights' own flyby legs.
-LIMIT_KM = {"Venus": 100, "Earth": 20, "Mercury": 300, "Jupiter": 30, "Pluto": 30}     # measured (engine 0.28.0): see docs/fit-reports/close-planets.md
+LIMIT_KM = {"Venus": 100, "Earth": 20, "Mercury": 300, "Jupiter": 30, "Pluto": 30, "Mars": 20}     # measured (engine 0.28.0): see docs/fit-reports/close-planets.md
 PASSES = [("psp", "-96", "Venus", d) for d in ("2018-10-03T08", "2019-12-26T18", "2020-07-11T03", "2021-02-20T20",
                                                    "2021-10-16T09", "2023-08-21T12", "2024-11-06T18")] + [
           ("psp", "-96", "Venus", "2026-02-02T12")] + [
           ("bepicolombo", "-121", b, d) for b, d in (("Earth", "2020-04-10T04"), ("Venus", "2020-10-15T04"), ("Venus", "2021-08-10T14"),
                                                         ("Mercury", "2021-10-01T23"), ("Mercury", "2022-06-23T09"), ("Mercury", "2023-06-19T19"),
                                                         ("Mercury", "2024-09-04T21"), ("Mercury", "2024-12-01T14"), ("Mercury", "2025-01-08T06"))] + [
-          ("new_horizons", "-98", b, d) for b, d in (("Jupiter", "2007-02-28T06"), ("Pluto", "2015-07-14T12"))]
+          ("new_horizons", "-98", b, d) for b, d in (("Jupiter", "2007-02-28T06"), ("Pluto", "2015-07-14T12"))] + [
+          ("psyche", "-255", "Mars", "2026-05-15T19")]
 EPOCH = dt.datetime(2000, 1, 1, 12)
 
 JS = r"""async ({ fixes, runs }) => {

@@ -254,7 +254,8 @@
    "nh_recon_pluto_od122_v01",
    "nh_recon_arrokoth_od147_v01",
    "nh_pred_alleph_od164"
-  ]
+  ],
+  "trackedAfter": true
  },
  "pathOn": "horizons"
 }

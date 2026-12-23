@@ -1,0 +1,625 @@
+{
+ "craft": "osiris_rex",
+ "horizonsId": "-64",
+ "record": "OSIRIS-REx/APEX, merged",
+ "files": [
+  {
+   "name": "orx_160908_231024_pgaa3_day06m60_v1",
+   "horizonsStart": "2016-Sep-08",
+   "horizonsStop": "2016-Sep-09",
+   "kind": "tracked",
+   "file": "orx_160908_231024_pgaa3_day06m60_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_160908_231024_pgaa3_day06m60_v1.bsp",
+   "bytes": 1982464,
+   "sha256": "974400d97648e10296a25ee46d148db2980059086fff2d391c0a3b94fb5d66f1",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_160909_171201_170830_od023_v1",
+   "horizonsStart": "2016-Sep-09",
+   "horizonsStop": "2017-May-01",
+   "kind": "tracked",
+   "file": "orx_160909_171201_170830_od023_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_160909_171201_170830_od023_v1.bsp",
+   "bytes": 27888640,
+   "sha256": "88ba8bb0e3ef7783c1dbedf4c608e826e367a1e34de26d643fc97420227a8365",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_170501_180710_171005_od027_v1",
+   "horizonsStart": "2017-May-01",
+   "horizonsStop": "2017-Sep-23",
+   "kind": "tracked",
+   "file": "orx_170501_180710_171005_od027_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_170501_180710_171005_od027_v1.bsp",
+   "bytes": 15485952,
+   "sha256": "3e61407e1c510f83904951fae580606b4588bb796866e29ab84afea0c32b2654",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_170923_180710_180125_od030_v1",
+   "horizonsStart": "2017-Sep-23",
+   "horizonsStop": "2018-Mar-01",
+   "kind": "tracked",
+   "file": "orx_170923_180710_180125_od030_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_170923_180710_180125_od030_v1.bsp",
+   "bytes": 9742336,
+   "sha256": "70e2a00495ead5c227b66c8da7f5a7780f462a8cac9aadfd7f532cbcab48b535",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_180301_181201_180921_od044_v1",
+   "file": "orx_180301_181201_180921_od044_v1.bsp",
+   "kind": "tracked",
+   "note": "Not in Horizons' list, which has no file from 2018-Mar-01 to 2018-Aug-01. Horizons' rows for those months match it.",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/spk/orx_180301_181201_180921_od044_v1.bsp",
+   "bytes": 29378560,
+   "sha256": "924dc77df2fad1f304ae4f93c7490defa23594c34c3b4a3962d39ab9585e2540",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2018-Mar-01",
+   "horizonsStop": "2018-Aug-01"
+  },
+  {
+   "name": "orx_180801_190302_181218_od077-N-M1A-L-M0D_v1",
+   "horizonsStart": "2018-Aug-01",
+   "horizonsStop": "2018-Dec-03",
+   "kind": "tracked",
+   "file": "orx_180801_190302_181218_od077-N-M1A-L-M0D_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_180801_190302_181218_od077-N-M1A-L-M0D_v1.bsp",
+   "bytes": 57189376,
+   "sha256": "5664607f13bce1df1a4711944a071ec2910333143f47eeae5580675bfe3729a5",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_181203_190302_190104_od085-N-M0D-P_v1",
+   "horizonsStart": "2018-Dec-03",
+   "horizonsStop": "2018-Dec-31",
+   "kind": "tracked",
+   "file": "orx_181203_190302_190104_od085-N-M0D-P_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_181203_190302_190104_od085-N-M0D-P_v1.bsp",
+   "bytes": 29669376,
+   "sha256": "35e67630c56f890792527edf968386e4fe9873a7531be6878b8c773125f21ec7",
+   "accessed": "2026-12-23",
+   "headerStop": "2019-Dec-31"
+  },
+  {
+   "name": "orx_181231_190305_190215_od099-N-M0D-P-M1D_v1",
+   "horizonsStart": "2018-Dec-31",
+   "horizonsStop": "2019-Feb-01",
+   "kind": "tracked",
+   "file": "orx_181231_190305_190215_od099-N-M0D-P-M1D_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_181231_190305_190215_od099-N-M0D-P-M1D_v1.bsp",
+   "bytes": 40785920,
+   "sha256": "14cbb9b0d591e3b8c71203f8069e5b2e751d59cf03011da2418cd6139704439a",
+   "accessed": "2026-12-23",
+   "headerStart": "2019-Dec-31"
+  },
+  {
+   "name": "orx_190201_190327_190315_od110-N-M5D-L-M7D_v1",
+   "horizonsStart": "2019-Feb-01",
+   "horizonsStop": "2019-Feb-22",
+   "kind": "tracked",
+   "file": "orx_190201_190327_190315_od110-N-M5D-L-M7D_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190201_190327_190315_od110-N-M5D-L-M7D_v1.bsp",
+   "bytes": 34686976,
+   "sha256": "9dee340df08206484c2f9922bcbdf43a0cb590c6ace2a2b930fcebe171173308",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190222_190403_190318_od111-N-M6D-L-M9D_v1",
+   "horizonsStart": "2019-Feb-22",
+   "horizonsStop": "2019-Mar-01",
+   "kind": "tracked",
+   "file": "orx_190222_190403_190318_od111-N-M6D-L-M9D_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190222_190403_190318_od111-N-M6D-L-M9D_v1.bsp",
+   "bytes": 36910080,
+   "sha256": "cffc2dba02143b9aeb0b887f925c7cd6c52a076cfdfce536281e2b23661bcd12",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190301_190410_190329_od117-N-M9D-L-M11D_v1",
+   "horizonsStart": "2019-Mar-01",
+   "horizonsStop": "2019-Apr-01",
+   "kind": "tracked",
+   "file": "orx_190301_190410_190329_od117-N-M9D-L-M11D_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190301_190410_190329_od117-N-M9D-L-M11D_v1.bsp",
+   "bytes": 25989120,
+   "sha256": "255e84087a7e9f89552cf061b25099ec1b5c93fd13f7aefb62748ec95231b91b",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190401_190522_190508_od137-N-M21D-P-M23D_v1",
+   "horizonsStart": "2019-Apr-01",
+   "horizonsStop": "2019-Apr-26",
+   "kind": "tracked",
+   "file": "orx_190401_190522_190508_od137-N-M21D-P-M23D_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190401_190522_190508_od137-N-M21D-P-M23D_v1.bsp",
+   "bytes": 31126528,
+   "sha256": "69fa59cd6952c1a7c3fc214bc6eec6c759b9c5756b35e8d885ae96d231047879",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190426_190605_190522_od143-N-M25D-P-M27D_v1",
+   "horizonsStart": "2019-Apr-26",
+   "horizonsStop": "2019-May-11",
+   "kind": "tracked",
+   "file": "orx_190426_190605_190522_od143-N-M25D-P-M27D_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190426_190605_190522_od143-N-M25D-P-M27D_v1.bsp",
+   "bytes": 24005632,
+   "sha256": "6ccd74c739c9f49669614b5f9a9406e1e8e97e95a1e72747b9bbd121f5f98f06",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190511_190619_190603_od148-N-M28D-L-M3B_v1",
+   "horizonsStart": "2019-May-11",
+   "horizonsStop": "2019-May-21",
+   "kind": "tracked",
+   "file": "orx_190511_190619_190603_od148-N-M28D-L-M3B_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190511_190619_190603_od148-N-M28D-L-M3B_v1.bsp",
+   "bytes": 19007488,
+   "sha256": "b1438f04ee59ddf1f9a717b923bbd2e2c68d54a42bd7f6782982b4ccbd0a2e4b",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190521_190625_190613_od153-N_v1",
+   "horizonsStart": "2019-May-21",
+   "horizonsStop": "2019-Jun-01",
+   "kind": "tracked",
+   "file": "orx_190521_190625_190613_od153-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190521_190625_190613_od153-N_v1.bsp",
+   "bytes": 16454656,
+   "sha256": "f2933db179acaf1af16beff3feb7774e91615e20a67e9dde4fa0f8d6faf857b1",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190601_191001_190614_od154-R-M4B-P-M2C_v1",
+   "horizonsStart": "2019-Jun-01",
+   "horizonsStop": "2019-Jun-12",
+   "kind": "tracked",
+   "file": "orx_190601_191001_190614_od154-R-M4B-P-M2C_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190601_191001_190614_od154-R-M4B-P-M2C_v1.bsp",
+   "bytes": 10537984,
+   "sha256": "51833cd955a8fac2910b2b7fa2d03297675c42d0070120740c67cb5f7ee4551d",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190612_190917_190730_od170-N-M1C-P-M2C_v1",
+   "horizonsStart": "2019-Jun-12",
+   "horizonsStop": "2019-Jul-12",
+   "kind": "tracked",
+   "file": "orx_190612_190917_190730_od170-N-M1C-P-M2C_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190612_190917_190730_od170-N-M1C-P-M2C_v1.bsp",
+   "bytes": 39185408,
+   "sha256": "b3904222b4ea825aba25236766d99e7ab84656ae3c8aa662121cc0d70ba0bfb8",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190712_190917_190814_od175-N_v1",
+   "horizonsStart": "2019-Jul-12",
+   "horizonsStop": "2019-Aug-09",
+   "kind": "tracked",
+   "file": "orx_190712_190917_190814_od175-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190712_190917_190814_od175-N_v1.bsp",
+   "bytes": 10025984,
+   "sha256": "53212c518b093f945e387d3ffda6f0d6bda96554725887f326357eda0f6dc14f",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190809_191015_191004_od187-N-M2R-L-M5R_v1",
+   "horizonsStart": "2019-Aug-09",
+   "horizonsStop": "2019-Sep-03",
+   "kind": "tracked",
+   "file": "orx_190809_191015_191004_od187-N-M2R-L-M5R_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190809_191015_191004_od187-N-M2R-L-M5R_v1.bsp",
+   "bytes": 18128896,
+   "sha256": "d0bdf90638e358ef4b04d44ccbbf5978205171f0e17ce10cfe462a806298bb5a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_190903_191022_191009_od189-N-M4R-L-M8R_v1",
+   "horizonsStart": "2019-Sep-03",
+   "horizonsStop": "2019-Sep-15",
+   "kind": "tracked",
+   "file": "orx_190903_191022_191009_od189-N-M4R-L-M8R_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190903_191022_191009_od189-N-M4R-L-M8R_v1.bsp",
+   "bytes": 18604032,
+   "sha256": "9a2fa0317d11cb9ec1160b28b607294000dea70423f32ffe2131f9e08f215df0",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_191001_191105_191021_od194-N-M9R-L-M13R_v1",
+   "horizonsStart": "2019-Oct-01",
+   "horizonsStop": "2019-Oct-15",
+   "kind": "tracked",
+   "file": "orx_191001_191105_191021_od194-N-M9R-L-M13R_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191001_191105_191021_od194-N-M9R-L-M13R_v1.bsp",
+   "bytes": 16774144,
+   "sha256": "a39dbedeee104aff4915a4ea9bdd15459f74e47dfc38117277e4fbc5b65c9d77",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_191015_191112_191030_od198-N-M13R-L_v1",
+   "horizonsStart": "2019-Oct-15",
+   "horizonsStop": "2019-Oct-27",
+   "kind": "tracked",
+   "file": "orx_191015_191112_191030_od198-N-M13R-L_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191015_191112_191030_od198-N-M13R-L_v1.bsp",
+   "bytes": 15519744,
+   "sha256": "e7b203aa579cf87a2cb0ca4a823e43e5b5d1735ed89de974a2f0192424c1866a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_191027_200101_191104_od200-N_v1",
+   "horizonsStart": "2019-Oct-27",
+   "horizonsStop": "2019-Nov-01",
+   "kind": "tracked",
+   "file": "orx_191027_200101_191104_od200-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191027_200101_191104_od200-N_v1.bsp",
+   "bytes": 10925056,
+   "sha256": "487951df3518d5d81b4a1dab0370c6def709612c1025f8fa83ecdabd3526b32a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_191101_200225_200214_od223-N_v1",
+   "horizonsStart": "2019-Nov-01",
+   "horizonsStop": "2020-Jan-27",
+   "kind": "tracked",
+   "file": "orx_191101_200225_200214_od223-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191101_200225_200214_od223-N_v1.bsp",
+   "bytes": 41441280,
+   "sha256": "a18113e540757b357cdc9822fc970469f2fe720e93ebacf99d087da2f9a1a96c",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200127_200324_200311_od232-N-TR1T2-L_v1",
+   "horizonsStart": "2020-Jan-27",
+   "horizonsStop": "2020-Feb-26",
+   "kind": "tracked",
+   "file": "orx_200127_200324_200311_od232-N-TR1T2-L_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200127_200324_200311_od232-N-TR1T2-L_v1.bsp",
+   "bytes": 27633664,
+   "sha256": "feb806fbc0a284a0ef2b78cf6485343bbae09010ee21630dfb71da9f0fb90d5a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200226_200324_200313_od233-N_v1",
+   "horizonsStart": "2020-Feb-26",
+   "horizonsStop": "2020-Mar-05",
+   "kind": "tracked",
+   "file": "orx_200226_200324_200313_od233-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200226_200324_200313_od233-N_v1.bsp",
+   "bytes": 11545600,
+   "sha256": "73524e11bd3798b02ea44b5811b093ce5e6fc40b60a38623d8a83f78bba2d794",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200305_200421_200410_od239-N-TR1P2-L_v1",
+   "horizonsStart": "2020-Mar-05",
+   "horizonsStop": "2020-Apr-01",
+   "kind": "tracked",
+   "file": "orx_200305_200421_200410_od239-N-TR1P2-L_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200305_200421_200410_od239-N-TR1P2-L_v1.bsp",
+   "bytes": 19805184,
+   "sha256": "d4a0d2e223c399b9676e0bbf461d900d53ebcccb43f292bac059e4313703a833",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200401_200418_200418_od242-N_cprecon_v1",
+   "horizonsStart": "2020-Apr-01",
+   "horizonsStop": "2020-Apr-14",
+   "kind": "tracked",
+   "file": "orx_200401_200418_200418_od242-N_cprecon_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200401_200418_200418_od242-N_cprecon_v1.bsp",
+   "bytes": 9051136,
+   "sha256": "d1ee3c223b84dc1553d5395e87f1a62069a230525104e603420b340646c6a232",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200414_200519_200504_od248-N_v1",
+   "horizonsStart": "2020-Apr-14",
+   "horizonsStop": "2020-Apr-30",
+   "kind": "tracked",
+   "file": "orx_200414_200519_200504_od248-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200414_200519_200504_od248-N_v1.bsp",
+   "bytes": 12242944,
+   "sha256": "a0535f9dca56478d9dd34e60744e1d5e1cc3818d15651bfdbcbd82e163b7122e",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200430_200714_200701_od263-N-K2SO-P-BB8_v1",
+   "horizonsStart": "2020-Apr-30",
+   "horizonsStop": "2020-Jun-16",
+   "kind": "tracked",
+   "file": "orx_200430_200714_200701_od263-N-K2SO-P-BB8_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200430_200714_200701_od263-N-K2SO-P-BB8_v1.bsp",
+   "bytes": 31715328,
+   "sha256": "42f82f6c6e067145098da1d700d6c8a2e251c4d45bbcbfa0b55b79ac04c850ea",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200616_200811_200727_od269-N_v1",
+   "horizonsStart": "2020-Jun-16",
+   "horizonsStop": "2020-Jul-13",
+   "kind": "tracked",
+   "file": "orx_200616_200811_200727_od269-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200616_200811_200727_od269-N_v1.bsp",
+   "bytes": 22656000,
+   "sha256": "189513ff77606cbe18963d7d9aa198c9de9bc7b5213f862f93e3ef93528d52ef",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200713_200825_200810_od273-N-TR2D-L-TR2R2_v1",
+   "horizonsStart": "2020-Jul-13",
+   "horizonsStop": "2020-Aug-11",
+   "kind": "tracked",
+   "file": "orx_200713_200825_200810_od273-N-TR2D-L-TR2R2_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200713_200825_200810_od273-N-TR2D-L-TR2R2_v1.bsp",
+   "bytes": 11572224,
+   "sha256": "b4e4f50991809921039bf391e36ad38f554785bb0d2771c4a0e08540bd98ec9a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200811_200908_200828_od280-N_v1",
+   "horizonsStart": "2020-Aug-11",
+   "horizonsStop": "2020-Aug-27",
+   "kind": "tracked",
+   "file": "orx_200811_200908_200828_od280-N_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200811_200908_200828_od280-N_v1.bsp",
+   "bytes": 8542208,
+   "sha256": "a91891c63f45528dfda1d9c4e8edf04e13bdb105aadad8f4ee8c53d33ccc00f1",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200827_201020_201020_od294-N_tag_v1",
+   "horizonsStart": "2020-Aug-27",
+   "horizonsStop": "2020-Oct-20",
+   "kind": "tracked",
+   "file": "orx_200827_201020_201020_od294-N_tag_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200827_201020_201020_od294-N_tag_v1.bsp",
+   "bytes": 20252672,
+   "sha256": "71383ae9fb92490eb48f1e50dd51c9a54a4b803e099fe78cafa1ec0a904ace9a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_200827_201103_201019_od292-N-T1D-L-T1R1_v1",
+   "horizonsStart": "2020-Oct-20",
+   "horizonsStop": "2020-Oct-20",
+   "kind": "tracked",
+   "file": "orx_200827_201103_201019_od292-N-T1D-L-T1R1_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200827_201103_201019_od292-N-T1D-L-T1R1_v1.bsp",
+   "bytes": 24402944,
+   "sha256": "e5a37aed9c4597107ebb86fb8c6e79eec4c0fb55bf9597383eeb5ee7eae7a058",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_201020_210601_201109_od295-R_v1",
+   "horizonsStart": "2020-Oct-20",
+   "horizonsStop": "2021-Jan-01",
+   "kind": "tracked",
+   "file": "orx_201020_210601_201109_od295-R_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_201020_210601_201109_od295-R_v1.bsp",
+   "bytes": 5961728,
+   "sha256": "1db01c1733d5d2c7f3bb2bdbe351e7b56a16c5df27c096620bc87c5d1ea7e52e",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_210101_210330_210310_od302-N-PTO3-P-PTO4_v1",
+   "horizonsStart": "2021-Jan-01",
+   "horizonsStop": "2021-Jan-15",
+   "kind": "tracked",
+   "file": "orx_210101_210330_210310_od302-N-PTO3-P-PTO4_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_210101_210330_210310_od302-N-PTO3-P-PTO4_v1.bsp",
+   "bytes": 19137536,
+   "sha256": "b323134042a96bf5651434a9e4cdff7fe7d38621b7150a2807a9e31dacdcf352",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_210115_210701_210426_od310-N-ADM-P_v1",
+   "horizonsStart": "2021-Jan-15",
+   "horizonsStop": "2021-Apr-08",
+   "kind": "tracked",
+   "file": "orx_210115_210701_210426_od310-N-ADM-P_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_210115_210701_210426_od310-N-ADM-P_v1.bsp",
+   "bytes": 31275008,
+   "sha256": "b9601ac98b83772c08c78091e006e62f9bd652c886813026d468eade09ef721c",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_210408_210701_210517_od313-N-ADMA-F_v1",
+   "horizonsStart": "2021-Apr-08",
+   "horizonsStop": "2021-Apr-24",
+   "kind": "tracked",
+   "file": "orx_210408_210701_210517_od313-N-ADMA-F_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_210408_210701_210517_od313-N-ADMA-F_v1.bsp",
+   "bytes": 11693056,
+   "sha256": "729af6632db1a20e4c4336f7ed8b906c90d96c22a66af07600944d61c337cf49",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "64_pred_20210424_20231001_od317_v0.1",
+   "horizonsStart": "2021-Apr-24",
+   "horizonsStop": "2021-Nov-01",
+   "kind": "predicted",
+   "note": "not public"
+  },
+  {
+   "name": "orx_210115_230917_230915_merged_v1",
+   "file": "orx_210115_230917_230915_merged_v1.bsp",
+   "kind": "tracked",
+   "note": "The project's merged reconstruction of 2021-01-15 to 2023-09-17. Horizons lists 64_pred_20210424_20231001_od317_v0.1 for these months, which isn't public; its rows are within 21 km of this file.",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/spk/orx_210115_230917_230915_merged_v1.bsp",
+   "bytes": 118392832,
+   "sha256": "d88429596d10a58bed81ad1d61150d9af6175f5a61a11af702fb101c95756e42",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2021-Apr-24",
+   "horizonsStop": "2021-Nov-01",
+   "usedFrom": "2021-04-23T23:58:51Z"
+  },
+  {
+   "name": "orx_211101_231025_220519_od326-N-C22L1-F-TCM9_v1",
+   "horizonsStart": "2021-Nov-01",
+   "horizonsStop": "2023-Oct-25",
+   "kind": "tracked",
+   "file": "orx_211101_231025_220519_od326-N-C22L1-F-TCM9_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_211101_231025_220519_od326-N-C22L1-F-TCM9_v1.bsp",
+   "bytes": 29859840,
+   "sha256": "8a64658fb92aa0cffce152d6cc8e4543b0ec1d693facfc2ca9ab7fb03f26678b",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_220401_240801_220825_od333-R-TCM9-P-DB1_v1",
+   "horizonsStart": "2022-Apr-01",
+   "horizonsStop": "2022-Sep-22",
+   "kind": "tracked",
+   "file": "orx_220401_240801_220825_od333-R-TCM9-P-DB1_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_220401_240801_220825_od333-R-TCM9-P-DB1_v1.bsp",
+   "bytes": 48345088,
+   "sha256": "64c7378920e7bafa155556605b320dd7bc8edc21bf8e36c3d7a2ddec900347a3",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_220922_260101_230216_od348-R-TCM10-P-DSM3_v2",
+   "horizonsStart": "2022-Sep-22",
+   "horizonsStop": "2023-Oct-23",
+   "kind": "tracked",
+   "file": "orx_220922_260101_230216_od348-R-TCM10-P-DSM3_v2.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_220922_260101_230216_od348-R-TCM10-P-DSM3_v2.bsp",
+   "bytes": 43097088,
+   "sha256": "6d62812ce1ef1570fe272a67027ac74e80c2ce7b542e37f141b7893f489e93ba",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "orx_231023_260401_231016_od385-R-TCM14-F-DSM3_v1",
+   "horizonsStart": "2023-Oct-23",
+   "horizonsStop": "2024-Feb-09",
+   "kind": "tracked",
+   "file": "orx_231023_260401_231016_od385-R-TCM14-F-DSM3_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_231023_260401_231016_od385-R-TCM14-F-DSM3_v1.bsp",
+   "bytes": 12360704,
+   "sha256": "3b0910cbc37e70627e7440d8e4df987eec2e80721555f833dfc002ea106b2cc1",
+   "accessed": "2026-12-23",
+   "planets": "de440s"
+  },
+  {
+   "name": "orx_240210_290101_240410_od389-R-DSM3-P-DSM5_v1",
+   "horizonsStart": "2024-Feb-09",
+   "horizonsStop": "2024-Oct-09",
+   "kind": "tracked",
+   "file": "orx_240210_290101_240410_od389-R-DSM3-P-DSM5_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_240210_290101_240410_od389-R-DSM3-P-DSM5_v1.bsp",
+   "bytes": 44499968,
+   "sha256": "b83f0ad704b02e99b075bd5273e8edfcb20e26bf87f0bb8aa4a501db470cf554",
+   "accessed": "2026-12-23",
+   "planets": "de440s"
+  },
+  {
+   "name": "orx_241010_290101_250127_od398-R-TCM17-P-DSM5_v1",
+   "horizonsStart": "2024-Oct-09",
+   "horizonsStop": "2028-Dec-31",
+   "kind": "tracked",
+   "file": "orx_241010_290101_250127_od398-R-TCM17-P-DSM5_v1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_241010_290101_250127_od398-R-TCM17-P-DSM5_v1.bsp",
+   "bytes": 52300800,
+   "sha256": "c59101230deab694f268646464bf974fde71bea86d14f2855123ec022f5e6311",
+   "accessed": "2026-12-23",
+   "planets": "de440s"
+  },
+  {
+   "name": "orx_290101_300322_250127_od398-R-AAA1-P-VPO3_v2",
+   "horizonsStart": "2028-Dec-31",
+   "horizonsStop": "2030-Mar-22",
+   "kind": "tracked",
+   "file": "orx_290101_300322_250127_od398-R-AAA1-P-VPO3_v2.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_290101_300322_250127_od398-R-AAA1-P-VPO3_v2.bsp",
+   "bytes": 26318848,
+   "sha256": "69cfe64c74bf92974757fdc3c08589269acded180487a8c1d81a10f9a2273cbd",
+   "accessed": "2026-12-23",
+   "planets": "de440s"
+  },
+  {
+   "name": "orx_230809_231001_230930_od383a_v1",
+   "file": "orx_230809_231001_230930_od383a_v1.bsp",
+   "kind": "reconstruction",
+   "note": "reconstruction up to and after the capsule release",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/spk/orx_230809_231001_230930_od383a_v1.bsp",
+   "bytes": 8295424,
+   "sha256": "b05d947ce912491785b73fe23f537191e7f622d77550e8dfb5b2dfb01b72522a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de424",
+   "file": "de424.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE424), as archived with this mission's files",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/spk/de424.bsp",
+   "bytes": 6547456,
+   "sha256": "b8121a6e7f893816e4f0e847b66ed215cb9baf5d2be38c8a3c050dfcd8798af9",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "sb-101955-118",
+   "file": "sb-101955-118.bsp",
+   "shared": true,
+   "role": "the asteroid's orbit, JPL solution 118",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/sb-101955-118.bsp",
+   "bytes": 58368,
+   "sha256": "10d86d940ab7786714c4018ed8a9723474f5aa0855377232d118acedbcbfb02d",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "sb-99942-220",
+   "file": "sb-99942-220.bsp",
+   "shared": true,
+   "role": "the asteroid's orbit, JPL solution 220",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/sb-99942-220.bsp",
+   "bytes": 845824,
+   "sha256": "03cb455a0752e7c6d22604287cf0ed5efe9a32d2aa6a31d0a4a40742d633aae8",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de440s",
+   "file": "de440s.bsp",
+   "shared": true,
+   "role": "planet and Moon positions after 2024 (JPL DE440), past DE424's end",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp"
+  }
+ ],
+ "horizonsRevised": "2025-09-18",
+ "producer": "KinetX Aerospace navigation for the mission; archived by NAIF",
+ "trackedThrough": "2025-01-27",
+ "liftoff": {
+  "utc": "2016-09-08T23:05:00Z",
+  "source": "Horizons object page of -64 (revised 2025-09-18)"
+ },
+ "smallBodies": [
+  {
+   "name": "Bennu",
+   "naifId": 2101955,
+   "gmKm3s2": 4.8904e-09,
+   "ephemeris": "sb-101955-118",
+   "gmSource": "Chesley et al. 2020, J. Geophys. Res. Planets 125, e2019JE006363, as listed by the JPL Small-Body Database, https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=101955&phys-par=1",
+   "note": "Mass only. Inside its sphere of influence, about 3 km, the step test is not run."
+  },
+  {
+   "name": "Apophis",
+   "naifId": 2099942,
+   "gmKm3s2": 3.6e-09,
+   "ephemeris": "sb-99942-220",
+   "gmSource": "Estimate: no mass is published. Diameter 0.34 km (Brozovic et al. 2018, JPL Small-Body Database, https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=99942&phys-par=1) at an assumed 2.6 g/cm^3. Only planned rows are near it."
+  }
+ ],
+ "servedDiffers": [
+  {
+   "from": "2021-04-23T23:58:00Z",
+   "to": "2021-11-01T00:00:00Z",
+   "maxKm": 21,
+   "why": "Horizons serves a prediction (od317) that isn't public; compared here with the mission's reconstruction"
+  },
+  {
+   "from": "2029-04-18T00:00:00Z",
+   "to": "2030-03-23T00:00:00Z",
+   "maxKm": 440,
+   "why": "planned rows centred on Apophis: Horizons and the file place Apophis on another orbit than JPL's solution 220, used here"
+  }
+ ]
+}
