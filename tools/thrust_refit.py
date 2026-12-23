@@ -317,7 +317,7 @@ def main():
     ds, _, pos, vel = pull.arrays(until=min(t_h, hf.utc(args.stop)) if args.stop else t_h)
     cas = ph.closest_approaches(ds, pos, zones, vel)
     t0 = hf.utc(args.start) if args.start else next(d for d in ds if (d - ds[0]).days >= 3 and d.hour % 6 == 0 and d.minute == 0)
-    anchors = [t0] + [c["tGrid"] for c in cas] + [ds[-1]]
+    anchors = [t0] + [c["tGrid"] for c in cas if t0 < c["tGrid"] < ds[-1]] + [ds[-1]]
     keep = [i for i, d in enumerate(ds) if d in anchors or (d >= t0 and d.hour == 0 and d.minute == 0 and d.second == 0)]
     jd = np.array([hf.tdb_jd(ds[i]) for i in keep]); pos, vel = pos[keep], vel[keep]
     dist = np.linalg.norm(pos, axis=1)
