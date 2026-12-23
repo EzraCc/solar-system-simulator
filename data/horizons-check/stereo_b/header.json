@@ -1,0 +1,23 @@
+{
+ "note": "Corrections to the Horizons object page for -235, as revised 2023-02-08.",
+ "corrections": [
+  {
+   "field": "Launch",
+   "now": "October 26, 2006 @ 1:53",
+   "correct": "October 26, 2006 @ 00:52 UTC",
+   "evidence": "liftoff 8:52 p.m. EDT, 25 October 2006 (Johns Hopkins APL release, https://www.jhuapl.edu/news/news-releases/061025-twin-apl-built-solar-studying-spacecraft-successfully-launched)"
+  },
+  {
+   "field": "Trajectory data, prediction files 235_1461day_20150101_01.V0.2, 235_5295day_20160129_01.V0.5 and 235_baseline_1460day_20201027_01",
+   "now": "the path shifts by one second of motion (28 to 30 km) at the end of June 2015, 2017, 2019 and 2021",
+   "correct": "no shift",
+   "evidence": "held Horizons rows either side, flown from one to the next; there was no leap second in June 2017, 2019 or 2021. The real one in June 2015 doesn't belong in the path either"
+  },
+  {
+   "field": "Trajectory table, 2020-Oct-27",
+   "now": "no note",
+   "correct": "a note that the path jumps 1.57 million km where the new prediction starts",
+   "evidence": "held Horizons rows of 2020-10-26 and 2020-10-27"
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "source": "Vaquero et al. 2023, SpaceOps-2023 ID 147, Table 5 (executed maneuvers through 2022)",
+ "accessed": "2026-12-20",
+ "note": "The table gives only the day. Momentum unloads aren't in it.",
+ "burns": [
+  {"utc": "2018-08-19", "name": "TCM-01 part 1", "dvMs": 1.0},
+  {"utc": "2018-08-20", "name": "TCM-01 part 2", "dvMs": 9.231},
+  {"utc": "2018-08-31", "name": "TCM-02", "dvMs": 0.733},
+  {"utc": "2018-09-29", "name": "TCM-04c", "dvMs": 0.069},
+  {"utc": "2018-12-09", "name": "TCM-06", "dvMs": 1.101},
+  {"utc": "2019-12-08", "name": "TCM-09a", "dvMs": 0.301},
+  {"utc": "2019-12-08", "name": "TCM-09b", "dvMs": 0.141},
+  {"utc": "2020-01-10", "name": "TCM-11", "dvMs": 0.912},
+  {"utc": "2020-06-22", "name": "TCM-13", "dvMs": 0.158},
+  {"utc": "2020-07-19", "name": "TCM-15", "dvMs": 1.505},
+  {"utc": "2020-12-28", "name": "TCM-16", "dvMs": 0.07},
+  {"utc": "2021-02-15", "name": "TCM-18", "dvMs": 0.411},
+  {"utc": "2021-05-15", "name": "TCM-20", "dvMs": 0.911},
+  {"utc": "2021-09-29", "name": "TCM-22", "dvMs": 0.097},
+  {"utc": "2022-03-12", "name": "TCM-25", "dvMs": 0.774}
+ ]
+}

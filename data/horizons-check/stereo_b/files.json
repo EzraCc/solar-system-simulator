@@ -1,0 +1,176 @@
+{
+ "craft": "stereo_b",
+ "horizonsId": "-235",
+ "record": "STEREO-B_merged",
+ "horizonsRevised": "2023-02-08",
+ "trackedThrough": "2014-09-27",
+ "producer": "NASA Goddard flight dynamics (\"FDF STEREO Team\" in the files)",
+ "liftoff": {
+  "utc": "2006-10-26T00:52:00Z",
+  "source": "Johns Hopkins APL release, https://www.jhuapl.edu/news/news-releases/061025-twin-apl-built-solar-studying-spacecraft-successfully-launched"
+ },
+ "files": [
+  {
+   "name": "behind_2007_021_01.depm",
+   "file": "behind_2007_021_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2007_021_01.depm.bsp",
+   "bytes": 711680,
+   "sha256": "1d5537f6be1ce4f2cef11c0a1f7eee9ff7f3a82ff322443b0643ee48fed251d1",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2006-Oct-26"
+  },
+  {
+   "name": "behind_2007_053_01.depm",
+   "file": "behind_2007_053_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2007_053_01.depm.bsp",
+   "bytes": 269312,
+   "sha256": "f894379247d45b3e1e7a8d055e69c1debd7c59bf8b0addbc4cd3002e78769672",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2007-Jan-21"
+  },
+  {
+   "name": "behind_2008_037_01.depm",
+   "file": "behind_2008_037_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2008_037_01.depm.bsp",
+   "bytes": 3090432,
+   "sha256": "c22b4d0732e7f2cbc956b544e906eb7122a31fc306b2348630ee29a5fc235832",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2007-Feb-22"
+  },
+  {
+   "name": "behind_2008_078_01.depm",
+   "file": "behind_2008_078_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2008_078_01.depm.bsp",
+   "bytes": 473088,
+   "sha256": "02edbe62d863bcc05b647cb58c5d45798e1b3ec8fe90ff61cf7e7eb691090c7e",
+   "accessed": "2026-12-23",
+   "note": "not in Horizons' record, or the same rows as a file that is"
+  },
+  {
+   "name": "behind_2010_203_01.depm",
+   "file": "behind_2010_203_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2010_203_01.depm.bsp",
+   "bytes": 7392256,
+   "sha256": "932c53b9cc558a5015fa96eddf96359f50daceacd1024298d3e9f201e72a7021",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2008-Feb-06"
+  },
+  {
+   "name": "behind_2011_193_01.depm",
+   "file": "behind_2011_193_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2011_193_01.depm.bsp",
+   "bytes": 3228672,
+   "sha256": "c643ff187649bdcc10165183aebf1a89ec3a997691722102f522f31044a8d62b",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2010-Jul-22"
+  },
+  {
+   "name": "behind_2012_265_01.depm",
+   "file": "behind_2012_265_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2012_265_01.depm.bsp",
+   "bytes": 3544064,
+   "sha256": "1a14cf4c30975a5f8adbbcc5e726d2b9d34a90db690c1fb67e10f7ee618c575f",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2011-Jul-12"
+  },
+  {
+   "name": "behind_2014_002_01.depm",
+   "file": "behind_2014_002_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2014_002_01.depm.bsp",
+   "bytes": 4037632,
+   "sha256": "fd74f5846aa935360e0809c8369c2f4bba1e5467dbb9cacf9d4a2c204e911063",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2012-Sep-21"
+  },
+  {
+   "name": "behind_2014_271_01.depm",
+   "file": "behind_2014_271_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2014_271_01.depm.bsp",
+   "bytes": 2298880,
+   "sha256": "766807151f0def7dae98f14cd7cd886a6f322936488307d4e6f3010d38665e18",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2014-Jan-02"
+  },
+  {
+   "name": "behind_2016_256_01.depm",
+   "file": "behind_2016_256_01.bsp",
+   "kind": "tracked",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/depm/behind/behind_2016_256_01.depm.bsp",
+   "bytes": 190464,
+   "sha256": "29ac406a756e8d20fa71f9f5b1e27df7c74b63798305ab834bf0a2d10da64695",
+   "accessed": "2026-12-23",
+   "horizonsStart": "2016-Aug-21"
+  },
+  {
+   "name": "behind_2009_049_definitive_predict.epm",
+   "file": "behind_2009_049_definitive_predict.bsp",
+   "kind": "predicted",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/epm/behind/behind_2009_049_definitive_predict.epm.bsp",
+   "bytes": 7898112,
+   "sha256": "b1991f367e5941ebedf0fe7c80a76309e2af8c0170e8ee444587db859e47e3fc",
+   "accessed": "2026-12-23",
+   "note": "not in Horizons' record, or the same rows as a file that is"
+  },
+  {
+   "name": "behind_2026_029_01.epm",
+   "file": "behind_2026_029_01.bsp",
+   "kind": "predicted",
+   "url": "https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/epm/behind/behind_2026_029_01.epm.bsp",
+   "bytes": 3236864,
+   "sha256": "38f5d930eaa7f9d334b23bbf58f8a46dbc09b9f5af3d1bde454654182daf4f8f",
+   "accessed": "2026-12-23",
+   "note": "not in Horizons' record, or the same rows as a file that is"
+  },
+  {
+   "name": "de440s",
+   "file": "de440s.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE440), used by the check",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp",
+   "bytes": 32726016,
+   "sha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+   "accessed": "2026-12-23"
+  }
+ ],
+ "filesRunToTheirEnd": true,
+ "orderNote": "The Horizons header names only 'concatenated DEPM trajectory segments' to 2014-09-28. The order here was found by matching held Horizons rows to every public file: each file runs to its last row, then the next takes over (at 2010-07-22 11:58 and 2007-02-22 15:03 UTC only the earlier file matches).",
+ "servedOnly": [
+  {
+   "from": "2014-09-28T17:00:00",
+   "to": "2016-08-21T01:00:00",
+   "joins": [
+    "2014-11-25T00:00:00",
+    "2015-01-01T00:00:00",
+    "2015-07-16T00:00:00",
+    "2016-01-29T00:00:00"
+   ],
+   "names": [
+    "235_120day_20140928_01.V0.2",
+    "235_120day_20141125_01.V0.2",
+    "235_1461day_20150101_01.V0.2",
+    "235_1460day_20150716_01.V0.2",
+    "235_5295day_20160129_01.V0.5"
+   ]
+  },
+  {
+   "from": "2016-09-12T23:20:00",
+   "to": "2024-10-25T00:00:00",
+   "joins": [
+    "2020-10-27T00:00:00"
+   ],
+   "names": [
+    "235_5295day_20160129_01.V0.5",
+    "235_baseline_1460day_20201027_01"
+   ]
+  }
+ ]
+}

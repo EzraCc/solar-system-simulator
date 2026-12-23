@@ -1,0 +1,10 @@
+{
+ "source": "ESA and JAXA news and operations pages, named per line",
+ "accessed": "2026-12-21",
+ "note": "ESA publishes no list of BepiColombo's burns or ion thrust arcs; only events with a date of their own are here.",
+ "burns": [
+  {"utc": "2026-09-03T12:20:00Z", "name": "transfer module separation", "source": "https://www.esa.int/Science_Exploration/Space_Science/BepiColombo/BepiColombo_begins_Mercury_arrival_with_MTM_separation_success"},
+  {"utc": "2026-11-21T18:24:00Z", "name": "Mercury orbit insertion", "source": "https://www.esa.int/articles/about-us/directorates/operations/bepicolombo-safely-in-mercury-orbit-despite-unexpected-challenge", "note": "ended early by a software fault, about 77% of the planned change; start time from ESA Operations, https://x.com/esaoperations/status/2124207705480937673"},
+  {"utc": "2026-12-09T22:47:00Z", "name": "Mio separation", "source": "https://mio.isas.jaxa.jp/topics/news/000081.html"}
+ ]
+}

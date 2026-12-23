@@ -14,9 +14,26 @@ One folder per craft:
 - `header.json`: corrections to the text of the Horizons object page, with evidence.
 - `known.json`: errors found by other means, which the check must also find.
 
+## What was found (2026-12-22)
+
+| Craft | Rows checked | Position jumps | Largest | Burns without a jump | Notes |
+|---|---|---|---|---|---|
+| STEREO-A | 1.07 million | 408 | 2,974 km | 15 | nearly all inside the files |
+| STEREO-B | 420,143 | 162 | 51,990 km | 5 | largest at 2016-08-29, inside the file made from the 2016 recovery |
+| Lucy | 628,068 | 26 | 34 km | 80 | every maneuver in Horizons' list found, most within 0.1% of its size; planned from 2026-11-23 |
+| BepiColombo | 1,127,278 | 84 | 58 km | 413 | ion thrust in 62 spans of a day or more; each of the six orbit burns from 2026-11-21 to 12-13 ends in a jump of 1.2 to 2.6 km |
+| Parker Solar Probe | 392,940 | 38 | 14 km | 252 | all 15 published maneuvers found; jumps are at the monthly joins |
+
+- **Parker:** from 2024-10-19 to 2025-06-25 Horizons serves the plan made before the last Venus flyby, though its page calls it tracked.
+  It is off the mission's own reconstruction by 19,580 km (median) and up to 211,100 km. Don't use those rows.
+- **STEREO-B:** the predictions after 2014-09-28 shift by one second of motion at the end of June 2015, 2017, 2019 and 2021, and by
+  1.57 million km on 2020-10-27.
+- **Lucy, Parker, BepiColombo:** every jump sits where two pieces or records of the file meet, so nothing is interpolated across one and no
+  cleaned copy is needed: use the mission's file with `flags.json`.
+
 What each flag means is explained at the top of `tools/horizons_data_check.py`.
 
-    tools/.venv/bin/python tools/fetch_trajectory_files.py stereo_a      # fetch the raw files (about 170 MB, not in git)
+    tools/.venv/bin/python tools/fetch_trajectory_files.py stereo_a      # fetch the raw files (35 to 360 MB a craft, not in git)
     tools/.venv/bin/python tools/horizons_data_check.py stereo_a         # run the check
     tools/.venv/bin/python tools/check_horizons_data.py                  # test it
 

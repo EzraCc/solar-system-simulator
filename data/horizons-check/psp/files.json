@@ -1,0 +1,171 @@
+{
+ "craft": "psp",
+ "horizonsId": "-96",
+ "record": "psp_merged",
+ "horizonsRevised": "2026-12-08",
+ "trackedThrough": "2026-11-15",
+ "files": [
+  {
+   "name": "spp_nom_20180812_20251001_v041_RO8",
+   "horizonsStart": "2018-Aug-12",
+   "horizonsStop": "2025-Jun-25",
+   "file": "spp_nom_20180812_20251001_v041_RO8.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/ephemerides/spp_nom_20180812_20251001_v041_RO8.bsp",
+   "bytes": 225809408,
+   "sha256": "ce93951b73ebbf4e784e190b12867fd46ddef955eae8b0e05f59e04316f5d99a",
+   "accessed": "2026-12-23",
+   "usedTo": "2025-06-25T06:00:00",
+   "plannedFrom": {
+    "utc": "2024-10-19T21:00:00Z",
+    "why": "the file is dated 2024-10-17 (its own comment: 'PSP mission trajectory RO8 ... 2024/10/17'), and from this moment its segments change from the navigation team's integrator records (MONTE) to planning points (STK)"
+   }
+  },
+  {
+   "name": "spp_recon_20240712_20241016_v001",
+   "file": "spp_recon_20240712_20241016_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20240712_20241016_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 11168768,
+   "sha256": "dc7a46ba4a8bf0bdf23f2d7057699dc526a557a6bbe310157176c157ef15cfd9",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20241005_20241123_v001",
+   "file": "spp_recon_20241005_20241123_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20241005_20241123_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 2880512,
+   "sha256": "6b78879b375821c90e8e851025e68508cecbd49910823a30580eb1eafea13fe1",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20241109_20250203_v001",
+   "file": "spp_recon_20241109_20250203_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20241109_20250203_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 9963520,
+   "sha256": "254b535844bf9b6d4d59413880604f48a3de47626ece99376ccd7e52a98eaf59",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20250203_20250401_v001",
+   "file": "spp_recon_20250203_20250401_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20250203_20250401_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 6326272,
+   "sha256": "9f7532e7776c46dc8311c02d9098e6ba1f32ef6967ff137b4bffd3a9837634ad",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20250325_20251008_v001",
+   "file": "spp_recon_20250325_20251008_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20250325_20251008_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 3189760,
+   "sha256": "2757acec1f8ce4d872098ac40035fbed9d89f87ff2ac7324d2e6d9184c854e56",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20250401_20250708_v001",
+   "file": "spp_recon_20250401_20250708_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20250401_20250708_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 10937344,
+   "sha256": "f08e30b3be429939cbd6f0162ea846f043dcfa872b85d8a1615c739bc6c1fb8e",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20251001_20260128_v001",
+   "file": "spp_recon_20251001_20260128_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20251001_20260128_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 1804288,
+   "sha256": "bd6f447ab21423180f8beab4f607d80aa2ca0bf02ddff0683ad3fdc7a000af0e",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20260121_20260407_v001",
+   "file": "spp_recon_20260121_20260407_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20260121_20260407_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 784384,
+   "sha256": "de41ab886beac4baafc24cad68ead343ffc2fadfcb3254c7d1097b3301a1e8e1",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20260401_20260708_v001",
+   "file": "spp_recon_20260401_20260708_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20260401_20260708_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 2367488,
+   "sha256": "d9fa89f48206a42238ae46445bec553a57d83ec34dede57e70d1ccf22aa71029",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "spp_recon_20260703_20260930_v001",
+   "file": "spp_recon_20260703_20260930_v001.bsp",
+   "kind": "tracked",
+   "url": "https://spdf.gsfc.nasa.gov/pub/data/psp/ephemeris/spice/reconstructed_ephemeris/spp_recon_20260703_20260930_v001.bsp",
+   "note": "not in Horizons' list",
+   "bytes": 1704960,
+   "sha256": "a09bc8f807a3ff3f5d45657e12a9c73b3beb9605dc75866e8b8666ed96fd23e4",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de430s",
+   "file": "de430s.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE430), the ones this craft's navigation used; used by the check",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/LUCY/kernels/spk/de430s.bsp",
+   "bytes": 4364288,
+   "sha256": "488970e63ddc0537964431da007336005be0a79ad36b041471b8a043f6457787",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de440s",
+   "file": "de440s.bsp",
+   "shared": true,
+   "role": "Horizons' planet positions (JPL DE440, the same as its DE441 for these years), used to compare with what it serves",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp",
+   "bytes": 32726016,
+   "sha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+   "accessed": "2026-12-23"
+  }
+ ],
+ "producer": "Parker Solar Probe navigation and mission design teams; published by NASA's Space Physics Data Facility",
+ "servedOnly": [
+  {
+   "from": "2025-06-25T06:00:00",
+   "to": "2026-11-15T00:00:00",
+   "joins": [
+    "2025-10-08T12:00:00",
+    "2025-11-24T18:00:00",
+    "2026-01-15T00:00:00",
+    "2026-01-28T16:44:00",
+    "2026-05-26T00:00:00",
+    "2026-09-02T00:00:00",
+    "2026-09-24T00:00:00"
+   ],
+   "names": [
+    "spp_pred_20250625_20251030_od242_V0.2",
+    "spp_pred_20251008_20251231_od247_V0.1",
+    "spp_pred_20251124_20260526_od254_V0.1",
+    "spp_pred_20260115_20260409_od257_V0.1",
+    "spp_pred_20260128_20260617_od258_V0.1",
+    "spp_pred_20260526_20261013_od263_V0.1",
+    "spp_pred_20260902_20270120_od267_V0.1",
+    "spp_nom_20260924_20330101_v45_PostV7"
+   ]
+  }
+ ]
+}

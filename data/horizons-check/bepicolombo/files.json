@@ -1,0 +1,31 @@
+{
+ "craft": "bepicolombo",
+ "horizonsId": "-121",
+ "trackedThrough": "2026-12-14",
+ "files": [
+  {
+   "name": "bc_mpo_fcp_00253_20181020_20270411_v02",
+   "horizonsStart": "2018-Oct-20",
+   "horizonsStop": "2027-Apr-10",
+   "file": "bc_mpo_fcp_00253_20181020_20270411_v02.bsp",
+   "kind": "tracked",
+   "url": "https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/spk/bc_mpo_fcp_00253_20181020_20270411_v02.bsp",
+   "bytes": 67921920,
+   "sha256": "30c277e09fe0b4c7cc260c68b298153b291c8385c973aaee299b789acc7305e4",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de432s",
+   "file": "de432s.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE432), the ones ESA ships with this craft's files; used by the check",
+   "url": "https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/spk/de432s.bsp",
+   "bytes": 10895360,
+   "sha256": "363f32e14f5255359ac32c4d38080cf28ab55564a5e16696a75f63394b666e9b",
+   "accessed": "2026-12-23"
+  }
+ ],
+ "record": "MPO-BepiColombo",
+ "horizonsRevised": "2026-12-15",
+ "producer": "ESA flight dynamics (ESOC), converted by the ESA SPICE Service"
+}
