@@ -1,0 +1,9 @@
+{
+ "note": "Cases found by other means before this check existed; tools/check_horizons_data.py requires the check to find them all.",
+ "positionJumps": {
+  "how": "a velocity step of 18.5 m/s between daily Horizons states of 2027-01-04 and 01-05, found during the thrust fit (2026-12). It is a join between two files (11.65 m/s) plus that day's thrust; the position jumps too.",
+  "cases": [
+   {"from": "2027-01-04T23:58:00Z", "to": "2027-01-05T23:58:00Z", "gapKm": 31380}
+  ]
+ }
+}

@@ -1,0 +1,217 @@
+{
+ "craft": "psyche",
+ "horizonsId": "-255",
+ "record": "Psyche",
+ "trackedThrough": "2026-11-10",
+ "files": [
+  {
+   "name": "psyche_rec_231013-231018_v1",
+   "horizonsStart": "2023-Oct-13",
+   "horizonsStop": "2023-Oct-16",
+   "file": "psyche_rec_231013-231018_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_231013-231018_v1.bsp",
+   "bytes": 2976768,
+   "sha256": "74f8e2e478df739ce2e6c57f4287079fbefc987b02f7c9350e4567a3ec4c0e10",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_231016-231210_231220_v1",
+   "horizonsStart": "2023-Oct-16",
+   "horizonsStop": "2023-Dec-07",
+   "file": "psyche_rec_231016-231210_231220_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_231016-231210_231220_v1.bsp",
+   "bytes": 4679680,
+   "sha256": "b037cbf746483c6eae835c8af8b1e0cfd2f318ae71531853201e12122998fcca",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_231207-240304_240321_v1",
+   "horizonsStart": "2023-Dec-07",
+   "horizonsStop": "2024-Mar-01",
+   "file": "psyche_rec_231207-240304_240321_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_231207-240304_240321_v1.bsp",
+   "bytes": 10402816,
+   "sha256": "1bd2c482092077169a9ccc288f84110aeab50ade1ca4777e01dc603061edaa2e",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_240301-240514_240530_v1",
+   "horizonsStart": "2024-Mar-01",
+   "horizonsStop": "2024-May-12",
+   "file": "psyche_rec_240301-240514_240530_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_240301-240514_240530_v1.bsp",
+   "bytes": 16336896,
+   "sha256": "979220d84c0c06fa30c91ef9e3e2448c1a9ef1c4d61201716b7547a6ea5c3aa0",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_240512-240806_240826_v1",
+   "horizonsStart": "2024-May-12",
+   "horizonsStop": "2024-Aug-06",
+   "file": "psyche_rec_240512-240806_240826_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_240512-240806_240826_v1.bsp",
+   "bytes": 17341440,
+   "sha256": "964ed4c338716d35e5ed597d426d2a7b8e6718bf1d517406a17ad857ae9964f3",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_240805-241203_241210_v1",
+   "horizonsStart": "2024-Aug-05",
+   "horizonsStop": "2024-Nov-25",
+   "file": "psyche_rec_240805-241203_241210_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_240805-241203_241210_v1.bsp",
+   "bytes": 12285952,
+   "sha256": "cc51270eaa44e7e8ab92ee570e72ff5013689af162372a15f966e25726f00046",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_241125-250225_250319_v2",
+   "horizonsStart": "2024-Nov-25",
+   "horizonsStop": "2025-Feb-25",
+   "file": "psyche_rec_241125-250225_250319_v2.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_241125-250225_250319_v2.bsp",
+   "bytes": 9821184,
+   "sha256": "18042c98625b7bf8517493033ad70a5332821c824f6bc0b6805cf67928ca8aac",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_250225-250617_250624_v1",
+   "horizonsStart": "2025-Feb-25",
+   "horizonsStop": "2025-Jun-16",
+   "file": "psyche_rec_250225-250617_250624_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_250225-250617_250624_v1.bsp",
+   "bytes": 5112832,
+   "sha256": "05535c3169b535a446073473c9ad291448c242a81d9385e64581db5ac4716642",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_250616-250812_250909_v1",
+   "horizonsStart": "2025-Jun-16",
+   "horizonsStop": "2025-Aug-12",
+   "file": "psyche_rec_250616-250812_250909_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_250616-250812_250909_v1.bsp",
+   "bytes": 8580096,
+   "sha256": "6a5d018a7a99dbb435ff9ad04409abf79513645c5d4c2e515558981282a40d9a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_250812-251006_251119_v1",
+   "horizonsStart": "2025-Aug-12",
+   "horizonsStop": "2025-Oct-05",
+   "file": "psyche_rec_250812-251006_251119_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_250812-251006_251119_v1.bsp",
+   "bytes": 24070144,
+   "sha256": "a62bcce8b28ce67d3b990ac50d4075292fe47f540c4edc8e4ab1ac4a80a61111",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_251005-260223_260309_v1",
+   "horizonsStart": "2025-Oct-05",
+   "horizonsStop": "2026-Feb-23",
+   "file": "psyche_rec_251005-260223_260309_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_251005-260223_260309_v1.bsp",
+   "bytes": 4704256,
+   "sha256": "90e08a5884dc6e660d7ef6eb993644fbf7259b94eca610c1a9dd829cfd63c8a8",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_260223-260502_260601_v1",
+   "horizonsStart": "2025-Feb-23",
+   "horizonsStop": "2026-May-01",
+   "file": "psyche_rec_260223-260502_260601_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_260223-260502_260601_v1.bsp",
+   "bytes": 2447360,
+   "sha256": "53bcafcd35bbfe232270ee448c1d660ee6b1adb9ecc56f9c2ee6e5f57fb9a1e0",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_260501-260713_260804_v1",
+   "horizonsStart": "2026-May-01",
+   "horizonsStop": "2026-Jul-13",
+   "file": "psyche_rec_260501-260713_260804_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_260501-260713_260804_v1.bsp",
+   "bytes": 5144576,
+   "sha256": "65a80b4e8d72ac6bdf8177df54525e39de5f812e05c73d7261a6b3e7673476b6",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_rec_260713-261005_261028_v1",
+   "horizonsStart": "2026-Jul-13",
+   "horizonsStop": "2026-Oct-05",
+   "file": "psyche_rec_260713-261005_261028_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_rec_260713-261005_261028_v1.bsp",
+   "bytes": 7643136,
+   "sha256": "a1ece6f0a919a8edfc53b7f10988c334018dc8d6014b39bdaf7f2f5702871e67",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_sc-eph_260801-270401_261110_v1",
+   "horizonsStart": "2026-Oct-05",
+   "horizonsStop": "2027-Jan-05",
+   "file": "psyche_sc-eph_260801-270401_261110_v1.bsp",
+   "kind": "predicted",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_sc-eph_260801-270401_261110_v1.bsp",
+   "bytes": 16150528,
+   "sha256": "9a7fa559e4c96fb728cff59001cae0b2b5045bc1b00cf84382fcea6e4c508a64",
+   "accessed": "2026-12-23",
+   "plannedFrom": {
+    "utc": "2026-11-10T20:19:00Z",
+    "why": "the file was made at this time and its own notes call it a short-term prediction; the Horizons page says data through 2026-12-10",
+    "against": [
+     "psyche_sc-eph_261015-270701_261215_v1"
+    ]
+   }
+  },
+  {
+   "name": "psyche_ref_270105-290227_261210_v1",
+   "horizonsStart": "2027-Jan-05",
+   "horizonsStop": "2029-Feb-27",
+   "file": "psyche_ref_270105-290227_261210_v1.bsp",
+   "kind": "predicted",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_ref_270105-290227_261210_v1.bsp",
+   "bytes": 7353344,
+   "sha256": "243aeb4d422a5214096ea44bff0b1fd627646abe5cb34a011d8dd1135f61c63a",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "psyche_sc-eph_261015-270701_261215_v1",
+   "file": "psyche_sc-eph_261015-270701_261215_v1.bsp",
+   "kind": "predicted",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/spk/psyche_sc-eph_261015-270701_261215_v1.bsp",
+   "role": "newer than the record's list; only compared with it",
+   "bytes": 13606912,
+   "sha256": "d4c06c805d1d6a040007c58240b9da93579f054fd51eed1efbe513e2d8a9e871",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de440s",
+   "file": "de440s.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE440), the ones the navigation files' comments name; used by the check",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp",
+   "bytes": 32726016,
+   "sha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+   "accessed": "2026-12-23"
+  }
+ ],
+ "horizonsRevised": "2026-12-10",
+ "producer": "JPL navigation for the Psyche mission; published by NAIF",
+ "liftoff": {
+  "utc": "2023-10-13T14:19:43Z",
+  "source": "Horizons object page of -255, revised 2026-12-10"
+ }
+}

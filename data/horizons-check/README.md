@@ -7,6 +7,7 @@ ways no spacecraft can. This folder lists those places, so nobody reads them as 
 One folder per craft:
 
 - `files.json`: the public files behind the Horizons record, with address, size, and SHA-256. `cleaned` names files that replace part of it.
+  It also names the planet file (or one per file) and any asteroid whose pull is counted.
 - `listed.json`: burns and momentum unloads the mission published.
 - `flags.json`: what the check found. `events` are single steps, `stretches` the runs of raw rows with nothing flagged
   inside, `overlaps` how far apart two files are for the same days. Rows are counted from 0 in each file's time order.
@@ -14,7 +15,7 @@ One folder per craft:
 - `header.json`: corrections to the text of the Horizons object page, with evidence.
 - `known.json`: errors found by other means, which the check must also find.
 
-## What was found (2026-12-22)
+## What was found (2026-12-22 and 23)
 
 | Craft | Rows checked | Position jumps | Largest | Burns without a jump | Notes |
 |---|---|---|---|---|---|
@@ -23,6 +24,8 @@ One folder per craft:
 | Lucy | 628,068 | 26 | 34 km | 80 | every maneuver in Horizons' list found, most within 0.1% of its size; planned from 2026-11-23 |
 | BepiColombo | 1,127,278 | 84 | 58 km | 413 | ion thrust in 62 spans of a day or more; each of the six orbit burns from 2026-11-21 to 12-13 ends in a jump of 1.2 to 2.6 km |
 | Parker Solar Probe | 392,940 | 38 | 14 km | 252 | all 15 published maneuvers found; jumps are at the monthly joins |
+| Psyche | 252,192 | 22 | 31,380 km | 35 | ion thrust in 74 spans of a day or more; the largest is where the plan from 2027-01-05 begins |
+| Dawn | 6.31 million | 116 | 542 km | 1,365 | ion thrust in 120 spans; the step test isn't run near Vesta or Ceres |
 
 - **Parker:** from 2024-10-19 to 2025-06-25 Horizons serves the plan made before the last Venus flyby, though its page calls it tracked.
   It is off the mission's own reconstruction by 19,580 km (median) and up to 211,100 km. Don't use those rows.
@@ -31,6 +34,18 @@ One folder per craft:
   flagged: a 16 km jump on 2025-08-29, and rows that wobble by up to 0.4 km at the 2025-09-15 perihelion.
 - **STEREO-B:** the predictions after 2014-09-28 shift by one second of motion at the end of June 2015, 2017, 2019 and 2021, and by
   1.57 million km on 2020-10-27.
+- **Psyche:** the reconstructions end 2026-10-05 21:00. From there Horizons serves a short-term file made 2026-11-10 (a
+  prediction after that day), and from 2027-01-05 a reference plan made 2026-12-10, though its page says data through 2026-12-10.
+  The prediction is off the mission's later one by 887 km on 2026-12-01 and 30,880 km on 2027-01-04; no reconstruction of those
+  days is public yet. At the 2027-01-05 join the path jumps 31,380 km and 11.65 m/s. The 15 joins between its files are all
+  flagged, and no cleaned copy is needed.
+- **Dawn:** the check has no gravity field for Vesta or Ceres, so no step is judged from 2011-07-10 to 2012-09-11 inside Vesta's
+  sphere of influence, or from 2015-02-13 on inside Ceres's (to the end of the data, 2043). There, only joins between files and
+  places where a file's own records disagree are found (40 of the 64 jumps inside files): a burn or a bad solution that breaks
+  neither would be missed. Before that, Horizons' copy also jumps by 0.2 to 0.7 km on 2007-09-30, 2009-02-15 and 2009-02-20,
+  where the file passes from one centre to another and Horizons uses other planet positions than the navigation team.
+- **Parker's planet changes:** Horizons' copy jumps by 0.12 to 0.17 km at 13 changes of centre near Venus and at launch, for the
+  same reason (`horizonsPlanetJumps`).
 - **Lucy, Parker, BepiColombo:** every jump in the files Horizons uses sits where two pieces or records meet, so nothing is interpolated
   across one. Lucy and BepiColombo need no cleaned copy: use the mission's file with `flags.json`. Parker's cleaned file exists only to
   replace the planned stretch.
