@@ -13,6 +13,10 @@ so no reader ever interpolates across a jump, and rows shown to be wrong are
 left out. The minutes between the last row before a jump and the first after
 it have no data, so the file has none either.
 
+Where the record serves a plan and the mission has published reconstructions
+(files.json: "cleaned"), the file is spliced instead: the source segments are
+copied as they are, the reconstructions in place of the plan.
+
 Written to sources/clean/<craft>/ (not in git):
   <craft>_clean.bsp   the trajectory, with these notes in its comment area
   CHANGES.csv         one line per change, with its evidence and raw rows
@@ -46,6 +50,7 @@ DID = {
     "listed-burn": "No data between the two rows. Interpolation stops at each.",
     "possible-burn": "No data between the two rows. Interpolation stops at each.",
     "before-launch": "These rows are left out: the record starts at the first row after liftoff.",
+    "rough-rows": "Nothing changed: the rows are the mission's own.",
     "misplaced-row": "The wrong row is left out; the good rows on both sides are interpolated as one stretch.",
 }
 WHY = {
@@ -54,6 +59,7 @@ WHY = {
                      "could make in the time between them",
     "listed-burn": "velocity step that a burn explains, at a published burn or momentum unload",
     "possible-burn": "velocity step that a burn explains; none published",
+    "rough-rows": "many rows in a row with noise on them, back and forth; the sizes are the worst single step",
     "before-launch": "rows dated before liftoff",
     "misplaced-row": "the row is off its neighbours by this much and the next row is right again",
 }
@@ -161,8 +167,135 @@ def commit():
     return q("rev-parse", "--short=12", "HEAD") + (" with uncommitted changes" if q("status", "--porcelain", "--", ".") else "")
 
 
+def splice_plan(craft, man, spans):
+    """[(file name, path, from, to)]: Horizons' own file up to where it stops being tracked, then the reconstructions."""
+    ours = C.cleaned_files(man, craft)
+    base = [(s["name"], local_path(craft, s), s["start"], min(s["end"], ours[0]["start"])) for s in spans if s["start"] < ours[0]["start"]]
+    return base + [(s["name"], local_path(craft, s), s["start"], s["end"]) for s in ours]
+
+
+def segments(path, body):
+    """[(descriptor, name, first, last, centre)] of one craft in one file, and the open handle."""
+    h, out = sp.dafopr(path), []
+    sp.dafbfs(h)
+    while sp.daffna():
+        d = sp.dafgs(5)
+        dc, ic = sp.dafus(d, 2, 6)
+        if ic[0] == body:
+            out.append((d.copy(), sp.dafgn(41), float(dc[0]), float(dc[1]), int(ic[1])))
+    return h, sorted(out, key=lambda q: q[2])
+
+
+def splice_readme(man, flags, head, plan):
+    z, p = flags["cleaned"], flags["plannedButServed"][0]
+    L = [f"{man['record']} ({man['horizonsId']}): checked trajectory", "",
+         "What this is",
+         f"  {man['craft']}_clean.bsp: the file behind the Horizons record revised {man['horizonsRevised']} up to {z['from']}, then the",
+         "  mission's own reconstructions. Every segment is copied bit for bit; no value was moved, smoothed or computed.",
+         f"  Producer of the trajectory: {man['producer']}. They should confirm any change to it.",
+         "  This check was made by the solar_simulator project and is not endorsed by NASA or JPL.", "",
+         "How to use it",
+         "  Load it in place of the merged file. It is a standard SPICE SPK (types 1 and 9, frame J2000, same object and centres).",
+         "  Segments near Venus and Earth are relative to the planet; the navigation team used JPL DE430.", "",
+         "What changed",
+         f"  From {p['from']} to {p['to']} the record serves a plan made before that part was flown.",
+         f"  It is off the reconstructions by {p['medianKm']:,.0f} km (median) and {p['maxKm']:,.0f} km at most ({p['maxAt'][:10]}).",
+         f"  From {z['from']} to {z['to']} this file holds {len(z['files'])} reconstructions instead, each used to its own end.",
+         "  After that it holds nothing. CHANGES.csv lists every join and flagged step in the new part.", "",
+         "What did not change",
+         "  The jumps where two files or two orbit solutions meet. Each is already a segment or record boundary.", "",
+         "Suggested corrections to the object page"]
+    for h in head:
+        L += [f"  - {h['field']}: now \"{h['now']}\"; should be \"{h['correct']}\".", f"    Evidence: {h['evidence']}"]
+    L += ["", "Trajectory table with exact times (paste-ready)", f"  {'Trajectory name':36} {'Start (TDB)':22} Stop (TDB)"]
+    L += [f"  {n:36} {tdb(a):22} {tdb(b)}" for n, _, a, b in plan]
+    return L + ["", "Reproduce", f"  {REPO}, data/horizons-check/README.md",
+                f"  Tool: tools/export_clean_spk.py at commit {commit()}; check: {flags['tool']}; written with NAIF {sp.tkvrsn('TOOLKIT')}.", ""]
+
+
+def write_splice(craft, man, flags, head):
+    out, body = os.path.join(CLEAN, craft), int(man["horizonsId"])
+    os.makedirs(out, exist_ok=True)
+    plan = splice_plan(craft, man, C.used_files(man, craft))
+    p = flags["plannedButServed"][0]
+    rows = changes(flags["cleaned"])
+    first = {k: "" for k in rows[0]}
+    first.update(id="r001", what="plan replaced", from_utc=p["from"], to_utc=p["to"], source_file=p["file"], position_jump_km=p["maxKm"],
+                 evidence=p["why"] + f"; the size is the largest distance from the reconstructions, on {p['maxAt'][:10]}",
+                 change="The mission's reconstructions are used instead: " + ", ".join(f["name"] for f in flags["cleaned"]["files"]))
+    for r in rows:
+        r["change"] = "Kept as the mission's file has it."
+    with open(os.path.join(out, "CHANGES.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, first.keys())
+        w.writeheader()
+        w.writerows([first] + rows)
+    text = splice_readme(man, flags, head, plan)
+    with open(os.path.join(out, "README.txt"), "w") as f:
+        f.write("\n".join(text))
+    bsp = os.path.join(out, f"{craft}_clean.bsp")
+    if os.path.exists(bsp):
+        os.remove(bsp)                 # our own earlier export
+    used = {n for n, *_ in plan}
+    note = [t.encode("ascii", "replace").decode() or " " for t in text] + [" ", "Source files (SHA-256)"] + \
+           [f"  {e['sha256']}  {e['url']}" for e in man["files"] if e["name"] in used]
+    h, n = sp.spkopn(bsp, f"{man['record']} checked"[:60], 200000), 0
+    sp.dafac(h, note)
+    for _, path, a, b in plan:
+        src, segs = segments(path, body)
+        for d, name, s0, s1, _c in segs:
+            lo, hi = max(a, s0), min(b, s1)
+            if hi > lo:
+                sp.spksub(src, d, name, lo, hi, h)
+                n += 1
+        sp.dafcls(src)
+    sp.spkcls(h)
+    sums(craft, out)
+    print(f"{craft}: {n} segments from {len(plan)} files, {len(rows) + 1} lines of changes; {os.path.getsize(bsp) / 1e6:.0f} MB in {os.path.relpath(out)}")
+
+
+def verify_splice(craft, man, flags):
+    """The spliced file against the files it was cut from, both read by NAIF's toolkit."""
+    out, body, bad = os.path.join(CLEAN, craft), int(man["horizonsId"]), []
+
+    def ok(cond, what):
+        print(("ok   " if cond else "FAIL ") + what, flush=True)
+        if not cond:
+            bad.append(what)
+
+    with open(os.path.join(out, "SHA256SUMS")) as f:
+        ok(all(sha256(os.path.join(out, n)) == h for h, n in (q.split() for q in f)), "checksums")
+    bsp, plan = os.path.join(out, f"{craft}_clean.bsp"), splice_plan(craft, man, C.used_files(man, craft))
+    cov = sp.spkcov(bsp, body)
+    win = [tuple(sp.wnfetd(cov, i)) for i in range(sp.wncard(cov))]
+    ok(win == [(plan[0][2], plan[-1][3])], f"coverage: one run without a gap, {C.iso(win[0][0])} to {C.iso(win[-1][1])}")
+    read = lambda path, et: [sp.spkgeo(body, t, "J2000", c)[0] for t, c in et]
+    rng, worst, count = np.random.default_rng(2), 0.0, 0
+    for _, path, a, b in plan:
+        src, segs = segments(path, body)
+        sp.dafcls(src)
+        at = np.sort(rng.uniform(a + 2, b - 2, 1500))
+        et = [(t, next(c for *_, s0, s1, c in segs if s0 < t < s1)) for t in at]
+        sp.kclear()
+        sp.furnsh(path)
+        want = read(path, et)
+        sp.kclear()
+        sp.furnsh(bsp)
+        worst, count = max(worst, float(np.abs(np.array(read(bsp, et)) - want).max())), count + len(et)
+    sp.kclear()
+    ok(worst == 0, f"{count} moments are the source files' own values, bit for bit (worst difference {worst} km)")
+    return bad
+
+
+def sums(craft, out):
+    with open(os.path.join(out, "SHA256SUMS"), "w") as f:
+        for n in (f"{craft}_clean.bsp", "CHANGES.csv", "README.txt"):
+            f.write(f"{sha256(os.path.join(out, n))}  {n}\n")
+
+
 def write(craft):
     man, flags, head = load(craft)
+    if man.get("cleaned"):
+        return write_splice(craft, man, flags, head)
     out = os.path.join(CLEAN, craft)
     spans = C.used_files(man, craft)
     if not all(s["track"].plain for s in spans):
@@ -192,9 +325,7 @@ def write(craft):
         seg = f"{p['file'].rsplit('.', 1)[0][-20:]} {p['rows'][0]}-{p['rows'][1]}" + (" PRED" if p["kind"] == "predicted" else "")
         sp.spkw13(h, int(man["horizonsId"]), p["centre"], "J2000", p["t0"], p["t1"], seg[:40], 2 * w - 1, len(p["t"]), p["x"], p["t"])
     sp.spkcls(h)
-    with open(os.path.join(out, "SHA256SUMS"), "w") as f:
-        for n in (f"{craft}_clean.bsp", "CHANGES.csv", "README.txt"):
-            f.write(f"{sha256(os.path.join(out, n))}  {n}\n")
+    sums(craft, out)
     print(f"{craft}: {len(ps)} segments, {sum(len(p['t']) for p in ps)} rows, {len(rows)} changes, "
           f"{holes / 3600:.1f} h without data; {os.path.getsize(bsp) / 1e6:.0f} MB in {os.path.relpath(out)}")
 
@@ -202,6 +333,8 @@ def write(craft):
 def verify(craft):
     """Read the file back with NAIF's own toolkit. Returns the list of failures."""
     man, flags, _ = load(craft)
+    if man.get("cleaned"):
+        return verify_splice(craft, man, flags)
     out, bad = os.path.join(CLEAN, craft), []
 
     def ok(cond, what):

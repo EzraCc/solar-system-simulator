@@ -9,7 +9,9 @@ must come out again, and must cover the cases found by other means
 """
 import json
 import os
+import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -96,6 +98,8 @@ def part1():
     ok(len(f) == 1 and not f[0][2] and abs(f[0][4] - 43.6) < 0.2, "40-minute, 44 m/s burn: one burn, not a jump")
     f = found(made_up(n=1200, burn=(180000.0, 480000.0, [0.0, -0.018, 0.0])))
     ok(f == [], f"3.5 days of steady ion thrust (6e-5 m/s2): neither its start nor its end is a burn or jump {f}")
+    q = np.random.default_rng(3).normal(size=(300, 3)) * 1e-5
+    ok(C.is_rough(q) and not C.is_rough(np.abs(q)) and not C.is_rough(q[:5]), "noise back and forth over many rows is told from a long burn")
     pl, t, x = made_up()
     seam = np.zeros(len(t))
     seam[200] = 0.05
@@ -142,7 +146,7 @@ def part2(craft):
     if not all(os.path.exists(local_path(craft, e)) for e in man["files"] if e.get("url")):
         print(f"skip {craft}: raw files not held (tools/fetch_trajectory_files.py {craft})")
         return
-    r, spans = C.run_check(craft)
+    r, spans = C.run_check(craft, 3)
     with open(os.path.join(folder, "flags.json")) as f:
         ok(json.loads(json.dumps(r)) == json.load(f), f"{craft}: committed flags come out again")
     ev = r["events"]
@@ -174,11 +178,18 @@ def part3(craft):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:               # one craft, in its own process
+        reader(sys.argv[1])
+        part2(sys.argv[1])
+        part3(sys.argv[1])
+        sys.exit(1 if FAILS else 0)
     part1()
-    for c in sorted(os.listdir(C.CHECKS)):
-        if os.path.exists(os.path.join(C.CHECKS, c, "flags.json")):
-            reader(c)
-            part2(c)
-            part3(c)
+    craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
+    with ThreadPoolExecutor(5) as pool:
+        for c, r in zip(craft, pool.map(lambda c: subprocess.run([sys.executable, __file__, c], capture_output=True, text=True), craft)):
+            print(r.stdout, end="")
+            if r.returncode:
+                print(r.stderr, end="")
+                FAILS.append(c)
     print(f"{len(FAILS)} failed" if FAILS else "all passed")
     sys.exit(1 if FAILS else 0)
