@@ -21,3 +21,13 @@ Used by `tools/check_nbody_systems.py` (report: `docs/fit-reports/nbody-systems.
 
 Producer: JPL Solar System Dynamics (satellite ephemerides); distributed by
 NAIF. Per-file authorship isn't stated in the headers' summaries.
+
+# Mission trajectory files behind Horizons records
+
+Fetched by `tools/fetch_trajectory_files.py <craft>` into `sources/naif/<craft>/`; every file's address, size,
+SHA-256 and access date is in `data/horizons-check/<craft>/files.json`. Used by `tools/horizons_data_check.py`.
+
+| Folder | What | Producer | Source URL | Accessed |
+|---|---|---|---|---|
+| `stereo_a/` | STEREO-A trajectory files, 2006-10-26 to 2027-04-02 (39 that Horizons' -234 record lists, and one more) | NASA Goddard flight dynamics ("FDF STEREO Team" in the files); published by the STEREO Science Center | https://sohoftp.nascom.nasa.gov/solarsoft/stereo/gen/data/spice/ (`depm/ahead/`, `epm/ahead/`) | 2026-12-23 |
+| `generic/de440s.bsp` | DE440 positions of the Sun, planets and Moon, 1849-2150 | JPL (Park, Folkner, Williams & Boggs 2021, AJ 161, 105) | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp | 2026-12-23 |
