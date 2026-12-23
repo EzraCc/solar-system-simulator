@@ -70,18 +70,19 @@ def unbroken(events, stretches):
 
 def jumps(craft, folder=None):
     """[(from, to, km, m/s)] JD UTC where the path we use jumps in position: solution jumps inside a file, and file joins
-    that move the craft by over 10 m. [] for a craft with no check."""
+    that move the craft by over 10 m. [] for a craft with no check. 0 m/s where the check couldn't measure the velocity
+    step (near Vesta and Ceres)."""
     flags = checked(craft, folder)
     if not flags:
         return []
-    out = [(e["from"], e["to"], e["gapKm"], e["dvMs"]) for e in in_use(flags)[0]
+    out = [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in in_use(flags)[0]
            if "solution-jump" in e["flags"] or ("file-join" in e["flags"] and e["gapKm"] > JUMP_KM)]
     for z in flags.get("horizonsOnly", []):
         if flags.get("cleaned") and z["from"] < flags["cleaned"]["to"]:
-            out += [(e["from"], e["to"], e["gapKm"], e["dvMs"]) for e in z.get("events", [])
+            out += [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in z.get("events", [])
                     if "solution-jump" in e["flags"] and e["from"] >= flags["cleaned"]["to"]]
         else:
-            out += [(e["from"], e["to"], e["gapKm"], e["dvMs"]) for e in z.get("events", []) if "solution-jump" in e["flags"]]
+            out += [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in z.get("events", []) if "solution-jump" in e["flags"]]
     return sorted((hf.jd_utc(hf.utc(a)), hf.jd_utc(hf.utc(b)), km, ms) for a, b, km, ms in out)
 
 
@@ -112,7 +113,7 @@ class CleanPull(hf.Pull):
             spans[-1]["end"] = min(spans[-1]["end"], ours[0]["start"])
             spans += ours
         self.spans = spans
-        self.planets = C.planets_for(C.de_path(craft, self.man))
+        self.planets = C.planets_for(C.de_path(craft, self.man))      # the craft's own; a file made with another one names it
         self.runs = unbroken(*in_use(self.flags))
         self.up = C.et_of(hf.utc(self.man["liftoff"]["utc"])) if self.man.get("liftoff") else -math.inf
         self.cover = []                             # [(from, to)] ET, unbroken
@@ -173,7 +174,7 @@ class CleanPull(hf.Pull):
             if len(m):
                 x = C.clean_states([q], {"stretches": [k for k in self.runs if k["file"] == q["name"]]}, et[m], less)
                 if q["track"].centre != 10:
-                    x += np.hstack(self.planets.state_from_sun(C.CENTRES[q["track"].centre], et[m]))
+                    x += np.hstack(C.planets_for(q["de"]).state_from_sun(C.CENTRES[q["track"].centre], et[m]))
                 good = ~np.isnan(x[:, 0])
                 out[m[good]] = x[good]
         return out
