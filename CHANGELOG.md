@@ -19,6 +19,10 @@ published package), so entries are dated instead.
   and for December 2019 to October 2021, up to about 4,800 km from where the
   craft was found to be. The jumps of 1,205 km and 4,719 km this caused in the
   drawn path are gone.
+- **Mission text checked for the five missions flying on their own files.**
+  Parker Solar Probe's status now covers its 30th pass of the Sun and the
+  signal after it; BepiColombo's stuck sunshield follows ESA's own page;
+  STEREO-A's status is current to December 2026.
 - **Five missions now fly on the missions' own trajectory files.** STEREO-A,
   STEREO-B, Parker Solar Probe, BepiColombo, and Lucy are drawn from the
   files JPL Horizons merges, read only where our data check found them
