@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """SPICE trajectory files as numpy arrays: the raw rows of type 13 files and
-fast evaluation at many times, for the Horizons data check. Planets: type 2.
+fast evaluation at many times, for the Horizons data check. Planets: type 2 (moons: 2 and 3).
 Craft: type 1 (integrator records), 9 (Lagrange), 13 and 19 (Hermite).
 
 tools/spk_type13.py reads the file structure; this adds nothing to the
@@ -157,6 +157,7 @@ class Centres:
     """States of the bodies a file's segments are relative to, from the Sun."""
 
     PLANET = {199: "Mercury", 299: "Venus", 399: "Earth", 301: "Moon", 4: "Mars", 499: "Mars"}
+    SYSTEM = {5: "Jupiter", 9: "Pluto"}         # a system's centre of mass, whether or not its bodies are apart
 
     def __init__(self, spk, planets):
         self.spk, self.planets, self.seg = spk, planets, {}
@@ -164,6 +165,8 @@ class Centres:
     def __call__(self, body, et):
         if body in self.PLANET:
             return np.hstack(self.planets.state_from_sun(self.PLANET[body], et))
+        if body in self.SYSTEM:
+            return np.hstack(self.planets.barycentre_from_sun(body, et))
         if body in (small := {n: name for name, (n, _) in getattr(self.planets, "small", {}).items()}):
             return np.hstack(self.planets.state_from_sun(small[body], et))       # an asteroid's own ephemeris file
         if body not in self.seg:                    # small bodies travel in the craft's own file, type 2, from the Sun
@@ -264,15 +267,19 @@ def hermite(ep, st, w, et):
 
 
 class Planets:
-    """Positions of the Sun, planets and Moon from a DE file (type 2)."""
+    """Positions of the Sun, planets and Moon from a DE file, or from the planets a craft's own file carries (type 2)."""
 
     CHAIN = {"Sun": [10], "Mercury": [1], "Venus": [2], "Earth": [3, 399], "Moon": [3, 301], "Mars": [4],
              "Jupiter": [5], "Saturn": [6], "Uranus": [7], "Neptune": [8]}
+    # Bodies of a planet's system taken apart: {name: (system's centre, (from, to, table) relative to it)} (add_system)
+    apart = {}
 
     def __init__(self, path):
         spk = SPK(path)
         self.seg = {}
         for s in spk.segments:
+            if not 0 < s["target"] < 1000 or s["centre"] > 10 or s["type"] == 3:
+                continue                            # a craft's file can carry its own planets: skip the craft and the moons
             if s["type"] != 2:
                 raise SystemExit(f"spk_arrays: {path}: type {s['type']} not supported")
             self.seg[s["target"]] = chebyshev_table(spk, s)
@@ -284,6 +291,31 @@ class Planets:
         if not got:
             raise SystemExit(f"spk_arrays: {path} has no Sun-centred type 2 path for {naif_id}")
         self.small[name] = naif_id, [(s["et0"], s["et1"], chebyshev_table(spk, s)) for s in got]
+
+    def add_system(self, centre, bodies, path):
+        """Take a planet's system apart: {name: NAIF id} read relative to its centre of mass from a satellite file
+        (types 2 and 3). Outside the file every body stands at the centre of mass, so the pull is the system's."""
+        spk, self.apart = SPK(path), dict(self.apart)
+        for name, naif_id in bodies.items():
+            got = [s for s in spk.segments if s["target"] == naif_id and s["centre"] == centre and s["type"] in (2, 3)]
+            if not got:
+                raise SystemExit(f"spk_arrays: {path} has no path for {naif_id} about {centre}")
+            self.apart[name] = centre, [(s["et0"], s["et1"], chebyshev_table(spk, s)) for s in got]
+
+    def barycentre_from_sun(self, centre, et):
+        (a, b), s = chebyshev(self.seg[centre], et, True), chebyshev(self.seg[10], et, True)
+        return a - s[0], b - s[1]
+
+    def _apart(self, name, et):
+        centre, tables = self.apart[name]
+        pos, vel = self.barycentre_from_sun(centre, et)
+        for a, b, table in tables:
+            m = (et >= a) & (et <= b)
+            if m.any():
+                p, v = chebyshev(table, et[m], True)
+                pos[m] += p
+                vel[m] += v
+        return pos, vel
 
     def _small(self, name, et, velocity=False):
         """Outside its file an asteroid is put very far away: no pull, and no state to hang a path on."""
@@ -298,12 +330,16 @@ class Planets:
         et = np.asarray(et, float)
         if body in self.small:
             return self._small(body, et)
+        if body in self.apart:
+            return self._apart(body, et)[0]
         return sum(chebyshev(self.seg[k], et) for k in self.CHAIN[body]) - chebyshev(self.seg[10], et)
 
     def state_from_sun(self, body, et):
         et = np.asarray(et, float)
         if body in self.small:
             return self._small(body, et, True)
+        if body in self.apart:
+            return self._apart(body, et)
         q = [chebyshev(self.seg[k], et, True) for k in self.CHAIN[body]]
         s = chebyshev(self.seg[10], et, True)
         return sum(a for a, _ in q) - s[0], sum(b for _, b in q) - s[1]
@@ -311,7 +347,10 @@ class Planets:
 
 def chebyshev_table(spk, s):
     init, step, rsize, n = words(spk, s["end"] - 3, s["end"])
-    return init, step, words(spk, s["begin"], s["end"] - 4).reshape(int(n), int(rsize))
+    rec = words(spk, s["begin"], s["end"] - 4).reshape(int(n), int(rsize))
+    if s["type"] == 3:                              # position and velocity series: the velocity is the position's slope
+        rec = rec[:, :2 + (int(rsize) - 2) // 2]
+    return init, step, rec
 
 
 def chebyshev(table, et, velocity=False):
