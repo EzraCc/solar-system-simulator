@@ -3,7 +3,7 @@
  "horizonsId": "-49",
  "record": "Lucy_merged_DE430",
  "horizonsRevised": "2026-12-01",
- "tool": "tools/horizons_data_check.py v3",
+ "tool": "tools/horizons_data_check.py v5",
  "timeScale": "UTC",
  "trackedThrough": "2026-11-22",
  "files": [

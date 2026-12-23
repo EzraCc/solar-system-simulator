@@ -38,8 +38,9 @@ class RawTrack:
             raise SystemExit(f"spk_arrays: {path} has no segment for {target}")
         segs.sort(key=lambda s: s["et0"])
         centres = {s["centre"] for s in segs}
-        self.centre = segs[0]["centre"] if len(centres) == 1 else 10
-        self.shift = None if len(centres) == 1 else Centres(spk, planets)
+        one = len(centres) == 1 and segs[0]["centre"] in (10, 399)
+        self.centre = segs[0]["centre"] if one else 10
+        self.shift = None if one else Centres(spk, planets)     # anything else is put relative to the Sun
         self.types = sorted({s["type"] for s in segs})
         self.plain = self.types == [13] and self.shift is None      # one table format, one centre: no conversion needed
         self.segs = []          # (epochs, states [n,6], window[, evaluator]), by start time
@@ -163,6 +164,8 @@ class Centres:
     def __call__(self, body, et):
         if body in self.PLANET:
             return np.hstack(self.planets.state_from_sun(self.PLANET[body], et))
+        if body in (small := {n: name for name, (n, _) in getattr(self.planets, "small", {}).items()}):
+            return np.hstack(self.planets.state_from_sun(small[body], et))       # an asteroid's own ephemeris file
         if body not in self.seg:                    # small bodies travel in the craft's own file, type 2, from the Sun
             got = [s for s in self.spk.segments if s["target"] == body and s["type"] == 2 and s["centre"] == 10]
             if not got:
@@ -273,13 +276,34 @@ class Planets:
             if s["type"] != 2:
                 raise SystemExit(f"spk_arrays: {path}: type {s['type']} not supported")
             self.seg[s["target"]] = chebyshev_table(spk, s)
+        self.small = {}         # asteroids from their own files: {name: (NAIF id, [(from, to, table) relative to the Sun])}
+
+    def add_small(self, name, naif_id, path):
+        spk = SPK(path)
+        got = [s for s in spk.segments if s["target"] == naif_id and s["type"] == 2 and s["centre"] == 10]
+        if not got:
+            raise SystemExit(f"spk_arrays: {path} has no Sun-centred type 2 path for {naif_id}")
+        self.small[name] = naif_id, [(s["et0"], s["et1"], chebyshev_table(spk, s)) for s in got]
+
+    def _small(self, name, et, velocity=False):
+        """Outside its file an asteroid is put very far away: no pull, and no state to hang a path on."""
+        pos, vel = np.full((len(et), 3), 1e20), np.full((len(et), 3), np.nan)
+        for a, b, table in self.small[name][1]:
+            m = (et >= a) & (et <= b)
+            if m.any():
+                pos[m], vel[m] = chebyshev(table, et[m], True)
+        return (pos, vel) if velocity else pos
 
     def from_sun(self, body, et):
         et = np.asarray(et, float)
+        if body in self.small:
+            return self._small(body, et)
         return sum(chebyshev(self.seg[k], et) for k in self.CHAIN[body]) - chebyshev(self.seg[10], et)
 
     def state_from_sun(self, body, et):
         et = np.asarray(et, float)
+        if body in self.small:
+            return self._small(body, et, True)
         q = [chebyshev(self.seg[k], et, True) for k in self.CHAIN[body]]
         s = chebyshev(self.seg[10], et, True)
         return sum(a for a, _ in q) - s[0], sum(b for _, b in q) - s[1]

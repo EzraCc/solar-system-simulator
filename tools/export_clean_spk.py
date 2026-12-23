@@ -113,7 +113,7 @@ def changes(flags):
         spike = e.get("dontInterpolate", {})
         rows.append({"id": e["id"], "what": " + ".join(e["flags"]), "from_utc": e["from"], "to_utc": e["to"],
                      "source_file": e.get("file") or " -> ".join(e["files"]), "rows": "-".join(map(str, e["rows"])) if "rows" in e else "",
-                     "position_jump_km": e["gapKm"], "velocity_step_m_s": e["dvMs"],
+                     "position_jump_km": e["gapKm"], "velocity_step_m_s": e.get("dvMs", ""),
                      "worst_velocity_error_when_interpolated_m_s": spike.get("worstMs", ""),
                      "published_burn": f"{ob.get('name')} {ob.get('utc')}" + (f" {ob['dvMs']} m/s" if ob.get("dvMs") else "") if ob else "",
                      "evidence": WHY[kind], "change": DID[kind]})

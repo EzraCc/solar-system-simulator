@@ -1,0 +1,17 @@
+{
+ "note": "Corrections to the Horizons object page for -255, as revised 2026-12-10.",
+ "corrections": [
+  {
+   "field": "Start of psyche_rec_260223-260502_260601_v1",
+   "now": "2025-Feb-23 20:30",
+   "correct": "2026-Feb-23 20:30",
+   "evidence": "the file's first row"
+  },
+  {
+   "field": "Post-launch spacecraft trajectory",
+   "now": "Data through December 10, prediction thereafter",
+   "correct": "reconstructions to 2026-10-05 21:00 UTC; after that a short-term prediction made 2026-11-10 and, from 2027-01-05, a reference trajectory made for planning",
+   "evidence": "the comment areas of the files themselves"
+  }
+ ]
+}
