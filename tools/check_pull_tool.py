@@ -50,6 +50,13 @@ def burns():
     k = lambda dv, gap: {"dvMs": [dv, 0, 0], "gapKm": gap}
     check(ph.is_join(k(.136, 671.1), 21600) and ph.is_join(k(53.19, 51993), 600), "a jump no burn can make is a join between files")
     check(not ph.is_join(k(11.65, .1), 21600) and not ph.is_join(k(.07, .4), 21600), "a burn and a momentum dump are not")
+    js = ph.record_jumps("stereo_a")
+    at = lambda a, b: ph.on_jump(js, hf.jd_utc(hf.utc(a)), hf.jd_utc(hf.utc(b)))
+    check(at("2015-07-14T18:00:00Z", "2015-07-15T00:00:00Z") and at("2015-07-23T00:00:00Z", "2015-07-23T06:00:00Z"),
+          "data check: a solution jump and a file join are no place for a burn")
+    check(not at("2015-03-17T18:00:00Z", "2015-03-18T00:00:00Z") and not at("2026-09-01T12:00:00Z", "2026-09-01T14:00:00Z"),
+          "data check: a momentum unload with no jump stays a burn")
+    check(ph.record_jumps("no_such_craft") == [], "a craft not yet checked has no list")
     U, d = dt.timezone.utc, dt.datetime
     sp = [(d(2014, 9, 28, tzinfo=U), d(2016, 8, 30, tzinfo=U))]
     check([ph.fix_kind(d(y, 1, 1, tzinfo=U), None, sp) for y in (2014, 2015, 2017)] == ["tracked", "predicted", "tracked"]

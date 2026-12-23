@@ -6,7 +6,8 @@ position with velocity as its derivative (NAIF SPK Required Reading,
 "Type 13"). No pip install: spiceypy is not in tools/.venv and this is the
 one SPK type we need (ESA's BepiColombo kernels for Mio, NAIF -68).
 
-Little-endian ("LTL-IEEE") files only, which every ESA SPICE kernel is.
+Little-endian ("LTL-IEEE", every ESA SPICE kernel) and big-endian
+("BIG-IEEE", STEREO's files of 2006-2010) files.
 Times are ephemeris seconds past J2000 TDB, positions km, velocities km/s,
 in the segment's own frame (J2000 = ICRF equatorial for these files; use
 equatorial_to_ecliptic for the engine's ecliptic J2000).
@@ -33,27 +34,29 @@ class SPK:
     def __init__(self, path):
         self.data = open(path, "rb").read()
         d = self.data
-        if d[88:96] != b"LTL-IEEE":
-            raise SystemExit(f"spk_type13: {path} is not a little-endian DAF")
-        nd, ni = struct.unpack("<ii", d[8:16])
-        fward = struct.unpack("<i", d[76:80])[0]
+        self.order = {b"LTL-IEEE": "<", b"BIG-IEEE": ">"}.get(d[88:96])
+        if not self.order:
+            raise SystemExit(f"spk_type13: {path} is not an IEEE DAF")
+        o_ = self.order
+        nd, ni = struct.unpack(o_ + "ii", d[8:16])
+        fward = struct.unpack(o_ + "i", d[76:80])[0]
         self.segments = []
         rec = fward
         ss = nd + (ni + 1) // 2
         while rec:
             o = (rec - 1) * 1024
-            nxt, _prev, n = struct.unpack("<ddd", d[o:o + 24])
+            nxt, _prev, n = struct.unpack(o_ + "ddd", d[o:o + 24])
             for i in range(int(n)):
                 p = o + 24 + i * ss * 8
-                et0, et1 = struct.unpack("<dd", d[p:p + 16])
-                target, centre, frame, typ, a, b = struct.unpack("<6i", d[p + 16:p + 40])
+                et0, et1 = struct.unpack(o_ + "dd", d[p:p + 16])
+                target, centre, frame, typ, a, b = struct.unpack(o_ + "6i", d[p + 16:p + 40])
                 self.segments.append({"et0": et0, "et1": et1, "target": target, "centre": centre,
                                       "frame": frame, "type": typ, "begin": a, "end": b})
             rec = int(nxt)
         self._cache = {}
 
     def _doubles(self, a, b):   # 1-based inclusive word addresses
-        return struct.unpack("<%dd" % (b - a + 1), self.data[(a - 1) * 8:b * 8])
+        return struct.unpack(self.order + "%dd" % (b - a + 1), self.data[(a - 1) * 8:b * 8])
 
     def _seg(self, s):
         k = s["begin"]

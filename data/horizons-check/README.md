@@ -1,0 +1,53 @@
+# Horizons data check
+
+JPL Horizons serves many spacecraft from trajectory files made by the missions' navigation teams, joined end to end.
+The joins, and the places inside a file where one orbit solution gives way to the next, make the served path jump in
+ways no spacecraft can. This folder lists those places, so nobody reads them as burns.
+
+One folder per craft:
+
+- `files.json`: the public files behind the Horizons record, with address, size, and SHA-256. `cleaned` names files that replace part of it.
+- `listed.json`: burns and momentum unloads the mission published.
+- `flags.json`: what the check found. `events` are single steps, `stretches` the runs of raw rows with nothing flagged
+  inside, `overlaps` how far apart two files are for the same days. Rows are counted from 0 in each file's time order.
+  Times are UTC. Nothing is corrected or smoothed: every flag points at its raw rows.
+- `header.json`: corrections to the text of the Horizons object page, with evidence.
+- `known.json`: errors found by other means, which the check must also find.
+
+## What was found (2026-12-22)
+
+| Craft | Rows checked | Position jumps | Largest | Burns without a jump | Notes |
+|---|---|---|---|---|---|
+| STEREO-A | 1.07 million | 408 | 2,974 km | 15 | nearly all inside the files |
+| STEREO-B | 420,143 | 162 | 51,990 km | 5 | largest at 2016-08-29, inside the file made from the 2016 recovery |
+| Lucy | 628,068 | 26 | 34 km | 80 | every maneuver in Horizons' list found, most within 0.1% of its size; planned from 2026-11-23 |
+| BepiColombo | 1,127,278 | 84 | 58 km | 413 | ion thrust in 62 spans of a day or more; each of the six orbit burns from 2026-11-21 to 12-13 ends in a jump of 1.2 to 2.6 km |
+| Parker Solar Probe | 392,940 | 38 | 14 km | 252 | all 15 published maneuvers found; jumps are at the monthly joins |
+
+- **Parker:** from 2024-10-19 to 2025-06-25 Horizons serves the plan made before the last Venus flyby, though its page calls it tracked.
+  It is off the mission's own reconstruction by 19,580 km (median) and up to 211,100 km. Don't use those rows.
+  The mission's reconstructions replace them, and Horizons' predictions after them, from 2024-10-19 to 2026-09-30 (`cleaned` in
+  `flags.json`). Where two reconstructions meet, the path jumps by 0.7 to 19 km (8 km or less before 2025-06-25). Two weak spots are
+  flagged: a 16 km jump on 2025-08-29, and rows that wobble by up to 0.4 km at the 2025-09-15 perihelion.
+- **STEREO-B:** the predictions after 2014-09-28 shift by one second of motion at the end of June 2015, 2017, 2019 and 2021, and by
+  1.57 million km on 2020-10-27.
+- **Lucy, Parker, BepiColombo:** every jump in the files Horizons uses sits where two pieces or records meet, so nothing is interpolated
+  across one. Lucy and BepiColombo need no cleaned copy: use the mission's file with `flags.json`. Parker's cleaned file exists only to
+  replace the planned stretch.
+
+What each flag means is explained at the top of `tools/horizons_data_check.py`.
+
+    tools/.venv/bin/python tools/fetch_trajectory_files.py stereo_a      # fetch the raw files (35 to 360 MB a craft, not in git)
+    tools/.venv/bin/python tools/horizons_data_check.py stereo_a         # run the check
+    tools/.venv/bin/python tools/check_horizons_data.py                  # test it
+
+## The cleaned file
+
+`tools/export_clean_spk.py <craft>` writes a SPICE trajectory file (`.bsp`) that can replace the merged one as it is,
+with a one-page summary, a list of every change and its evidence, and checksums. Its states are the raw rows, bit for
+bit. Interpolation stops at each jump, rows shown to be wrong are left out, and where there is no data the file has none.
+It goes to `sources/clean/<craft>/`, which isn't in git.
+
+    tools/.venv/bin/python tools/export_clean_spk.py stereo_a            # write it and read it back with NAIF's toolkit
+
+JPL Horizons (https://ssd.jpl.nasa.gov/horizons/) and the missions' own files remain the definitive sources.

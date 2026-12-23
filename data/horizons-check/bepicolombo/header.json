@@ -1,0 +1,11 @@
+{
+ "note": "Corrections to the Horizons object page for -121, as revised 2026-12-15.",
+ "corrections": [
+  {
+   "field": "Mio separation altitude",
+   "now": "8,847 km at 22:47 UTC",
+   "correct": "8,489 km at 22:47 UTC",
+   "evidence": "the record's own positions at that minute (docs/audits/bepicolombo.md)"
+  }
+ ]
+}

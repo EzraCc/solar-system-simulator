@@ -941,6 +941,25 @@ def is_join(kick, seconds):
     return kick["gapKm"] > max(1.0, math.hypot(*kick.get("dvMsStep", kick["dvMs"])) * seconds / 1000)
 
 
+def record_jumps(flight, folder=None):
+    """[(from, to)] JD UTC where the Horizons data check found the craft's position jumping: solution jumps inside a file,
+    and file joins that move it by over 10 m (data/horizons-check/<flight>/flags.json; [] if the craft isn't checked yet).
+    No burn is ever fitted there, published or not (user, 2026-12-22: "don't do burns on position jumps ... We can't fill in
+    gaps we don't have data to support")."""
+    path = os.path.join(folder or os.path.join(ROOT, "data", "horizons-check"), flight, "flags.json")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        events = json.load(f)["events"]
+    return [(hf.jd_utc(hf.utc(e["from"])), hf.jd_utc(hf.utc(e["to"]))) for e in events
+            if "solution-jump" in e["flags"] or ("file-join" in e["flags"] and e["gapKm"] > 0.01)]
+
+
+def on_jump(jumps, j0, j1):
+    """True where the bracket j0..j1 (JD UTC) holds a position jump of the record."""
+    return any(a < j1 and b > j0 or a == b and j0 <= a <= j1 for a, b in jumps)
+
+
 def burn_window(steps, share=0.1, along=0.9):
     """(first, last) of the intervals a burn fills: the largest velocity step and its neighbours that push the same way
     (cosine over `along`) with at least `share` of it. None when it doesn't stand out: its net push is under 3 times the
@@ -1087,7 +1106,18 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         return max(args.kick_tol_km, args.kick_tol * local_bound(i))
 
     kicks, fails, skipped, nostep = [], [], 0, []
-    queue = list(cands)
+    jumps = record_jumps(args.flight)
+    if not jumps:
+        log("  no data check for this craft (tools/horizons_data_check.py): joins are told from burns by the fit alone")
+    queue = []
+    for x in cands:
+        if x["b"]["kind"] != "published" and on_jump(jumps, jd[x["i0"]], jd[x["i1"]]):
+            if not x.get("listOnly"):
+                fails.append({**x, "join": True, "why": "the record's position jumps here (data check): not flown as a burn"})
+            continue
+        queue.append(x)
+    log(f"  {len(cands) - len(queue)} of {len(cands)} burn candidates sit on a position jump of the record: no kick, "
+        f"{len(fails)} breaks")
     with ck.Engine() as eng:
         while queue:
             x = queue.pop(0)
@@ -1151,6 +1181,10 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
                             queue.insert(0, {**x, "i0": a, "i1": b, "dayTry": True, "hint": None, "own": (a, b),
                                              "b": {**x["b"], "kind": "published", "jd0": float(jd[a]), "jd1": float(jd[b])}})
                     continue
+            # a published date is a wide bracket, so it is judged by where its kick lands
+            if res is not None and any(on_jump(jumps, hf.jd_utc(hf.utc(k["t"])) - 1e-4, hf.jd_utc(hf.utc(k["t"])) + 1e-4)
+                                       for k in res["kicks"]):
+                res, join, why = None, True, "the record's position jumps where the burn falls (data check)"
             if res is None:
                 fails.append({**x, "why": why, "join": join})
                 log(f"  {'a join in the record, not a burn' if join else 'burn NOT a kick'}: {label} {hf.iso(ds[i0])} .. {hf.iso(ds[i1])} ({x['b'].get('dv_ms', 0):.3f} m/s "

@@ -1,0 +1,11 @@
+{
+ "note": "Corrections to the Horizons object page for -49, as revised 2026-12-01.",
+ "corrections": [
+  {
+   "field": "Maneuver plan",
+   "now": "no maneuver between 13-NOV-2024 and 24-JAN-2025",
+   "correct": "4.045 m/s, 23-DEC-2024, 16:18 to 17:01 UTC",
+   "evidence": "velocity step in the trajectory file itself, without a position jump; no published value found yet"
+  }
+ ]
+}

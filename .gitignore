@@ -54,3 +54,6 @@ contacts/
 # Personal working notes (user, 2026-12-21: "for me, not anyone else"); kept locally, not in git.
 docs/NOW.md
 docs/TODO.md
+
+# Cleaned trajectory files (tools/export_clean_spk.py), kept local like the raw ones (user, 2026-12-22).
+sources/clean/

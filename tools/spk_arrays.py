@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""SPICE trajectory files as numpy arrays: the raw rows of type 13 files and
+fast evaluation at many times, for the Horizons data check. Planets: type 2.
+Craft: type 1 (integrator records), 9 (Lagrange), 13 and 19 (Hermite).
+
+tools/spk_type13.py reads the file structure; this adds nothing to the
+format, only speed and access to the stored rows. Times are seconds past
+J2000 TDB, km and km/s, equatorial J2000 (NAIF SPK Required Reading).
+"""
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from spk_type13 import SPK  # noqa: E402
+
+
+def words(spk, a, b):
+    """1-based inclusive double-precision addresses, as an array."""
+    return np.frombuffer(spk.data, spk.order + "f8", b - a + 1, (a - 1) * 8).astype(float)
+
+
+class RawTrack:
+    """One craft's path in one file: its nodes and the file's own interpolation.
+
+    Nodes t, x [n,6] are the stored rows (types 9, 13, 19) or the ends of the integrator's records (type 1). Where two
+    pieces meet, x is the later piece's state and seam (km) how far the earlier piece's is from it: a position jump
+    read straight off the file. A craft given relative to more than one centre is put relative to the Sun with
+    `planets` and the small bodies in the file; one centre stays as it is.
+    """
+
+    def __init__(self, path, target, planets=None):
+        spk = SPK(path)
+        segs = [s for s in spk.segments if s["target"] == target and s["et1"] > s["et0"]]
+        if not segs:
+            raise SystemExit(f"spk_arrays: {path} has no segment for {target}")
+        segs.sort(key=lambda s: s["et0"])
+        centres = {s["centre"] for s in segs}
+        self.centre = segs[0]["centre"] if len(centres) == 1 else 10
+        self.shift = None if len(centres) == 1 else Centres(spk, planets)
+        self.types = sorted({s["type"] for s in segs})
+        self.plain = self.types == [13] and self.shift is None      # one table format, one centre: no conversion needed
+        self.segs = []          # (epochs, states [n,6], window[, evaluator]), by start time
+        self.pieces = []        # (start, end, centre, evaluate(et))
+        for s in segs:
+            if s["type"] not in (1, 9, 13, 19) or s["frame"] != 1:
+                raise SystemExit(f"spk_arrays: {path}: segment type {s['type']}, frame {s['frame']}")
+            {1: self._records, 9: self._rows, 13: self._rows, 19: self._packed}[s["type"]](spk, s)
+        self.start = np.array([p[0] for p in self.pieces])
+        self.stop = np.array([p[1] for p in self.pieces])
+        if self.plain:
+            t = np.concatenate([s[0] for s in self.segs])
+            x = np.concatenate([s[1] for s in self.segs])
+            self.t, first = np.unique(t, return_index=True)     # segments share their end rows
+            self.x, self.seam = x[first], np.zeros(len(self.t))
+            self.exact = np.zeros(len(self.t), bool)
+            return
+        t, x, end, exact = [], [], [], []
+        for a, b, centre, f, nodes in self.pieces:
+            n = nodes[(nodes > a) & (nodes < b)]
+            n = np.concatenate([[a], n, [b]])
+            right, left = f(n, True), f(n, False)
+            t.append(n)
+            exact.append(np.full(len(n), f.__name__ == "record"))
+            x.append(self._sun(centre, n, right))
+            end.append(self._sun(centre, n, left))
+        t, x, end = np.concatenate(t), np.concatenate(x), np.concatenate(end)
+        last = np.append(np.diff(t) > 0, True)                  # the later piece's state where two meet
+        self.t, self.x = t[last], x[last]
+        self.exact = np.concatenate(exact)[last]                # from here on the path is an integrator's: it can't jump unseen
+        first = np.append(True, np.diff(t) > 0)
+        self.seam = np.linalg.norm((x[last] - end[first])[:, :3], axis=1)
+
+    def _sun(self, centre, et, state):
+        return state if centre == self.centre else state + self.shift(centre, et)
+
+    def _piece(self, a, b, centre, f, nodes):
+        self.pieces.append((a, b, centre, f, nodes))
+
+    def _rows(self, spk, s):
+        deg, n = words(spk, s["end"] - 1, s["end"])
+        n = int(n)
+        w = words(spk, s["begin"], s["begin"] + 7 * n - 1)
+        ep, st = w[6 * n:].copy(), w[:6 * n].reshape(n, 6).copy()
+        self._table(ep, st, int(deg) + 1, hermite if s["type"] == 13 else lagrange, s["et0"], s["et1"], s["centre"])
+
+    def _table(self, ep, st, w, how, a, b, centre):
+        self.segs.append((ep, st, w, how))
+        self._piece(a, b, centre, lambda et, right=False: how(ep, st, w, et), ep)
+
+    def _packed(self, spk, s):
+        """Type 19: many small tables, each used in its own interval (SPK Required Reading)."""
+        flag, n = words(spk, s["end"] - 1, s["end"])
+        n = int(n)
+        ptr = words(spk, s["end"] - 2 - n, s["end"] - 2).astype(int)
+        lead = (n) // 100                          # directory of interval bounds
+        iv = words(spk, s["end"] - 2 - n - lead - (n + 1), s["end"] - 2 - n - lead - 1)
+        for k in range(n):
+            a, z = s["begin"] - 1 + ptr[k], s["begin"] - 1 + ptr[k + 1] - 1
+            sub, w, m = (int(q) for q in words(spk, z - 2, z))
+            if sub != 2:
+                raise SystemExit(f"spk_arrays: type 19 subtype {sub} not supported")
+            st = words(spk, a, a + 6 * m - 1).reshape(m, 6).copy()
+            ep = words(spk, a + 6 * m, a + 7 * m - 1).copy()
+            lo, hi = max(iv[k], s["et0"]), min(iv[k + 1], s["et1"])
+            if hi > lo:
+                self._table(ep, st, w, hermite, lo, hi, s["centre"])
+
+    def _records(self, spk, s):
+        n = int(words(spk, s["end"], s["end"])[0])
+        w = words(spk, s["begin"], s["begin"] + 72 * n - 1)
+        rec, ep = w[:71 * n].reshape(n, 71).copy(), w[71 * n:].copy()
+
+        def record(et, right=False):
+            k = np.clip(np.searchsorted(ep, et, side="right" if right else "left"), 0, n - 1)
+            return integrator_state(rec[k], et)
+        self._piece(s["et0"], s["et1"], s["centre"], record, ep)
+
+    def states(self, et):
+        """Interpolated states [n,6] (NaN outside coverage), as SPICE does."""
+        et = np.asarray(et, float)
+        out = np.full((len(et), 6), np.nan)
+        if self.plain:
+            for ep, st, w, how in self.segs:
+                m = np.where((et >= ep[0]) & (et <= ep[-1]))[0]
+                if len(m):
+                    out[m] = how(ep, st, w, et[m])
+            return out
+        i = np.searchsorted(self.start, et, side="right") - 1
+        ok = (i >= 0) & (et <= self.stop[np.maximum(i, 0)])
+        order = np.where(ok)[0]
+        order = order[np.argsort(i[order], kind="stable")]
+        for m in np.split(order, np.flatnonzero(np.diff(i[order])) + 1):
+            if len(m):
+                p = self.pieces[i[m[0]]]
+                out[m] = self._sun(p[2], et[m], p[3](et[m]))
+        return out
+
+    def table_at(self, t0, t1):
+        """The interpolation table (epochs, states, window, evaluator) that covers t0 to t1, or None."""
+        for s in self.segs if self.plain else [self.segs[k] for k in self._near(t0)]:
+            if s[0][0] <= t0 and t1 <= s[0][-1]:
+                return s
+        return None
+
+    def _near(self, t0):
+        if len(self.segs) != len(self.pieces):      # type 1 in the file: no tables there
+            return [k for k, s in enumerate(self.segs) if s[0][0] <= t0 <= s[0][-1]]
+        k = int(np.searchsorted(self.start, t0, side="right")) - 1
+        return [k] if k >= 0 else []
+
+
+class Centres:
+    """States of the bodies a file's segments are relative to, from the Sun."""
+
+    PLANET = {199: "Mercury", 299: "Venus", 399: "Earth", 301: "Moon", 4: "Mars", 499: "Mars"}
+
+    def __init__(self, spk, planets):
+        self.spk, self.planets, self.seg = spk, planets, {}
+
+    def __call__(self, body, et):
+        if body in self.PLANET:
+            return np.hstack(self.planets.state_from_sun(self.PLANET[body], et))
+        if body not in self.seg:                    # small bodies travel in the craft's own file, type 2, from the Sun
+            got = [s for s in self.spk.segments if s["target"] == body and s["type"] == 2 and s["centre"] == 10]
+            if not got:
+                raise SystemExit(f"spk_arrays: no path for centre {body}")
+            self.seg[body] = [(s["et0"], s["et1"], chebyshev_table(self.spk, s)) for s in got]
+        out = np.full((len(et), 6), np.nan)
+        for a, b, table in self.seg[body]:
+            m = (et >= a) & (et <= b)
+            if m.any():
+                out[m] = np.hstack(chebyshev(table, et[m], True))
+        return out
+
+
+def integrator_state(rec, et):
+    """States from type 1 records [n,71] at et [n] (SPICE's SPKE01, all rows at once)."""
+    out = np.empty((len(et), 6))
+    most = rec[:, 67].astype(int)
+    for kq in np.unique(most):
+        m = np.where(most == kq)[0]
+        r, d = rec[m], et[m] - rec[m, 0]
+        g = r[:, 1:16]
+        fc, wc = np.ones((len(m), 16)), np.zeros((len(m), 16))
+        tp = d
+        for j in range(kq - 2):
+            fc[:, j + 1], wc[:, j] = tp / g[:, j], d / g[:, j]
+            tp = d + g[:, j]
+        w = np.zeros((len(m), 40))
+        w[:, :kq] = 1.0 / np.arange(1, kq + 1)
+        ks, jx = kq - 1, 0
+
+        def lower():
+            for j in range(jx):
+                w[:, j + ks] = fc[:, j + 1] * w[:, j + ks - 1] - wc[:, j] * w[:, j + ks]
+        while ks >= 2:
+            jx += 1
+            lower()
+            ks -= 1
+        order = r[:, 68:71].astype(int)
+        diffs = r[:, 22:67].reshape(-1, 3, 15)
+        used = np.arange(15) < order[:, :, None]
+        ref, vel = r[:, 16:22:2], r[:, 17:23:2]
+        D = d[:, None]
+        q = np.einsum("nij,nj->ni", diffs * used, w[:, ks:ks + 15])
+        out[m, :3] = ref + D * (vel + D * q)
+        lower()
+        ks -= 1
+        q = np.einsum("nij,nj->ni", diffs * used, w[:, ks:ks + 15])
+        out[m, 3:] = vel + D * q
+    return out
+
+
+def lagrange(ep, st, w, et):
+    """Type 9: position and velocity each interpolated on their own over w rows."""
+    n = len(ep)
+    w = min(w, n)
+    i = np.searchsorted(ep, et, side="right") - 1
+    if w % 2:                                       # odd window: centred on the nearest row
+        i = np.clip(i, 0, n - 1)
+        near = np.where((i + 1 < n) & (np.abs(ep[np.minimum(i + 1, n - 1)] - et) < np.abs(et - ep[i])), i + 1, i)
+        lo = np.clip(near - w // 2, 0, n - w)
+    else:
+        lo = np.clip(i - w // 2 + 1, 0, n - w)
+    idx = lo[:, None] + np.arange(w)
+    t, q = ep[idx], st[idx].copy()
+    for k in range(1, w):                           # Neville
+        a, b = t[:, :w - k], t[:, k:]
+        q = (((et[:, None] - b)[:, :, None] * q[:, :-1] + (a - et[:, None])[:, :, None] * q[:, 1:]) / (a - b)[:, :, None])
+    return q[:, 0]
+
+
+def hermite(ep, st, w, et):
+    n = len(ep)
+    w = min(w, n)
+    i = np.searchsorted(ep, et, side="right") - 1
+    lo = np.clip(i - w // 2 + 1, 0, n - w)
+    idx = lo[:, None] + np.arange(w)
+    t0 = ep[lo + w // 2]
+    z = np.repeat(ep[idx] - t0[:, None], 2, axis=1)               # [k, 2w]
+    p, v = st[idx, :3], st[idx, 3:]                                # [k, w, 3]
+    q = np.repeat(p, 2, axis=1)                                    # divided differences, order 0
+    coef = [q[:, 0]]
+    d = np.empty((len(et), 2 * w - 1, 3))
+    d[:, 0::2] = v
+    d[:, 1::2] = (p[:, 1:] - p[:, :-1]) / (z[:, 2::2] - z[:, 1:-1:2])[:, :, None]
+    coef.append(d[:, 0])
+    for k in range(2, 2 * w):
+        d = (d[:, 1:] - d[:, :-1]) / (z[:, k:] - z[:, :-k])[:, :, None]
+        coef.append(d[:, 0])
+    x = (et - t0)[:, None]
+    val, dval = coef[-1], np.zeros_like(coef[-1])
+    for k in range(2 * w - 2, -1, -1):
+        s = x - z[:, k:k + 1]
+        dval = dval * s + val
+        val = val * s + coef[k]
+    return np.hstack([val, dval])
+
+
+class Planets:
+    """Positions of the Sun, planets and Moon from a DE file (type 2)."""
+
+    CHAIN = {"Sun": [10], "Mercury": [1], "Venus": [2], "Earth": [3, 399], "Moon": [3, 301], "Mars": [4],
+             "Jupiter": [5], "Saturn": [6], "Uranus": [7], "Neptune": [8]}
+
+    def __init__(self, path):
+        spk = SPK(path)
+        self.seg = {}
+        for s in spk.segments:
+            if s["type"] != 2:
+                raise SystemExit(f"spk_arrays: {path}: type {s['type']} not supported")
+            self.seg[s["target"]] = chebyshev_table(spk, s)
+
+    def from_sun(self, body, et):
+        et = np.asarray(et, float)
+        return sum(chebyshev(self.seg[k], et) for k in self.CHAIN[body]) - chebyshev(self.seg[10], et)
+
+    def state_from_sun(self, body, et):
+        et = np.asarray(et, float)
+        q = [chebyshev(self.seg[k], et, True) for k in self.CHAIN[body]]
+        s = chebyshev(self.seg[10], et, True)
+        return sum(a for a, _ in q) - s[0], sum(b for _, b in q) - s[1]
+
+
+def chebyshev_table(spk, s):
+    init, step, rsize, n = words(spk, s["end"] - 3, s["end"])
+    return init, step, words(spk, s["begin"], s["end"] - 4).reshape(int(n), int(rsize))
+
+
+def chebyshev(table, et, velocity=False):
+    """Position, or (position, velocity), from type 2 records."""
+    init, step, rec = table
+    i = np.clip(((et - init) // step).astype(int), 0, len(rec) - 1)
+    x = (et - rec[i, 0]) / rec[i, 1]
+    n = (rec.shape[1] - 2) // 3
+    T = np.empty((n, len(et)))
+    T[0], T[1] = 1.0, x
+    for k in range(2, n):
+        T[k] = 2 * x * T[k - 1] - T[k - 2]
+    # times come in order, so runs of them share one record
+    cut = np.flatnonzero(np.diff(i)) + 1
+    ends = np.concatenate([[0], cut, [len(i)]]) if len(i) else np.zeros(1, int)
+    if len(ends) > len(i) // 4 + 2:                 # few times per record: all at once
+        c = rec[i, 2:].reshape(len(i), 3, n)
+        def total(B):
+            return np.einsum("kn,nck->nc", B, c)
+    else:
+        def total(B):
+            out = np.empty((len(i), 3))
+            for a, b in zip(ends, ends[1:]):
+                out[a:b] = (rec[i[a], 2:].reshape(3, n) @ B[:, a:b]).T
+            return out
+    if not velocity:
+        return total(T)
+    D = np.zeros_like(T)
+    D[1] = 1.0
+    for k in range(2, n):
+        D[k] = 2 * T[k - 1] + 2 * x * D[k - 1] - D[k - 2]
+    return total(T), total(D) / rec[i, 1][:, None]
