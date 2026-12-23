@@ -26,6 +26,7 @@ Flags
                    also holds the change of orbit solution, so neither can be read off it alone
   misplaced-row    one or more rows out of place, then right again (gapKm: how far; secondsLate: the time error
                    that would explain it, 1.000 at two leap seconds)
+  before-launch    rows from before liftoff (files.json: "liftoff"): the orbit run backwards, not the craft's motion
   possible-burn    a velocity step without a position jump, and nothing published
   overlap between files, gravity pass, continuous thrust, prediction, and
   missing, frozen or zero rows are listed in their own sections.
@@ -53,13 +54,16 @@ from spk_type13 import OBLIQUITY_J2000_DEG  # noqa: E402
 import horizons_fit as hf  # noqa: E402
 import source_store  # noqa: E402
 
-VERSION = 1
+VERSION = 2
 AU_KM = 149597870.7
 # GM km^3/s^2, DE440 (Park et al. 2021, Table 2); Mars to Neptune with their moons
 GM = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507,
       "Moon": 4902.800118, "Mars": 42828.375816, "Jupiter": 126712764.1, "Saturn": 37940584.8418,
       "Uranus": 5794556.4, "Neptune": 6836527.10058}
 EARTH_J2, EARTH_RE = 1.0826253e-3, 6378.1366
+# Gravity left out near a body, as a share of its pull at the surface distance (falls with the square of distance):
+# Earth's field past J2, the Moon's lumps. A miss below this is our model's, not the record's.
+LUMPS = {"Earth": (3e-5, EARTH_RE), "Moon": (3e-4, 1737.4)}
 CENTRES = {10: "Sun", 399: "Earth"}
 J2000 = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 MIN_GAP_KM, MIN_DV_MS = 0.010, 0.001     # smallest jump and velocity step reported
@@ -178,6 +182,12 @@ def step_flags(planets, centre, t, x):
         lp, lv = (running_median(q[:, None], 18, 3)[:, 0] for q in (P, V))
         limP[near] = np.maximum(limP, NOISE * lp)[near]
         limV[near] = np.maximum(limV, NOISE * lv)[near]
+        for b, (share, radius) in LUMPS.items():
+            r = np.linalg.norm(x[:-1, :3] - (planets.from_sun(b, t[:-1]) - planets.from_sun(centre, t[:-1])), axis=1)[near]
+            r = np.minimum(r, np.linalg.norm(x[1:, :3] - (planets.from_sun(b, t[1:]) - planets.from_sun(centre, t[1:])), axis=1)[near])
+            a = share * GM[b] / r ** 2 * (radius / r) ** 2
+            limP[near] += a * h[near] ** 2 / 2
+            limV[near] += a * h[near]
     bad = np.where((P > limP) | (V > limV))[0]
     events = []
     for i in bad:
@@ -388,7 +398,7 @@ def match_listed(listed, events):
     pairs = []
     for i, b in enumerate(listed):
         for k, e in enumerate(events):
-            if "misplaced-row" in e["flags"]:
+            if e["flags"] and e["flags"][0] in ("misplaced-row", "before-launch"):
                 continue
             off = abs(e["et"] - b["et"])
             if off > b["halfWidth"]:
@@ -446,6 +456,13 @@ def run_check(craft, jobs=JOBS):
         faults += [{**q, "file": s["name"]} for q in g["faults"]]
         thrust += [{"from": iso(a), "to": iso(b), "file": s["name"]} for a, b in g["thrust"]]
         passed += g["passes"]
+    if man.get("liftoff"):                  # rows from before the craft left the ground
+        s, up = spans[0], et_of(hf.utc(man["liftoff"]["utc"]))
+        k = int(np.searchsorted(s["track"].t, up))
+        if s["track"].t[0] < up:
+            events = [e for e in events if e["et"] >= s["track"].t[k - 1]]
+            events.append({"flags": ["before-launch"], "from": iso(s["track"].t[0]), "to": iso(s["track"].t[k]), "et": s["track"].t[0],
+                           "file": s["name"], "rows": [0, k], "gapKm": 0.0, "dvMs": 0.0, "liftoff": man["liftoff"]["utc"]})
     events.sort(key=lambda e: e["et"])
     no_step = match_listed(listed, events)
     for e in events:
@@ -579,7 +596,7 @@ def summary(r):
     n = lambda f: [e for e in ev if f in e["flags"]]
     print(f"{r['craft']}: {len(r['files'])} files, {sum(f['rows'][1] - f['rows'][0] + 1 for f in r['files'])} rows, "
           f"{r['files'][0]['used'][0]} to {r['files'][-1]['used'][1]}")
-    for f in ("file-join", "solution-jump", "listed-burn", "possible-burn", "misplaced-row"):
+    for f in ("file-join", "solution-jump", "listed-burn", "possible-burn", "misplaced-row", "before-launch"):
         q = n(f)
         if q:
             g = sorted(e["gapKm"] for e in q)

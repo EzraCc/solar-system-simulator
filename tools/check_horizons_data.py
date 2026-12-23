@@ -130,10 +130,18 @@ def part2(craft):
         ok(not h["unexplained"], f"{craft}: every wrong Horizons row ({h['spoiled']}) is in a flagged window {h['unexplained'][:5]}")
 
 
+def part3(craft):
+    """The exported file, where one is held, read back with NAIF's toolkit."""
+    import export_clean_spk as X
+    if os.path.exists(os.path.join(X.CLEAN, craft, "SHA256SUMS")):
+        FAILS.extend(X.verify(craft))
+
+
 if __name__ == "__main__":
     part1()
     for c in sorted(os.listdir(C.CHECKS)):
         if os.path.exists(os.path.join(C.CHECKS, c, "flags.json")):
             part2(c)
+            part3(c)
     print(f"{len(FAILS)} failed" if FAILS else "all passed")
     sys.exit(1 if FAILS else 0)
