@@ -6,7 +6,7 @@ ways no spacecraft can. This folder lists those places, so nobody reads them as 
 
 One folder per craft:
 
-- `files.json`: the public files behind the Horizons record, with address, size, and SHA-256.
+- `files.json`: the public files behind the Horizons record, with address, size, and SHA-256. `cleaned` names files that replace part of it.
 - `listed.json`: burns and momentum unloads the mission published.
 - `flags.json`: what the check found. `events` are single steps, `stretches` the runs of raw rows with nothing flagged
   inside, `overlaps` how far apart two files are for the same days. Rows are counted from 0 in each file's time order.
@@ -26,10 +26,14 @@ One folder per craft:
 
 - **Parker:** from 2024-10-19 to 2025-06-25 Horizons serves the plan made before the last Venus flyby, though its page calls it tracked.
   It is off the mission's own reconstruction by 19,580 km (median) and up to 211,100 km. Don't use those rows.
+  The mission's reconstructions replace them, and Horizons' predictions after them, from 2024-10-19 to 2026-09-30 (`cleaned` in
+  `flags.json`). Where two reconstructions meet, the path jumps by 0.7 to 19 km (8 km or less before 2025-06-25). Two weak spots are
+  flagged: a 16 km jump on 2025-08-29, and rows that wobble by up to 0.4 km at the 2025-09-15 perihelion.
 - **STEREO-B:** the predictions after 2014-09-28 shift by one second of motion at the end of June 2015, 2017, 2019 and 2021, and by
   1.57 million km on 2020-10-27.
-- **Lucy, Parker, BepiColombo:** every jump sits where two pieces or records of the file meet, so nothing is interpolated across one and no
-  cleaned copy is needed: use the mission's file with `flags.json`.
+- **Lucy, Parker, BepiColombo:** every jump in the files Horizons uses sits where two pieces or records meet, so nothing is interpolated
+  across one. Lucy and BepiColombo need no cleaned copy: use the mission's file with `flags.json`. Parker's cleaned file exists only to
+  replace the planned stretch.
 
 What each flag means is explained at the top of `tools/horizons_data_check.py`.
 

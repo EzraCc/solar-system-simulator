@@ -167,5 +167,20 @@
     "spp_nom_20260924_20330101_v45_PostV7"
    ]
   }
- ]
+ ],
+ "cleaned": {
+  "from": "2024-10-19T21:00:00Z",
+  "why": "Horizons serves the plan made before the last Venus flyby up to 2025-06-25, and predictions without a public file after it. These are the navigation team's own reconstructions, made after each stretch was flown.",
+  "files": [
+   "spp_recon_20241005_20241123_v001",
+   "spp_recon_20241109_20250203_v001",
+   "spp_recon_20250203_20250401_v001",
+   "spp_recon_20250401_20250708_v001",
+   "spp_recon_20250325_20251008_v001",
+   "spp_recon_20251001_20260128_v001",
+   "spp_recon_20260121_20260407_v001",
+   "spp_recon_20260401_20260708_v001",
+   "spp_recon_20260703_20260930_v001"
+  ]
+ }
 }
