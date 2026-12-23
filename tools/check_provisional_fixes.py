@@ -44,6 +44,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import fit_horizons_path as h1  # noqa: E402
 import horizons_fit as hf  # noqa: E402
+import source_store  # noqa: E402
 
 CAND_DIR = os.path.join(HERE, ".cache", "candidate")
 MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
@@ -52,7 +53,7 @@ MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oc
 def held_samples(target, centre, revision):
     """{utc datetime: (pos AU, vel AU/d)} from every archived response of target about centre, UT, of that revision."""
     rows = {}
-    for f in glob.glob(os.path.join(ROOT, "sources", "horizons", "*", "*.txt")):
+    for f in glob.glob(os.path.join(source_store.HORIZONS, "*", "*.txt")):
         with open(f, encoding="utf-8", errors="replace") as fh:
             txt = fh.read()      # the header follows the kernel list, often past 1,500 lines
         if "$$SOE" not in txt:
