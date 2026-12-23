@@ -1,0 +1,11 @@
+{
+ "note": "Corrections to the text of the Horizons object page for -234, as revised 2026-12-08.",
+ "corrections": [
+  {"field": "Launch", "now": "October 26, 2006 @ 1:53 UTC", "correct": "October 26, 2006 @ 00:52 UTC",
+   "evidence": "liftoff 8:52 p.m. EDT, 25 October 2006 (Johns Hopkins APL release, https://www.jhuapl.edu/news/news-releases/061025-twin-apl-built-solar-studying-spacecraft-successfully-launched)"},
+  {"field": "Trajectory table, ahead_2026_324_01.depm start", "now": "2025-Nov-12", "correct": "2025-Nov-20",
+   "evidence": "the file's first row is 2025-11-20 16:00 UTC; until then the record serves ahead_2026_302_01.depm"},
+  {"field": "Trajectory table, file name", "now": "ahead_2025_338.01.depm", "correct": "ahead_2025_338_01.depm",
+   "evidence": "the published file's name"}
+ ]
+}

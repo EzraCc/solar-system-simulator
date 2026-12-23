@@ -5,6 +5,10 @@
  "horizonsRevised": "2026-12-08",
  "trackedThrough": "2026-12-02",
  "producer": "NASA Goddard flight dynamics (\"FDF STEREO Team\" in the files)",
+ "liftoff": {
+  "utc": "2006-10-26T00:52:00Z",
+  "source": "Johns Hopkins APL release, https://www.jhuapl.edu/news/news-releases/061025-twin-apl-built-solar-studying-spacecraft-successfully-launched"
+ },
  "files": [
   {
    "name": "ahead_2006_350_01.depm",
