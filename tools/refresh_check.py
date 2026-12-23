@@ -149,10 +149,10 @@ def held_horizons(key):
     for path in (os.path.join(FLIGHTS, f"{key}.json"), os.path.join(ROOT, "staging", key, f"{key}.json")):
         if not os.path.exists(path):
             continue
-        srcs = [s for s in json.load(open(path)).get("sources", []) if s.get("type") == "horizons"]
+        srcs = [s for s in json.load(open(path)).get("sources", []) if s.get("type") == "horizons" or s.get("recordFitThrough")]
         if srcs:
             s = max(srcs, key=lambda s: (s.get("revision") or "", s.get("fetched") or ""))
-            return {"revised": s.get("revision"), "dataFit": s.get("fitThrough"),
+            return {"revised": s.get("revision"), "dataFit": s.get("recordFitThrough") or s.get("fitThrough"),
                     "fetched": (s.get("fetched") or "")[:10], "file": os.path.relpath(path, ROOT)}
     return None
 
