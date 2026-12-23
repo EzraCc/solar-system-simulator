@@ -30,6 +30,8 @@ Revision 2026-12-11, fit-through 2026-11-15. The 2026-12-08 revision that H1 exa
 
 ### What the drawn path is now (2026-12-22)
 
+**Re-placed 2026-12-23 from the checked files** (`pull_horizons.py@5d1d377ab1d7`, engine 0.31.0; the live file). The path is now read from the mission's own trajectory files, inside the stretches the data check left unflagged (`tools/clean_record.py`; `data/horizons-check/psp/`), instead of Horizons' rows. No burn is flown where the record's position jumps; the path breaks at a jump only where a coast would otherwise leave the bound (user, 2026-12-22). From 2024-10-19 to 2026-09-29 that means the mission's reconstructions, where Horizons still serves the plan: 17 of the old fixes were over 1 km off, the worst 237,023 km (2025-06-19). **82 fixes**, 78 n-body coasts, no midway fixes, 19 kicks (18.6 m/s in all). The coast into closest approach at Venus assist 7 now passes 387.1 km up (376.5 in the plan). Points after 2026-09-29 are predictions; the same 14 legs there miss the bound by at most 24%. At 2,999 random moments of the reconstructed span the drawn path is a median 132 km and at most 726 km from the files, at most 0.72 of the bound. What follows describes the version of 2026-12-22.
+
 **81 Horizons fixes, 74 n-body coast legs, no midway fixes.** Fixes sit at events only: launch, 55 perihelia, 10 Venus closest approaches (seven assists, the distant passes of 2026-02-02 and 2031-08-12, and the predicted pass of 2032-11-07), 11 joins in Horizons' record, 3 in the launch window, and the end. The seven other flown legs are two-body arcs at the launch and the joins. The staged version of 2026-12-20 had 197 fixes and no coasts; the first coast placement had 150, 63 of them in hand-typed Venus zones.
 
 - **Venus:** the coasts fly straight through every pass. Flown from 1.5 days before closest approach to 1.5 after with no fix between, the engine misses Horizons by 28-78 km at the seven assists and 5 km at the 2026-02-02 pass (`tools/check_encounters.py`). The planet is held within 2 km there by its mission waypoints.
@@ -51,7 +53,9 @@ Revision 2026-12-11, fit-through 2026-11-15. The 2026-12-08 revision that H1 exa
 Each has the 1% gravity sphere (radius 1.68-1.72 million km, crossed about 1.7 days either side) and the sphere of influence (radius 619,000-620,000 km, crossed 7.5 hours either side), with craft and Venus fixes in `events.json`. v-infinity in equals out at all seven. Published distances were not found; Horizons' own header gives only the dates, which agree. The event tool needed a clamp in a scratch wrapper (window starts before the record for assist 1).
 
 ### Perihelia (`perihelia.json`, 42 to 2029-10)
-35.67 solar radii (24.82 million km, 95.3 km/s) for 1-3; 27.87 (4-5); 20.35 (6-7); 15.98 (8-9); 13.28 (10-16); 11.44 (17-21); 9.864 (22-26, 6,862,560 km, 190.77 km/s); 9.854 (27-31); 9.851-9.853 after (planning trajectory). NASA: 6.1 million km above the surface, 692,000 km/h (192 km/s); Guinness: 6,167,590 km, 11:53:48 UTC. Horizons: 6,166,860 km above 695,700 km; 11:41 UTC; 190.8 km/s. Distance agrees to 730 km; the speed gap (1.4 km/s) and the 12-minute time gap are unresolved.
+35.67 solar radii (24.82 million km, 95.3 km/s) for 1-3; 27.87 (4-5); 20.35 (6-7); 15.98 (8-9); 13.28 (10-16); 11.44 (17-21); 9.864 (22-26, 6,862,560 km, 190.77 km/s); 9.854 (27-31); 9.851-9.853 after (planning trajectory). NASA: 6.1 million km above the surface, 692,000 km/h (192 km/s); Guinness: 6,167,590 km, 11:53:48 UTC. Horizons: 6,166,860 km above 695,700 km; 11:41 UTC; 190.8 km/s. Distance agrees to 730 km.
+
+**The time gap is resolved (2026-12-23):** Horizons serves the plan for that pass. The mission's reconstruction gives perihelion 22 at 11:53:47.6 UTC, 6,863,522 km from the centre, 6,167,821 km above 695,700 km: Guinness's time to the second and its distance to 231 km. Perihelia 23 and 24 move by 16 and 20 minutes; 25 falls in a stretch the check left out and keeps Horizons' value. The speed gap (190.76 against 192 km/s) is still unexplained.
 
 ### Arc fit (W1; bound 1e-5 r, floor 10 km; 5,256 daily samples; about 4 minutes per full run)
 | Run | Arcs | Mean arc | Median rms | Note |
@@ -124,7 +128,7 @@ Structured in the flight file's `sources[]`, each with a `tier`: **navigation** 
 - JPL's navigation role is inferred from the papers' authors and subject; no role statement read.
 - Manoeuvres after 2022 (the navigation table ends there) and the August 2024 one (press only).
 - Published Venus flyby altitudes are approximate (NSSDCA) for V1, V2, V6 and V7; V3-V5 come from the navigation paper.
-- The perihelion speed gap (Horizons 190.8 vs NASA 192 km/s; 190.8 is what a 9.86 R_sun pass on this orbit gives) and time gap (11:41 vs NASA 11:53:48 UTC).
+- The perihelion speed gap (190.8 vs NASA 192 km/s; 190.8 is what a 9.86 R_sun pass on this orbit gives). The time gap was the plan Horizons serves (resolved 2026-12-23, above).
 - Horizons predictions after 2026-11-15 shift with each revision.
 - The APL mission page did not load on 2026-12-20; status comes from NASA's 2026-12-09 post instead.
 - Not needed: the launch second (user, 2026-12-20: the first waypoint fixes the path).

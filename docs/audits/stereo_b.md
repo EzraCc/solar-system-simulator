@@ -26,6 +26,8 @@ Twin of STEREO-A; the shared launch, sources, and light-pressure model are in `d
 
 ## Physics
 
+**Re-placed 2026-12-23 from the checked files** (`pull_horizons.py@5d1d377ab1d7`, engine 0.31.0; the live file). The path is now read from the mission's own trajectory files, inside the stretches the data check left unflagged (`tools/clean_record.py`; `data/horizons-check/stereo_b/`), instead of Horizons' rows. No burn is flown where the record's position jumps; the path breaks at a jump only where a coast would otherwise leave the bound (user, 2026-12-22). **63 fixes**, 33 n-body coasts, 2 midway fixes (2006-11-11 and 2006-11-24), and **3 kicks**: A1 (11.647 m/s), A2+ (28.422 m/s), and P2 (4.945 m/s at 10:02:09 UTC). S1+, A4+, A5+, engineering burn 2, and the dumps come with position jumps, so none is flown. At 2,387 random moments of the tracked span the drawn path is a median 423 km and at most 1,611 km from the files, at most 0.95 of the bound. What follows describes the version of 2026-12-22.
+
 **61 fixes** (51 tracked, 10 predicted), **31 n-body coasts** of 61 legs, **73 kicks**, 3 midway fixes, no leg over the audit bound (60 s along the path, 1,000 km off it). The old file had a straight Earth-to-Moon leg for the first three months.
 
 - **Fix reasons:** seam 20, burn 16, drift 13, flyby 7, provisional 3, launch 1, end 1.
