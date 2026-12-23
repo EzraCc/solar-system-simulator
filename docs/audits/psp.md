@@ -10,6 +10,7 @@ Third mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 | Horizons record | -96, revised 2026-12-11, fit to tracking through 2026-11-15, planning trajectory after; nine kernel segments, 2018-08-12 to 2033-01-01 |
 | Output | `data/flights/psp.json` (schema 2), to the end of Horizons' record, 2033-01-01 |
 | Status | in `data/` |
+| Text checked | 2026-12-23, against the mission pages: status to 2026-12-07 (beacon on 12-05, telemetry from 12-07), from NASA's post of 2026-12-09 |
 
 ## Sections done, deferred, and why
 | Section | State |
