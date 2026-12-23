@@ -133,9 +133,15 @@ def part1_small():
         seam = np.zeros(len(t))
         seam[301] = 0.05
         ok([e[1] for e in C.step_flags(With(), "Sun", t, x, seam)[0]] == [301], "two records 50 m apart there are still flagged")
+        C.LUMPS["Rock"] = (0.04, 265.0)     # with its J2 known, only the lowest part is left out
+        low = C.too_low(With(), "Rock", t)
+        left_out = 0.04 * C.GM["Rock"] / low[0] ** 2 * (265.0 / low[0]) ** 2
+        ok(800 < low[0] < 870 and abs(left_out / C.UNTESTED_KMS2 - 1) < 1e-9 and low[0] < C.sphere(With(), "Rock", t).min(),
+           "an asteroid with a known J2 is tested down to where the rest of its gravity matters")
     finally:
         C.SMALL.remove("Rock")
         del C.GM["Rock"]
+        C.LUMPS.pop("Rock", None)
 
 
 def part1_apart():

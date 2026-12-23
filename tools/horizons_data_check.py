@@ -13,8 +13,8 @@ and row number.
 
 The step test. From row i the state is flown to row i+1 under the gravity of
 the Sun, planets and Moon (each craft's own JPL planet file, or each file's own where the manifest names one,
-"planets"), the manifest's asteroids ("smallBodies") as point masses, Earth's, Mars's and
-Mercury's flattening and the Sun's relativity; the slow remainder (sunlight
+"planets"), the manifest's asteroids ("smallBodies"), the flattening of those, Earth, Mars and
+Mercury and the Sun's relativity; the slow remainder (sunlight
 pressure, ion thrust) is a running median scaled by distance from the Sun
 squared, and may change level where an engine starts or stops. This is a
 test of the record only: it has nothing to do with engine/. What is left over is a
@@ -23,8 +23,8 @@ inside a step of length h gives dp = s dv with 0 <= s <= h. So the part of
 dp that no such s explains (the gap) can't be a burn: two different orbit
 solutions meet there.
 
-Not tested: inside an asteroid's sphere of influence we have no model of its gravity field, so the step test isn't
-run there (listed as notTested). File joins, two records of a file that disagree at one moment (marked untested)
+Not tested: close to an asteroid (about 800 km from the centre of Vesta or Ceres) the uneven gravity that J2 leaves
+out is too strong, so the step test isn't run there (listed as notTested, with the days it covers). File joins, two records of a file that disagree at one moment (marked untested)
 and the row faults are still found. Near a planet our model is rough too: an event whose own flagged steps hold far
 less than one flight across it is cut to those steps.
 
@@ -77,7 +77,7 @@ from spk_type13 import OBLIQUITY_J2000_DEG  # noqa: E402
 import horizons_fit as hf  # noqa: E402
 import source_store  # noqa: E402
 
-VERSION = 4
+VERSION = 5
 AU_KM = 149597870.7
 # GM km^3/s^2, DE440 (Park et al. 2021, Table 2); Mars to Neptune with their moons
 GM = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507,
@@ -93,7 +93,8 @@ C_KMS = 299792.458
 LUMPS = {"Earth": (3e-5, 6378.1366), "Moon": (3e-4, 1737.4), "Venus": (3e-5, 6051.8), "Mercury": (5e-5, 2439.4),
          "Mars": (1e-3, 3396.0)}       # its higher harmonics (MAR099: C22, J3 and on, a few 1e-5 each, times their degree)
 CENTRES = {10: "Sun", 399: "Earth"}
-SMALL = []          # asteroids of the craft being checked (files.json "smallBodies"): point masses, their fields not modelled
+SMALL = []          # asteroids of the craft being checked (files.json "smallBodies"): mass and J2, or mass alone
+UNTESTED_KMS2 = 1e-7     # no step test where J2 leaves out more of an asteroid's pull than this (0.1 mm/s each second)
 J2000 = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 MIN_GAP_KM, MIN_DV_MS = 0.010, 0.001     # smallest jump and velocity step reported
 NOISE = 12                               # and at least this many times the file's own scatter
@@ -225,13 +226,21 @@ def sphere(planets, body, et):
     return np.linalg.norm(parent, axis=1) * (GM[body] / GM["Earth" if body == "Moon" else "Sun"]) ** 0.4
 
 
+def too_low(planets, body, t):
+    """Distance from an asteroid's centre, km, under which the step test isn't run: where what J2 leaves out passes
+    UNTESTED_KMS2, or the whole sphere of influence when only the mass is known."""
+    if body not in LUMPS:
+        return sphere(planets, body, t)
+    share, radius = LUMPS[body]
+    return np.full(len(t), (share * GM[body] * radius ** 2 / UNTESTED_KMS2) ** 0.25)
+
+
 def untested(planets, centre, t, x):
-    """Steps with an end inside the sphere of influence of an asteroid whose field we have no model of: flying them
-    under a point mass would show our shortfall as the record's error."""
+    """Steps with an end so low over an asteroid that our shortfall would show as the record's error."""
     here = x[:, :3] + planets.from_sun(centre, t)
     inside = np.zeros(len(t), bool)
     for b in SMALL:
-        inside |= np.linalg.norm(here - planets.from_sun(b, t), axis=1) < sphere(planets, b, t)
+        inside |= np.linalg.norm(here - planets.from_sun(b, t), axis=1) < too_low(planets, b, t)
     return inside[1:] | inside[:-1]
 
 
@@ -464,11 +473,16 @@ def with_small(craft, man, path):
 def add_small(craft, man):
     """The manifest's asteroids, put where the planet positions are kept and into the pull on the craft."""
     for b in SMALL:
-        GM.pop(b, None)
+        for table in (GM, FLAT, LUMPS):
+            table.pop(b, None)
     SMALL.clear()
     for b in man.get("smallBodies", []):
         GM[b["name"]] = b["gmKm3s2"]
         SMALL.append(b["name"])
+        if "j2" in b:
+            ra, dec = np.radians(b["poleRaDecDeg"])
+            FLAT[b["name"]] = (b["j2"], b["radiusKm"], (np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)))
+            LUMPS[b["name"]] = (b["leftOutShare"], b["radiusKm"])
     for path in {file_planets(craft, man, e) for e in man["files"]}:
         with_small(craft, man, path)
 
@@ -608,6 +622,9 @@ def passes(pl, centre, t, x):
             m = (t >= a) & (t <= z)
             k = np.where(m)[0][np.argmin(r[m])]
             out.append({"body": b, "from": a, "to": z, "closest": t[k], "km": float(r[k])})
+            if b in SMALL:
+                low = runs(t, m & (r < too_low(pl, b, t)))
+                out[-1]["low"] = [low[0][0], low[-1][1], sum(q - p for p, q in low)] if low else None
     return out
 
 
@@ -820,6 +837,8 @@ def run_check(craft, jobs=JOBS):
         if merged and merged[-1]["body"] == p["body"] and p["from"] - merged[-1]["to"] < 1200:
             m = merged[-1]
             m["to"] = p["to"]
+            if p.get("low"):
+                m["low"] = [m["low"][0], p["low"][1], m["low"][2] + p["low"][2]] if m.get("low") else p["low"]
             if p["km"] < m["km"]:
                 m.update(km=p["km"], closest=p["closest"])
         else:
@@ -836,10 +855,11 @@ def run_check(craft, jobs=JOBS):
         result["horizonsOnly"] = only
     if jumps := planet_jumps(craft, man, spans):
         result["horizonsPlanetJumps"] = jumps
-    blind = [p for p in merged if p["body"] in SMALL]
+    blind = [p for p in merged if p.get("low")]
     if blind:           # where only file joins, the file's own records and the row faults are checked
-        result["notTested"] = [{"body": p["body"], "from": iso(p["from"]), "to": iso(p["to"]), "why": "inside its sphere of "
-                                "influence; we have no model of its gravity field, so the step test isn't run"} for p in blind]
+        result["notTested"] = [{"body": p["body"], "from": iso(p["low"][0]), "to": iso(p["low"][1]), "days": round(p["low"][2] / 86400, 1),
+                                "underKm": round(float(too_low(pl, p["body"], np.zeros(1))[0])), "why": "this close to its centre, "
+                                "the uneven gravity past J2 is too strong for the step test"} for p in blind]
     plans = [planned_part(craft, man, e, tr, de) for e in man["files"] if e.get("plannedFrom") for tr in [next(s for s in spans if s["name"] == e["name"])]]
     if plans:
         result["plannedButServed"] = plans
@@ -1099,7 +1119,7 @@ def summary(r):
     for z in r.get("horizonsPlanetJumps", []):
         print(f"  Horizons only: {z['servedKm']:.3g} km jump at {z['at']} from its planet positions ({z['inFileKm']:.3g} km in the file)")
     for z in r.get("notTested", []):
-        print(f"  step test not run near {z['body']}, {z['from'][:10]} to {z['to'][:10]}")
+        print(f"  step test not run within {z['underKm']} km of {z['body']}'s centre: {z['days']} days, {z['from'][:10]} to {z['to'][:10]}")
     for z in r.get("horizonsOnly", []):
         ev = z.get("events", [])
         print(f"  Horizons only, {z['from'][:10]} to {z['to'][:10]}: {z['rows']} rows held; " + (f"{sum('file-join' in e['flags'] for e in ev)} joins and "

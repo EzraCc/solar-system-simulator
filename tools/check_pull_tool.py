@@ -114,7 +114,7 @@ def clean():
     b = [hf.iso(hf.dt_of_jd_utc(q["jd0"]))[:10] for q in cr.burns("lucy")]
     check("2024-12-23" in b and "2025-01-24" in b, "Lucy's burn ten days after Earth is handed to the fit")
     d = cr.jumps("dawn")
-    check(len(d) > 100 and sum(q[3] == 0 for q in d) >= 40, "Dawn: the jumps near Vesta and Ceres, where no velocity step is measured, are still jumps")
+    check(len(d) > 100 and sum(q[3] == 0 for q in d) >= 8, "Dawn: the jumps low over Vesta and Ceres, where no velocity step is measured, are still jumps")
     check(cr.jumps("no_such_craft") == [] and cr.burns("no_such_craft") == [], "a craft not yet checked has neither")
 
 
