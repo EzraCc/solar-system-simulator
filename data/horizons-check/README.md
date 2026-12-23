@@ -25,7 +25,7 @@ One folder per craft:
 | BepiColombo | 1,127,278 | 84 | 58 km | 413 | ion thrust in 62 spans of a day or more; each of the six orbit burns from 2026-11-21 to 12-13 ends in a jump of 1.2 to 2.6 km |
 | Parker Solar Probe | 392,940 | 38 | 14 km | 252 | all 15 published maneuvers found; jumps are at the monthly joins |
 | Psyche | 252,192 | 22 | 31,380 km | 35 | ion thrust in 74 spans of a day or more; the largest is where the plan from 2027-01-05 begins |
-| Dawn | 6.31 million | 116 | 542 km | 1,365 | ion thrust in 120 spans; the step test isn't run near Vesta or Ceres |
+| Dawn | 6.31 million | 116 | 542 km | 2,250 | ion thrust in 156 spans; the step test isn't run within about 800 km of the centre of Vesta or Ceres |
 
 - **Parker:** from 2024-10-19 to 2025-06-25 Horizons serves the plan made before the last Venus flyby, though its page calls it tracked.
   It is off the mission's own reconstruction by 19,580 km (median) and up to 211,100 km. Don't use those rows.
@@ -39,10 +39,13 @@ One folder per craft:
   The prediction is off the mission's later one by 887 km on 2026-12-01 and 30,880 km on 2027-01-04; no reconstruction of those
   days is public yet. At the 2027-01-05 join the path jumps 31,380 km and 11.65 m/s. The 15 joins between its files are all
   flagged, and no cleaned copy is needed.
-- **Dawn:** the check has no gravity field for Vesta or Ceres, so no step is judged from 2011-07-10 to 2012-09-11 inside Vesta's
-  sphere of influence, or from 2015-02-13 on inside Ceres's (to the end of the data, 2043). There, only joins between files and
-  places where a file's own records disagree are found (40 of the 64 jumps inside files): a burn or a bad solution that breaks
-  neither would be missed. Before that, Horizons' copy also jumps by 0.2 to 0.7 km on 2007-09-30, 2009-02-15 and 2009-02-20,
+- **Dawn:** Vesta and Ceres are counted with their mass and flattening (J2, from the Dawn gravity team's models). That is
+  enough down to 835 km from Vesta's centre and 803 km from Ceres's; lower, the rest of their uneven gravity is too strong and
+  no step is judged: 207 days at Vesta between 2011-11-04 and 2012-05-31, and part of each low orbit at Ceres from 2018-06-02.
+  There, only joins between files and places where a file's own records disagree are found (8 of the 64 jumps inside files): a
+  burn or a bad solution that breaks neither would be missed. Of the 885 burns found near the two bodies, 837 are over twice
+  what J2 could leave out; most are a few mm/s, the size of a momentum unload, and none was matched to a published list.
+  In the cruise, Horizons' copy also jumps by 0.2 to 0.7 km on 2007-09-30, 2009-02-15 and 2009-02-20,
   where the file passes from one centre to another and Horizons uses other planet positions than the navigation team.
 - **Parker's planet changes:** Horizons' copy jumps by 0.12 to 0.17 km at 13 changes of centre near Venus and at launch, for the
   same reason (`horizonsPlanetJumps`).

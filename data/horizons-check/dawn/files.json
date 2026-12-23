@@ -675,14 +675,32 @@
    "naifId": 2000004,
    "gmKm3s2": 17.2882844,
    "ephemeris": "sb_vesta_grv_221108",
-   "gmSource": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/pck/dawn_vesta_grv221108_v1.tpc"
+   "gmSource": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/pck/dawn_vesta_grv221108_v1.tpc",
+   "j2": 0.071061,
+   "radiusKm": 265.0,
+   "poleRaDecDeg": [
+    309.06109533,
+    42.23238611
+   ],
+   "leftOutShare": 0.04,
+   "j2Source": "https://sbnarchive.psi.edu/pds4/dawn/gravity/dawn-rss-der-vesta/data-shadr/JGDWN_VES26J_SHA.TAB",
+   "j2Note": "J2 = -sqrt(5) times the normalized C20. leftOutShare: the largest radial pull of the terms past J2 (degrees 2 to 8) in the same model, as a share of GM/r^2 at radiusKm, falling with distance squared."
   },
   {
    "name": "Ceres",
    "naifId": 2000001,
    "gmKm3s2": 62.6290536056,
    "ephemeris": "sb_ceres_grv_171219",
-   "gmSource": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/pck/dawn_ceres_grv171219_v1.tpc"
+   "gmSource": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/pck/dawn_ceres_grv171219_v1.tpc",
+   "j2": 0.02649974,
+   "radiusKm": 470.0,
+   "poleRaDecDeg": [
+    291.42762555,
+    66.76033398
+   ],
+   "leftOutShare": 0.003,
+   "j2Source": "https://sbnarchive.psi.edu/pds4/dawn/gravity/dawn-rss-der-ceres/data-shadr/JGDWN_CER18D_SHA.TAB",
+   "j2Note": "J2 = -sqrt(5) times the normalized C20. leftOutShare: the largest radial pull of the terms past J2 (degrees 2 to 8) in the same model, as a share of GM/r^2 at radiusKm, falling with distance squared."
   }
  ]
 }

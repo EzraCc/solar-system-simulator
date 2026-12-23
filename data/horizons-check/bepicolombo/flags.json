@@ -3,7 +3,7 @@
  "horizonsId": "-121",
  "record": "MPO-BepiColombo",
  "horizonsRevised": "2026-12-15",
- "tool": "tools/horizons_data_check.py v4",
+ "tool": "tools/horizons_data_check.py v5",
  "timeScale": "UTC",
  "trackedThrough": "2026-12-14",
  "files": [
