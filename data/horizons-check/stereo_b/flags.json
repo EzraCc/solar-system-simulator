@@ -3,7 +3,7 @@
  "horizonsId": "-235",
  "record": "STEREO-B_merged",
  "horizonsRevised": "2023-02-08",
- "tool": "tools/horizons_data_check.py v5",
+ "tool": "tools/horizons_data_check.py v6",
  "timeScale": "UTC",
  "trackedThrough": "2014-09-27",
  "files": [

@@ -1,0 +1,260 @@
+{
+ "craft": "new_horizons",
+ "horizonsId": "-98",
+ "record": "New Horizons Spacecraft",
+ "horizonsRevised": "2026-09-01",
+ "trackedThrough": "2026-07-20",
+ "producer": "KinetX Aerospace (New Horizons navigation) for Johns Hopkins APL; archived by NAIF (PDS New Horizons SPICE archive)",
+ "files": [
+  {
+   "name": "nh_recon_e2j_v1",
+   "file": "nh_recon_e2j_v1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_recon_e2j_v1.bsp",
+   "planets": "de413",
+   "horizonsName": "nh_ref_20060119_20150925_v04",
+   "horizonsStart": "2006-Dec-31",
+   "usedFrom": "2006-12-31T23:58:56Z",
+   "usedTo": "2007-03-19T00:00:00",
+   "note": "The reconstruction from launch to 2007-03-19. Horizons lists another name for 2006-12-31 to 2007-03-19; every held row there is this file's own.",
+   "bytes": 2531328,
+   "sha256": "cf8e3713785f04f62380eda1c44c706420c6d39314d86e9e709451b9c458b4ab",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "nh_recon_od117_v01",
+   "file": "nh_recon_od117_v01.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_recon_od117_v01.bsp",
+   "horizonsName": "98_pred_20120501_20160913_od117",
+   "horizonsStart": "2012-May-01",
+   "horizonsStop": "2014-Dec-08",
+   "bytes": 2447360,
+   "sha256": "add442ff6bb4b043b518e0ef1249aab65f70a10f91cd33994e241190b8dbcd4e",
+   "accessed": "2026-12-23",
+   "planets": "nh_recon_od117_v01"
+  },
+  {
+   "name": "nh_recon_pluto_od122_v01",
+   "file": "nh_recon_pluto_od122_v01.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_recon_pluto_od122_v01.bsp",
+   "horizonsStart": "2014-Dec-08",
+   "horizonsStop": "2015-Sep-27",
+   "bytes": 1724416,
+   "sha256": "9c4186d6e444a55ebad769569ebe3640fc8bf5e1eb3f1766c249ae0379ecc434",
+   "accessed": "2026-12-23",
+   "planets": "nh_recon_pluto_od122_v01"
+  },
+  {
+   "name": "nh_recon_arrokoth_od147_v01",
+   "file": "nh_recon_arrokoth_od147_v01.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_recon_arrokoth_od147_v01.bsp",
+   "horizonsStart": "2015-Sep-27",
+   "horizonsStop": "2019-Feb-07",
+   "bytes": 4668416,
+   "sha256": "3595162b808bfd7e98c9871c538de98b660b905d5ec341191e09c16e59e12ce0",
+   "accessed": "2026-12-23",
+   "planets": "nh_recon_arrokoth_od147_v01"
+  },
+  {
+   "name": "nh_pred_alleph_od151",
+   "file": "nh_pred_alleph_od151.bsp",
+   "kind": "predicted",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_pred_alleph_od151.bsp",
+   "horizonsStart": "2019-Feb-07",
+   "horizonsStop": "2021-Oct-01",
+   "usedTo": "2021-10-01T00:00:00",
+   "plannedFrom": {
+    "utc": "2019-12-14T14:13:42Z",
+    "why": "Made 2020-05-18 from tracking to 2019-12-14 (the file's own notes); a prediction from there on.",
+    "against": [
+     "nh_pred_alleph_od164"
+    ]
+   },
+   "bytes": 3830784,
+   "sha256": "fc0bb684eab1a672843394cf3aaec0480b21bedb41b04174d815b464ae41353d",
+   "accessed": "2026-12-23",
+   "planets": "nh_pred_alleph_od151"
+  },
+  {
+   "name": "nh_recon_j2sep07_prelimv1",
+   "file": "nh_recon_j2sep07_prelimv1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_recon_j2sep07_prelimv1.bsp",
+   "planets": "de413",
+   "note": "not in Horizons' list",
+   "bytes": 359424,
+   "sha256": "56f843180d4e60e5c398ab383bedff4ea484ca7bb23b5936619befa9d6117187",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "nh_recon_od077_v01",
+   "file": "nh_recon_od077_v01.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_recon_od077_v01.bsp",
+   "planets": "nh_recon_od077_v01",
+   "note": "not in Horizons' list",
+   "bytes": 14873600,
+   "sha256": "a7304b7c7e6f6e5179cf3fb834b9390cca1934f5274db7761c8d23b7e9fe3da5",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "nh_pred_alleph_od164",
+   "file": "nh_pred_alleph_od164.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_pred_alleph_od164.bsp",
+   "note": "not in Horizons' list. Two solutions: OD157A from 2019-01-01 (tracking to 2022-06-01), OD164 from 2021-10-01 (tracking to 2025-04-18, the file's own notes)",
+   "bytes": 13074432,
+   "sha256": "b676f0053ee02f6e32f7e2b23ca2e865ec9f424caa3f2710e87aa06621adc050",
+   "accessed": "2026-12-23",
+   "planets": "nh_pred_alleph_od164"
+  },
+  {
+   "name": "nh_de433_od161",
+   "file": "nh_de433_od161.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE433), the ones the navigation team used from 2012 on; used by the check",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_de433_od161.bsp",
+   "bytes": 16430080,
+   "sha256": "76f5dbe0a8e13b3cc4f8c54e4a70eabf1000ba595ccc9ec37c44f98a72279404",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de413",
+   "file": "de413.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE413), the ones the files of 2006 and 2007 were made with",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/de413.bsp",
+   "bytes": 16366592,
+   "sha256": "0891ae773be14b92b451a25c901ed832c77435cd6bd822abe654bc99e22d32b3",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "jup365",
+   "file": "jup365.bsp",
+   "shared": true,
+   "role": "Jupiter and its moons about their centre of mass (JPL JUP365)",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/jup365.bsp",
+   "bytes": 184880128,
+   "sha256": "0098375578198ad96c2cbe080932193a431d1739f5d27209e96b602e42c0bd04",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "nh_plu047_od122",
+   "file": "nh_plu047_od122.bsp",
+   "shared": true,
+   "role": "Pluto and its moons about their centre of mass (PLU047, navigation solution OD122)",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/data/spk/nh_plu047_od122.bsp",
+   "bytes": 2158592,
+   "sha256": "259a83f892d7e98b2728c955cc13b9becc7e06ec594bb27ed5f69aa487d4caab",
+   "accessed": "2026-12-23"
+  },
+  {
+   "name": "de440s",
+   "file": "de440s.bsp",
+   "shared": true,
+   "role": "Horizons' planet positions (JPL DE440, the same as its DE441 for these years), used to compare with what it serves",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp",
+   "bytes": 32726016,
+   "sha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+   "accessed": "2026-12-23"
+  }
+ ],
+ "systems": [
+  {
+   "planet": "Jupiter",
+   "centre": 5,
+   "ephemeris": "jup365",
+   "gmSource": "JUP365 file header (sources/naif/jup365.cmt)",
+   "bodies": [
+    {
+     "name": "Jupiter",
+     "naifId": 599,
+     "gmKm3s2": 126686531.9003704
+    },
+    {
+     "name": "Io",
+     "naifId": 501,
+     "gmKm3s2": 5959.915466180539
+    },
+    {
+     "name": "Europa",
+     "naifId": 502,
+     "gmKm3s2": 3202.712099607295
+    },
+    {
+     "name": "Ganymede",
+     "naifId": 503,
+     "gmKm3s2": 9887.832752719638
+    },
+    {
+     "name": "Callisto",
+     "naifId": 504,
+     "gmKm3s2": 7179.283402579837
+    }
+   ]
+  },
+  {
+   "planet": "Pluto",
+   "centre": 9,
+   "ephemeris": "nh_plu047_od122",
+   "gmSource": "PLU060 file header (sources/naif/plu060.cmt)",
+   "bodies": [
+    {
+     "name": "Pluto",
+     "naifId": 999,
+     "gmKm3s2": 869.3261226311508
+    },
+    {
+     "name": "Charon",
+     "naifId": 901,
+     "gmKm3s2": 106.1011388236118
+    }
+   ]
+  }
+ ],
+ "servedOnly": [
+  {
+   "from": "2006-01-19T19:51:00",
+   "to": "2006-12-31T23:58:56",
+   "names": [
+    "nh_pred_20060119_20070101_od021"
+   ]
+  },
+  {
+   "from": "2007-03-19T00:00:00",
+   "to": "2012-05-01T13:46:00",
+   "names": [
+    "98_pred_20070319_20150101_od070"
+   ]
+  },
+  {
+   "from": "2021-10-01T00:00:00",
+   "to": "2050-01-01T00:00:00",
+   "joins": [
+    "2024-06-05T05:56:51"
+   ],
+   "names": [
+    "98_pred_20211001_20500101_od165_v2",
+    "98_pred_20240605_20500101_od166"
+   ]
+  }
+ ],
+ "cleaned": {
+  "from": "2006-01-19T19:50:14Z",
+  "to": "2025-04-18T08:05:41Z",
+  "why": "In 2006, from 2007-03-19 to 2012-05-01 and from 2019-12-14 to 2021-10-01 Horizons serves predictions made before those stretches were flown. These are the navigation team's own reconstructions of them, up to the last tracking in the newest public file; after that Horizons' rows hold the later tracking.",
+  "files": [
+   "nh_recon_e2j_v1",
+   "nh_recon_j2sep07_prelimv1",
+   "nh_recon_od077_v01",
+   "nh_recon_od117_v01",
+   "nh_recon_pluto_od122_v01",
+   "nh_recon_arrokoth_od147_v01",
+   "nh_pred_alleph_od164"
+  ]
+ },
+ "pathOn": "horizons"
+}
