@@ -41,7 +41,8 @@ One folder per craft:
   flagged, and no cleaned copy is needed.
 - **Dawn:** Vesta and Ceres are counted with their mass and flattening (J2, from the Dawn gravity team's models). That is
   enough down to 835 km from Vesta's centre and 803 km from Ceres's; lower, the rest of their uneven gravity is too strong and
-  no step is judged: 207 days at Vesta between 2011-11-04 and 2012-05-31, and part of each low orbit at Ceres from 2018-06-02.
+  no step is judged: 207 days at Vesta between 2011-11-04 and 2012-05-31, and the lowest part of each orbit at Ceres from 2018-06-02 (6.5 days in
+  all up to 2018-10-31).
   There, only joins between files and places where a file's own records disagree are found (8 of the 64 jumps inside files): a
   burn or a bad solution that breaks neither would be missed. Of the 885 burns found near the two bodies, 837 are over twice
   what J2 could leave out; most are a few mm/s, the size of a momentum unload, and none was matched to a published list.
