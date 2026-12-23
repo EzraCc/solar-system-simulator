@@ -38,6 +38,7 @@ import argparse
 import concurrent.futures as cf
 import contextlib
 import copy
+import datetime as dt
 import json
 import os
 import sys
@@ -47,6 +48,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import arc_fit as af  # noqa: E402
+import clean_record  # noqa: E402
 import coast_kicks as ck  # noqa: E402
 import horizons_fit as hf  # noqa: E402
 import pull_horizons as ph  # noqa: E402
@@ -85,6 +87,14 @@ async (a) => {
 
 def tt(jd):
     return float(jd - af.J2000_JD)
+
+
+def place_small(eng, bodies):
+    """Put asteroids where the mission's files have them ({key: rows}), for a craft they pull on (physical.smallBodies)."""
+    if bodies:
+        eng.page.evaluate("""async (b) => { const E = await import('/engine/index.js'); E.setSmallBodyFixes({ bodies: b }); }""",
+                          {k: {"fixes": rows, "windows": [{"from": rows[0][0] - af.J2000_JD, "to": rows[-1][0] - af.J2000_JD, "flight": "", "ca": 0}]}
+                           for k, rows in bodies.items()})
 
 
 def fly(eng, phys, jd0, pos, vel, jds, models):
@@ -198,6 +208,7 @@ def stretch(job):
     phys, (jd, pos, vel), spans, opt = job
     tm.POWER, tm.SHORT_ISP = opt["power"], opt["shortIsp"]          # a worker has its own copy of the module
     with ck.Engine() as eng:
+        place_small(eng, opt["small"])
         def ratio_of(models, i0, state, idx):
             P, _ = fly(eng, phys, *state, jd[idx], [join(models)])
             r, km = of_bound(P[0], pos[idx], vel[idx])
@@ -294,6 +305,7 @@ def main():
     ap.add_argument("--start", help="first anchor, UTC (default: 3 days after the plan's start)")
     ap.add_argument("--checked", action="store_true", help="read the record from the mission's checked files (tools/clean_record.py), "
                                                                   "between --start and --stop even outside the plan")
+    ap.add_argument("--small-bodies", metavar="KEY,KEY", help="asteroids that pull on the craft (vesta,ceres), placed a fix a day from the mission's files (with --checked)")
     ap.add_argument("--stop", help="last anchor, UTC (default: the plan's end); needed where the thrust model ends sooner")
     ap.add_argument("--short-kick-isp", type=float, help="short kicks take xenon at this Isp (s): a craft with no chemical engine, as thrust_model.py")
     ap.add_argument("--refine", type=float, default=0.6, help="add a missed push or a steering knot where a span is over this fraction of the bound")
@@ -354,6 +366,13 @@ def main():
         return a + [{"t": left[0], "kg": a[-1]["kg"], "kind": "calculated", "how": how}, {"t": left[0], "kg": round(a[-1]["kg"] - left[1], 2), "kind": "calculated", "how": how}] \
             + [dict(p, kg=round(p["kg"] - left[1], 2)) for p in b]
     phys = {"mass": with_module(src["mass"]), "srp": srp_now()}
+    small = {}
+    if args.small_bodies:
+        if args.fit_area or not args.checked:
+            raise SystemExit("--small-bodies goes with --checked, and not with --fit-area")
+        phys["smallBodies"] = args.small_bodies.split(",")
+        days = [ds[0] + k * dt.timedelta(days=1) for k in range(-5, (ds[-1] - ds[0]).days + 7)]
+        small = {k: clean_record.asteroid_fixes(args.flight, k.capitalize(), days) for k in phys["smallBodies"]}
     pool = cf.ProcessPoolExecutor(max_workers=args.jobs)
     gaps = []
     if law:
@@ -388,7 +407,7 @@ def main():
                 if s[1] > b:
                     raise SystemExit(f"thrust from {af.jd_iso(s[0])} runs through the anchor at {af.jd_iso(b)}")
             out.append((p, (jd[sel], pos[sel], vel[sel]), mine, {"flyOnly": fly_only, "iters": args.iters, "knots": args.knots, "refine": args.refine,
-                                                                          "power": tm.POWER, "shortIsp": tm.SHORT_ISP}))
+                                                                          "power": tm.POWER, "shortIsp": tm.SHORT_ISP, "small": small}))
         return out
     dropped = [s[2] for s in spans if s[0] < aj[0]]
     if dropped:
@@ -440,7 +459,7 @@ def main():
               "how": "engine arcs and kicks refitted in flight order inside the engine's own coasts, each from the state the model had reached; "
                      f"first fit: {T['tool']} at {T['commit']}"}
     json.dump({"mass": rows, "massSummary": {"startKg": rows[0]["kg"], "endKg": rows[-1]["kg"], "xenonKg": round(used["xenon"], 1), "chemicalKg": round(used["chemical"], 1)},
-               "srp": phys["srp"], "thrust": thrust}, open(args.out, "w"), indent=1)
+               "srp": phys["srp"], **({"smallBodies": phys["smallBodies"]} if small else {}), "thrust": thrust}, open(args.out, "w"), indent=1)
     if args.report:
         with contextlib.suppress(OSError):
             os.makedirs(os.path.dirname(args.report) or ".", exist_ok=True)

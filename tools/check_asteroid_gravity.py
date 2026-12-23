@@ -103,9 +103,7 @@ def main():
         if np.isnan(x).any():
             continue
         fd = [t0 + k * FIX_H * hour for k in range(-16, 21)]
-        p, v = pl.state_from_sun(body.capitalize(), np.array([C.et_of(d) for d in fd]))
-        p, v = p @ ECL.T / hf.AU_KM, v @ ECL.T / hf.AU_KM * 86400
-        fixes.setdefault(body, {}).update({hf.jd_utc(d): [hf.jd_utc(d), *map(float, q), *map(float, w)] for d, q, w in zip(fd, p, v)})
+        fixes.setdefault(body, {}).update({q[0]: q for q in clean_record.asteroid_fixes("dawn", body.capitalize(), fd)})
         r = np.linalg.norm(x[:, :3] - pl.from_sun(body.capitalize(), et) @ ECL.T, axis=1)
         runs.append({"body": body, "kg": kg, "srp": SRP, "start": start, "limit": limit, "r": [float(r.min()), float(r.max())],
                      "rows": [[days_since(d), list(map(float, q[:3] / hf.AU_KM)), list(map(float, q[3:] / hf.AU_KM * 86400))] for d, q in zip(ds, x)]})
