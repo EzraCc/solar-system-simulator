@@ -1106,6 +1106,13 @@ def compare_horizons(spans, result, target):
         served[here] = np.nan
     clean = clean_states(spans, result, et)
     clean[np.isnan(served[:, 0])] = np.nan
+    # where the manifest says Horizons serves something we don't hold: how far, instead of row by row
+    differs = []
+    for w in json.load(open(manifest_path(result["craft"]))).get("servedDiffers", []):
+        k = (et >= et_of(hf.utc(w["from"]))) & (et <= et_of(hf.utc(w["to"])))
+        far = np.linalg.norm(served[k, :3] - x[k, :3], axis=1)
+        differs.append({"from": w["from"], "to": w["to"], "rows": int(k.sum()), "km": float(np.nanmax(far)) if k.any() else 0.0, "maxKm": w["maxKm"]})
+        served[k], clean[k] = np.nan, np.nan
     # Horizons prints times to 0.1 ms, so a fast craft's row can be that much of its motion off
     d = np.maximum(0, np.linalg.norm(served[:, :3] - x[:, :3], axis=1) - 1e-4 * np.linalg.norm(x[:, 3:], axis=1))
     dv = np.linalg.norm(clean[:, 3:] - x[:, 3:], axis=1) * 1000
@@ -1114,7 +1121,7 @@ def compare_horizons(spans, result, target):
     lab = [iso(t) for t in et]
     spoil = np.array([any(a <= q <= b for a, b in win) for q in lab])
     wrong = (dv > 0.05) | (dp > 0.05)
-    return {"et": et, "planetOffsetKm": offset, "atJoin": int(np.isnan(d).sum()), "rows": len(et), "sameAsFiles": int((d < 1e-3).sum()), "worstKm": float(np.nanmax(d)),
+    return {"et": et, "planetOffsetKm": offset, "atJoin": int(np.isnan(d).sum()), "rows": len(et) - sum(w["rows"] for w in differs), "differs": differs, "sameAsFiles": int((d < 1e-3).sum()), "worstKm": float(np.nanmax(d)),
             "worstAt": lab[int(np.nanargmax(d))], "spoiled": int((wrong & spoil).sum()),
             "inJump": int(np.isnan(dv).sum()), "unexplained": [lab[i] for i in np.where(wrong & ~spoil)[0]],
             "maxMs": float(np.nanmax(dv)), "velocityErrorMs": dv, "spoiledMask": spoil}
