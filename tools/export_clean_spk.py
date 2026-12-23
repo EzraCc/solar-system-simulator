@@ -133,6 +133,8 @@ def readme(man, flags, head, ps, rows, spans, holes):
          "  This check was made by the solar_simulator project and is not endorsed by NASA or JPL.", "",
          "How to use it",
          "  Load it in place of the merged file. It is a standard SPICE SPK (type 13, frame J2000, same object and centres).", "",
+         *[f"  Not in this file: {z['from'][:10]} to {z['to'][:10]}, predictions with no public file." for z in man.get("servedOnly", [])],
+         *([""] if man.get("servedOnly") else []),
          "What changed",
          f"  1. Interpolation no longer runs across {n('solution-jump')} places where the position jumps inside a source file.",
          f"     Each is now a segment boundary. Before, velocities within about half an hour were wrong, by up to {max(spikes):,.0f} m/s.",
@@ -162,10 +164,14 @@ def commit():
 def write(craft):
     man, flags, head = load(craft)
     out = os.path.join(CLEAN, craft)
-    os.makedirs(out, exist_ok=True)
     spans = C.used_files(man, craft)
+    if not all(s["track"].plain for s in spans):
+        raise SystemExit(f"{craft}: nothing to export. Its file already breaks at every jump (flags.json), so the mission's own file "
+                         "is the clean one; use it with the flags.")
+    os.makedirs(out, exist_ok=True)
     ps = pieces(man, flags, spans)
-    holes = float(sum(max(0.0, b["t0"] - a["t1"]) for a, b in zip(ps, ps[1:])))
+    gaps = [b["t0"] - a["t1"] for a, b in zip(ps, ps[1:])]
+    holes = float(sum(g for g in gaps if 0 < g < 86400))
     rows = changes(flags)
     with open(os.path.join(out, "CHANGES.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, rows[0].keys())
