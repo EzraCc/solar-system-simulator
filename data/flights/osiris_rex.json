@@ -1,149 +1,3211 @@
 {
-  "operatingAsOf": "2026-01-04",
-  "operatingSource": "Technology.org, 'OSIRIS-APEX spacecraft takes selfie with Earth during flyby' (https://www.technology.org/2026/01/04/osiris-apex-spacecraft-takes-selfie-with-earth-during-flyby/); University of Arizona: cruising to Apophis, arrival 2029 (https://news.arizona.edu/news/three-years-its-second-mission-nasas-osiris-apex-sets-its-sights-2029)",
-  "key": "osiris_rex",
-  "name": "OSIRIS-REx",
-  "destinationLabel": "Asteroid Bennu, back to Earth, then Apophis (OSIRIS-APEX)",
-  "rocket": "Atlas V 411",
-  "payload": "OSIRIS-REx sample-return spacecraft (~2,110 kg wet mass)",
-  "status": "Success",
-  "significance": "OSIRIS-REx was launched to obtain a pristine, uncontaminated sample of a carbon-rich asteroid to test whether such bodies delivered water and organic molecules to the early Earth, targeting Bennu partly because it is also a potentially hazardous near-Earth object with a small but non-negligible impact probability in the next two centuries. It was the first US mission to return a sample from an asteroid, using a novel \"touch-and-go\" collector (TAGSAM) that grabbed material with a burst of nitrogen gas rather than landing, and it returned the largest asteroid sample ever collected, 121.6 grams, more than double the mission's target. Analysis of the returned material confirmed abundant amino acids, nucleobases, and nitrogen-rich compounds, along with mineralogical evidence of long-lived ancient brine and liquid water on Bennu's parent body, plus phosphate and other minerals (including trona) never before seen in extraterrestrial samples. These findings strengthened the case that carbonaceous asteroids were a significant source of the prebiotic chemical ingredients that seeded early Earth.",
-  "statusNote": "Asteroid sample return; extended mission to a second asteroid. Single Earth gravity-assist flyby (2017-09-22, closest approach 17,237 km above Antarctica) tilted the orbital plane to match Bennu's inclination -- a change that would have required more propellant than the spacecraft carried to achieve with thrusters alone. Bennu sample return to Earth 2023-09-24. Spacecraft renamed OSIRIS-APEX and extended to rendezvous with asteroid Apophis in 2029; the path follows it from Bennu back to Earth (sample capsule, 2023-09-24) and on toward Apophis (see below). Extended 2018-12-03 to 2030-03-22T14:23:00Z (tools/extend_path.py): 2021-05-10T20:23:00Z to 2030-03-22T14:23:00Z from JPL Horizons (spacecraft -64). Bennu departure burn 2021-05-10 4:23 p.m. EDT (NASA, https://www.nasa.gov/press-release/nasa-s-osiris-rex-spacecraft-heads-for-earth-with-asteroid-sample); ends where Horizons' published trajectory ends.",
-  "legs": [
-    {
-      "_comment": "Real Earth->Earth loop is ~379 days, just over 1 year, so the raw 2-point geometry wraps to a deceptively small ~13deg angle -- a plain 0-revolution Lambert solve through that angle finds a near-parabolic, sun-grazing 'solution' (e~0.995) instead of the real near-circular ~1 AU loop. Split through a real recorded midpoint (JPL Horizons target -64, 2017-03-09, checked 2026-07) so each half is anchored to an actual position instead of extrapolating the wrong revolution count.",
-      "type": "lambert",
-      "fromBody": "Earth",
-      "toBody": { "fixedPos": [-0.8409, -0.6337, 0.002037] },
-      "departDate": "2016-09-08",
-      "arrivalDate": "2017-03-09"
-    },
-    {
-      "type": "lambert",
-      "fromBody": { "fixedPos": [-0.8409, -0.6337, 0.002037] },
-      "toBody": "Earth",
-      "departDate": "2017-03-09",
-      "arrivalDate": "2017-09-22"
-    },
-    {
-      "type": "gravity_assist",
-      "body": "Earth",
-      "date": "2017-09-22",
-      "periapsisKm": 17237
-    },
-    {
-      "type": "lambert",
-      "fromBody": "Earth",
-      "toBody": "bennu",
-      "departDate": "2017-09-22",
-      "arrivalDate": "2018-12-03"
-    },
-    {"type": "loiter", "location": "bennu", "departure": "2021-05-10T20:23Z"},
-    {"type": "lambert", "fromBody": "bennu", "toBody": {"fixedPos": [-0.178169956, 0.90534938, 0.094228869]}, "departDate": "2021-05-10T20:23:00Z", "arrivalDate": "2021-06-27T14:23:00Z", "_comment": "Added by tools/extend_path.py (2026-11-28): 2021-05-10T20:23:00Z to 2030-03-22T14:23:00Z from JPL Horizons (spacecraft -64). Calculated legs are estimate (dashed). Bennu departure burn 2021-05-10 4:23 p.m. EDT (NASA, https://www.nasa.gov/press-release/nasa-s-osiris-rex-spacecraft-heads-for-earth-with-asteroid-sample); ends where Horizons' published trajectory ends."},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.178169956, 0.90534938, 0.094228869]}, "toBody": {"fixedPos": [-1.056870734, 0.35606918, 0.039030034]}, "departDate": "2021-06-27T14:23:00Z", "arrivalDate": "2021-08-26T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-1.056870734, 0.35606918, 0.039030034]}, "toBody": {"fixedPos": [-1.026255147, -0.899387643, -0.091207015]}, "departDate": "2021-08-26T02:23:00Z", "arrivalDate": "2021-11-25T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-1.026255147, -0.899387643, -0.091207015]}, "toBody": {"fixedPos": [0.264976998, -1.302330438, -0.135557957]}, "departDate": "2021-11-25T08:23:00Z", "arrivalDate": "2022-03-17T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.264976998, -1.302330438, -0.135557957]}, "toBody": {"fixedPos": [1.019131297, -0.337164309, -0.036979405]}, "departDate": "2022-03-17T02:23:00Z", "arrivalDate": "2022-06-10T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [1.019131297, -0.337164309, -0.036979405]}, "toBody": {"fixedPos": [0.681852395, 0.604080602, 0.061285864]}, "departDate": "2022-06-10T08:23:00Z", "arrivalDate": "2022-08-05T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.681852395, 0.604080602, 0.061285864]}, "toBody": {"fixedPos": [-0.188107827, 0.904450282, 0.094157084]}, "departDate": "2022-08-05T08:23:00Z", "arrivalDate": "2022-09-22T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.188107827, 0.904450282, 0.094157084]}, "toBody": {"fixedPos": [-1.06127113, 0.349007773, 0.038300113]}, "departDate": "2022-09-22T02:23:00Z", "arrivalDate": "2022-11-20T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-1.06127113, 0.349007773, 0.038300113]}, "toBody": {"fixedPos": [-1.020759615, -0.907435629, -0.092060621]}, "departDate": "2022-11-20T14:23:00Z", "arrivalDate": "2023-02-20T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-1.020759615, -0.907435629, -0.092060621]}, "toBody": {"fixedPos": [0.274218351, -1.298991879, -0.135233844]}, "departDate": "2023-02-20T02:23:00Z", "arrivalDate": "2023-06-11T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.274218351, -1.298991879, -0.135233844]}, "toBody": {"fixedPos": [1.019925584, -0.329240931, -0.036148594]}, "departDate": "2023-06-11T20:23:00Z", "arrivalDate": "2023-09-04T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [1.019925584, -0.329240931, -0.036148594]}, "toBody": {"fixedPos": [1.017741495, -0.072010078, -0.009439341]}, "departDate": "2023-09-04T20:23:00Z", "arrivalDate": "2023-09-19T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [1.017741495, -0.072010078, -0.009439341]}, "toBody": {"fixedPos": [1.003159768, 0.016901316, -3.5797e-05]}, "departDate": "2023-09-19T14:23:00Z", "arrivalDate": "2023-09-24T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [1.003159768, 0.016901316, -3.5797e-05]}, "toBody": {"fixedPos": [0.987453889, 0.08665153, 0.001995707]}, "departDate": "2023-09-24T14:23:00Z", "arrivalDate": "2023-09-29T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.987453889, 0.08665153, 0.001995707]}, "toBody": {"fixedPos": [0.299024346, 0.644117928, 0.017507071]}, "departDate": "2023-09-29T14:23:00Z", "arrivalDate": "2023-11-23T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.299024346, 0.644117928, 0.017507071]}, "toBody": {"fixedPos": [-0.306211349, 0.432788156, 0.011936933]}, "departDate": "2023-11-23T14:23:00Z", "arrivalDate": "2023-12-21T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.306211349, 0.432788156, 0.011936933]}, "toBody": {"fixedPos": [-0.507308844, -0.049507813, -0.001179494]}, "departDate": "2023-12-21T02:23:00Z", "arrivalDate": "2024-01-09T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.507308844, -0.049507813, -0.001179494]}, "toBody": {"fixedPos": [-0.264822229, -0.583282401, -0.015853666]}, "departDate": "2024-01-09T08:23:00Z", "arrivalDate": "2024-02-01T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.264822229, -0.583282401, -0.015853666]}, "toBody": {"fixedPos": [0.539597686, -0.747995624, -0.020623194]}, "departDate": "2024-02-01T20:23:00Z", "arrivalDate": "2024-03-18T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.539597686, -0.747995624, -0.020623194]}, "toBody": {"fixedPos": [0.983328818, 0.099929741, 0.002403446]}, "departDate": "2024-03-18T02:23:00Z", "arrivalDate": "2024-05-31T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.983328818, 0.099929741, 0.002403446]}, "toBody": {"fixedPos": [0.288712195, 0.644793125, 0.017515432]}, "departDate": "2024-05-31T02:23:00Z", "arrivalDate": "2024-07-24T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.288712195, 0.644793125, 0.017515432]}, "toBody": {"fixedPos": [-0.310855281, 0.427992601, 0.011790842]}, "departDate": "2024-07-24T14:23:00Z", "arrivalDate": "2024-08-20T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.310855281, 0.427992601, 0.011790842]}, "toBody": {"fixedPos": [-0.507238819, -0.056445291, -0.00137531]}, "departDate": "2024-08-20T20:23:00Z", "arrivalDate": "2024-09-09T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.507238819, -0.056445291, -0.00137531]}, "toBody": {"fixedPos": [-0.256270522, -0.590992499, -0.016056647]}, "departDate": "2024-09-09T02:23:00Z", "arrivalDate": "2024-10-02T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.256270522, -0.590992499, -0.016056647]}, "toBody": {"fixedPos": [0.554476601, -0.74253647, -0.020466837]}, "departDate": "2024-10-02T20:23:00Z", "arrivalDate": "2024-11-17T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.554476601, -0.74253647, -0.020466837]}, "toBody": {"fixedPos": [0.977996101, 0.117265155, 0.002881576]}, "departDate": "2024-11-17T14:23:00Z", "arrivalDate": "2025-01-30T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.977996101, 0.117265155, 0.002881576]}, "toBody": {"fixedPos": [0.272985753, 0.645886986, 0.017553732]}, "departDate": "2025-01-30T20:23:00Z", "arrivalDate": "2025-03-25T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.272985753, 0.645886986, 0.017553732]}, "toBody": {"fixedPos": [-0.320071201, 0.418483811, 0.011536599]}, "departDate": "2025-03-25T20:23:00Z", "arrivalDate": "2025-04-21T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.320071201, 0.418483811, 0.011536599]}, "toBody": {"fixedPos": [-0.506947502, -0.070004193, -0.001746021]}, "departDate": "2025-04-21T20:23:00Z", "arrivalDate": "2025-05-11T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.506947502, -0.070004193, -0.001746021]}, "toBody": {"fixedPos": [-0.243434341, -0.60209455, -0.016367555]}, "departDate": "2025-05-11T02:23:00Z", "arrivalDate": "2025-06-04T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.243434341, -0.60209455, -0.016367555]}, "toBody": {"fixedPos": [0.576305273, -0.733877254, -0.02023518]}, "departDate": "2025-06-04T02:23:00Z", "arrivalDate": "2025-07-20T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.576305273, -0.733877254, -0.02023518]}, "toBody": {"fixedPos": [1.011080091, -0.06143497, -0.001990627]}, "departDate": "2025-07-20T14:23:00Z", "arrivalDate": "2025-09-18T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [1.011080091, -0.06143497, -0.001990627]}, "toBody": {"fixedPos": [1.003686181, 0.008464591, -4.8791e-05]}, "departDate": "2025-09-18T14:23:00Z", "arrivalDate": "2025-09-23T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [1.003686181, 0.008464591, -4.8791e-05]}, "toBody": {"fixedPos": [0.979618764, 0.093825634, 1.6263e-05]}, "departDate": "2025-09-23T14:23:00Z", "arrivalDate": "2025-09-28T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.979618764, 0.093825634, 1.6263e-05]}, "toBody": {"fixedPos": [0.34250659, 0.761765681, 5.9996e-05]}, "departDate": "2025-09-28T14:23:00Z", "arrivalDate": "2025-11-16T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.34250659, 0.761765681, 5.9996e-05]}, "toBody": {"fixedPos": [-0.502666823, 0.691441927, 4.6598e-05]}, "departDate": "2025-11-16T14:23:00Z", "arrivalDate": "2025-12-28T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.502666823, 0.691441927, 4.6598e-05]}, "toBody": {"fixedPos": [-1.03342058, -0.112372244, -1.8247e-05]}, "departDate": "2025-12-28T14:23:00Z", "arrivalDate": "2026-02-19T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-1.03342058, -0.112372244, -1.8247e-05]}, "toBody": {"fixedPos": [-0.515022285, -1.16827316, -9.1512e-05]}, "departDate": "2026-02-19T20:23:00Z", "arrivalDate": "2026-05-13T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.515022285, -1.16827316, -9.1512e-05]}, "toBody": {"fixedPos": [0.727725329, -0.993705116, -6.7186e-05]}, "departDate": "2026-05-13T14:23:00Z", "arrivalDate": "2026-08-21T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.727725329, -0.993705116, -6.7186e-05]}, "toBody": {"fixedPos": [0.97393406, 0.110423369, 1.6274e-05]}, "departDate": "2026-08-21T20:23:00Z", "arrivalDate": "2026-11-04T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.97393406, 0.110423369, 1.6274e-05]}, "toBody": {"fixedPos": [0.328345583, 0.76683379, 5.8935e-05]}, "departDate": "2026-11-04T14:23:00Z", "arrivalDate": "2026-12-23T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.328345583, 0.76683379, 5.8935e-05]}, "toBody": {"fixedPos": [-0.515408562, 0.684272885, 4.5804e-05]}, "departDate": "2026-12-23T08:23:00Z", "arrivalDate": "2027-02-03T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.515408562, 0.684272885, 4.5804e-05]}, "toBody": {"fixedPos": [-0.959340231, 0.172769989, 4.654e-06]}, "departDate": "2027-02-03T08:23:00Z", "arrivalDate": "2027-03-11T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.959340231, 0.172769989, 4.654e-06]}, "toBody": {"fixedPos": [-0.990404275, 0.088373217, -1.899e-06]}, "departDate": "2027-03-11T02:23:00Z", "arrivalDate": "2027-03-16T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.990404275, 0.088373217, -1.899e-06]}, "toBody": {"fixedPos": [-1.004392124, 0.018329019, 1.138e-06]}, "departDate": "2027-03-16T02:23:00Z", "arrivalDate": "2027-03-21T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-1.004392124, 0.018329019, 1.138e-06]}, "toBody": {"fixedPos": [-0.455495693, -0.759580286, 4.4713e-05]}, "departDate": "2027-03-21T02:23:00Z", "arrivalDate": "2027-05-31T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.455495693, -0.759580286, 4.4713e-05]}, "toBody": {"fixedPos": [0.306047969, -0.540274865, 3.8735e-05]}, "departDate": "2027-05-31T14:23:00Z", "arrivalDate": "2027-07-12T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.306047969, -0.540274865, 3.8735e-05]}, "toBody": {"fixedPos": [0.510214468, -0.003089099, 1.0372e-05]}, "departDate": "2027-07-12T08:23:00Z", "arrivalDate": "2027-08-04T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.510214468, -0.003089099, 1.0372e-05]}, "toBody": {"fixedPos": [0.271131119, 0.475127395, -2.3263e-05]}, "departDate": "2027-08-04T02:23:00Z", "arrivalDate": "2027-08-24T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.271131119, 0.475127395, -2.3263e-05]}, "toBody": {"fixedPos": [-0.375328459, 0.639199569, -4.611e-05]}, "departDate": "2027-08-24T02:23:00Z", "arrivalDate": "2027-09-22T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.375328459, 0.639199569, -4.611e-05]}, "toBody": {"fixedPos": [-0.994967889, -0.010177588, -1.9202e-05]}, "departDate": "2027-09-22T20:23:00Z", "arrivalDate": "2027-11-19T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.994967889, -0.010177588, -1.9202e-05]}, "toBody": {"fixedPos": [-0.429014505, -0.763939494, 3.8304e-05]}, "departDate": "2027-11-19T20:23:00Z", "arrivalDate": "2028-01-29T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.429014505, -0.763939494, 3.8304e-05]}, "toBody": {"fixedPos": [0.318645574, -0.526904104, 3.8857e-05]}, "departDate": "2028-01-29T02:23:00Z", "arrivalDate": "2028-03-10T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.318645574, -0.526904104, 3.8857e-05]}, "toBody": {"fixedPos": [0.509198006, 0.011365514, 9.596e-06]}, "departDate": "2028-03-10T02:23:00Z", "arrivalDate": "2028-04-01T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.509198006, 0.011365514, 9.596e-06]}, "toBody": {"fixedPos": [0.260620215, 0.483949476, -2.4556e-05]}, "departDate": "2028-04-01T14:23:00Z", "arrivalDate": "2028-04-21T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.260620215, 0.483949476, -2.4556e-05]}, "toBody": {"fixedPos": [-0.395488001, 0.634973727, -4.7148e-05]}, "departDate": "2028-04-21T14:23:00Z", "arrivalDate": "2028-05-21T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.395488001, 0.634973727, -4.7148e-05]}, "toBody": {"fixedPos": [-0.997227651, -0.035412478, -1.7688e-05]}, "departDate": "2028-05-21T20:23:00Z", "arrivalDate": "2028-07-19T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.997227651, -0.035412478, -1.7688e-05]}, "toBody": {"fixedPos": [-0.407795069, -0.768153858, 4.0234e-05]}, "departDate": "2028-07-19T14:23:00Z", "arrivalDate": "2028-09-27T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.407795069, -0.768153858, 4.0234e-05]}, "toBody": {"fixedPos": [0.327083749, -0.517557908, 3.9372e-05]}, "departDate": "2028-09-27T08:23:00Z", "arrivalDate": "2028-11-06T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.327083749, -0.517557908, 3.9372e-05]}, "toBody": {"fixedPos": [0.507842409, 0.025944735, 8.589e-06]}, "departDate": "2028-11-06T14:23:00Z", "arrivalDate": "2028-11-29T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.507842409, 0.025944735, 8.589e-06]}, "toBody": {"fixedPos": [0.249854678, 0.492613663, -2.627e-05]}, "departDate": "2028-11-29T02:23:00Z", "arrivalDate": "2028-12-19T02:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.249854678, 0.492613663, -2.627e-05]}, "toBody": {"fixedPos": [-0.415488046, 0.630226877, -4.8359e-05]}, "departDate": "2028-12-19T02:23:00Z", "arrivalDate": "2029-01-18T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.415488046, 0.630226877, -4.8359e-05]}, "toBody": {"fixedPos": [-0.99857995, -0.060670345, -1.5896e-05]}, "departDate": "2029-01-18T20:23:00Z", "arrivalDate": "2029-03-19T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.99857995, -0.060670345, -1.5896e-05]}, "toBody": {"fixedPos": [-0.948017621, -0.341596805, 3.24e-06]}, "departDate": "2029-03-19T08:23:00Z", "arrivalDate": "2029-04-08T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.948017621, -0.341596805, 3.24e-06]}, "toBody": {"fixedPos": [-0.91786272, -0.404869689, 9.44e-06]}, "departDate": "2029-04-08T20:23:00Z", "arrivalDate": "2029-04-13T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.91786272, -0.404869689, 9.44e-06]}, "toBody": {"fixedPos": [-0.865143158, -0.477484786, 0.003491107]}, "departDate": "2029-04-13T20:23:00Z", "arrivalDate": "2029-04-18T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.865143158, -0.477484786, 0.003491107]}, "toBody": {"fixedPos": [-0.017389001, -0.894629259, 0.031535437]}, "departDate": "2029-04-18T20:23:00Z", "arrivalDate": "2029-06-08T20:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [-0.017389001, -0.894629259, 0.031535437]}, "toBody": {"fixedPos": [0.822074853, -0.490327854, 0.030174735]}, "departDate": "2029-06-08T20:23:00Z", "arrivalDate": "2029-07-28T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.822074853, -0.490327854, 0.030174735]}, "toBody": {"fixedPos": [1.006576485, 0.56215763, -0.004384149]}, "departDate": "2029-07-28T08:23:00Z", "arrivalDate": "2029-10-01T08:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [1.006576485, 0.56215763, -0.004384149]}, "toBody": {"fixedPos": [0.016184686, 1.309031634, -0.046288212]}, "departDate": "2029-10-01T08:23:00Z", "arrivalDate": "2030-01-01T14:23:00Z"},
-    {"type": "lambert", "fromBody": {"fixedPos": [0.016184686, 1.309031634, -0.046288212]}, "toBody": {"fixedPos": [-0.921164532, 0.818253594, -0.043366216]}, "departDate": "2030-01-01T14:23:00Z", "arrivalDate": "2030-03-22T14:23:00Z"}
-  ],
-  "dataSources": [
-    {
-      "title": "JPL Horizons, spacecraft -64 (OSIRIS-REx)",
-      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-64%27",
-      "note": "trajectory record; legs, tours and fitted orbits are built from and checked against this ephemeris"
-    },
-    {"title": "NASA, OSIRIS-REx heads for Earth with asteroid sample", "url": "https://www.nasa.gov/press-release/nasa-s-osiris-rex-spacecraft-heads-for-earth-with-asteroid-sample", "note": "Bennu departure burn 2021-05-10 4:23 p.m. EDT"}
-  ],
-  "assets": {
-    "spacecraft": {
-      "title": "OSIRIS-REx",
-      "infoUrl": "https://en.wikipedia.org/wiki/OSIRIS-REx",
-      "localImage": "images/missions/osiris_rex/spacecraft.png"
-    },
-    "rocket": {
-      "title": "Atlas V",
-      "infoUrl": "https://en.wikipedia.org/wiki/Atlas_V",
-      "localImage": "images/rockets/atlas_v.jpg"
-    }
+ "operatingAsOf": "2026-10-12",
+ "key": "osiris_rex",
+ "name": "OSIRIS-REx",
+ "destinationLabel": "Asteroid Bennu, back to Earth, then Apophis (OSIRIS-APEX)",
+ "rocket": "Atlas V 411",
+ "payload": "OSIRIS-REx sample-return spacecraft (2,110 kg wet mass)",
+ "status": "Success",
+ "legs": [
+  {
+   "type": "lambert",
+   "fromBody": "Earth",
+   "toBody": {
+    "fixedPos": [
+     0.9794178079223209,
+     -0.23462560092149062,
+     -5.689921219246618e-05
+    ],
+    "fix": "f001"
+   },
+   "departDate": "2016-09-08T23:05:00Z",
+   "arrivalDate": "2016-09-09T00:10:00Z"
   },
-  "timeline": [
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.9794178079223209,
+     -0.23462560092149062,
+     -5.689921219246618e-05
+    ],
+    "fix": "f001"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.9793860685355895,
+     -0.23386550498342376,
+     -7.343550321021531e-05
+    ],
+    "fix": "f002"
+   },
+   "departDate": "2016-09-09T00:10:00Z",
+   "arrivalDate": "2016-09-09T01:14:00Z"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.9793860685355895,
+     -0.23386550498342376,
+     -7.343550321021531e-05
+    ],
+    "fix": "f002"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.9793865921273657,
+     -0.23196511677767456,
+     -8.707138802850465e-05
+    ],
+    "fix": "f003"
+   },
+   "departDate": "2016-09-09T01:14:00Z",
+   "arrivalDate": "2016-09-09T03:56:00Z"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.9793865921273657,
+     -0.23196511677767456,
+     -8.707138802850465e-05
+    ],
+    "fix": "f003"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.9794164767433627,
+     -0.22981084341315527,
+     -9.74180470594454e-05
+    ],
+    "fix": "f004"
+   },
+   "departDate": "2016-09-09T03:56:00Z",
+   "arrivalDate": "2016-09-09T07:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.9794164767433627,
+     -0.22981084341315527,
+     -9.74180470594454e-05
+    ],
+    "fix": "f004"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.9795433641231301,
+     -0.22266715328982,
+     -0.0001263211159789971
+    ],
+    "fix": "f005"
+   },
+   "departDate": "2016-09-09T07:00:00Z",
+   "arrivalDate": "2016-09-09T17:10:00Z"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.9795433641231301,
+     -0.22266715328982,
+     -0.0001263211159789971
+    ],
+    "fix": "f005"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.9797227390473336,
+     -0.2068227887003614,
+     -0.0001858273734570208
+    ],
+    "fix": "f006"
+   },
+   "departDate": "2016-09-09T17:10:00Z",
+   "arrivalDate": "2016-09-10T15:40:00Z"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.9797227390473336,
+     -0.2068227887003614,
+     -0.0001858273734570208
+    ],
+    "fix": "f006"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.9794027455502765,
+     -0.17545484206755907,
+     -0.00030035404164479375
+    ],
+    "fix": "f007"
+   },
+   "departDate": "2016-09-10T15:40:00Z",
+   "arrivalDate": "2016-09-12T12:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     0.9794027455502765,
+     -0.17545484206755907,
+     -0.00030035404164479375
+    ],
+    "fixedVel": [
+     -0.00043322545192678747,
+     0.017031806371399824,
+     -6.163672147114668e-05
+    ],
+    "fix": "f007"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.2712073104184888,
+     -1.1656739573390376,
+     0.003462933097544613
+    ],
+    "fixedVel": [
+     0.013289814064254363,
+     -0.004838876716214573,
+     1.1132584860524861e-05
+    ],
+    "fix": "f008"
+   },
+   "departDate": "2016-09-12T12:00:00Z",
+   "arrivalDate": "2017-05-01T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.2712073104184888,
+     -1.1656739573390376,
+     0.003462933097544613
+    ],
+    "fixedVel": [
+     0.013289814064254363,
+     -0.004838876716214573,
+     1.1132584860524861e-05
+    ],
+    "fix": "f008"
+   },
+   "toBody": {
+    "fixedPos": [
+     1.0035311052005575,
+     -0.006495536085733609,
+     -0.00014995115495181714
+    ],
+    "fixedVel": [
+     -0.004900641111911369,
+     0.017107889896706287,
+     0.0013610545867202238
+    ],
+    "fix": "f009"
+   },
+   "departDate": "2017-05-01T00:00:00Z",
+   "arrivalDate": "2017-09-22T16:52:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "gravity_assist",
+   "body": "Earth",
+   "date": "2017-09-22T16:51:46Z",
+   "periapsisKm": 17220.7,
+   "fix": "f009",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     1.0035311052005575,
+     -0.006495536085733609,
+     -0.00014995115495181714
+    ],
+    "fixedVel": [
+     -0.004900641111911369,
+     0.017107889896706287,
+     0.0013610545867202238
+    ],
+    "fix": "f009"
+   },
+   "toBody": {
+    "fixedPos": [
+     1.000690162555266,
+     0.007434234855588591,
+     0.0014562051416088075
+    ],
+    "fixedVel": [
+     -0.003490367355143266,
+     0.017479060093537353,
+     0.0019771094882740856
+    ],
+    "fix": "f010"
+   },
+   "departDate": "2017-09-22T16:52:00Z",
+   "arrivalDate": "2017-09-23T12:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     1.000690162555266,
+     0.007434234855588591,
+     0.0014562051416088075
+    ],
+    "fixedVel": [
+     -0.003490367355143266,
+     0.017479060093537353,
+     0.0019771094882740856
+    ],
+    "fix": "f010"
+   },
+   "toBody": {
+    "fixedPos": [
+     -1.1058419904536254,
+     -0.0331657998399144,
+     -0.004504449495893287
+    ],
+    "fixedVel": [
+     -0.0027843748042678204,
+     -0.015913968274899618,
+     -0.0017681694087359708
+    ],
+    "fix": "f011"
+   },
+   "departDate": "2017-09-23T12:00:00Z",
+   "arrivalDate": "2018-03-01T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -1.1058419904536254,
+     -0.0331657998399144,
+     -0.004504449495893287
+    ],
+    "fixedVel": [
+     -0.0027843748042678204,
+     -0.015913968274899618,
+     -0.0017681694087359708
+    ],
+    "fix": "f011"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.22515541668468309,
+     -1.2583849822039856,
+     -0.1397671680056033
+    ],
+    "fixedVel": [
+     0.013247170771028147,
+     0.003702465187737519,
+     0.0004123433201751258
+    ],
+    "fix": "f012"
+   },
+   "departDate": "2018-03-01T00:00:00Z",
+   "arrivalDate": "2018-08-01T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     0.22515541668468309,
+     -1.2583849822039856,
+     -0.1397671680056033
+    ],
+    "fixedVel": [
+     0.013247170771028147,
+     0.003702465187737519,
+     0.0004123433201751258
+    ],
+    "fix": "f012"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.9124749424106747,
+     0.2849379855957725,
+     0.026704617555477244
+    ],
+    "fixedVel": [
+     -0.008089807246101038,
+     0.016949511215953294,
+     0.0018207322700674006
+    ],
+    "fix": "f013"
+   },
+   "departDate": "2018-08-01T00:00:00Z",
+   "arrivalDate": "2018-11-30T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.9124749424106747,
+     0.2849379855957725,
+     0.026704617555477244
+    ],
+    "fix": "f013"
+   },
+   "toBody": "bennu",
+   "departDate": "2018-11-30T00:00:00Z",
+   "arrivalDate": "2018-12-03T17:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "fromBody": "bennu",
+   "toBody": {
+    "fixedPos": [
+     0.6726888068839382,
+     0.6128347313573581,
+     0.06219955424416782
+    ],
+    "fix": "f014"
+   },
+   "departDate": "2021-05-10T20:00:00Z",
+   "arrivalDate": "2021-05-12T00:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     0.6726888068839382,
+     0.6128347313573581,
+     0.06219955424416782
+    ],
+    "fixedVel": [
+     -0.014412514852673301,
+     0.013489942594369756,
+     0.0014275202537164444
+    ],
+    "fix": "f014"
+   },
+   "toBody": {
+    "fixedPos": [
+     -1.171839765970641,
+     -0.6072015927479394,
+     -0.0606202314266072
+    ],
+    "fixedVel": [
+     0.004278506251460046,
+     -0.013063984020074854,
+     -0.0013631229670729257
+    ],
+    "fix": "f015"
+   },
+   "departDate": "2021-05-12T00:00:00Z",
+   "arrivalDate": "2021-11-01T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -1.171839765970641,
+     -0.6072015927479394,
+     -0.0606202314266072
+    ],
+    "fixedVel": [
+     0.004278506251460046,
+     -0.013063984020074854,
+     -0.0013631229670729257
+    ],
+    "fix": "f015"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.45103084051192927,
+     -1.2145438112677402,
+     -0.1268251628060827
+    ],
+    "fixedVel": [
+     0.012105569825574647,
+     0.007103539908791875,
+     0.0007125125863662054
+    ],
+    "fix": "f016"
+   },
+   "departDate": "2021-11-01T00:00:00Z",
+   "arrivalDate": "2022-04-01T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     0.45103084051192927,
+     -1.2145438112677402,
+     -0.1268251628060827
+    ],
+    "fixedVel": [
+     0.012105569825574647,
+     0.007103539908791875,
+     0.0007125125863662054
+    ],
+    "fix": "f016"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.17647976962150178,
+     0.9055147622668709,
+     0.09424432039933898
+    ],
+    "fixedVel": [
+     -0.019448583379290132,
+     -0.0016781705375998775,
+     -0.00013544286201244235
+    ],
+    "fix": "f017"
+   },
+   "departDate": "2022-04-01T00:00:00Z",
+   "arrivalDate": "2022-09-21T12:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     -0.17647976962150178,
+     0.9055147622668709,
+     0.09424432039933898
+    ],
+    "fix": "f017"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.1813398511404267,
+     0.9050847232113938,
+     0.09420937225850007
+    ],
+    "fix": "f018"
+   },
+   "departDate": "2022-09-21T12:00:00Z",
+   "arrivalDate": "2022-09-21T18:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.1813398511404267,
+     0.9050847232113938,
+     0.09420937225850007
+    ],
+    "fixedVel": [
+     -0.0194319912855846,
+     -0.0017621810567399888,
+     -0.0001440650375294015
+    ],
+    "fix": "f018"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.1861956925773352,
+     0.9046337355355402,
+     0.09417230255988593
+    ],
+    "fixedVel": [
+     -0.01941498589908941,
+     -0.0018459060581329978,
+     -0.00015277956339622244
+    ],
+    "fix": "f019"
+   },
+   "departDate": "2022-09-21T18:00:00Z",
+   "arrivalDate": "2022-09-22T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.1861956925773352,
+     0.9046337355355402,
+     0.09417230255988593
+    ],
+    "fixedVel": [
+     -0.01941498589908941,
+     -0.0018459060581329978,
+     -0.00015277956339622244
+    ],
+    "fix": "f019"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.42330261414344633,
+     -1.2303836274365154,
+     -0.1284160397958811
+    ],
+    "fixedVel": [
+     0.012237520030307812,
+     0.006732585966730284,
+     0.0006737919186065152
+    ],
+    "fix": "f020"
+   },
+   "departDate": "2022-09-22T00:00:00Z",
+   "arrivalDate": "2023-06-23T18:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     0.42330261414344633,
+     -1.2303836274365154,
+     -0.1284160397958811
+    ],
+    "fixedVel": [
+     0.012237520030307812,
+     0.006732585966730284,
+     0.0006737919186065152
+    ],
+    "fix": "f020"
+   },
+   "toBody": {
+    "fixedPos": [
+     1.0030667516654017,
+     0.01715262914471536,
+     1.0122224496761197e-05
+    ],
+    "fixedVel": [
+     -0.006450663204952334,
+     0.01437060904415414,
+     0.0028150393743572423
+    ],
+    "fix": "f021"
+   },
+   "departDate": "2023-06-23T18:00:00Z",
+   "arrivalDate": "2023-09-24T14:44:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "gravity_assist",
+   "body": "Earth",
+   "date": "2023-09-24T14:44:48Z",
+   "periapsisKm": 780.9,
+   "fix": "f021",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     1.0030667516654017,
+     0.01715262914471536,
+     1.0122224496761197e-05
+    ],
+    "fixedVel": [
+     -0.006450663204952334,
+     0.01437060904415414,
+     0.0028150393743572423
+    ],
+    "fix": "f021"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.8074509457894398,
+     0.40118548308484486,
+     0.010696570103067893
+    ],
+    "fixedVel": [
+     -0.01133282386161523,
+     0.011838794482749975,
+     0.00032890597232179854
+    ],
+    "fix": "f022"
+   },
+   "departDate": "2023-09-24T14:44:00Z",
+   "arrivalDate": "2023-10-23T12:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     0.8074509457894398,
+     0.40118548308484486,
+     0.010696570103067893
+    ],
+    "fix": "f022"
+   },
+   "toBody": {
+    "fixedPos": [
+     0.8017415839897476,
+     0.40708459983723194,
+     0.0108530864811266
+    ],
+    "fix": "f023"
+   },
+   "departDate": "2023-10-23T12:00:00Z",
+   "arrivalDate": "2023-10-24T00:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     0.8017415839897476,
+     0.40708459983723194,
+     0.0108530864811266
+    ],
+    "fixedVel": [
+     -0.011495047742534794,
+     0.01175570658926476,
+     0.00032545364144912
+    ],
+    "fix": "f023"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.1226026423083313,
+     -0.6865542143293206,
+     -0.01872431562895784
+    ],
+    "fixedVel": [
+     0.018647566982532428,
+     -0.010618465553457418,
+     -0.00029648356117881864
+    ],
+    "fix": "f024"
+   },
+   "departDate": "2023-10-24T00:00:00Z",
+   "arrivalDate": "2024-02-09T18:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     -0.1226026423083313,
+     -0.6865542143293206,
+     -0.01872431562895784
+    ],
+    "fix": "f024"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.11793139274253962,
+     -0.6891885999792753,
+     -0.018797570610042866
+    ],
+    "fix": "f025"
+   },
+   "departDate": "2024-02-09T18:00:00Z",
+   "arrivalDate": "2024-02-10T00:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.11793139274253962,
+     -0.6891885999792753,
+     -0.018797570610042866
+    ],
+    "fixedVel": [
+     0.018673797457432056,
+     -0.010469008556977022,
+     -0.0002924061136464237
+    ],
+    "fix": "f025"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.13195832957881537,
+     -0.6811651204738401,
+     -0.01856007920780203
+    ],
+    "fixedVel": [
+     0.01859040698142202,
+     -0.010919153665026817,
+     -0.0003043022467994835
+    ],
+    "fix": "f026"
+   },
+   "departDate": "2024-02-10T00:00:00Z",
+   "arrivalDate": "2024-10-09T18:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     -0.13195832957881537,
+     -0.6811651204738401,
+     -0.01856007920780203
+    ],
+    "fix": "f026"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.12729048390110378,
+     -0.6838764004769267,
+     -0.01863998005574838
+    ],
+    "fix": "f027"
+   },
+   "departDate": "2024-10-09T18:00:00Z",
+   "arrivalDate": "2024-10-10T00:00:00Z"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.12729048390110378,
+     -0.6838764004769267,
+     -0.01863998005574838
+    ],
+    "fixedVel": [
+     0.01861925834845901,
+     -0.010768352905149811,
+     -0.00030029266966347687
+    ],
+    "fix": "f027"
+   },
+   "toBody": {
+    "fixedPos": [
+     1.003344079910597,
+     0.009932745766395698,
+     2.4866991023574324e-06
+    ],
+    "fixedVel": [
+     -0.005934875182831523,
+     0.01400692968340499,
+     0.00039546186048433933
+    ],
+    "fix": "f028"
+   },
+   "departDate": "2024-10-10T00:00:00Z",
+   "arrivalDate": "2025-09-23T17:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "gravity_assist",
+   "body": "Earth",
+   "date": "2025-09-23T17:00:03Z",
+   "periapsisKm": 3443.4,
+   "fix": "f028",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     1.003344079910597,
+     0.009932745766395698,
+     2.4866991023574324e-06
+    ],
+    "fixedVel": [
+     -0.005934875182831523,
+     0.01400692968340499,
+     0.00039546186048433933
+    ],
+    "fix": "f028"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.9907278071840678,
+     0.08762000056428196,
+     -2.0144119747062702e-06
+    ],
+    "fixedVel": [
+     -0.006939313014243273,
+     -0.013783240929560068,
+     -2.5749849769501296e-06
+    ],
+    "fix": "f029"
+   },
+   "departDate": "2025-09-23T17:00:00Z",
+   "arrivalDate": "2027-03-16T03:30:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "gravity_assist",
+   "body": "Earth",
+   "date": "2027-03-16T03:29:33Z",
+   "periapsisKm": 4186.9,
+   "fix": "f029",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.9907278071840678,
+     0.08762000056428196,
+     -2.0144119747062702e-06
+    ],
+    "fixedVel": [
+     -0.006939313014243273,
+     -0.013783240929560068,
+     -2.5749849769501296e-06
+    ],
+    "fix": "f029"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.034976933180075255,
+     0.6313798146984227,
+     -4.083648319113347e-05
+    ],
+    "fixedVel": [
+     -0.022677768976488932,
+     0.00558169750145474,
+     -8.086724596631362e-07
+    ],
+    "fix": "f030"
+   },
+   "departDate": "2027-03-16T03:30:00Z",
+   "arrivalDate": "2029-01-01T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.034976933180075255,
+     0.6313798146984227,
+     -4.083648319113347e-05
+    ],
+    "fixedVel": [
+     -0.022677768976488932,
+     0.00558169750145474,
+     -8.086724596631362e-07
+    ],
+    "fix": "f030"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.9170399208488698,
+     -0.4061588977814724,
+     2.153979207231812e-05
+    ],
+    "fixedVel": [
+     0.010917441497784754,
+     -0.010497508200981814,
+     0.0009092331581753709
+    ],
+    "fix": "f031"
+   },
+   "departDate": "2029-01-01T00:00:00Z",
+   "arrivalDate": "2029-04-13T23:06:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "gravity_assist",
+   "body": "Earth",
+   "date": "2029-04-13T23:05:28Z",
+   "periapsisKm": 1152.2,
+   "fix": "f031",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "type": "lambert",
+   "model": "nbody",
+   "fromBody": {
+    "fixedPos": [
+     -0.9170399208488698,
+     -0.4061588977814724,
+     2.153979207231812e-05
+    ],
+    "fixedVel": [
+     0.010917441497784754,
+     -0.010497508200981814,
+     0.0009092331581753709
+    ],
+    "fix": "f031"
+   },
+   "toBody": {
+    "fixedPos": [
+     -0.17203595347793743,
+     -0.883032772596975,
+     0.0287253699799698
+    ],
+    "fixedVel": [
+     0.019510895943691826,
+     -0.0029020038427714444,
+     0.0004056978182090575
+    ],
+    "fix": "f032"
+   },
+   "departDate": "2029-04-13T23:06:00Z",
+   "arrivalDate": "2029-06-01T00:00:00Z",
+   "join": "blend"
+  },
+  {
+   "type": "lambert",
+   "fromBody": {
+    "fixedPos": [
+     -0.17203595347793743,
+     -0.883032772596975,
+     0.0287253699799698
+    ],
+    "fix": "f032"
+   },
+   "toBody": "apophis",
+   "departDate": "2029-06-01T00:00:00Z",
+   "arrivalDate": "2029-06-04T01:10:00Z"
+  }
+ ],
+ "dataSources": [
+  {
+   "title": "JPL Horizons, spacecraft -64 (OSIRIS-REx)",
+   "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&MAKE_EPHEM=NO&OBJ_DATA=YES&COMMAND=%27-64%27",
+   "note": "trajectory record; legs, tours and fitted orbits are built from and checked against this ephemeris"
+  },
+  {
+   "title": "NAIF: OSIRIS-REx trajectory files",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/",
+   "note": "the files Horizons merges; the drawn path is read from them (exact names and checksums in sources[])"
+  }
+ ],
+ "assets": {
+  "spacecraft": {
+   "title": "OSIRIS-REx",
+   "infoUrl": "https://en.wikipedia.org/wiki/OSIRIS-REx",
+   "localImage": "images/missions/osiris_rex/spacecraft.png"
+  },
+  "rocket": {
+   "title": "Atlas V",
+   "infoUrl": "https://en.wikipedia.org/wiki/Atlas_V",
+   "localImage": "images/rockets/atlas_v.jpg"
+  }
+ },
+ "timeline": [
+  {
+   "body": "Earth",
+   "kind": "flyby",
+   "start": "2017-09-22T16:51:46Z",
+   "label": "Earth gravity assist",
+   "distanceKm": 23591.7,
+   "distanceFrom": "centre",
+   "altitudeKm": 17220.7,
+   "relSpeedKms": 8.52,
+   "fix": "f009",
+   "source": "spk-64-sun-2026-12-24",
+   "published": {
+    "altitudeKm": 17237,
+    "start": "2017-09-22T16:52:00Z",
+    "source": "nssdca-osiris-rex"
+   }
+  },
+  {
+   "body": "bennu",
+   "kind": "orbit",
+   "start": "2018-12-03T17:00:00Z",
+   "end": "2021-05-10T20:00:00Z",
+   "label": "Stay at Bennu",
+   "source": [
+    "antreasian2019",
+    "spk-64-sun-2026-12-24"
+   ],
+   "published": {
+    "start": "2018-12-03T17:00:00Z",
+    "distanceKm": 18.6,
+    "source": "antreasian2019"
+   }
+  },
+  {
+   "body": "bennu",
+   "kind": "landing",
+   "start": "2020-10-20T21:49:50Z",
+   "label": "Touch-and-go sample collection",
+   "source": "spk-64-sun-2026-12-24",
+   "published": {
+    "start": "2020-10-20T22:08:00Z",
+    "note": "time the signal reached Earth, 18.5 light-minutes later",
+    "source": "nssdca-osiris-rex"
+   }
+  },
+  {
+   "body": "Earth",
+   "kind": "flyby",
+   "start": "2023-09-24T14:44:48Z",
+   "label": "Earth gravity assist",
+   "distanceKm": 7151.9,
+   "distanceFrom": "centre",
+   "altitudeKm": 780.9,
+   "relSpeedKms": 12.26,
+   "fix": "f021",
+   "source": "spk-64-sun-2026-12-24",
+   "published": {
+    "altitudeKm": 800,
+    "note": "\"nearly 800 km\"",
+    "source": "wibben2024"
+   }
+  },
+  {
+   "body": "Earth",
+   "kind": "flyby",
+   "start": "2025-09-23T17:00:03Z",
+   "label": "Earth gravity assist",
+   "distanceKm": 9814.4,
+   "distanceFrom": "centre",
+   "altitudeKm": 3443.4,
+   "relSpeedKms": 10.96,
+   "fix": "f028",
+   "source": "spk-64-sun-2026-12-24",
+   "published": {
+    "altitudeKm": 3438,
+    "start": "2025-09-23T17:00:00Z",
+    "source": "nasa-apex-flyby-2025"
+   }
+  },
+  {
+   "body": "Earth",
+   "kind": "flyby",
+   "start": "2027-03-16T03:29:33Z",
+   "label": "Earth gravity assist (planned)",
+   "distanceKm": 10557.9,
+   "distanceFrom": "centre",
+   "altitudeKm": 4186.9,
+   "relSpeedKms": 10.7,
+   "fix": "f029",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "body": "Earth",
+   "kind": "flyby",
+   "start": "2029-04-13T23:05:28Z",
+   "label": "Earth gravity assist (planned)",
+   "distanceKm": 7523.2,
+   "distanceFrom": "centre",
+   "altitudeKm": 1152.2,
+   "relSpeedKms": 11.85,
+   "fix": "f031",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "body": "apophis",
+   "kind": "orbit",
+   "start": "2029-06-04T01:10:00Z",
+   "end": "2030-03-22",
+   "label": "Stay at Apophis (planned)",
+   "source": "spk-64-sun-2026-12-24",
+   "published": {
+    "start": "2029-06",
+    "source": "nasa-apex"
+   }
+  }
+ ],
+ "physical": {
+  "mass": [
+   {
+    "t": "2016-09-08T23:05:00Z",
+    "kg": 2110.0,
+    "kind": "known",
+    "source": "nasa-press-kit"
+   }
+  ],
+  "srp": {
+   "cr": 1.3,
+   "areaM2": {
+    "byR": [
+     [
+      0.5,
+      10.4
+     ],
+     [
+      0.75,
+      12.1
+     ],
+     [
+      1.0,
+      12.7
+     ],
+     [
+      1.4,
+      11.8
+     ]
+    ],
+    "scale": [
+     {
+      "t": "2016-09-08T23:05:00Z",
+      "k": 1.0
+     },
+     {
+      "t": "2016-12-28T18:00:00Z",
+      "k": 1.0
+     },
+     {
+      "t": "2016-12-28T18:00:00Z",
+      "k": 1.308
+     },
+     {
+      "t": "2021-05-10T20:00:00Z",
+      "k": 1.308
+     },
+     {
+      "t": "2021-05-10T20:00:00Z",
+      "k": 2.081
+     },
+     {
+      "t": "2023-09-24T10:40:00Z",
+      "k": 2.081
+     },
+     {
+      "t": "2023-09-24T10:40:00Z",
+      "k": 1.915
+     },
+     {
+      "t": "2027-06-20T20:00:00Z",
+      "k": 1.915
+     },
+     {
+      "t": "2027-06-20T20:00:00Z",
+      "k": 1.758
+     }
+    ]
+   },
+   "how": "effective area by distance from the Sun, fitted to the checked trajectory files (tools/area_fit.py at 63ede6c57d9f-dirty); the mass is held at its launch value, so the scale's steps carry the propellant used"
+  },
+  "thrust": {
+   "frame": "rtn",
+   "kicks": [
     {
-      "body": "bennu",
-      "kind": "orbit",
-      "start": "2018-12-03",
-      "end": "2021-05-10",
-      "label": "Proximity operations"
+     "t": "2016-10-07T17:00:02Z",
+     "dvMs": [
+      0.4815,
+      -0.1638,
+      0.0083
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 0.41
     },
     {
-      "body": "bennu",
-      "kind": "landing",
-      "start": "2020-10-20",
-      "label": "Touch-and-go sample collection"
+     "t": "2016-12-28T18:08:55Z",
+     "dvMs": [
+      -26.2831,
+      428.6599,
+      -38.8985
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "DSM-1",
+     "src": "getzandanner2021",
+     "fitKm": 1.81
+    },
+    {
+     "t": "2017-01-18T18:00:24Z",
+     "dvMs": [
+      -0.6412,
+      0.1111,
+      2.5475
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 0.64
+    },
+    {
+     "t": "2017-08-23T17:00:38Z",
+     "dvMs": [
+      -0.3095,
+      0.3665,
+      0.0022
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 0.39
+    },
+    {
+     "t": "2018-06-28T14:32:32Z",
+     "dvMs": [
+      -3.4842,
+      -2.6243,
+      -16.0489
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "DSM-2",
+     "src": "antreasian2019",
+     "fitKm": 0.51
+    },
+    {
+     "t": "2018-10-01T17:05:59Z",
+     "dvMs": [
+      -180.3169,
+      272.5526,
+      -128.8373
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "AAM-1",
+     "src": "antreasian2019",
+     "fitKm": 0.3
+    },
+    {
+     "t": "2018-10-15T17:02:21Z",
+     "dvMs": [
+      -43.2249,
+      119.7442,
+      -50.7989
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "AAM-2",
+     "src": "antreasian2019",
+     "fitKm": 1.3
+    },
+    {
+     "t": "2018-10-29T16:44:40Z",
+     "dvMs": [
+      -1.8551,
+      1.7579,
+      -0.5616
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "AAM-3",
+     "src": "antreasian2019",
+     "fitKm": 0.8
+    },
+    {
+     "t": "2018-10-29T17:15:42Z",
+     "dvMs": [
+      -1.8207,
+      1.8271,
+      0.421
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "AAM-3",
+     "src": "antreasian2019",
+     "fitKm": 0.32
+    },
+    {
+     "t": "2018-11-05T17:02:27Z",
+     "dvMs": [
+      -0.023,
+      -0.0545,
+      -0.0065
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "AAM-3a",
+     "src": "antreasian2019",
+     "fitKm": 0.4
+    },
+    {
+     "t": "2018-11-12T17:00:15Z",
+     "dvMs": [
+      -0.0298,
+      0.1659,
+      -0.0044
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "AAM-4",
+     "src": "antreasian2019",
+     "fitKm": 1.47
+    },
+    {
+     "t": "2022-07-09T15:09:40Z",
+     "dvMs": [
+      0.1248,
+      0.243,
+      0.2226
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 6.96
+    },
+    {
+     "t": "2022-09-21T15:07:00Z",
+     "dvMs": [
+      -0.1566,
+      0.0083,
+      0.2111
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "TCM-9",
+     "src": "wibben2024",
+     "fitKm": 9.29
+    },
+    {
+     "t": "2023-07-26T17:00:31Z",
+     "dvMs": [
+      0.476,
+      -0.3059,
+      0.0362
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "TCM-10",
+     "src": "wibben2024",
+     "fitKm": 0.2
+    },
+    {
+     "t": "2023-09-10T17:00:13Z",
+     "dvMs": [
+      -0.1231,
+      -0.1916,
+      -0.071
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "TCM-11",
+     "src": "wibben2024",
+     "fitKm": 0.26
+    },
+    {
+     "t": "2023-09-24T11:07:12Z",
+     "dvMs": [
+      27.5072,
+      55.9424,
+      17.2748
+     ],
+     "kind": "manoeuvre",
+     "timeFrom": "published",
+     "name": "divert after the capsule's release",
+     "src": "wibben2024",
+     "fitKm": 9.88
+    },
+    {
+     "t": "2024-06-10T19:00:31Z",
+     "dvMs": [
+      0.309,
+      -0.2304,
+      -0.481
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 0.59
+    },
+    {
+     "t": "2025-02-03T19:00:31Z",
+     "dvMs": [
+      0.5087,
+      0.187,
+      -0.0226
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 0.67
+    },
+    {
+     "t": "2026-06-09T20:00:08Z",
+     "dvMs": [
+      -0.076,
+      0.0807,
+      -0.0027
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 0.31
+    },
+    {
+     "t": "2027-06-20T20:02:07Z",
+     "dvMs": [
+      122.6452,
+      -119.5122,
+      0.7039
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 4.9
+    },
+    {
+     "t": "2029-04-24T20:04:22Z",
+     "dvMs": [
+      36.1173,
+      23.514,
+      -21.2701
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 5.67
+    },
+    {
+     "t": "2029-05-08T20:00:23Z",
+     "dvMs": [
+      -2.2708,
+      2.0286,
+      3.0654
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 3.04
+    },
+    {
+     "t": "2029-05-15T20:00:08Z",
+     "dvMs": [
+      -0.7834,
+      -0.1014,
+      -1.1821
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 1.73
+    },
+    {
+     "t": "2029-05-22T20:00:19Z",
+     "dvMs": [
+      -0.3635,
+      0.2093,
+      0.2468
+     ],
+     "kind": "step",
+     "timeFrom": "residuals",
+     "fitKm": 4.08
     }
+   ],
+   "kickFit": {
+    "tool": "pull_horizons.py --coast (tools/coast_kicks.py)",
+    "engine": "0.34.0",
+    "how": "each burn an instantaneous delta-v (R, T, N just before) fitted to the Horizons states either side against the engine's n-body coast (planets, 1PN, physical.srp and mass); time from timeFrom (list: an operator's list to the minute; list-day and published: the date from it, the time from the residuals; residuals: a detected step); checked from both sides over the samples within 10 d, within max(2 km, 0.25 of the bound) (fitKm: the largest miss)",
+    "windowDays": 10.0,
+    "tolKm": 2.0,
+    "tolOfBound": 0.25,
+    "count": 24,
+    "mass": "no step at kicks (no Isp given): physical.mass as it is",
+    "source": "spk-64-sun-2026-12-24",
+    "commit": "ecb7bb40c6c8"
+   }
+  }
+ },
+ "schemaVersion": 2,
+ "sources": [
+  {
+   "id": "nssdca-osiris-rex",
+   "type": "publication",
+   "authors": [
+    "NASA Space Science Data Coordinated Archive"
+   ],
+   "year": 2026,
+   "title": "OSIRIS-REx (2016-055A)",
+   "venue": "NSSDCA Master Catalog",
+   "url": "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=2016-055A",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Launch 23:05 UT, Earth flyby 2017-09-22 16:52 UT at 17,237 km, arrival, first orbit, rehearsals, departure 2021-05-10 20:00 UT, capsule entry. Its launch mass, 1,529 kg, isn't used: NASA's 2,110 kg less the propellant of our burns gives the mass the navigation team had in 2023.",
+   "read": true
+  },
+  {
+   "id": "nasa-press-kit",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2016,
+   "title": "OSIRIS-REx: Asteroid Sample Return Mission, Press Kit",
+   "venue": "NASA",
+   "url": "https://www.nasa.gov/wp-content/uploads/2016/06/osiris-rex_press_kit_0.pdf",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Mass 880 kg dry, 2,110 kg fueled; launch vehicle Atlas V 411 from United Launch Alliance.",
+   "read": true
+  },
+  {
+   "id": "nasa-orex-in-depth",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2026,
+   "title": "OSIRIS-REx: In Depth",
+   "venue": "NASA Science",
+   "url": "https://science.nasa.gov/mission/osiris-rex/in-depth/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Mass, launch time and pad, first burns, separation from the Atlas V about 55 minutes after launch, flyby of 2017, key dates.",
+   "read": true
+  },
+  {
+   "id": "nasa-orex",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2026,
+   "title": "OSIRIS-REx",
+   "venue": "NASA Science",
+   "url": "https://science.nasa.gov/mission/osiris-rex/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Milestones: site selection, rehearsals, sample, departure, capsule.",
+   "read": true
+  },
+  {
+   "id": "nasa-apex",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2026,
+   "title": "OSIRIS-APEX",
+   "venue": "NASA Science",
+   "url": "https://science.nasa.gov/mission/osiris-apex/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Rendezvous with Apophis in June 2029; objective; the thruster maneuver planned there.",
+   "read": true
+  },
+  {
+   "id": "ua-apex-2026",
+   "type": "publication",
+   "authors": [
+    "N. Rajalakshmi"
+   ],
+   "year": 2026,
+   "title": "Three years into its second mission, NASA's OSIRIS-APEX sets its sights on 2029",
+   "venue": "University of Arizona News",
+   "url": "https://news.arizona.edu/news/three-years-its-second-mission-nasas-osiris-apex-sets-its-sights-2029",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Operating as of 2026-10-12; three close passes of the Sun made, three to come; flyby of March 2027; arrival in late spring 2029.",
+   "read": true
+  },
+  {
+   "id": "nasa-apex-flyby-2025",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2025,
+   "title": "NASA's OSIRIS-APEX Spacecraft Slingshots Past Earth",
+   "venue": "NASA Science blog",
+   "url": "https://science.nasa.gov/blogs/osiris-apex/2025/11/25/nasas-osiris-apex-spacecraft-slingshots-past-earth",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Earth flyby 2025-09-23, 1:00 p.m. EDT, 3,438 km.",
+   "read": true
+  },
+  {
+   "id": "nasa-capsule-2023",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2023,
+   "title": "NASA's First Asteroid Sample Has Landed, Now Secure in Clean Room",
+   "venue": "NASA release 23-109",
+   "url": "https://www.nasa.gov/news-release/nasas-first-asteroid-sample-has-landed-now-secure-in-clean-room/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Capsule released 6:42 a.m. EDT, 102,000 km out; landed 10:52 a.m. EDT.",
+   "read": true
+  },
+  {
+   "id": "nasa-tag-2020",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2020,
+   "title": "NASA's OSIRIS-REx Spacecraft Successfully Touches Asteroid",
+   "venue": "NASA release 20-103",
+   "url": "https://www.nasa.gov/news-release/nasas-osiris-rex-spacecraft-successfully-touches-asteroid/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "The sampling descent of 2020-10-20.",
+   "read": true
+  },
+  {
+   "id": "nasa-sample-mass-2024",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2024,
+   "title": "NASA Announces OSIRIS-REx Bulk Sample Mass",
+   "venue": "NASA Science blog",
+   "url": "https://science.nasa.gov/blogs/osiris-rex/2024/02/15/nasa-announces-osiris-rex-bulk-sample-mass/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "121.6 g.",
+   "read": true
+  },
+  {
+   "id": "nasa-bennu-2025",
+   "type": "publication",
+   "authors": [
+    "NASA"
+   ],
+   "year": 2025,
+   "title": "NASA's Asteroid Bennu Sample Reveals Mix of Life's Ingredients",
+   "venue": "NASA release 25-013",
+   "url": "https://www.nasa.gov/news-release/nasas-asteroid-bennu-sample-reveals-mix-of-lifes-ingredients/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Amino acids, nucleobases, ammonia, salts.",
+   "read": true
+  },
+  {
+   "id": "antreasian2019",
+   "type": "publication",
+   "authors": [
+    "P. G. Antreasian",
+    "M. C. Moreau",
+    "C. D. Adam"
+   ],
+   "year": 2019,
+   "title": "Early Navigation Performance of the OSIRIS-REx Approach to Bennu",
+   "venue": "AAS 19-035, NASA NTRS 20190002612",
+   "url": "https://ntrs.nasa.gov/api/citations/20190002612/downloads/20190002612.pdf",
+   "accessed": "2026-12-23",
+   "tier": "primary",
+   "note": "DSM-2 and the approach burns; arrival 2018-12-03 17:00, 18.6 km out.",
+   "read": true
+  },
+  {
+   "id": "getzandanner2021",
+   "type": "publication",
+   "authors": [
+    "K. M. Getzandanner",
+    "K. E. Berry",
+    "P. G. Antreasian"
+   ],
+   "year": 2021,
+   "title": "Small-Body Proximity Operations & TAG: Navigation Experiences & Lessons Learned from the OSIRIS-REx Mission",
+   "venue": "NASA NTRS 20210025337",
+   "url": "https://ntrs.nasa.gov/api/citations/20210025337/downloads/OSIRIS_REx_Navigation_Lessons_Learned_final_v4.pdf",
+   "accessed": "2026-12-23",
+   "tier": "primary",
+   "note": "DSM-1, about 430 m/s; over 130 maneuvers.",
+   "read": true
+  },
+  {
+   "id": "wibben2024",
+   "type": "publication",
+   "authors": [
+    "D. R. Wibben",
+    "A. Levine",
+    "J. R. Russell"
+   ],
+   "year": 2024,
+   "title": "OSIRIS-REx Earth Return & Entry: Targeting Strategy and Maneuver Performance",
+   "venue": "AAS 24-058, NASA NTRS 20240000803",
+   "url": "https://ntrs.nasa.gov/api/citations/20240000803/downloads/OREx_ER_Entry_Targeting_Strategy_and_Man_Perf_v3.pdf",
+   "accessed": "2026-12-23",
+   "tier": "primary",
+   "note": "Burns from Bennu departure to the divert; 1,190 kg for the craft and 50 kg for the capsule at release.",
+   "read": true
+  },
+  {
+   "id": "spk-64-sun-2026-12-24",
+   "type": "spice",
+   "target": "-64",
+   "record": "OSIRIS-REx/APEX, merged",
+   "revision": "2025-09-18",
+   "fitThrough": "2025-01-27",
+   "recordFitThrough": "2025-01-27",
+   "producer": "KinetX Aerospace navigation for the mission; archived by NAIF",
+   "files": [
+    {
+     "name": "orx_160908_231024_pgaa3_day06m60_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_160908_231024_pgaa3_day06m60_v1.bsp",
+     "sha256": "974400d97648e10296a25ee46d148db2980059086fff2d391c0a3b94fb5d66f1",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_160909_171201_170830_od023_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_160909_171201_170830_od023_v1.bsp",
+     "sha256": "88ba8bb0e3ef7783c1dbedf4c608e826e367a1e34de26d643fc97420227a8365",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_170501_180710_171005_od027_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_170501_180710_171005_od027_v1.bsp",
+     "sha256": "3e61407e1c510f83904951fae580606b4588bb796866e29ab84afea0c32b2654",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_170923_180710_180125_od030_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_170923_180710_180125_od030_v1.bsp",
+     "sha256": "70e2a00495ead5c227b66c8da7f5a7780f462a8cac9aadfd7f532cbcab48b535",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_180301_181201_180921_od044_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/spk/orx_180301_181201_180921_od044_v1.bsp",
+     "sha256": "924dc77df2fad1f304ae4f93c7490defa23594c34c3b4a3962d39ab9585e2540",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_180801_190302_181218_od077-N-M1A-L-M0D_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_180801_190302_181218_od077-N-M1A-L-M0D_v1.bsp",
+     "sha256": "5664607f13bce1df1a4711944a071ec2910333143f47eeae5580675bfe3729a5",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_181203_190302_190104_od085-N-M0D-P_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_181203_190302_190104_od085-N-M0D-P_v1.bsp",
+     "sha256": "35e67630c56f890792527edf968386e4fe9873a7531be6878b8c773125f21ec7",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_181231_190305_190215_od099-N-M0D-P-M1D_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_181231_190305_190215_od099-N-M0D-P-M1D_v1.bsp",
+     "sha256": "14cbb9b0d591e3b8c71203f8069e5b2e751d59cf03011da2418cd6139704439a",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190201_190327_190315_od110-N-M5D-L-M7D_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190201_190327_190315_od110-N-M5D-L-M7D_v1.bsp",
+     "sha256": "9dee340df08206484c2f9922bcbdf43a0cb590c6ace2a2b930fcebe171173308",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190222_190403_190318_od111-N-M6D-L-M9D_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190222_190403_190318_od111-N-M6D-L-M9D_v1.bsp",
+     "sha256": "cffc2dba02143b9aeb0b887f925c7cd6c52a076cfdfce536281e2b23661bcd12",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190301_190410_190329_od117-N-M9D-L-M11D_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190301_190410_190329_od117-N-M9D-L-M11D_v1.bsp",
+     "sha256": "255e84087a7e9f89552cf061b25099ec1b5c93fd13f7aefb62748ec95231b91b",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190401_190522_190508_od137-N-M21D-P-M23D_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190401_190522_190508_od137-N-M21D-P-M23D_v1.bsp",
+     "sha256": "69fa59cd6952c1a7c3fc214bc6eec6c759b9c5756b35e8d885ae96d231047879",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190426_190605_190522_od143-N-M25D-P-M27D_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190426_190605_190522_od143-N-M25D-P-M27D_v1.bsp",
+     "sha256": "6ccd74c739c9f49669614b5f9a9406e1e8e97e95a1e72747b9bbd121f5f98f06",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190511_190619_190603_od148-N-M28D-L-M3B_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190511_190619_190603_od148-N-M28D-L-M3B_v1.bsp",
+     "sha256": "b1438f04ee59ddf1f9a717b923bbd2e2c68d54a42bd7f6782982b4ccbd0a2e4b",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190521_190625_190613_od153-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190521_190625_190613_od153-N_v1.bsp",
+     "sha256": "f2933db179acaf1af16beff3feb7774e91615e20a67e9dde4fa0f8d6faf857b1",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190601_191001_190614_od154-R-M4B-P-M2C_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190601_191001_190614_od154-R-M4B-P-M2C_v1.bsp",
+     "sha256": "51833cd955a8fac2910b2b7fa2d03297675c42d0070120740c67cb5f7ee4551d",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190612_190917_190730_od170-N-M1C-P-M2C_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190612_190917_190730_od170-N-M1C-P-M2C_v1.bsp",
+     "sha256": "b3904222b4ea825aba25236766d99e7ab84656ae3c8aa662121cc0d70ba0bfb8",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190712_190917_190814_od175-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190712_190917_190814_od175-N_v1.bsp",
+     "sha256": "53212c518b093f945e387d3ffda6f0d6bda96554725887f326357eda0f6dc14f",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190809_191015_191004_od187-N-M2R-L-M5R_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190809_191015_191004_od187-N-M2R-L-M5R_v1.bsp",
+     "sha256": "d0bdf90638e358ef4b04d44ccbbf5978205171f0e17ce10cfe462a806298bb5a",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_190903_191022_191009_od189-N-M4R-L-M8R_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_190903_191022_191009_od189-N-M4R-L-M8R_v1.bsp",
+     "sha256": "9a2fa0317d11cb9ec1160b28b607294000dea70423f32ffe2131f9e08f215df0",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_191001_191105_191021_od194-N-M9R-L-M13R_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191001_191105_191021_od194-N-M9R-L-M13R_v1.bsp",
+     "sha256": "a39dbedeee104aff4915a4ea9bdd15459f74e47dfc38117277e4fbc5b65c9d77",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_191015_191112_191030_od198-N-M13R-L_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191015_191112_191030_od198-N-M13R-L_v1.bsp",
+     "sha256": "e7b203aa579cf87a2cb0ca4a823e43e5b5d1735ed89de974a2f0192424c1866a",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_191027_200101_191104_od200-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191027_200101_191104_od200-N_v1.bsp",
+     "sha256": "487951df3518d5d81b4a1dab0370c6def709612c1025f8fa83ecdabd3526b32a",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_191101_200225_200214_od223-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_191101_200225_200214_od223-N_v1.bsp",
+     "sha256": "a18113e540757b357cdc9822fc970469f2fe720e93ebacf99d087da2f9a1a96c",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200127_200324_200311_od232-N-TR1T2-L_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200127_200324_200311_od232-N-TR1T2-L_v1.bsp",
+     "sha256": "feb806fbc0a284a0ef2b78cf6485343bbae09010ee21630dfb71da9f0fb90d5a",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200226_200324_200313_od233-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200226_200324_200313_od233-N_v1.bsp",
+     "sha256": "73524e11bd3798b02ea44b5811b093ce5e6fc40b60a38623d8a83f78bba2d794",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200305_200421_200410_od239-N-TR1P2-L_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200305_200421_200410_od239-N-TR1P2-L_v1.bsp",
+     "sha256": "d4a0d2e223c399b9676e0bbf461d900d53ebcccb43f292bac059e4313703a833",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200401_200418_200418_od242-N_cprecon_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200401_200418_200418_od242-N_cprecon_v1.bsp",
+     "sha256": "d1ee3c223b84dc1553d5395e87f1a62069a230525104e603420b340646c6a232",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200414_200519_200504_od248-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200414_200519_200504_od248-N_v1.bsp",
+     "sha256": "a0535f9dca56478d9dd34e60744e1d5e1cc3818d15651bfdbcbd82e163b7122e",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200430_200714_200701_od263-N-K2SO-P-BB8_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200430_200714_200701_od263-N-K2SO-P-BB8_v1.bsp",
+     "sha256": "42f82f6c6e067145098da1d700d6c8a2e251c4d45bbcbfa0b55b79ac04c850ea",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200616_200811_200727_od269-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200616_200811_200727_od269-N_v1.bsp",
+     "sha256": "189513ff77606cbe18963d7d9aa198c9de9bc7b5213f862f93e3ef93528d52ef",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200713_200825_200810_od273-N-TR2D-L-TR2R2_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200713_200825_200810_od273-N-TR2D-L-TR2R2_v1.bsp",
+     "sha256": "b4e4f50991809921039bf391e36ad38f554785bb0d2771c4a0e08540bd98ec9a",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200811_200908_200828_od280-N_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200811_200908_200828_od280-N_v1.bsp",
+     "sha256": "a91891c63f45528dfda1d9c4e8edf04e13bdb105aadad8f4ee8c53d33ccc00f1",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200827_201020_201020_od294-N_tag_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200827_201020_201020_od294-N_tag_v1.bsp",
+     "sha256": "71383ae9fb92490eb48f1e50dd51c9a54a4b803e099fe78cafa1ec0a904ace9a",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_200827_201103_201019_od292-N-T1D-L-T1R1_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_200827_201103_201019_od292-N-T1D-L-T1R1_v1.bsp",
+     "sha256": "e5a37aed9c4597107ebb86fb8c6e79eec4c0fb55bf9597383eeb5ee7eae7a058",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_201020_210601_201109_od295-R_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_201020_210601_201109_od295-R_v1.bsp",
+     "sha256": "1db01c1733d5d2c7f3bb2bdbe351e7b56a16c5df27c096620bc87c5d1ea7e52e",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_210101_210330_210310_od302-N-PTO3-P-PTO4_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_210101_210330_210310_od302-N-PTO3-P-PTO4_v1.bsp",
+     "sha256": "b323134042a96bf5651434a9e4cdff7fe7d38621b7150a2807a9e31dacdcf352",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_210115_210701_210426_od310-N-ADM-P_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_210115_210701_210426_od310-N-ADM-P_v1.bsp",
+     "sha256": "b9601ac98b83772c08c78091e006e62f9bd652c886813026d468eade09ef721c",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_210408_210701_210517_od313-N-ADMA-F_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_210408_210701_210517_od313-N-ADMA-F_v1.bsp",
+     "sha256": "729af6632db1a20e4c4336f7ed8b906c90d96c22a66af07600944d61c337cf49",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_210115_230917_230915_merged_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/spk/orx_210115_230917_230915_merged_v1.bsp",
+     "sha256": "d88429596d10a58bed81ad1d61150d9af6175f5a61a11af702fb101c95756e42",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_211101_231025_220519_od326-N-C22L1-F-TCM9_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_211101_231025_220519_od326-N-C22L1-F-TCM9_v1.bsp",
+     "sha256": "8a64658fb92aa0cffce152d6cc8e4543b0ec1d693facfc2ca9ab7fb03f26678b",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_220401_240801_220825_od333-R-TCM9-P-DB1_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_220401_240801_220825_od333-R-TCM9-P-DB1_v1.bsp",
+     "sha256": "64c7378920e7bafa155556605b320dd7bc8edc21bf8e36c3d7a2ddec900347a3",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_220922_260101_230216_od348-R-TCM10-P-DSM3_v2",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_220922_260101_230216_od348-R-TCM10-P-DSM3_v2.bsp",
+     "sha256": "6d62812ce1ef1570fe272a67027ac74e80c2ce7b542e37f141b7893f489e93ba",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_231023_260401_231016_od385-R-TCM14-F-DSM3_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_231023_260401_231016_od385-R-TCM14-F-DSM3_v1.bsp",
+     "sha256": "3b0910cbc37e70627e7440d8e4df987eec2e80721555f833dfc002ea106b2cc1",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_240210_290101_240410_od389-R-DSM3-P-DSM5_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_240210_290101_240410_od389-R-DSM3-P-DSM5_v1.bsp",
+     "sha256": "b83f0ad704b02e99b075bd5273e8edfcb20e26bf87f0bb8aa4a501db470cf554",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_241010_290101_250127_od398-R-TCM17-P-DSM5_v1",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_241010_290101_250127_od398-R-TCM17-P-DSM5_v1.bsp",
+     "sha256": "c59101230deab694f268646464bf974fde71bea86d14f2855123ec022f5e6311",
+     "accessed": "2026-12-23"
+    },
+    {
+     "name": "orx_290101_300322_250127_od398-R-AAA1-P-VPO3_v2",
+     "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/orx_290101_300322_250127_od398-R-AAA1-P-VPO3_v2.bsp",
+     "sha256": "69cfe64c74bf92974757fdc3c08589269acded180487a8c1d81a10f9a2273cbd",
+     "accessed": "2026-12-23"
+    }
+   ],
+   "planets": {
+    "name": "de424",
+    "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/spk/de424.bsp",
+    "sha256": "b8121a6e7f893816e4f0e847b66ed215cb9baf5d2be38c8a3c050dfcd8798af9"
+   },
+   "check": "data/horizons-check/osiris_rex/flags.json (tools/horizons_data_check.py v6)",
+   "how": "states of the mission's own files, interpolated only inside the stretches the check left unflagged (tools/clean_record.py); turned from equatorial to ecliptic J2000 (84381.448 arcseconds), km to AU",
+   "fetched": "2026-12-24T13:00:32Z",
+   "rows": 20053,
+   "sha256": "2f9e22f41a1a11f37d71e9781d60e8477640dceddffd0cde0131872719473af6"
+  }
+ ],
+ "frame": {
+  "centre": "Sun",
+  "plane": "ecliptic",
+  "epoch": "J2000",
+  "posUnit": "AU",
+  "velUnit": "AU/day",
+  "time": "UTC",
+  "note": "default for fixes; a source with its own `frame` overrides it for its fixes"
+ },
+ "fixColumns": [
+  "id",
+  "t",
+  "tdbJd",
+  "x",
+  "y",
+  "z",
+  "vx",
+  "vy",
+  "vz",
+  "source",
+  "kind"
+ ],
+ "fixes": [
+  [
+   "f001",
+   "2016-09-09T00:10:00Z",
+   2457640.5077335937,
+   0.9794178079223209,
+   -0.23462560092149062,
+   -5.689921219246618e-05,
+   -0.0014649376228485656,
+   0.017485830717298062,
+   -0.0008471603043176657,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f002",
+   "2016-09-09T01:14:00Z",
+   2457640.5521780383,
+   0.9793860685355895,
+   -0.23386550498342376,
+   -7.343550321021531e-05,
+   -0.00030089530527256983,
+   0.01695462154495079,
+   -0.00019398024514238722,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f003",
+   "2016-09-09T03:56:00Z",
+   2457640.664678038,
+   0.9793865921273657,
+   -0.23196511677767456,
+   -8.707138802850465e-05,
+   0.00016707321979672144,
+   0.01686654768401073,
+   -9.02337697444699e-05,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f004",
+   "2016-09-09T07:00:00Z",
+   2457640.7924558157,
+   0.9794164767433627,
+   -0.22981084341315527,
+   -9.74180470594454e-05,
+   0.000276334073837105,
+   0.0168575477532989,
+   -7.446758494348843e-05,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f005",
+   "2016-09-09T17:10:00Z",
+   2457641.216066927,
+   0.9795433641231301,
+   -0.22266715328982,
+   -0.0001263211159789971,
+   0.00028797348782060066,
+   0.01687355571165344,
+   -6.519175194528712e-05,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f006",
+   "2016-09-10T15:40:00Z",
+   2457642.153566927,
+   0.9797227390473336,
+   -0.2068227887003614,
+   -0.0001858273734570208,
+   7.884214606455288e-05,
+   0.016928344262284595,
+   -6.25724895783654e-05,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f007",
+   "2016-09-12T12:00:00Z",
+   2457644.0007891487,
+   0.9794027455502765,
+   -0.17545484206755907,
+   -0.00030035404164479375,
+   -0.00043322545192678747,
+   0.017031806371399824,
+   -6.163672147114668e-05,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f008",
+   "2017-05-01T00:00:00Z",
+   2457874.5008007577,
+   -0.2712073104184888,
+   -1.1656739573390376,
+   0.003462933097544613,
+   0.013289814064254363,
+   -0.004838876716214573,
+   1.1132584860524861e-05,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f009",
+   "2017-09-22T16:52:00Z",
+   2458019.2035784996,
+   1.0035311052005575,
+   -0.006495536085733609,
+   -0.00014995115495181714,
+   -0.004900641111911369,
+   0.017107889896706287,
+   0.0013610545867202238,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f010",
+   "2017-09-23T12:00:00Z",
+   2458020.000800722,
+   1.000690162555266,
+   0.007434234855588591,
+   0.0014562051416088075,
+   -0.003490367355143266,
+   0.017479060093537353,
+   0.0019771094882740856,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f011",
+   "2018-03-01T00:00:00Z",
+   2458178.5008007567,
+   -1.1058419904536254,
+   -0.0331657998399144,
+   -0.004504449495893287,
+   -0.0027843748042678204,
+   -0.015913968274899618,
+   -0.0017681694087359708,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f012",
+   "2018-08-01T00:00:00Z",
+   2458331.5008007325,
+   0.22515541668468309,
+   -1.2583849822039856,
+   -0.1397671680056033,
+   0.013247170771028147,
+   0.003702465187737519,
+   0.0004123433201751258,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f013",
+   "2018-11-30T00:00:00Z",
+   2458452.5008007297,
+   0.9124749424106747,
+   0.2849379855957725,
+   0.026704617555477244,
+   -0.008089807246101038,
+   0.016949511215953294,
+   0.0018207322700674006,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f014",
+   "2021-05-12T00:00:00Z",
+   2459346.500800756,
+   0.6726888068839382,
+   0.6128347313573581,
+   0.06219955424416782,
+   -0.014412514852673301,
+   0.013489942594369756,
+   0.0014275202537164444,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f015",
+   "2021-11-01T00:00:00Z",
+   2459519.5008007237,
+   -1.171839765970641,
+   -0.6072015927479394,
+   -0.0606202314266072,
+   0.004278506251460046,
+   -0.013063984020074854,
+   -0.0013631229670729257,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f016",
+   "2022-04-01T00:00:00Z",
+   2459670.50080076,
+   0.45103084051192927,
+   -1.2145438112677402,
+   -0.1268251628060827,
+   0.012105569825574647,
+   0.007103539908791875,
+   0.0007125125863662054,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f017",
+   "2022-09-21T12:00:00Z",
+   2459844.0008007223,
+   -0.17647976962150178,
+   0.9055147622668709,
+   0.09424432039933898,
+   -0.019448583379290132,
+   -0.0016781705375998775,
+   -0.00013544286201244235,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f018",
+   "2022-09-21T18:00:00Z",
+   2459844.2508007223,
+   -0.1813398511404267,
+   0.9050847232113938,
+   0.09420937225850007,
+   -0.0194319912855846,
+   -0.0017621810567399888,
+   -0.0001440650375294015,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f019",
+   "2022-09-22T00:00:00Z",
+   2459844.5008007223,
+   -0.1861956925773352,
+   0.9046337355355402,
+   0.09417230255988593,
+   -0.01941498589908941,
+   -0.0018459060581329978,
+   -0.00015277956339622244,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f020",
+   "2023-06-23T18:00:00Z",
+   2460119.2508007446,
+   0.42330261414344633,
+   -1.2303836274365154,
+   -0.1284160397958811,
+   0.012237520030307812,
+   0.006732585966730284,
+   0.0006737919186065152,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f021",
+   "2023-09-24T14:44:00Z",
+   2460212.114689611,
+   1.0030667516654017,
+   0.01715262914471536,
+   1.0122224496761197e-05,
+   -0.006450663204952334,
+   0.01437060904415414,
+   0.0028150393743572423,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f022",
+   "2023-10-23T12:00:00Z",
+   2460241.0008007223,
+   0.8074509457894398,
+   0.40118548308484486,
+   0.010696570103067893,
+   -0.01133282386161523,
+   0.011838794482749975,
+   0.00032890597232179854,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f023",
+   "2023-10-24T00:00:00Z",
+   2460241.5008007223,
+   0.8017415839897476,
+   0.40708459983723194,
+   0.0108530864811266,
+   -0.011495047742534794,
+   0.01175570658926476,
+   0.00032545364144912,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f024",
+   "2024-02-09T18:00:00Z",
+   2460350.250800752,
+   -0.1226026423083313,
+   -0.6865542143293206,
+   -0.01872431562895784,
+   0.018647566982532428,
+   -0.010618465553457418,
+   -0.00029648356117881864,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f025",
+   "2024-02-10T00:00:00Z",
+   2460350.500800752,
+   -0.11793139274253962,
+   -0.6891885999792753,
+   -0.018797570610042866,
+   0.018673797457432056,
+   -0.010469008556977022,
+   -0.0002924061136464237,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f026",
+   "2024-10-09T18:00:00Z",
+   2460593.250800722,
+   -0.13195832957881537,
+   -0.6811651204738401,
+   -0.01856007920780203,
+   0.01859040698142202,
+   -0.010919153665026817,
+   -0.0003043022467994835,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f027",
+   "2024-10-10T00:00:00Z",
+   2460593.500800722,
+   -0.12729048390110378,
+   -0.6838764004769267,
+   -0.01863998005574838,
+   0.01861925834845901,
+   -0.010768352905149811,
+   -0.00030029266966347687,
+   "spk-64-sun-2026-12-24",
+   "tracked"
+  ],
+  [
+   "f028",
+   "2025-09-23T17:00:00Z",
+   2460942.2091340553,
+   1.003344079910597,
+   0.009932745766395698,
+   2.4866991023574324e-06,
+   -0.005934875182831523,
+   0.01400692968340499,
+   0.00039546186048433933,
+   "spk-64-sun-2026-12-24",
+   "predicted"
+  ],
+  [
+   "f029",
+   "2027-03-16T03:30:00Z",
+   2461480.6466340926,
+   -0.9907278071840678,
+   0.08762000056428196,
+   -2.0144119747062702e-06,
+   -0.006939313014243273,
+   -0.013783240929560068,
+   -2.5749849769501296e-06,
+   "spk-64-sun-2026-12-24",
+   "predicted"
+  ],
+  [
+   "f030",
+   "2029-01-01T00:00:00Z",
+   2462137.50080074,
+   -0.034976933180075255,
+   0.6313798146984227,
+   -4.083648319113347e-05,
+   -0.022677768976488932,
+   0.00558169750145474,
+   -8.086724596631362e-07,
+   "spk-64-sun-2026-12-24",
+   "predicted"
+  ],
+  [
+   "f031",
+   "2029-04-13T23:06:00Z",
+   2462240.4633007594,
+   -0.9170399208488698,
+   -0.4061588977814724,
+   2.153979207231812e-05,
+   0.010917441497784754,
+   -0.010497508200981814,
+   0.0009092331581753709,
+   "spk-64-sun-2026-12-24",
+   "predicted"
+  ],
+  [
+   "f032",
+   "2029-06-01T00:00:00Z",
+   2462288.500800751,
+   -0.17203595347793743,
+   -0.883032772596975,
+   0.0287253699799698,
+   0.019510895943691826,
+   -0.0029020038427714444,
+   0.0004056978182090575,
+   "spk-64-sun-2026-12-24",
+   "predicted"
   ]
+ ],
+ "calculated": {
+  "engine": "0.34.0",
+  "tool": "pull_horizons.py@ecb7bb40c6c8",
+  "generated": "2026-12-24T13:00:28Z",
+  "forceModel": "two-body between fixes; n-body coast legs (planets, 1PN, physical.srp/thrust/mass) between event fixes",
+  "tolerances": {
+   "mode": "event",
+   "status": "beta",
+   "review": "adopted as a beta 2026-12-21 (docs/fit-reports/audit-bounds.md §4): reconsider if paths drift too far out of position with it",
+   "timingS": 60.0,
+   "shapeKm": 1000.0,
+   "encounter": {
+    "fracOfBodyDistance": 0.02,
+    "floorKm": 10.0
+   },
+   "relVel": 0.001,
+   "floor": "source",
+   "speedRelaxedIn": "burn windows, first 3 days after launch"
+  },
+  "note": "Summary only. Per-leg radial/along/cross/speed errors, cumulative distance and implied speed changes are regenerated by re-running the tool (--part ... --json, no --write).",
+  "fixColumns": [
+   "id",
+   "why",
+   "horizonDays"
+  ],
+  "fixes": [
+   [
+    "f001",
+    "launch",
+    0.0153
+   ],
+   [
+    "f002",
+    "drift",
+    0.0403
+   ],
+   [
+    "f003",
+    "drift",
+    0.1278
+   ],
+   [
+    "f004",
+    "seam",
+    0.1597
+   ],
+   [
+    "f005",
+    "drift",
+    0.3542
+   ],
+   [
+    "f006",
+    "drift",
+    0.7639
+   ],
+   [
+    "f007",
+    "drift",
+    1.75
+   ],
+   [
+    "f008",
+    "seam",
+    43.0
+   ],
+   [
+    "f009",
+    "flyby",
+    0.0014
+   ],
+   [
+    "f010",
+    "seam",
+    0.2361
+   ],
+   [
+    "f011",
+    "seam",
+    90.25
+   ],
+   [
+    "f012",
+    "seam",
+    49.0
+   ],
+   [
+    "f013",
+    "arrival",
+    800.0
+   ],
+   [
+    "f014",
+    "departure",
+    61.5
+   ],
+   [
+    "f015",
+    "seam",
+    60.0
+   ],
+   [
+    "f016",
+    "seam",
+    54.75
+   ],
+   [
+    "f017",
+    "seam",
+    62.25
+   ],
+   [
+    "f018",
+    "seam",
+    60.75
+   ],
+   [
+    "f019",
+    "seam",
+    60.5
+   ],
+   [
+    "f020",
+    "provisional",
+    41.0
+   ],
+   [
+    "f021",
+    "flyby",
+    0.0014
+   ],
+   [
+    "f022",
+    "seam",
+    0.5
+   ],
+   [
+    "f023",
+    "seam",
+    14.75
+   ],
+   [
+    "f024",
+    "seam",
+    19.5
+   ],
+   [
+    "f025",
+    "seam",
+    24.75
+   ],
+   [
+    "f026",
+    "seam",
+    0.25
+   ],
+   [
+    "f027",
+    "seam",
+    47.75
+   ],
+   [
+    "f028",
+    "flyby",
+    0.0014
+   ],
+   [
+    "f029",
+    "flyby",
+    0.0014
+   ],
+   [
+    "f030",
+    "seam",
+    28.0
+   ],
+   [
+    "f031",
+    "flyby",
+    0.0014
+   ],
+   [
+    "f032",
+    "end",
+    800.0
+   ]
+  ],
+  "burns": [],
+  "legColumns": [
+   "leg",
+   "maxKm",
+   "timingS",
+   "ratio"
+  ],
+  "legs": [
+   [
+    0,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   [
+    1,
+    1080.9,
+    -14.3,
+    0.996
+   ],
+   [
+    2,
+    1006.5,
+    -6.1,
+    0.991
+   ],
+   [
+    3,
+    348.1,
+    -1.5,
+    0.345
+   ],
+   [
+    4,
+    990.8,
+    -2.4,
+    0.988
+   ],
+   [
+    5,
+    998.6,
+    -2.0,
+    0.997
+   ],
+   [
+    6,
+    868.7,
+    -2.0,
+    0.867
+   ],
+   [
+    7,
+    112.8,
+    -2.4,
+    0.092
+   ],
+   [
+    8,
+    81.9,
+    -2.3,
+    0.061
+   ],
+   [
+    10,
+    0.3,
+    -0.0,
+    0.0
+   ],
+   [
+    11,
+    57.9,
+    1.7,
+    0.028
+   ],
+   [
+    12,
+    28.2,
+    0.4,
+    0.028
+   ],
+   [
+    13,
+    68.2,
+    -0.6,
+    0.068
+   ],
+   [
+    15,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   [
+    16,
+    43.7,
+    -1.0,
+    0.032
+   ],
+   [
+    17,
+    55.2,
+    1.3,
+    0.051
+   ],
+   [
+    18,
+    99.4,
+    1.4,
+    0.094
+   ],
+   [
+    19,
+    0.2,
+    0.0,
+    0.0
+   ],
+   [
+    20,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    21,
+    74.4,
+    -2.3,
+    0.046
+   ],
+   [
+    22,
+    855.2,
+    -26.6,
+    0.444
+   ],
+   [
+    24,
+    94.5,
+    0.5,
+    0.094
+   ],
+   [
+    25,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    26,
+    78.5,
+    1.6,
+    0.041
+   ],
+   [
+    27,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    28,
+    234.2,
+    4.8,
+    0.17
+   ],
+   [
+    29,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   [
+    30,
+    2124.4,
+    -49.8,
+    0.919
+   ],
+   [
+    32,
+    1778.2,
+    -64.1,
+    1.068
+   ],
+   [
+    34,
+    4547.6,
+    -126.1,
+    2.101
+   ],
+   [
+    35,
+    330.2,
+    -8.4,
+    0.264
+   ],
+   [
+    37,
+    62.8,
+    0.4,
+    0.063
+   ]
+  ],
+  "provisional": [
+   {
+    "fix": "f020",
+    "reason": "the n-body coast from f019 to f021 misses the bound without it (light law, thrust and mass as in physical)",
+    "missKm": 5759.7,
+    "alongKm": 4840.9,
+    "crossKm": -1071.4,
+    "timingS": 204.5,
+    "ofBound": 4.311,
+    "engine": "0.34.0",
+    "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"
+   }
+  ],
+  "predictedCoastMisses": [
+   {
+    "from": "2025-09-23T17:00:00Z",
+    "to": "2027-03-16T03:30:00Z",
+    "maxKm": 1778.2,
+    "timingS": -64.1,
+    "ofBound": 1.068
+   },
+   {
+    "from": "2027-03-16T03:30:00Z",
+    "to": "2029-01-01T00:00:00Z",
+    "maxKm": 4547.6,
+    "timingS": -126.1,
+    "ofBound": 2.101
+   }
+  ]
+ },
+ "aka": [
+  "OSIRIS-APEX",
+  "Origins, Spectral Interpretation, Resource Identification, and Security – Regolith Explorer",
+  "OSIRIS-Apophis Explorer"
+ ],
+ "agencies": [
+  {
+   "name": "NASA",
+   "role": "funding agency (New Frontiers Program)",
+   "source": "nasa-orex-in-depth"
+  },
+  {
+   "name": "NASA Goddard Space Flight Center",
+   "role": "mission management",
+   "source": "nasa-orex-in-depth"
+  },
+  {
+   "name": "University of Arizona",
+   "role": "science lead (principal investigator Dante Lauretta; for OSIRIS-APEX, Dani Mendoza DellaGiustina)",
+   "source": [
+    "nasa-capsule-2023",
+    "nasa-apex"
+   ]
+  },
+  {
+   "name": "Lockheed Martin",
+   "role": "built the spacecraft",
+   "source": "nasa-press-kit"
+  },
+  {
+   "name": "KinetX Aerospace",
+   "role": "navigation",
+   "source": "antreasian2019"
+  }
+ ],
+ "craft": [
+  {
+   "key": "osiris_rex",
+   "role": "primary",
+   "kind": "orbiter",
+   "operator": "NASA Goddard Space Flight Center",
+   "massKg": {
+    "launch": 2110,
+    "dry": 880,
+    "source": [
+     "nasa-press-kit",
+     "nasa-orex-in-depth"
+    ],
+    "note": "NSSDCA gives 1,529 kg at launch, which doesn't fit: our burns take 2,110 kg down to about 1,240 kg, and navigation had 1,190 kg and the 50 kg capsule in 2023."
+   },
+   "source": [
+    "nasa-press-kit",
+    "nasa-orex-in-depth"
+   ]
+  },
+  {
+   "key": "src",
+   "name": "Sample Return Capsule",
+   "shortName": "Capsule",
+   "role": "sub-craft",
+   "parent": "osiris_rex",
+   "kind": "entry capsule",
+   "agencies": [
+    {
+     "name": "NASA",
+     "role": "carried the sample to Utah"
+    }
+   ],
+   "massKg": {
+    "launch": 46,
+    "source": "nasa-press-kit",
+    "note": "Without the sample; navigation used about 50 kg with it."
+   },
+   "separation": {
+    "t": "2023-09-24T10:42:00Z",
+    "source": "nasa-capsule-2023"
+   },
+   "end": {
+    "kind": "landed",
+    "date": "2023-09-24",
+    "text": "Landed at the Department of Defense's Utah Test and Training Range at 14:52 UTC.",
+    "source": [
+     "nasa-capsule-2023",
+     "nssdca-osiris-rex"
+    ]
+   },
+   "track": "none",
+   "trackNote": "Not drawn: it parted from the craft four hours before entry.",
+   "source": [
+    "nasa-capsule-2023",
+    "nasa-press-kit"
+   ]
+  }
+ ],
+ "launch": {
+  "t": "2016-09-08T23:05:00Z",
+  "timePrecision": "minute",
+  "site": "Cape Canaveral Air Force Station, Space Launch Complex 41",
+  "rocket": "Atlas V 411",
+  "provider": "United Launch Alliance",
+  "source": [
+   "nssdca-osiris-rex",
+   "nasa-orex-in-depth",
+   "nasa-press-kit"
+  ]
+ },
+ "statusDetail": {
+  "state": "operating",
+  "asOf": "2026-10-12",
+  "source": [
+   "ua-apex-2026"
+  ],
+  "text": "Cruising to Apophis as OSIRIS-APEX. It has made three close passes of the Sun, with three to come."
+ },
+ "summary": "OSIRIS-REx was the first United States mission to bring back a piece of an asteroid. It spent two and a half years at Bennu, dropped its capsule over Utah in 2023, and flew on under a new name, OSIRIS-APEX, toward the asteroid Apophis.",
+ "goals": "The aim was at least 60 grams of untouched, carbon-rich asteroid, to see whether bodies like it delivered water and the ingredients of life. At Bennu the craft was also to map the surface and measure how sunlight slowly shifts an asteroid's orbit, which matters for one that can come close to us.",
+ "goalsSource": [
+  "nssdca-osiris-rex",
+  "nasa-orex"
+ ],
+ "route": "A pass of Earth in September 2017 tilted the orbit from 0.2 to 6.3 degrees to match Bennu's. Braking burns in October 2018 used up most of the approach speed, and the craft arrived on 3 December. It left with one 266-meter-per-second burn on 10 May 2021. Since the capsule's release, each pass of Earth has bent the path again: in 2023, inward to half of Earth's distance from the Sun; in September 2025, back out. Two more passes, in March 2027 and April 2029, are to line it up with Apophis, which it should reach in June 2029.",
+ "routeSource": [
+  "spk-64-sun-2026-12-24",
+  "antreasian2019",
+  "wibben2024",
+  "ua-apex-2026",
+  "nasa-apex"
+ ],
+ "findings": [
+  {
+   "date": "2024-02-15",
+   "body": "bennu",
+   "phase": "sample on Earth",
+   "text": "The capsule held 121.6 grams, twice the goal and the largest sample brought back from an asteroid.",
+   "source": "nasa-sample-mass-2024"
+  },
+  {
+   "date": "2025-01-29",
+   "body": "bennu",
+   "phase": "sample on Earth",
+   "text": "The grains hold 14 of the 20 amino acids that life on Earth uses, all five nucleobases of DNA and RNA, and a great deal of ammonia. None of it is evidence of life itself.",
+   "source": "nasa-bennu-2025"
+  },
+  {
+   "date": "2025-01-29",
+   "body": "bennu",
+   "phase": "sample on Earth",
+   "text": "Eleven salt minerals, left as a brine slowly dried up, show that the body Bennu came from once held salty water. Some, such as trona, had never been seen in material from space.",
+   "source": "nasa-bennu-2025"
+  }
+ ],
+ "surprises": [
+  {
+   "date": "2018-12-03",
+   "body": "bennu",
+   "text": "Bennu turned out to be covered in dangerous boulders. It took a year to choose a safe place to touch down, a crater 140 meters wide named Nightingale.",
+   "source": [
+    "nasa-orex-in-depth",
+    "nasa-orex"
+   ]
+  },
+  {
+   "date": "2025-01-29",
+   "body": "bennu",
+   "text": "Life on Earth builds almost only with left-handed amino acids. Bennu's are an equal mix of left and right, so why life \"turned left\" is still open.",
+   "source": "nasa-bennu-2025"
+  }
+ ],
+ "milestones": [
+  {
+   "date": "2016-12-28",
+   "label": "First deep-space maneuver",
+   "text": "About 430 meters per second, setting up the pass of Earth.",
+   "source": "getzandanner2021"
+  },
+  {
+   "date": "2018-12-31",
+   "label": "First orbit of Bennu",
+   "text": "1.75 kilometers from its center.",
+   "source": "nssdca-osiris-rex"
+  },
+  {
+   "date": "2020-04-14",
+   "label": "First rehearsal of the descent",
+   "source": [
+    "nssdca-osiris-rex",
+    "nasa-orex"
+   ],
+   "text": "Down to about 65 meters, then back up."
+  },
+  {
+   "date": "2021-04-07",
+   "label": "Last look at Nightingale",
+   "text": "A flyover at 3.5 kilometers shows how the touchdown changed the surface.",
+   "source": "nasa-orex-in-depth"
+  },
+  {
+   "date": "2024-01-02",
+   "label": "First pass at half of Earth's distance from the Sun",
+   "text": "0.50 astronomical units, closer than the craft was built for. The solar panels are tilted to shade it.",
+   "source": [
+    "spk-64-sun-2026-12-24",
+    "ua-apex-2026"
+   ]
+  }
+ ],
+ "chapters": [
+  {
+   "title": "Earth gravity assist",
+   "kind": "gravity assist",
+   "body": "Earth",
+   "start": "2017-09-17",
+   "end": "2017-09-27",
+   "window": "Earth's pull above 1% of the Sun's",
+   "findings": [],
+   "story": "a-tilt-from-earth",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "title": "At Bennu",
+   "kind": "orbit",
+   "body": "bennu",
+   "start": "2018-12-03T17:00:00Z",
+   "end": "2021-05-10T20:00:00Z",
+   "window": "arrival to the departure burn",
+   "findings": [
+    1,
+    2
+   ],
+   "story": "six-seconds-on-bennu",
+   "source": [
+    "antreasian2019",
+    "spk-64-sun-2026-12-24"
+   ]
+  },
+  {
+   "title": "Sample delivery and Earth gravity assist",
+   "kind": "gravity assist",
+   "body": "Earth",
+   "start": "2023-09-19",
+   "end": "2023-09-29",
+   "window": "Earth's pull above 1% of the Sun's",
+   "findings": [
+    0
+   ],
+   "story": "the-drop",
+   "source": [
+    "spk-64-sun-2026-12-24",
+    "nasa-capsule-2023"
+   ]
+  },
+  {
+   "title": "Earth gravity assist, 2025",
+   "kind": "gravity assist",
+   "body": "Earth",
+   "start": "2025-09-18",
+   "end": "2025-09-28",
+   "window": "Earth's pull above 1% of the Sun's",
+   "findings": [],
+   "story": "the-long-way-to-apophis",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "title": "Earth gravity assist, 2027 (planned)",
+   "kind": "gravity assist",
+   "body": "Earth",
+   "start": "2027-03-11",
+   "end": "2027-03-20",
+   "window": "Earth's pull above 1% of the Sun's",
+   "findings": [],
+   "story": "the-long-way-to-apophis",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "title": "Earth gravity assist, 2029 (planned)",
+   "kind": "gravity assist",
+   "body": "Earth",
+   "start": "2029-04-08",
+   "end": "2029-04-18",
+   "window": "Earth's pull above 1% of the Sun's",
+   "findings": [],
+   "story": "the-long-way-to-apophis",
+   "source": "spk-64-sun-2026-12-24"
+  },
+  {
+   "title": "At Apophis (planned)",
+   "kind": "orbit",
+   "body": "apophis",
+   "start": "2029-06-04T01:10:00Z",
+   "end": "2030-03-22",
+   "window": "planned arrival to the end of the published path",
+   "findings": [],
+   "story": "the-long-way-to-apophis",
+   "source": [
+    "spk-64-sun-2026-12-24",
+    "nasa-apex"
+   ]
+  }
+ ],
+ "story": "# OSIRIS-REx: a handful of the beginning\n\nBennu is a loose pile of dark rubble half a kilometer wide. Its stones took shape with the solar system itself, billions of years ago. OSIRIS-REx went to take a handful and bring it home.\n\n## A tilt from Earth\n\nIt left Florida on the evening of 8 September 2016. A year later it came back. Bennu's orbit leans six degrees away from ours, and leaning over costs more fuel than a small craft can carry. So OSIRIS-REx swept 17,200 kilometers over the planet it had just left, and Earth's gravity tipped its path for free.\n\n## Six seconds on Bennu\n\nThe cameras found a field of boulders. For a year the team searched the maps for a clear patch and settled on a crater they called Nightingale, the size of a small parking lot, with a boulder as big as a two-story building on the way in.\n\nOn 20 October 2020 the craft came down at the pace of a slow crawl, its arm held out in front of it. The arm touched. A burst of nitrogen threw up the ground, and about six seconds later the thrusters carried the craft away. News of it took 18 and a half minutes to reach Earth.\n\n## The drop\n\nOn 24 September 2023 OSIRIS-REx came home, but not to stay. It let the capsule go 102,000 kilometers out, fired its engines, and slipped past 780 kilometers above the ground while its cargo burned a line across the sky. Four hours after release the capsule lay in the Utah desert. Inside were 121.6 grams of Bennu: salts from a vanished brine, and the building blocks that life would one day use.\n\n## The long way to Apophis\n\nThe craft still worked, so it was given a new name and a new target. The road is hard. It runs in to half our distance from the Sun, six times, and the engineers tilt the solar panels across the craft, a pose they call the fig leaf, to keep it cool. Three of those passes are done.\n\nOn 13 April 2029 the asteroid Apophis will pass closer to Earth than our highest satellites, bright enough to see without a telescope. A little over an hour later, OSIRIS-APEX is to come through behind it, and follow it out to see what our world has done to it.\n",
+ "operatingSource": "University of Arizona News, 'Three years into its second mission, NASA's OSIRIS-APEX sets its sights on 2029' (https://news.arizona.edu/news/three-years-its-second-mission-nasas-osiris-apex-sets-its-sights-2029)",
+ "ids": {
+  "horizons": "-64",
+  "cospar": "2016-055A",
+  "source": [
+   "spk-64-sun-2026-12-24",
+   "nssdca-osiris-rex"
+  ]
+ },
+ "auditRecord": "docs/audits/osiris_rex.md",
+ "history": {
+  "replaced-2026-12-24": {
+   "significance": "OSIRIS-REx was launched to obtain a pristine, uncontaminated sample of a carbon-rich asteroid to test whether such bodies delivered water and organic molecules to the early Earth, targeting Bennu partly because it is also a potentially hazardous near-Earth object with a small but non-negligible impact probability in the next two centuries. It was the first US mission to return a sample from an asteroid, using a novel \"touch-and-go\" collector (TAGSAM) that grabbed material with a burst of nitrogen gas rather than landing, and it returned the largest asteroid sample ever collected, 121.6 grams, more than double the mission's target. Analysis of the returned material confirmed abundant amino acids, nucleobases, and nitrogen-rich compounds, along with mineralogical evidence of long-lived ancient brine and liquid water on Bennu's parent body, plus phosphate and other minerals (including trona) never before seen in extraterrestrial samples. These findings strengthened the case that carbonaceous asteroids were a significant source of the prebiotic chemical ingredients that seeded early Earth.",
+   "statusNote": "Asteroid sample return; extended mission to a second asteroid. Single Earth gravity-assist flyby (2017-09-22, closest approach 17,237 km above Antarctica) tilted the orbital plane to match Bennu's inclination -- a change that would have required more propellant than the spacecraft carried to achieve with thrusters alone. Bennu sample return to Earth 2023-09-24. Spacecraft renamed OSIRIS-APEX and extended to rendezvous with asteroid Apophis in 2029; the path follows it from Bennu back to Earth (sample capsule, 2023-09-24) and on toward Apophis (see below). Extended 2018-12-03 to 2030-03-22T14:23:00Z (tools/extend_path.py): 2021-05-10T20:23:00Z to 2030-03-22T14:23:00Z from JPL Horizons (spacecraft -64). Bennu departure burn 2021-05-10 4:23 p.m. EDT (NASA, https://www.nasa.gov/press-release/nasa-s-osiris-rex-spacecraft-heads-for-earth-with-asteroid-sample); ends where Horizons' published trajectory ends.",
+   "payload": "OSIRIS-REx sample-return spacecraft (~2,110 kg wet mass)",
+   "timeline": [
+    {
+     "body": "bennu",
+     "kind": "orbit",
+     "start": "2018-12-03",
+     "end": "2021-05-10",
+     "label": "Proximity operations"
+    },
+    {
+     "body": "bennu",
+     "kind": "landing",
+     "start": "2020-10-20",
+     "label": "Touch-and-go sample collection"
+    }
+   ],
+   "operatingAsOf": "2026-01-04",
+   "operatingSource": "Technology.org, 'OSIRIS-APEX spacecraft takes selfie with Earth during flyby' (https://www.technology.org/2026/01/04/osiris-apex-spacecraft-takes-selfie-with-earth-during-flyby/); University of Arizona: cruising to Apophis, arrival 2029 (https://news.arizona.edu/news/three-years-its-second-mission-nasas-osiris-apex-sets-its-sights-2029)"
+  }
+ },
+ "modelNote": "Drawn from 32 points on the navigation team's own trajectory files, which is what JPL Horizons serves. Between them the engine flies the craft with physics (planets, Earth and the Moon apart, relativity, sunlight on its panels, and 24 thruster burns fitted to the record) on 20 of the 34 legs, including the way in to and out of all five passes of Earth. Every leg up to September 2025 stays within 60 seconds along the path and 1,000 km to the side of the files. Points after 27 January 2025 are predictions, and two of the planned coasts drift further, by up to 4,550 km; the passes of Earth themselves are exact. The record steps by 939 to 2,574 km where one prediction hands over to the next, in October 2023, February 2024, and October 2024, and the path breaks there. At Bennu and Apophis the craft is drawn at the asteroid itself, from arrival to departure: its orbits, a kilometer or so wide, are too small to see at this scale. The last three days before each arrival are a simple connecting curve."
 }

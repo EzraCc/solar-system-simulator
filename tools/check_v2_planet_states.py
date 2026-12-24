@@ -41,7 +41,9 @@ TOL_AU = 1e-9
 # so it is the rounding, not a missing chunk (that would be thousands of km).
 # Lucy's coasts start and end at Earth flybys, in 2030 at 7,099 km from its centre: the same rounding alone gives 29.4 km at the
 # end of 2031 and 6.4 km in December 2024 (2026-12-23); this check's own dates see 21.5 km.
-COAST_TOL_KM = {"bepicolombo": 30.0, "lucy": 30.0}
+# OSIRIS-REx's coast from its 2025 flyby of Earth, 3,443 km up: the same rounding alone gives 11.9 km by March 2027, and
+# this check sees 11.9 km (2026-12-24).
+COAST_TOL_KM = {"bepicolombo": 30.0, "lucy": 30.0, "osiris_rex": 15.0}
 
 JS = """async (only) => {
   const E = await import('/engine/index.js');

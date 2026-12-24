@@ -44,7 +44,8 @@ PASSES = [("psp", "-96", "Venus", d) for d in ("2018-10-03T08", "2019-12-26T18",
                                                         ("Mercury", "2021-10-01T23"), ("Mercury", "2022-06-23T09"), ("Mercury", "2023-06-19T19"),
                                                         ("Mercury", "2024-09-04T21"), ("Mercury", "2024-12-01T14"), ("Mercury", "2025-01-08T06"))] + [
           ("new_horizons", "-98", b, d) for b, d in (("Jupiter", "2007-02-28T06"), ("Pluto", "2015-07-14T12"))] + [
-          ("psyche", "-255", "Mars", "2026-05-15T19")]
+          ("psyche", "-255", "Mars", "2026-05-15T19")] + [
+          ("osiris_rex", "-64", "Earth", d) for d in ("2017-09-22T17", "2025-09-23T17")]     # not 2023: a burn 3.5 hours before
 EPOCH = dt.datetime(2000, 1, 1, 12)
 
 JS = r"""async ({ fixes, runs }) => {
