@@ -40,6 +40,8 @@ Flags
   rough-rows       many rows in a row with noise on them, back and forth (gapKm, dvMs: the worst single step)
   before-launch    rows from before liftoff (files.json: "liftoff"): the orbit run backwards, not the craft's motion
   possible-burn    a velocity step without a position jump, and nothing published
+  arc-join         the same, at the regular interval at which the file was put together from separate orbit solutions
+                   that meet in position only (files.json: "arcJoins"): a break in the path, not a burn
   horizonsPlanetJumps  jumps only Horizons' serving has, where a file passes from one centre to another and Horizons'
                    planet positions aren't the file's
   overlap between files, gravity pass, continuous thrust, prediction, and
@@ -47,7 +49,8 @@ Flags
 Some files hold an integrator's own records (type 1): there a jump shows
 directly, as two records giving two positions for one moment.
 Where no public file exists, the held Horizons rows are checked by themselves
-(horizonsOnly). plannedButServed: a stretch the record calls tracked that is
+(horizonsOnly). With no public file behind any of it, "cleaned" also holds its gravity passes, the
+gaps between the reconstructions ("gaps") and how far Horizons' path is from them ("served"). plannedButServed: a stretch the record calls tracked that is
 the plan made before it was flown, compared with the mission's reconstructions or the files the manifest names
 ("against"). cleaned: the mission's own reconstructions
 that we use from there on, checked the same way.
@@ -432,6 +435,11 @@ def spoiled(track, i0, i1, planets):
 
 
 # ------------------------------------------------------------ one craft
+def used_to(entry):
+    """The moment (ET) a file is used to, where the manifest names one."""
+    return (dt.datetime.fromisoformat(entry["usedTo"]) - J2000.replace(tzinfo=None)).total_seconds() if entry.get("usedTo") else math.inf
+
+
 def used_files(man, craft):
     """Files in Horizons' order. Each takes over at its first row, or where the one before ends if it reaches back
     over the header's own start day (the prediction file does)."""
@@ -450,7 +458,7 @@ def used_files(man, craft):
         spans.append({"name": e["name"], "file": e["file"], "kind": e["kind"], "start": start, "end": tr.t[-1], "track": tr,
                       "headerStart": e["horizonsStart"], "de": file_planets(craft, man, e)})
         if e.get("usedTo"):             # the header gives the hour the next file takes over
-            spans[-1]["end"] = min(tr.t[-1], (dt.datetime.fromisoformat(e["usedTo"]) - J2000.replace(tzinfo=None)).total_seconds())
+            spans[-1]["end"] = min(tr.t[-1], used_to(e))
     for a, b in zip(spans, spans[1:]):
         a["end"] = min(a["end"], b["start"])
     return spans
@@ -605,8 +613,8 @@ ENDS = {}
 
 
 def job_ends(tr, job):
-    """First and last row used of the whole file this job is part of."""
-    return ENDS.get(job[0], (job[2], job[3]))
+    """First and last row used of the whole file this job is part of. A file can be used in two parts, with another in between."""
+    return next(((a, b) for a, b in ENDS.get(job[0], []) if a <= job[2] and job[3] <= b), (job[2], job[3]))
 
 
 def whole(parts):
@@ -735,10 +743,11 @@ def check_spans(craft, man, spans, jobs, before=None):
     before: the file the first one takes over from, if any."""
     pl = planets_for(de_path(craft, man))
     todo, owner = [], []
+    ENDS.clear()
     for k, s in enumerate(spans):
         p, t = local_path(craft, s), s["track"].t
         i0, i1 = int(np.searchsorted(t, s["start"] - 1)), int(np.searchsorted(t, s["end"] + 1, side="right")) - 1
-        ENDS[p] = (i0, i1)
+        ENDS.setdefault(p, []).append((i0, i1))
         cuts = [i0, i1] if i1 - i0 < BIG else [*range(i0, i1 - CHUNK // 2, CHUNK), i1]
         for a, b in zip(cuts, cuts[1:]):
             todo.append((p, int(man["horizonsId"]), a, b, s["de"]))
@@ -755,7 +764,7 @@ def check_spans(craft, man, spans, jobs, before=None):
         if head and abs((utc(s["start"]).date() - head).days) > 1:
             files[-1]["headerSays"] = head.isoformat()
         last = spans[k - 1] if k else before
-        if last:
+        if last and not s.get("afterGap"):
             gap, dv = join(pl, last, s) or (None, None)
             if gap is not None:
                 events.append({"flags": ["file-join"], "from": iso(s["start"]), "to": iso(s["start"]), "et": s["start"],
@@ -803,15 +812,20 @@ def named(events, listed):
 
 def cleaned_files(man, craft):
     """The mission's reconstructions that replace the served path from man["cleaned"]["from"] on, in order. Each runs to
-    its own end, where the next takes over; the last to man["cleaned"]["to"] where given (the end of its tracking)."""
+    its own end, or to its "usedTo", where the next takes over; the last to man["cleaned"]["to"] where given (the end of
+    its tracking). man["cleaned"]["gaps"] names the stretches none covers; the next file starts at its own first row."""
     out, at = [], et_of(hf.utc(man["cleaned"]["from"]))
     last = et_of(hf.utc(man["cleaned"]["to"])) if man["cleaned"].get("to") else math.inf
     for name in man["cleaned"]["files"]:
         e = next(e for e in man["files"] if e["name"] == name)
         tr = track_for(local_path(craft, e), int(man["horizonsId"]), file_planets(craft, man, e))
-        if tr.t[0] > at + 1e-3 or tr.t[-1] <= at:
+        begin = et_of(hf.utc(e["usedFrom"])) if e.get("usedFrom") else tr.t[0]
+        gap = any(abs(et_of(hf.utc(g["from"])) - at) < 2 and abs(et_of(hf.utc(g["to"])) - begin) < 2 for g in man["cleaned"].get("gaps", []))
+        if gap:
+            at = begin
+        if begin > at + 1e-3 or tr.t[-1] <= at:
             raise SystemExit(f"{craft}: {name} doesn't carry on from {iso(at)}")
-        out.append({"name": name, "file": e["file"], "kind": e["kind"], "start": at, "end": min(tr.t[-1], last), "track": tr,
+        out.append({"name": name, "file": e["file"], "kind": e["kind"], "start": at, "end": min(tr.t[-1], last, used_to(e)), "track": tr, "afterGap": gap,
                     "de": file_planets(craft, man, e)})
         at = out[-1]["end"]
     return out
@@ -820,14 +834,70 @@ def cleaned_files(man, craft):
 def cleaned_part(craft, man, spans, jobs, listed=()):
     """The same check on the files that replace the served path. listed: the published burns not found in the served one."""
     ours = cleaned_files(man, craft)
-    files, events, faults, thrust, passed = check_spans(craft, man, ours, jobs, spans[-1] if spans[0]["start"] < ours[0]["start"] else None)
+    files, events, faults, thrust, passed = check_spans(craft, man, ours, jobs, spans[-1] if spans and spans[0]["start"] < ours[0]["start"] else None)
     left = named(events, list(listed))
+    mark_arc_joins(events, man["cleaned"].get("arcJoins"))
     for n, e in enumerate(events, 1):
         e.pop("et")
         e["id"] = f"c{n:03d}"
     return {"from": iso(ours[0]["start"]), "to": iso(ours[-1]["end"]), "why": man["cleaned"]["why"], "files": files, "events": events,
             "stretches": stretches(ours, files, events), "continuousThrust": thrust, "rowFaults": faults,
-            **({"horizonsPlanetJumps": q} if (q := planet_jumps(craft, man, ours)) else {})}, left
+            **({"horizonsPlanetJumps": q} if (q := planet_jumps(craft, man, ours)) else {}),
+            **({} if spans else {"gaps": man["cleaned"].get("gaps", []), "gravityPasses": pass_list(passed), "served": served_off(man, ours)})}, left
+
+
+def mark_arc_joins(events, rule):
+    """Velocity steps at the regular interval at which a file was put together from separate orbit solutions that meet in
+    position only (man["cleaned"]["arcJoins"]): breaks, not burns. Only steps nothing published explains."""
+    if not rule:
+        return
+    at, first = et_of(hf.utc(rule["at"])), et_of(hf.utc(rule["from"]))
+    for e in events:
+        off = (e["et"] - at + rule["everyDays"] * 43200) % (rule["everyDays"] * 86400) - rule["everyDays"] * 43200
+        if e["flags"] == ["possible-burn"] and e["et"] >= first and abs(off) <= rule["withinHours"] * 3600:
+            e["flags"] = ["arc-join"]
+
+
+def served_off(man, ours):
+    """How far the path Horizons serves is from the reconstructions, on the Horizons rows we hold: where no file behind the
+    record is public, this is all that shows which of the two to use. Yearly, with the largest in each."""
+    et, x = held_rows(int(man["horizonsId"]), man["horizonsRevised"])
+    d = np.full(len(et), np.nan)
+    for s in ours:
+        m = (et >= s["start"]) & (et <= s["end"])
+        q = s["track"].states(et[m])[:, :3]
+        if s["track"].centre != 10:
+            q += planets_for(s["de"]).from_sun(CENTRES[s["track"].centre], et[m])
+        d[m] = np.linalg.norm(q - x[m, :3], axis=1)
+    et, d = et[~np.isnan(d)], d[~np.isnan(d)]
+    year = np.array([utc(t).year for t in et])
+    out = []
+    for y in np.unique(year):
+        t, q = et[year == y], d[year == y]
+        out.append({"year": int(y), "rows": len(t), "medianKm": sig(np.median(q)), "maxKm": sig(q.max()), "maxAt": iso(t[np.argmax(q)])})
+    return out
+
+
+def merge_passes(passed):
+    """The passes of each body, those of neighbouring files put together."""
+    merged = []
+    for p in sorted(passed, key=lambda p: (p["body"], p["from"])):
+        if merged and merged[-1]["body"] == p["body"] and p["from"] - merged[-1]["to"] < 1200:
+            m = merged[-1]
+            m["to"] = p["to"]
+            if p.get("low"):
+                m["low"] = [m["low"][0], p["low"][1], m["low"][2] + p["low"][2]] if m.get("low") else p["low"]
+            if p["km"] < m["km"]:
+                m.update(km=p["km"], closest=p["closest"])
+        else:
+            merged.append(dict(p))
+    merged.sort(key=lambda p: p["from"])
+    return merged
+
+
+def pass_list(passed):
+    return [{"body": p["body"], "from": iso(p["from"]), "to": iso(p["to"]), "closestRow": iso(p["closest"]), "fromCentreKm": round(p["km"])}
+            for p in merge_passes(passed)]
 
 
 def run_check(craft, jobs=JOBS):
@@ -836,7 +906,7 @@ def run_check(craft, jobs=JOBS):
     de = de_path(craft, man)
     spans = used_files(man, craft)
     pl = planets_for(de)
-    files, events, faults, thrust, passed = check_spans(craft, man, spans, jobs)
+    files, events, faults, thrust, passed = check_spans(craft, man, spans, jobs) if spans else ([], [], [], [], [])
     listed = listed_burns(craft)
     tracked = et_of(dt.datetime.fromisoformat(man["trackedThrough"]).replace(tzinfo=dt.timezone.utc)) + 86400
     if man.get("liftoff"):                  # rows from before the craft left the ground
@@ -859,24 +929,12 @@ def run_check(craft, jobs=JOBS):
         if e.get("url") and not e.get("shared") and e["name"] not in used:
             x = {"name": e["name"], "track": track_for(local_path(craft, e), int(man["horizonsId"]), file_planets(craft, man, e))}
             laps += [q for s in spans if (q := overlap(s, x))]
-    merged = []
-    for p in sorted(passed, key=lambda p: (p["body"], p["from"])):
-        if merged and merged[-1]["body"] == p["body"] and p["from"] - merged[-1]["to"] < 1200:
-            m = merged[-1]
-            m["to"] = p["to"]
-            if p.get("low"):
-                m["low"] = [m["low"][0], p["low"][1], m["low"][2] + p["low"][2]] if m.get("low") else p["low"]
-            if p["km"] < m["km"]:
-                m.update(km=p["km"], closest=p["closest"])
-        else:
-            merged.append(dict(p))
-    merged.sort(key=lambda p: p["from"])
+    merged = merge_passes(passed)
     only = served_only(craft, man, spans, pl)
     result = {"craft": craft, "horizonsId": man["horizonsId"], "record": man["record"], "horizonsRevised": man["horizonsRevised"],
               "tool": f"tools/horizons_data_check.py v{VERSION}", "timeScale": "UTC", "trackedThrough": man["trackedThrough"],
               "files": files, "events": events, "stretches": stretches(spans, files, events), "listedWithNoStep": no_step, "overlaps": laps,
-              "gravityPasses": [{"body": p["body"], "from": iso(p["from"]), "to": iso(p["to"]), "closestRow": iso(p["closest"]),
-                                 "fromCentreKm": round(p["km"])} for p in merged],
+              "gravityPasses": pass_list(passed),
               "continuousThrust": thrust, "rowFaults": faults}
     if only:
         result["horizonsOnly"] = only
@@ -1130,16 +1188,19 @@ def compare_horizons(spans, result, target):
 def summary(r):
     ev = r["events"]
     n = lambda f: [e for e in ev if f in e["flags"]]
-    print(f"{r['craft']}: {len(r['files'])} files, {sum(f['rows'][1] - f['rows'][0] + 1 for f in r['files'])} rows, "
-          f"{r['files'][0]['used'][0]} to {r['files'][-1]['used'][1]}")
+    print(f"{r['craft']}: " + (f"{len(r['files'])} files, {sum(f['rows'][1] - f['rows'][0] + 1 for f in r['files'])} rows, "
+          f"{r['files'][0]['used'][0]} to {r['files'][-1]['used'][1]}" if r["files"] else "no file behind the Horizons record is public"))
     for f in ("file-join", "solution-jump", "listed-burn", "possible-burn", "misplaced-row", "rough-rows", "before-launch"):
         q = n(f)
         if q:
             g = sorted(e["gapKm"] for e in q)
             print(f"  {f:14}{len(q):4}   position gap km: median {g[len(g) // 2]:.3g}, largest {g[-1]:.4g}")
     j = n("solution-jump")
-    print(f"  solution jumps at a listed burn: {sum('listed' in e for e in j)} of {len(j)}; "
+    if r["files"]:
+        print(f"  solution jumps at a listed burn: {sum('listed' in e for e in j)} of {len(j)}; "
           f"listed burns with no step: {len(r['listedWithNoStep'])}")
+    for q in (r.get("cleaned") or {}).get("served", []):
+        print(f"  Horizons is off the reconstructions in {q['year']} by {q['medianKm']:,.4g} km (median), {q['maxKm']:,.4g} at most ({q['maxAt']})")
     s = r["stretches"]
     print(f"  {len(s)} continuous stretches; {len(r['gravityPasses'])} gravity passes; continuous thrust {len(r['continuousThrust'])}; "
           f"row faults {len(r['rowFaults'])}")
@@ -1148,9 +1209,9 @@ def summary(r):
               f"{z['medianKm']:,.0f} km (median), {z['maxKm']:,.0f} km at most ({z['maxAt'][:10]})")
     z = r.get("cleaned")
     if z:
-        g = {f: [e["gapKm"] for e in z["events"] if f in e["flags"]] for f in ("file-join", "solution-jump", "possible-burn", "rough-rows")}
+        g = {f: [e["gapKm"] for e in z["events"] if f in e["flags"]] for f in ("file-join", "solution-jump", "arc-join", "possible-burn", "rough-rows")}
         print(f"  REPLACED from {z['from'][:10]} to {z['to'][:10]} by {len(z['files'])} reconstructions: " + ", ".join(
-            f"{len(q)} {f} (largest gap {max(q or [0]):.3g} km)" for f, q in g.items()) + f"; row faults {len(z['rowFaults'])}")
+            f"{len(q)} {f} (largest gap {max(q or [0]):.3g} km)" for f, q in g.items() if q or f != "arc-join") + f"; row faults {len(z['rowFaults'])}")
     for z in r.get("horizonsPlanetJumps", []):
         print(f"  Horizons only: {z['servedKm']:.3g} km jump at {z['at']} from its planet positions ({z['inFileKm']:.3g} km in the file)")
     for z in r.get("notTested", []):
@@ -1187,7 +1248,9 @@ def main():
     a = ap.parse_args()
     r, spans = run_check(a.craft, a.jobs)
     summary(r)
-    if a.horizons:
+    if a.horizons and not spans:
+        print("  no public file to compare Horizons with; its rows are checked by themselves above")
+    elif a.horizons:
         c = compare_horizons(spans, r, r["horizonsId"])
         print(f"  Horizons: {c['sameAsFiles']} of {c['rows']} held rows are the files' own values within 1 m (worst {c['worstKm']:.3g} km, "
               f"{c['worstAt']})\n  {c['spoiled']} served rows are wrong because they interpolate across a flagged step (up to {c['maxMs']:.4g} m/s); "

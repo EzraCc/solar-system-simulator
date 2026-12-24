@@ -56,7 +56,7 @@ def unbroken(events, stretches):
     """The stretches, joined where the step between two is no break in the data: a burn the file follows with its own
     values (no interpolation spoiled), and the rows run backwards from before liftoff, which are the same orbit."""
     whole = {(e["file"], *e["rows"]) for e in events if "rows" in e and "dontInterpolate" not in e
-             and not {"solution-jump", "misplaced-row", "rough-rows"} & set(e["flags"])}
+             and not {"solution-jump", "arc-join", "misplaced-row", "rough-rows"} & set(e["flags"])}
     out = []
     for k in stretches:
         a, b = k["rows"]
@@ -71,13 +71,13 @@ def unbroken(events, stretches):
 
 def jumps(craft, folder=None):
     """[(from, to, km, m/s)] JD UTC where the path we use jumps in position: solution jumps inside a file, and file joins
-    that move the craft by over 10 m. [] for a craft with no check. 0 m/s where the check couldn't measure the velocity
+    that move the craft by over 10 m; and where two solutions meet in position but not in velocity (arc joins). [] for a craft with no check. 0 m/s where the check couldn't measure the velocity
     step (near Vesta and Ceres)."""
     flags = checked(craft, folder)
     if not flags:
         return []
     out = [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in in_use(flags)[0]
-           if "solution-jump" in e["flags"] or ("file-join" in e["flags"] and e["gapKm"] > JUMP_KM)]
+           if {"solution-jump", "arc-join"} & set(e["flags"]) or ("file-join" in e["flags"] and e["gapKm"] > JUMP_KM)]
     with open(os.path.join(folder or CHECKS, craft, "files.json")) as f:
         if json.load(f).get("pathOn") == "horizons":    # the path breaks where a file passes from one centre to another
             sec, z = dt.timedelta(seconds=1), flags.get("cleaned")

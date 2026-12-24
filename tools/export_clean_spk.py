@@ -294,6 +294,9 @@ def sums(craft, out):
 
 def write(craft):
     man, flags, head = load(craft)
+    if not flags["files"]:
+        raise SystemExit(f"{craft}: not exported. No file behind its Horizons record is public, and the reconstructions have gaps "
+                         "(flags.json: cleaned); use the mission's files with the flags.")
     if man.get("cleaned"):
         return write_splice(craft, man, flags, head)
     out = os.path.join(CLEAN, craft)
