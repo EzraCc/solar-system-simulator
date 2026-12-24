@@ -54,7 +54,8 @@ trajectory) have the thrust in them. This takes it back out:
    Horizons state the day before it to the day after, with the derived
    thrust table on the particle (acceleration form, RTN) and solar
    pressure, and compared with every daily Horizons position: the largest
-   miss against the 1e-5 r bound. The same run without thrust shows what
+   miss against the path bound (60 s along the path, 1,000 km off it;
+   arc_fit.of_bound). The same run without thrust shows what
    the thrust does.
 
 Horizons: the same requests as tools/arc_fit.py (archived in
@@ -190,7 +191,6 @@ def main():
     ap.add_argument("--iterations", type=int, default=2, help="Newton refinements of each day's thrust")
     ap.add_argument("--small-bodies", metavar="KEY,KEY", help="asteroids that pull on the craft (vesta,ceres), placed from the mission's files")
     ap.add_argument("--validate", action="store_true", help="integrate each span with the derived thrust and compare")
-    ap.add_argument("--rel", type=float, default=1e-5, help="bound for --validate: this times the distance from the Sun")
     ap.add_argument("--json", help="write the result here")
     ap.add_argument("--physical", metavar="FILE", help="write the flight's physical block (thrust rows, mass points) here")
     ap.add_argument("--mass-source", default="", help="with --physical: where --mass0 comes from (cited in the known point)")
@@ -278,7 +278,7 @@ def main():
                   for sp in small]
         if args.validate:
             for s, row in zip(spans, rows):
-                row["check"] = validate(eng, model, s, jd, pos, vel, hpos, acc, mass, beta_of, args.rel)
+                row["check"] = validate(eng, model, s, jd, pos, vel, hvel, acc, mass, beta_of)
                 c = row["check"]
                 log(f"  check {row['from']} .. {row['to']}: with thrust max {c['maxKm']:,.0f} km "
                     f"({c['maxOfBound']:.2f} of bound), without {c['noThrustMaxKm']:,.0f} km")
@@ -472,7 +472,7 @@ def span_report(s, jd, hpos, hvel, acc, mass, dvms, axes, dr_day):
             "dayEndMissKmMax": round(max(dr_day[i] for i in s), 1)}
 
 
-def validate(eng, model, s, jd, pos, vel, hpos, acc, mass, beta_of, rel):
+def validate(eng, model, s, jd, pos, vel, hvel, acc, mass, beta_of):
     """Integrate the span in one run (from the day before to the day after) with the derived thrust."""
     a, b = max(s[0] - 1, 0), min(s[-1] + 2, len(jd) - 1)
     times = list(jd[a + 1:b + 1])
@@ -485,9 +485,9 @@ def validate(eng, model, s, jd, pos, vel, hpos, acc, mass, beta_of, rel):
     want = pos[a + 1:b + 1]
     miss = np.linalg.norm(with_t["P"] - want, axis=1) * AU_KM
     miss0 = np.linalg.norm(without["P"] - want, axis=1) * AU_KM
-    bound = rel * np.linalg.norm(hpos[a + 1:b + 1], axis=1) * AU_KM
-    k = int(np.argmax(miss / bound))
-    return {"maxKm": round(float(miss.max()), 1), "maxOfBound": round(float((miss / bound).max()), 3),
+    ratio = af.of_bound((with_t["P"] - want) * AU_KM, hvel[a + 1:b + 1])
+    k = int(np.argmax(ratio))
+    return {"maxKm": round(float(miss.max()), 1), "maxOfBound": round(float(ratio.max()), 3),
             "worstDay": day(jd[a + 1 + k]), "noThrustMaxKm": round(float(miss0.max()), 0)}
 
 

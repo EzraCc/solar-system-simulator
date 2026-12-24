@@ -40,10 +40,10 @@ bad sample can't drag the arc. An arc grows from its first sample by a
 growing step while every sample stays within the bound, then the last
 good end is found by bisection.
 
-The bound for "this arc fits" is the --rel bound times the craft's
-distance from the Sun (default 1e-5, the §7.1 relPos bound), with a
---floor-km floor. Which bound to use is what the §0 calibration decides
-(docs/fit-reports/audit-bounds.md).
+The bound for "this arc fits" is the craft path bound
+(docs/fit-reports/audit-bounds.md §4): 60 s along the path and 1,000 km
+off it (`of_bound`; srp_fit.py, thrust_fit.py and thrust_model.py use the
+same one). Until 2026-12-24 it was 1e-5 of the distance from the Sun.
 
 ## Horizons
 
@@ -57,7 +57,6 @@ quality tier of the samples.
 
     tools/.venv/bin/python tools/arc_fit.py lucy --start 2021-10-17 --stop 2026-12-01
     tools/.venv/bin/python tools/arc_fit.py lucy --srp --json staging/lucy/arcs.json
-    tools/.venv/bin/python tools/arc_fit.py lucy --rel 3e-6 --floor-km 100
 
 ## Options added for the first audit batch (STEREO-A, Parker, BepiColombo)
 
@@ -374,16 +373,25 @@ def fit_arc(eng, model, jd, pos, i0, i1, guess=None, srp=False, scale_km=100.0, 
     return {"i0": i0, "i1": i1, "state": state, "beta": beta, "res": res, "vel": V, "keep": keep}
 
 
-def bound_km(r_au, rel, floor):
-    return np.maximum(rel * r_au * AU_KM, floor)
+TIMING_S, SHAPE_KM = 60.0, 1000.0      # the craft path bound: along the path (seconds), off it (km)
+BOUND_JSON = {"timingS": TIMING_S, "shapeKm": SHAPE_KM}
 
 
-def check(fit, rsun, rel, floor, max_out=2):
+def of_bound(miss_km, vel):
+    """Each sample's miss as a fraction of the path bound (1 = at it): the part along the path as time over
+    TIMING_S, the part off it over SHAPE_KM, whichever is larger. miss_km [n, 3]; vel [n, 3] about the Sun, AU/day."""
+    v = np.asarray(vel) * AU_KM / DAY
+    speed = np.linalg.norm(v, axis=1)
+    along = (miss_km * v).sum(axis=1) / speed
+    off = np.linalg.norm(miss_km - (along / speed)[:, None] * v, axis=1)
+    return np.maximum(np.abs(along) / speed / TIMING_S, off / SHAPE_KM)
+
+
+def check(fit, vsun, max_out=2):
     """(fits, outliers): fits if every sample is within the bound except
     up to max_out consecutive samples with good samples on both sides."""
-    n = np.linalg.norm(fit["res"], axis=1)
-    b = bound_km(rsun[fit["i0"]:fit["i1"] + 1], rel, floor)
-    bad = np.where(n > b)[0]
+    n = of_bound(fit["res"], vsun[fit["i0"]:fit["i1"] + 1])
+    bad = np.where(n > 1)[0]
     if not len(bad):
         return True, []
     if bad[-1] >= len(n) - 3 or bad[0] < 1:
@@ -394,14 +402,14 @@ def check(fit, rsun, rel, floor, max_out=2):
     return False, []
 
 
-def segment(eng, model, jd, pos, rsun, rel, floor, srp, log, min_len=5):
+def segment(eng, model, jd, pos, vsun, srp, log, min_len=5):
     arcs = []
     a = 0
     N = len(jd)
     while a < N - min_len:
         b = min(a + min_len, N - 1)
         f = fit_arc(eng, model, jd, pos, a, b, srp=srp)
-        ok, outl = check(f, rsun, rel, floor)
+        ok, outl = check(f, vsun)
         if not ok:   # too short to fit at all: the arc starts in a burn; skip a sample
             log(f"  {jd_iso(jd[a])}: no {min_len}-day arc fits; skipping one sample")
             arcs.append({"skip": int(a)})
@@ -413,7 +421,7 @@ def segment(eng, model, jd, pos, rsun, rel, floor, srp, log, min_len=5):
         while good < N - 1:
             b = min(good + stepn, N - 1)
             f = fit_arc(eng, model, jd, pos, a, b, guess=(gfit["state"], gfit["beta"]), srp=srp, exclude=gout)
-            ok, outl = check(f, rsun, rel, floor)
+            ok, outl = check(f, vsun)
             if ok:
                 good, gfit, gout = b, f, outl
                 stepn = int(stepn * 1.6) + 1
@@ -423,7 +431,7 @@ def segment(eng, model, jd, pos, rsun, rel, floor, srp, log, min_len=5):
         while bad is not None and bad - good > 1:
             m = (good + bad) // 2
             f = fit_arc(eng, model, jd, pos, a, m, guess=(gfit["state"], gfit["beta"]), srp=srp, exclude=gout)
-            ok, outl = check(f, rsun, rel, floor)
+            ok, outl = check(f, vsun)
             if ok:
                 good, gfit, gout = m, f, outl
             else:
@@ -437,7 +445,7 @@ def segment(eng, model, jd, pos, rsun, rel, floor, srp, log, min_len=5):
     return arcs
 
 
-def classify(eng, model, jd, pos, rsun, arcs, rel, floor, srp):
+def classify(eng, model, jd, pos, vsun, arcs, srp):
     """Each break between consecutive arcs: delta-v from arc A propagated to
     the first sample of arc B; the shape of A's residuals before it."""
     real = [x for x in arcs if "i0" in x]
@@ -448,11 +456,10 @@ def classify(eng, model, jd, pos, rsun, arcs, rel, floor, srp):
         P, V = propagate(eng, model, jd[A["i0"]], fa["state"], fa["beta"], t, jac=False, srp=srp)
         dv = (np.array(fb["state"][3:]) - V[-1]) / KMS_TO_AUD * 1000.0          # m/s
         dr = (np.array(fb["state"][:3]) - P[-1, 0]) * AU_KM
-        n = np.linalg.norm(fa["res"], axis=1)
-        b = bound_km(rsun[A["i0"]:A["i1"] + 1], rel, floor)
+        n = of_bound(fa["res"], vsun[A["i0"]:A["i1"] + 1])
         k = max(3, len(n) // 5)
-        tail = float(np.sqrt((n[-k:] ** 2).mean()) / b[-k:].mean())
-        head = float(np.sqrt((n[:-k] ** 2).mean()) / b[:-k].mean()) if len(n) > k else 0.0
+        tail = float(np.sqrt((n[-k:] ** 2).mean()))
+        head = float(np.sqrt((n[:-k] ** 2).mean())) if len(n) > k else 0.0
         gap = round(jd[B["i0"]] - jd[A["i1"]])
         dvn = float(np.linalg.norm(dv))
         # An impulsive burn leaves A flat to the end and B starts clean; a
@@ -741,8 +748,6 @@ def main():
     ap.add_argument("--list-srp", nargs="?", const=os.path.join(ROOT, "data", "flights"), metavar="DIR",
                     help="list flights whose file records forces.srp.matters (default data/flights; or a folder"
                          " such as staging) with the command that rechecks each, and exit")
-    ap.add_argument("--rel", type=float, default=1e-5, help="bound: this times the distance from the Sun")
-    ap.add_argument("--floor-km", type=float, default=10.0)
     ap.add_argument("--srp", action="store_true", help="fit a cannonball SRP coefficient per arc (engine srp term)")
     ap.add_argument("--srp-spec", metavar="CR,AREA,MASS",
                     help="fixed solar pressure from the specification (cr, area m^2, mass kg), not fitted")
@@ -842,7 +847,6 @@ def main():
     sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
     pos, vel = hpos + sun, hvel + sunv
     VEL = vel
-    rsun = np.linalg.norm(hpos, axis=1)
     impulses_used = []
     if args.impulses:
         KICKS, impulses_used = load_impulses(args.impulses, jd, hpos, hvel)
@@ -850,8 +854,8 @@ def main():
     t0 = time.time()
     steps, glitch_pairs = [], 0
     with Engine() as eng:
-        arcs = segment(eng, model, jd, pos, rsun, args.rel, args.floor_km, args.srp, log)
-        breaks = classify(eng, model, jd, pos, rsun, arcs, args.rel, args.floor_km, args.srp)
+        arcs = segment(eng, model, jd, pos, hvel, args.srp, log)
+        breaks = classify(eng, model, jd, pos, hvel, arcs, args.srp)
         if args.cadence:
             steps, glitch_pairs = detect_steps(eng, model, jd, pos, vel, hpos, hvel, args.cadence_min_ms)
         calls = eng.calls
@@ -876,7 +880,7 @@ def main():
         out = {
             "flight": args.flight, "target": target, "engine": open(os.path.join(ROOT, "engine", "VERSION")).read().strip(),
             "tool": "tools/arc_fit.py", "run": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "bound": {"rel": args.rel, "floorKm": args.floor_km}, "srp": args.srp,
+            "bound": BOUND_JSON, "srp": args.srp,
             "model": "engine/nbody.js rkf78 tol 1e-12; Sun 1PN; Sun, Mercury, Venus, Earth (J2-J5), Moon, "
                      "Mars-Pluto barycentres from Horizons at each arc start; DE440 GMs"
                      + ("; SRP (engine srp, cannonball), beta fitted per arc" if args.srp else ""),

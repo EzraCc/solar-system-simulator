@@ -26,8 +26,8 @@ parameter set as its own particle in one engine run. A span of at most
 --kick-max-days days is fitted both as an arc and as one kick per day, and
 the better is kept (kicks on a tie: fewer numbers).
 
-Check: the fitted model's largest miss in each span against
-max(1e-5 r, 10 km), as thrust_fit.py --validate.
+Check: the fitted model's largest miss in each span against the path
+bound (60 s along the path, 1,000 km off it; arc_fit.of_bound), as thrust_fit.py --validate.
 
     tools/.venv/bin/python tools/thrust_model.py bepicolombo --detector staging/bepicolombo/thrust-fit.json \\
         --json staging/bepicolombo/thrust-model.json --physical staging/bepicolombo/thrust-model-physical.json
@@ -282,9 +282,9 @@ def first_guess(days, jd_of, level_tol=0.97, split_deg=1.5):
 
 # ------------------------------------------------------------------ fitting
 class Fitter:
-    def __init__(self, eng, model, jd, pos, vel, hpos, beta_of, isp, isp_kick, rel, floor):
+    def __init__(self, eng, model, jd, pos, vel, hpos, hvel, beta_of, isp, isp_kick):
         self.eng, self.model, self.jd, self.pos, self.vel, self.hpos = eng, model, jd, pos, vel, hpos
-        self.beta_of, self.isp, self.isp_kick, self.rel, self.floor = beta_of, isp, isp_kick, rel, floor
+        self.beta_of, self.isp, self.isp_kick, self.hvel = beta_of, isp, isp_kick, hvel
 
     def run(self, i0, i1, models, mass):
         """Positions and velocities [nt, nmodels, 3] at samples i0+1..i1 from the state at i0."""
@@ -342,14 +342,14 @@ class Fitter:
 
     def check(self, i0, i1, m, mass):
         P, V = self.run(i0, i1, [m], mass)
-        miss = np.linalg.norm(P[:, 0, :] - self.pos[i0 + 1:i1 + 1], axis=1) * AU_KM
-        bound = np.maximum(self.floor, self.rel * np.linalg.norm(self.hpos[i0 + 1:i1 + 1], axis=1) * AU_KM)
-        k = int(np.argmax(miss / bound))
+        d = (P[:, 0, :] - self.pos[i0 + 1:i1 + 1]) * AU_KM
+        miss = np.linalg.norm(d, axis=1)
+        ratio = af.of_bound(d, self.hvel[i0 + 1:i1 + 1])
+        k = int(np.argmax(ratio))
         # where the error starts to grow: the first day past half the worst ratio
-        ratio = miss / bound
         k_start = int(np.argmax(ratio > 0.5 * ratio.max()))
         dvmiss = float(np.linalg.norm(V[-1, 0, :] - self.vel[i1]) * KMS * 1e6)
-        return {"maxKm": round(float(miss.max()), 1), "maxOfBound": round(float((miss / bound).max()), 3),
+        return {"maxKm": round(float(miss.max()), 1), "maxOfBound": round(float(ratio.max()), 3),
                 "worst": tf.day(self.jd[i0 + 1 + k]), "worstJd": float(self.jd[i0 + 1 + k]),
                 "growsFromJd": float(self.jd[i0 + 1 + k_start]), "endVelMissMmS": round(dvmiss, 1)}
 
@@ -454,8 +454,6 @@ def main():
     ap.add_argument("--chemical", default="", help="comma list of days (YYYY-MM-DD) whose kicks a source names as chemical burns")
     ap.add_argument("--isp-chem-range", help="LO,HI chemical Isp for the reported spread")
     ap.add_argument("--isp-chem-source", help="where the chemical Isp comes from (written with the mass points)")
-    ap.add_argument("--rel", type=float, default=1e-5)
-    ap.add_argument("--floor-km", type=float, default=10.0)
     ap.add_argument("--short-kick-isp", type=float, help="short kicks take mass at this Isp, s (a craft whose only thrusters "
                     "that can give them are its electric ones; default: none)")
     ap.add_argument("--throttle-const", action="store_true", help="with --power: one throttle per arc (no drift term)")
@@ -526,7 +524,7 @@ def main():
 
     results, all_arcs, all_kicks = [], [], []
     with af.Engine() as eng:
-        F = Fitter(eng, model, jd, pos, vel, hpos, beta_of, isp, args.isp_chem, args.rel, args.floor_km)
+        F = Fitter(eng, model, jd, pos, vel, hpos, hvel, beta_of, isp, args.isp_chem)
         F.iters, F.verbose = args.iters, args.verbose
         run_mass = M["mass0"]
         mass_points = [(af.parse_utc_to_tdb_jd(M["massAt"].replace("T", " ")), run_mass)]
@@ -638,7 +636,7 @@ def main():
            "run": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "command": "tools/.venv/bin/python tools/thrust_model.py " + " ".join(sys.argv[1:]),
            "detector": {"file": args.detector, "commit": det.get("commit")},
-           "model": {"isp": isp, "ispChem": args.isp_chem, "power": POWER, "srp": M.get("srp"), "rel": args.rel, "floorKm": args.floor_km,
+           "model": {"isp": isp, "ispChem": args.isp_chem, "power": POWER, "srp": M.get("srp"), "bound": af.BOUND_JSON,
                      "weights": "positions 1 km, velocities 1 mm/s"},
            "summary": {"spans": len(results), "numbers": tot_n, "perDayNumbers": tot_d, "worstOfBound": worst, "overBound": len(over)},
            "mass": mass_summary,

@@ -16,7 +16,7 @@ The pilot of the full audit (docs/flight-audit-checklist.md; user, 2026-12-18). 
 
 | Section | State |
 |---|---|
-| §0 bounds | partly: see `docs/fit-reports/audit-bounds.md`. Arc fit run at three bounds on Lucy and STEREO-A; the 1% gravity sphere tested on Lucy's three Earth flybys; the small-body window measured on Lucy's seven targets (Nereid not run). The §7.1 bounds (1e-5 r, 60 s, 1e-3 v) are kept for the staged fixes. |
+| §0 bounds | partly: see `docs/fit-reports/audit-bounds.md`. Arc fit run at three bounds on Lucy and STEREO-A; the 1% gravity sphere tested on Lucy's three Earth flybys; the small-body window measured on Lucy's seven targets (Nereid not run). The staged fixes used the §7.1 bounds (1e-5 r, 60 s, 1e-3 v), since replaced: the live file uses 60 s along the path and 1,000 km off it. |
 | §1 identity | done: aka, COSPAR 2021-093A, Horizons -49, agencies with roles, craft (primary only; Lucy releases nothing), status with a dated source. `related[]` left empty: nothing verified yet. |
 | §2 launch | done to the minute: 2021-10-16 09:34 UT, Atlas V 401, SLC-41 (NSSDCA). **The launch second is not in our sources**: flagged. Parking orbit: not published in what was read. |
 | §3 physics | done; see below. **Solar radiation pressure is a large term for Lucy.** It is now an engine term (0.16.0), and Lucy's file records it in `forces.srp` with the evidence and a recheck command (user, 2026-12-19). |
@@ -145,4 +145,4 @@ Structured in the staged file's `sources[]` (authors, year, title, venue, DOI, U
 2. Accept the staged small-body fixes (`staging/lucy/small_body_fixes.json` into `data/bodies/`, then the v2 build) in the same data PR.
 3. Engine 0.16.0 (SRP term and small-body fixes) is in the code commits on this branch; review with PR #67.
 4. ~~Keep `significance` / `statusNote` filled from the new fields until the UI switches, or retire them now.~~ Retired (user, 2026-12-19).
-5. Bounds: keep §7.1 for fixes and use 1e-5 r for the arc fit (`audit-bounds.md`).
+5. ~~Bounds: keep §7.1 for fixes and use 1e-5 r for the arc fit.~~ Replaced: 60 s along the path and 1,000 km off it, for the fixes (2026-12-21) and the arc fit (2026-12-24) (`docs/fit-reports/audit-bounds.md` §1 and §4).
