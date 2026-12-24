@@ -1,0 +1,90 @@
+{
+ "source": "Hayabusa2 Mission Event Timeline Document v1.1 (S. Murakami, JAXA/ISAS, 2021-08-03), https://sbnarchive.psi.edu/pds4/hayabusa2/hyb2/document/hyb2_mission_event_timeline.pdf; others named per line",
+ "accessed": "2026-12-24",
+ "note": "Burns of the chemical thrusters. Ion engine runs are long pushes and aren't listed here: the timeline's runs match continuousThrust in flags.json. No list was found for the time after December 2020.",
+ "burns": [
+  {
+   "utc": "2015-11-03T05:00:00Z",
+   "name": "TCM1 for the Earth flyby",
+   "dvMs": 0.229
+  },
+  {
+   "utc": "2015-11-26T00:45:00Z",
+   "name": "TCM2 for the Earth flyby",
+   "dvMs": 0.047
+  },
+  {
+   "utc": "2018-06-08T04:05:00Z",
+   "name": "approach TCM01"
+  },
+  {
+   "utc": "2018-06-11T01:05:00Z",
+   "name": "approach TCM02",
+   "dvMs": 0.29,
+   "note": "13, 1 and 26 cm/s along three axes, JAXA operation status, https://www.hayabusa2.jaxa.jp/en/news/status/status1/"
+  },
+  {
+   "utc": "2018-06-14T04:15:00Z",
+   "name": "approach TCM03"
+  },
+  {
+   "utc": "2018-06-16T01:05:00Z",
+   "name": "approach TCM04"
+  },
+  {
+   "utc": "2018-06-18T02:35:00Z",
+   "name": "approach TCM05"
+  },
+  {
+   "utc": "2018-06-20T04:15:00Z",
+   "name": "approach TCM06"
+  },
+  {
+   "utc": "2018-06-22T01:05:00Z",
+   "name": "approach TCM07"
+  },
+  {
+   "utc": "2018-06-24T00:35:00Z",
+   "name": "approach TCM08"
+  },
+  {
+   "utc": "2018-06-26T01:15:00Z",
+   "name": "approach TCM09"
+  },
+  {
+   "utc": "2019-11-13T01:00:00Z",
+   "name": "departure from Ryugu"
+  },
+  {
+   "utc": "2020-08-31",
+   "name": "chemical thruster test for TCM-3"
+  },
+  {
+   "utc": "2020-10-22T09:30:00Z",
+   "name": "TCM-1",
+   "dvMs": 0.15
+  },
+  {
+   "utc": "2020-11-12T07:15:00Z",
+   "name": "TCM-2",
+   "dvMs": 0.01
+  },
+  {
+   "utc": "2020-11-26T07:30:00Z",
+   "name": "TCM-3",
+   "dvMs": 1.2,
+   "note": "The timeline has 2020-11-25; JAXA's briefing of 2020-11-30 has November 26, around 16:00 and 17:00 JST, and so does the path. https://www.hayabusa2.jaxa.jp/enjoy/material/press/Hayabusa2_Press_20201130_ver8_en2.pdf"
+  },
+  {
+   "utc": "2020-12-01T07:00:00Z",
+   "name": "TCM-4",
+   "dvMs": 0.046
+  },
+  {
+   "utc": "2020-12-05T07:00:00Z",
+   "name": "TCM-5, leaving the capsule's path",
+   "dvMs": 12.0,
+   "note": "Size: Saiki et al. 2023, J. Evolving Space Activities 1, 26, https://www.jstage.jst.go.jp/article/jesa/1/0/1_26/_pdf/-char/ja. The timeline has 07:30 to 08:30, three firings."
+  }
+ ]
+}

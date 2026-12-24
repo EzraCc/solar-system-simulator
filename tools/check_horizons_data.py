@@ -206,6 +206,54 @@ def part1_apart():
     ok(got == [(298, 304)], "far from every body an event stays whole")
 
 
+def part1_chain():
+    """A chain of reconstructions with a file used in two parts and a stretch none covers; and solutions that meet in
+    position only."""
+    class Track:
+        def __init__(self, a, b):
+            self.t, self.centre = np.arange(a, b + 1, 3600.0), 10
+    at = lambda s: C.iso(float(s))
+    tdb = lambda s: C.utc(float(s)).replace(tzinfo=None) + C.dt.timedelta(seconds=C.hf.tdb_minus_utc_s(C.utc(float(s))))
+    a = 6e8
+    tracks = {"long": Track(a, a + 40 * 3600), "fine": Track(a + 10 * 3600, a + 20 * 3600)}
+    entry = lambda name, file, **k: {"name": name, "file": file, "kind": "tracked", **k}
+    man = {"horizonsId": "1", "files": [entry("one", "long", partTo=tdb(a + 10 * 3600).isoformat()), entry("two", "fine", usedFrom=at(a + 15 * 3600), usedTo=tdb(a + 16 * 3600).isoformat()),
+                                        entry("three", "long", partFrom=at(a + 30 * 3600))],
+           "cleaned": {"from": at(a), "files": ["one", "two", "three"], "gaps": [{"from": at(a + 20 * 3600), "to": at(a + 30 * 3600)}]}}
+    keep = C.track_for, C.local_path, C.file_planets
+    C.track_for, C.local_path, C.file_planets = lambda p, *_: tracks[p], lambda _, e: e["file"], lambda *_: "none"
+    try:
+        got = [(round((s["start"] - a) / 3600), round((s["end"] - a) / 3600), s["afterGap"]) for s in C.cleaned_files(man, "none")]
+        ok(got == [(0, 10, False), (10, 20, False), (30, 40, True)], f"one file in two parts, with another and a declared gap in between {got}")
+        man["cleaned"]["gaps"] = []
+        try:
+            C.cleaned_files(man, "none")
+            stopped = False
+        except SystemExit:
+            stopped = True
+        ok(stopped, "a gap nobody declared is an error")
+    finally:
+        C.track_for, C.local_path, C.file_planets = keep
+    C.ENDS.clear()
+    C.ENDS["long"] = [(0, 10), (30, 40)]
+    ok(C.job_ends(None, ("long", 1, 32, 38, "")) == (30, 40) and C.job_ends(None, ("long", 1, 0, 9, "")) == (0, 10), "each part of a file keeps its own first and last row")
+    C.ENDS.clear()
+    _, t, x = made_up(n=12)
+
+    class Table:
+        plain = True
+        table_at = lambda self, *_: (t, x, 6, C.hermite)
+    Table.t = t
+    np.full(x.shape[0] * 600, 1e9)              # memory with something in it
+    e = C.spoiled(Table(), 10, 11, None)
+    ok(e[2] < 1e-3, f"a step at a file's last row: no velocity error made up from nothing ({e[2]:.2g} m/s)")
+    day = 86400.0
+    ev = [{"et": a + q * day, "flags": [f]} for q, f in ((0.2, "possible-burn"), (35.1, "possible-burn"), (17, "possible-burn"), (70, "listed-burn"), (-35, "possible-burn"))]
+    C.mark_arc_joins(ev, {"at": at(a), "from": at(a - 5 * day), "everyDays": 35, "withinHours": 12})
+    ok([e["flags"][0] for e in ev] == ["arc-join", "arc-join", "possible-burn", "listed-burn", "possible-burn"],
+       "steps at the solutions' own interval are told from burns, published burns and steps before it")
+
+
 def reader(craft):
     """Our reading of each file against NAIF's own toolkit at 1,500 moments, for every file type we meet."""
     try:
@@ -266,7 +314,9 @@ def part2(craft):
             if not q or max(q) < 0.5 * c["gapKm"]:
                 miss.append((c["from"], c["gapKm"], q))
         ok(not miss, f"{craft}: all {len(known['positionJumps']['cases'])} known position jumps found {miss}")
-    if os.path.isdir(os.path.join(C.source_store.HORIZONS, "fit_horizons_path")):
+    if not spans:           # no file behind the record is public: the served rows were checked by themselves, and against the reconstructions
+        ok(all(q["rows"] for q in r["cleaned"]["served"]), f"{craft}: Horizons' rows compared with the reconstructions in every year")
+    elif os.path.isdir(os.path.join(C.source_store.HORIZONS, "fit_horizons_path")):
         h = C.compare_horizons(spans, r, r["horizonsId"])
         ok(h["rows"] and h["worstKm"] < 0.002, f"{craft}: {h['rows']} held Horizons rows are the files' own values (worst {h['worstKm'] * 1000:.1f} m)")
         for w in h["differs"]:
@@ -292,6 +342,7 @@ if __name__ == "__main__":
     part1_systems()
     part1_range()
     part1_apart()
+    part1_chain()
     craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
     with ThreadPoolExecutor(5) as pool:
         for c, r in zip(craft, pool.map(lambda c: subprocess.run([sys.executable, __file__, c], capture_output=True, text=True), craft)):

@@ -28,6 +28,7 @@ One folder per craft:
 | Dawn | 6.31 million | 116 | 542 km | 2,250 | ion thrust in 156 spans; the step test isn't run within about 800 km of the centre of Vesta or Ceres |
 | New Horizons | 13,300 integrator records | 3 | 4,719 km | 18 | all 18 published burns found, in the mission's reconstructions; about 500 thruster pulses of 5 cm/s or less |
 | OSIRIS-REx / OSIRIS-APEX | 1.11 million | 50 | 2,574 km | 160 | all 12 published burns found, most within 1% of their size; planned from 2025-01-27 |
+| Hayabusa2 | 118,824 in JAXA's files, 107,393 of Horizons' | 16 (Horizons: 352 over 5 km) | 0.8 km (Horizons: 846,300 km) | 423 | all 18 published burns found, in JAXA's reconstructions, which replace Horizons' path to 2023-09-05 |
 
 - **New Horizons:** Horizons serves old predictions for three stretches that the navigation team has since reconstructed: 2006 (up to
   1,159 km off), 2007-03-19 to 2012-05-01 (up to 198 km), and 2019-12-14 to 2021-10-01 (up to 4,760 km). That is where its two large jumps
@@ -68,6 +69,16 @@ One folder per craft:
   - Near Bennu the step test isn't run inside its sphere of influence, 2 to 3 km from the centre: our model has its mass only.
     Joins between files are still checked there.
   - The Horizons page has two wrong dates, leaves out one file, and warns of a jump that is no longer there (`header.json`).
+- **Hayabusa2:** none of the files behind the record is public, so Horizons' rows are checked by themselves, one an hour. The record is
+  a chain of short solutions and predictions, some made without the ion engines' thrust. It is up to 86,400 km from JAXA's own
+  after-the-fact orbit in 2015 and 895,000 km in January 2017, and jumps by 846,300 km on 2016-12-15. We use JAXA's files from launch to 2023-09-05
+  (`cleaned` in `flags.json`). After that only Horizons has the path: about one solution a week, with jumps up to 6,689 km (2024-06-04).
+  - Two stretches have no usable JAXA file (`gaps`). At Ryugu, from 2018-06-28 to 2019-11-07, Horizons serves the asteroid's own path.
+    From the Earth flyby of 2020-12-05 to the next evening JAXA's minute file bulges up to 297 km off the path a coasting craft flies, and
+    Horizons' rows are the good ones.
+  - JAXA's newest file is made of solutions 35 days long that meet in position but not in velocity: 17 steps of up to 5.4 m/s
+    from February 2022 on (`arc-join`), which are not burns. In the first half of May 2023 it also holds a push like an ion engine's that Horizons
+    doesn't have; the two are up to 1,434 km apart there, and we can't tell which is closer.
 - **Parker's planet changes:** Horizons' copy jumps by 0.12 to 0.17 km at 13 changes of centre near Venus and at launch, for the
   same reason (`horizonsPlanetJumps`).
 - **Lucy, Parker, BepiColombo:** every jump in the files Horizons uses sits where two pieces or records meet, so nothing is interpolated
