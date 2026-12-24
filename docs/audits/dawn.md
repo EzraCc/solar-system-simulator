@@ -18,7 +18,7 @@
 - **Jumps:** the path breaks at them. No burn is flown across one.
 - **Vesta and Ceres:** the craft follows the asteroid from capture to escape (user, 2026-12-23). The path ends about 3 days before each capture and starts again 3 days after leaving Vesta. The plain curves that join them are off the record by up to 2,279 km.
 - Vesta has 9 fixes and Ceres 10, from the mission's own files, at most 2,196 and 3,581 km off (0.65 and 0.87 of the bound).
-- After the last contact the craft stays drawn at Ceres. Outside their fixes, 2011-10-08 to 2018-10-31 for Ceres and early 2009 to 2014-10-30 for Vesta, the two are on their orbit elements (1 to 10 million km off, as before) and step at the edge.
+- After the last contact the craft stays drawn at Ceres. Ceres is shown from 2011-10-08 to 2018-10-31 and Vesta from 2009-02-18 to 2014-10-30, and both are hidden outside those dates: minor bodies are part of a mission, not tracked on their own (user, 2026-12-23).
 - **Mars:** one more waypoint for the flyby in `data/bodies/planet_fixes.json` (2009-02-20), found missing by `tools/check_encounters.py`.
 
 ## Thrust

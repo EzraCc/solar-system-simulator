@@ -11,8 +11,8 @@ published package), so entries are dated instead.
   thrust fitted to the record and both asteroids pulling. At Vesta and Ceres
   the craft follows the asteroid. New text, chapters, and story.
 - **Vesta and Ceres are where they really were while Dawn flew there**, within
-  about 4,500 km; before, they were 1 to 10 million km off. Outside those years
-  they are drawn as before (engine 0.33.0).
+  about 4,500 km; before, they were 1 to 10 million km off. Outside the years
+  around its visits they are hidden, like every minor body a mission meets.
 - **Four false flybys gone** from the chapters and timelines of Dawn (Vesta),
   Hayabusa (Itokawa), Hayabusa2 (Ryugu), and OSIRIS-REx (Bennu): each was the
   start of an orbit.
