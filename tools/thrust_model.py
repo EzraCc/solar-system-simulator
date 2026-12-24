@@ -498,6 +498,9 @@ def main():
         fmax, f1, n = (float(x) for x in args.power.split(","))
         POWER = {"fmax": fmax, "f1": f1, "n": n}
     idx = {tf.day(j): k for k, j in enumerate(jd)}
+    if M.get("smallBodies"):          # as the detector had them
+        first, last = idx[det["days"][0]["day"]], idx[det["days"][-1]["day"]]
+        model.add_small(args.flight, M["smallBodies"], jd[first:last + 2])
 
     # the detector's days -> spans of pushes (ion, small, impulse) with F (mN) and angles
     rows = []

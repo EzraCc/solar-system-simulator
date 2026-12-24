@@ -257,12 +257,25 @@ class Model:
         (the sub-daily craft samples near close flybys start arcs there)."""
         self.jd = None
         self.states = {}
+        self.small = {}                       # asteroids that pull too: {name: GM, AU^3/day^2} (add_small)
         for name, hid in [("Sun", "10")] + BODIES:
             jd, p, v = vectors(hid, start, stop)
             self.states[name] = {round(j, 6): (pp.tolist(), vv.tolist()) for j, pp, vv in zip(jd, p, v)}
             for a, b, step in fine:
                 jd, p, v = vectors(hid, a, b, step)
                 self.states[name].update({round(j, 6): (pp.tolist(), vv.tolist()) for j, pp, vv in zip(jd, p, v)})
+
+    def add_small(self, craft, keys, jds):
+        """Asteroids that pull on the craft as points (Dawn: vesta, ceres), at jds (TDB), from the mission's own files of them."""
+        import clean_record
+        for key in keys:
+            name = key.capitalize()
+            gm, p, v = clean_record.asteroid_states(craft, name, (np.asarray(jds) - J2000_JD) * DAY)
+            self.small[name] = gm * DAY ** 2 / AU_KM ** 3
+            self.states[name] = {}
+            for j, pp, vv in zip(jds, p, v):
+                sp, sv = self.states["Sun"][round(j, 6)]
+                self.states[name][round(j, 6)] = ((pp + sp).tolist(), (vv + sv).tolist())
 
     def scene(self, jd0):
         k = round(jd0, 6)
@@ -273,6 +286,7 @@ class Model:
             if name == "Earth":
                 b["zonal"] = {"R": EARTH_RE_KM / AU_KM, "J": EARTH_J, "pole": EARTH_POLE}
             bodies.append(b)
+        bodies += [{"name": n, "gm": gm, "pos": self.states[n][k][0], "vel": self.states[n][k][1]} for n, gm in self.small.items() if k in self.states[n]]
         return {"sunGm": GM_AU["Sun"], "sun": self.states["Sun"][k], "bodies": bodies, "t0": jd0 - J2000_JD}
 
 
