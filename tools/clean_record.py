@@ -10,6 +10,7 @@ Where no public file covers a time (later predictions), the Horizons row is used
     CleanPull(craft, target, centre, units)     a horizons_fit.Pull whose rows come from those files
     jumps(craft)                                the position jumps, for the path to break at
     burns(craft)                                the burns the check found
+    asteroid_fixes(craft, body, dates)          where an asteroid was, from the mission's file
 
 Needs the raw files (tools/fetch_trajectory_files.py <craft>).
 """
@@ -97,6 +98,19 @@ def burns(craft, folder=None, least=0.05):
     flags = checked(craft, folder)
     return [{"jd0": hf.jd_utc(hf.utc(e["from"])), "jd1": hf.jd_utc(hf.utc(e["to"])), "dvMs": e["dvMs"]}
             for e in (in_use(flags)[0] if flags else []) if {"possible-burn", "listed-burn"} & set(e["flags"]) and e["dvMs"] >= least]
+
+
+def asteroid_fixes(craft, body, dates):
+    """An asteroid of the craft's check (files.json "smallBodies") at `dates` (UTC datetimes), from the mission's own path
+    of it: rows as in small_body_fixes.json [jdUt, x, y, z, vx, vy, vz], AU and AU/day, Sun-centred ecliptic J2000."""
+    with open(manifest_path(craft)) as f:
+        man = json.load(f)
+    pl = C.with_small(craft, man, C.de_path(craft, man))
+    p, v = pl.state_from_sun(body, np.array([C.et_of(d) for d in dates]))
+    e = math.radians(C.OBLIQUITY_J2000_DEG)
+    m = np.array([[1, 0, 0], [0, math.cos(e), math.sin(e)], [0, -math.sin(e), math.cos(e)]])
+    p, v = p @ m.T / hf.AU_KM, v @ m.T / hf.AU_KM * hf.SEC_PER_DAY
+    return [[hf.jd_utc(d), *map(float, a), *map(float, b)] for d, a, b in zip(dates, p, v)]
 
 
 class CleanPull(hf.Pull):
