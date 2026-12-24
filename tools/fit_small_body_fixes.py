@@ -264,7 +264,7 @@ def earth_pass(flight, name, a, b):
     import clean_record
     n = int((b - a).total_seconds() // 3600)
     ds = [a.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=k + 1) for k in range(n)]
-    planets = clean_record.CleanPull(flight, "'" + IDS[flight]["id"] + "'", "500@10", "AU-D").planets
+    planets = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D").planets
     et = [clean_record.C.et_of(d) for d in ds]
     _, p, _ = clean_record.asteroid_states(flight, name, et)
     q = math.radians(clean_record.C.OBLIQUITY_J2000_DEG)
@@ -295,7 +295,7 @@ def stay(flight, name, start, end, half, last):
         raise SystemExit(f"{name}: the mission's file doesn't cover {a:%Y-%m-%d} to {b:%Y-%m-%d}")
     ts = np.array([hf.tdb_jd(d) for d in ds]); P, V = rows[:, 1:4], rows[:, 4:7]
     bound = REL * np.linalg.norm(P, axis=1) * AU_KM
-    craft = clean_record.CleanPull(flight, "'" + IDS[flight]["id"] + "'", "500@10", "AU-D")
+    craft = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D")
     for lo, hi in ((a, start), (end, b)):
         if hi > lo:
             craft.fetch(midnight(lo), midnight(hi) + day, "6 h")
