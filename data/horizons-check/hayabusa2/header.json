@@ -1,0 +1,23 @@
+{
+ "note": "Corrections to the Horizons object page for -37, as revised 2026-12-08.",
+ "corrections": [
+  {
+   "field": "Trajectory list, 2014-Dec-09 to 2018-Jun",
+   "now": "hyb2_141209_180605_dsn_v1 and the OEM files after it",
+   "correct": "JAXA's after-the-fact orbit, hyb2_20141203-20180628_0001h_final_ver1",
+   "evidence": "the served path is up to 86,400 km from it in 2015 and 895,000 km in January 2017, and jumps 846,000 km on 2016-12-15; the JAXA file jumps by 0.8 km at most and its thrust matches the mission's published ion engine runs"
+  },
+  {
+   "field": "Path from 2018-Sep to 2019-Nov",
+   "now": "the asteroid Ryugu's own path, served as the spacecraft's",
+   "correct": "a note that the spacecraft was about 20 km from it",
+   "evidence": "the served rows are within 20 m of JAXA's position of Ryugu itself (2162173_ryugu_hpk_proximity_v01) from January 2019 on, and the same as its earlier one (2162173_ryugu_approach_od_v01) from September to November 2018"
+  },
+  {
+   "field": "Earth flyby: 9520 km from Earth center",
+   "now": "9520 km",
+   "correct": "9468 km",
+   "evidence": "JAXA gives 3,090 km altitude at 10:08:07 UTC (mission event timeline v1.1), and its minute-by-minute path has 9,469 km at 10:07:52"
+  }
+ ]
+}

@@ -1,0 +1,173 @@
+{
+ "craft": "hayabusa2",
+ "horizonsId": "-37",
+ "record": "hayabusa-2_merged",
+ "horizonsRevised": "2026-12-08",
+ "trackedThrough": "2026-12-01",
+ "producer": "JAXA/ISAS orbit determination group for the Hayabusa2 project; archived by NAIF (PDS4 Hayabusa2 SPICE archive)",
+ "servedOnly": [
+  {
+   "from": "2014-12-03T07:00:00",
+   "to": "2027-03-05T00:00:00",
+   "joins": [],
+   "names": [
+    "trj_141203-150120_ICV1c.bsp_V0.1",
+    "hyb2_141205_150210_dsn_v1.V0.1",
+    "hyb2_141209_180605_dsn_v1.V0.1",
+    "20[1-2][0-9]*-20[1-2][0-9]*-HYB2.OEM.V0.*"
+   ]
+  }
+ ],
+ "cleaned": {
+  "from": "2014-12-03T06:58:53Z",
+  "to": "2023-09-05T04:58:51Z",
+  "why": "None of the files Horizons lists is public, and its path is a chain of short solutions and predictions that jumps hundreds of times, by up to 846,000 km (2016-12-15), most of all where a prediction left out the ion engines. These are JAXA's own orbit solutions, made after each stretch was flown; they never jump by more than 5 km. After the last one Horizons' rows hold the later tracking.",
+  "files": [
+   "hyb2_20141203-20141214_0001m_final_ver1",
+   "hyb2_20141203-20180628_0001h_final_ver1",
+   "hyb2_20151123-20151213_0001m_final_ver1",
+   "hyb2_20141203-20180628_0001h_final_ver1, after the flyby",
+   "hyb2_20191107-20201202_0001h_final_ver1",
+   "hyb2_20201202-20201210_0001m_final_ver2",
+   "hyb2_20201202-20201210_0001m_final_ver2, after the flyby",
+   "hyb2_20201210-20201230_0001h_final_ver1",
+   "hyb2_20201230-20210524_0001h_final_ver3",
+   "hyb2_20210524-20230905_0001h_final_ver1"
+  ],
+  "trackedAfter": true,
+  "gaps": [
+   {
+    "from": "2018-06-27T23:58:51Z",
+    "to": "2019-11-07T21:58:51Z",
+    "why": "The stay at Ryugu, about 20 km from it, and the landings. The archive's files for it are positions relative to the asteroid, with many gaps. Horizons serves the asteroid's own path here, not the craft's."
+   },
+   {
+    "from": "2020-12-05T16:58:51Z",
+    "to": "2020-12-06T22:58:51Z",
+    "why": "Around and after the Earth flyby (closest 17:32 UTC) JAXA's file leaves the path a coasting craft flies: by 2 km half an hour after it, 297 km at 2020-12-06 10:58, and back to nothing at 22:00, with pushes of up to 14 m/s that no maneuver explains. Horizons' rows (updated from JAXA's reconstruction on 2022-07-13) stay within 1.4 km of a coast flown back from the following day, from 21:00 on; they are used here."
+   }
+  ],
+  "arcJoins": {
+   "at": "2023-05-02T05:30:00Z",
+   "from": "2022-01-31T00:00:00Z",
+   "everyDays": 35,
+   "withinHours": 12,
+   "why": "The newest file is put together from orbit solutions 35 days long that meet in position but not in velocity: from February 2022 on, nearly every 35th Tuesday has a step, up to 5.4 m/s, also in months of coasting. Horizons, from other solutions, has none of them."
+  }
+ },
+ "files": [
+  {
+   "name": "hyb2_20141203-20141214_0001m_final_ver1",
+   "file": "hyb2_20141203-20141214_0001m_final_ver1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20141203-20141214_0001m_final_ver1.bsp",
+   "note": "Not in Horizons' list. One row a minute, from after the launch.",
+   "bytes": 872448,
+   "sha256": "8012bacb8411139280909a8b48cd8c15cdeff4ec4e4e39ffaaf465ace6b7fed8",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "hyb2_20141203-20180628_0001h_final_ver1",
+   "file": "hyb2_20141203-20180628_0001h_final_ver1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20141203-20180628_0001h_final_ver1.bsp",
+   "note": "Not in Horizons' list. One row an hour, launch to the arrival at Ryugu. Used in two parts, with the minute file of the Earth flyby in between.",
+   "usedTo": "2015-11-23T00:00:00",
+   "bytes": 1763328,
+   "sha256": "cd6dce6742a32c317a19e633890c2f961f64313d0d0263498b3ca4bfec94082f",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "hyb2_20151123-20151213_0001m_final_ver1",
+   "file": "hyb2_20151123-20151213_0001m_final_ver1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20151123-20151213_0001m_final_ver1.bsp",
+   "note": "Not in Horizons' list. One row a minute, around the Earth flyby of 2015-12-03.",
+   "bytes": 1623040,
+   "sha256": "c8f2993790fb5c5972cfe0eb981332769b014ec4eda3e474d09fcd58343fdf60",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "hyb2_20141203-20180628_0001h_final_ver1, after the flyby",
+   "file": "hyb2_20141203-20180628_0001h_final_ver1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20141203-20180628_0001h_final_ver1.bsp",
+   "note": "Not in Horizons' list. The same file as above, its second part.",
+   "bytes": 1763328,
+   "sha256": "cd6dce6742a32c317a19e633890c2f961f64313d0d0263498b3ca4bfec94082f",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "hyb2_20191107-20201202_0001h_final_ver1",
+   "file": "hyb2_20191107-20201202_0001h_final_ver1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20191107-20201202_0001h_final_ver1.bsp",
+   "note": "Not in Horizons' list. One row an hour, from the last days at Ryugu to the approach to Earth.",
+   "bytes": 531456,
+   "sha256": "da698021616932827f5ab56cc026d6a94d0223f03aa3a34b765cd5b0bfcfb519",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "hyb2_20201202-20201210_0001m_final_ver2",
+   "file": "hyb2_20201202-20201210_0001m_final_ver2.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20201202-20201210_0001m_final_ver2.bsp",
+   "note": "Not in Horizons' list. One row a minute, around the capsule's return and the Earth flyby of 2020-12-05.",
+   "bytes": 710656,
+   "sha256": "9359879865f290d7f133ac47aee2126da435fa2e3f9832f54b14d05a5541b3b9",
+   "accessed": "2026-12-24",
+   "usedTo": "2020-12-05T17:00:00"
+  },
+  {
+   "name": "hyb2_20201202-20201210_0001m_final_ver2, after the flyby",
+   "file": "hyb2_20201202-20201210_0001m_final_ver2.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20201202-20201210_0001m_final_ver2.bsp",
+   "note": "The same file as above, its second part.",
+   "bytes": 710656,
+   "sha256": "9359879865f290d7f133ac47aee2126da435fa2e3f9832f54b14d05a5541b3b9",
+   "accessed": "2026-12-24",
+   "usedFrom": "2020-12-06T22:58:51Z"
+  },
+  {
+   "name": "hyb2_20201210-20201230_0001h_final_ver1",
+   "file": "hyb2_20201210-20201230_0001h_final_ver1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20201210-20201230_0001h_final_ver1.bsp",
+   "note": "Not in Horizons' list. One row an hour.",
+   "bytes": 33792,
+   "sha256": "29a40d4bcc3f35cd0b86344bdd33aebdf54e6e9ee829b4f7a45977a3803c40c3",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "hyb2_20201230-20210524_0001h_final_ver3",
+   "file": "hyb2_20201230-20210524_0001h_final_ver3.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20201230-20210524_0001h_final_ver3.bsp",
+   "note": "Not in Horizons' list. One row an hour.",
+   "bytes": 202752,
+   "sha256": "83ed4e48ed458d62b275c38893e5565a9a74e02abf613ad9c6575ca172b9514d",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "hyb2_20210524-20230905_0001h_final_ver1",
+   "file": "hyb2_20210524-20230905_0001h_final_ver1.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20210524-20230905_0001h_final_ver1.bsp",
+   "note": "Not in Horizons' list. One row an hour. The newest public reconstruction.",
+   "bytes": 1128448,
+   "sha256": "716df0b4d64821c0a0ec3b6820f355e76f153219e1ab437b15518d7db8bd1ce5",
+   "accessed": "2026-12-24"
+  },
+  {
+   "name": "de430s",
+   "file": "de430s.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE430), the ones this craft's navigation used; used by the check",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/LUCY/kernels/spk/de430s.bsp",
+   "bytes": 4364288,
+   "sha256": "488970e63ddc0537964431da007336005be0a79ad36b041471b8a043f6457787",
+   "accessed": "2026-12-23"
+  }
+ ]
+}

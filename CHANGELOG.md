@@ -6,6 +6,12 @@ published package), so entries are dated instead.
 
 ## 2026-12-24
 
+- **Hayabusa2's Horizons record checked** (`data/horizons-check/hayabusa2/`).
+  Horizons' path is a chain of short solutions and predictions that jumps by
+  up to 846,000 km, because some left out the ion engines. JAXA's own
+  after-the-fact files, public at NAIF, replace it from launch to September
+  2023; all 18 published burns were found in them. The drawn path is unchanged
+  for now.
 - **Asteroids and comets appear only around the missions that met them.** The
   Bodies tab now lists the Sun, planets, moons, and dwarf planets. Searching
   for an asteroid or comet lists its missions, and tapping one, or opening a
