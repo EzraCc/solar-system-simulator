@@ -23,8 +23,8 @@ stretch with no burn), optionally only those of at least --min-days.
 Mass: --mass KG, or --mass-history FILE (arc_fit.py's format), the mass
 at each arc's start.
 
-Reports, per arc, the worst residual against the bound (1e-5 r, floor
-10 km) with the arc's own fitted beta (arc_fit's result), with the
+Reports, per arc, the worst residual against the path bound (60 s along
+the path, 1,000 km off it; arc_fit.of_bound) with the arc's own fitted beta (arc_fit's result), with the
 recorded fixed area form (--spec CR,AREA) and with the fitted law; writes
 the law as a `physical.srp` block (--out) with how it was got.
 
@@ -127,7 +127,7 @@ def load(args):
     model = af.Model(m0, m1)
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd])
     sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
-    return target, jd, hpos + sun, hvel + sunv, np.linalg.norm(hpos, axis=1), model
+    return target, jd, hpos + sun, hvel + sunv, hvel, np.linalg.norm(hpos, axis=1), model
 
 
 def arcs_from(args, jd):
@@ -144,9 +144,9 @@ def arcs_from(args, jd):
 
 
 class Fitter:
-    def __init__(self, eng, model, jd, pos, rsun, law, mass_at, rel, floor):
-        self.eng, self.model, self.jd, self.pos, self.rsun = eng, model, jd, pos, rsun
-        self.law, self.mass_at, self.rel, self.floor = law, mass_at, rel, floor
+    def __init__(self, eng, model, jd, pos, vsun, law, mass_at):
+        self.eng, self.model, self.jd, self.pos, self.vsun = eng, model, jd, pos, vsun
+        self.law, self.mass_at = law, mass_at
 
     def run(self, arc, parts):
         t = [j - af.J2000_JD for j in self.jd[arc["i0"]:arc["i1"] + 1]]
@@ -181,14 +181,14 @@ class Fitter:
         P = self.run(arc, [self.part(x, srp, mass)])
         d = (P[:, 0] - self.pos[arc["i0"]:arc["i1"] + 1]) * AU_KM
         r = np.linalg.norm(d, axis=1)
-        b = np.array([af.bound_km(q, self.rel, self.floor) for q in self.rsun[arc["i0"]:arc["i1"] + 1]])
-        ok, _ = af.check({"res": d, "i0": arc["i0"], "i1": arc["i1"]}, self.rsun, self.rel, self.floor)
-        return r, b, ok
+        q = af.of_bound(d, self.vsun[arc["i0"]:arc["i1"] + 1])
+        ok, _ = af.check({"res": d, "i0": arc["i0"], "i1": arc["i1"]}, self.vsun)
+        return r, q, ok
 
     def summary(self, arc, x, srp):
-        r, b, ok = self.residual(arc, x, srp)
+        r, q, ok = self.residual(arc, x, srp)
         return {"maxKm": round(float(r.max()), 1), "rmsKm": round(float(np.sqrt((r ** 2).mean())), 1),
-                "worstOfBound": round(float((r / b).max()), 3), "samplesOver": int((r > b).sum()), "passesArcFitRule": bool(ok)}
+                "worstOfBound": round(float(q.max()), 3), "samplesOver": int((q > 1).sum()), "passesArcFitRule": bool(ok)}
 
     def fit_states(self, arcs, srp, iters=6):
         """Each arc's state alone, for a fixed srp block (None = no light)."""
@@ -268,8 +268,6 @@ def main():
     ap.add_argument("--area0", type=float, help="starting area, m^2 (default the --spec area)")
     ap.add_argument("--plate", help="AREA,SPECULAR,DIFFUSE,AXIS: add a flat plate with a fitted tilt")
     ap.add_argument("--spec", help="CR,AREA: the recorded area form, for comparison")
-    ap.add_argument("--rel", type=float, default=1e-5)
-    ap.add_argument("--floor-km", type=float, default=10.0)
     ap.add_argument("--iters", type=int, default=12)
     ap.add_argument("--drop-over", type=float, default=5.0, help="set aside arcs whose state-only fit is this many times the bound")
     ap.add_argument("--out")
@@ -289,13 +287,13 @@ def main():
         a, s, d, ax = args.plate.split(",")
         plate = (float(a), float(s), float(d), ax)
     law = Law(args.form, args.cr, area0, plate)
-    target, jd, pos, vel, rsun, model = load(args)
+    target, jd, pos, vel, vsun, rsun, model = load(args)
     arcs = arcs_from(args, jd)
     log(f"{args.flight}: {len(arcs)} coasting arcs of {args.min_days:g} d or more from {args.arcs}; form {args.form}"
         + (f" + plate {args.plate}" if plate else ""))
     t0 = time.time()
     with af.Engine() as eng:
-        F = Fitter(eng, model, jd, pos, rsun, law, mass_at, args.rel, args.floor_km)
+        F = Fitter(eng, model, jd, pos, vsun, law, mass_at)
         spec_srp = {"cr": spec[0], "areaM2": spec[1]} if spec else None
         start = F.fit_states(arcs, law.srp(law.p0))
         # an arc no coast fits (a flyby or a burn the arc file did not mark): set aside, said in the log and the output
@@ -346,7 +344,7 @@ def main():
                "physicalSrp": srp, "arcs": rows, "setAside": dropped, "dropOver": args.drop_over, "arcsSource": args.arcs, "minDays": args.min_days, "until": args.until,
                "failingArcFitRule": {"law": over("law"), **({"spec": over("spec")} if spec else {}), "of": len(rows)},
                "rmsKm": {"law": round(rms("law"), 2), **({"spec": round(rms("spec"), 2)} if spec else {})},
-               "bound": {"rel": args.rel, "floorKm": args.floor_km}}
+               "bound": af.BOUND_JSON}
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         json.dump(out, open(args.out, "w"), indent=1)
         log(f"wrote {args.out}")
