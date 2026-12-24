@@ -1,0 +1,1983 @@
+{
+ "about": "tools/check_body_data.py: held body data against JPL's own files, and step by step",
+ "records": [
+  {
+   "body": "Earth (399)",
+   "centre": 399,
+   "solution": "DE441",
+   "responses": 1,
+   "rows": 0,
+   "test": "empty",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Callisto (504)",
+   "centre": 599,
+   "solution": "jup365_merged",
+   "responses": 7,
+   "rows": 287,
+   "test": "jpl",
+   "worstKm": 0.0002,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Earth (399)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 67,
+   "rows": 107344,
+   "test": "jpl",
+   "worstKm": 0.0016,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Earth (399)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 53,
+   "rows": 125019,
+   "test": "jpl",
+   "worstKm": 0.0016,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Earth (399)",
+   "centre": 3,
+   "solution": "DE441",
+   "responses": 1,
+   "rows": 1,
+   "test": "jpl",
+   "worstKm": 0.0,
+   "worstSeconds": 0.002
+  },
+  {
+   "body": "Earth-Moon Barycenter (3)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 8,
+   "rows": 166,
+   "test": "jpl",
+   "worstKm": 0.0008,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Earth-Moon Barycenter (3)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 1,
+   "rows": 3142,
+   "test": "jpl",
+   "worstKm": 0.0,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Ganymede (503)",
+   "centre": 599,
+   "solution": "jup365_merged",
+   "responses": 7,
+   "rows": 707,
+   "test": "jpl",
+   "worstKm": 0.0005,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Jupiter (599)",
+   "centre": 10,
+   "solution": "jup365_merged",
+   "responses": 17,
+   "rows": 81285,
+   "test": "jpl",
+   "worstKm": 0.0007,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Jupiter Barycenter (5)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 87620,
+   "test": "jpl",
+   "worstKm": 0.0007,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Jupiter Barycenter (5)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 1,
+   "rows": 25,
+   "test": "jpl",
+   "worstKm": 0.0001,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Mars (499)",
+   "centre": 10,
+   "solution": "mar099",
+   "responses": 29,
+   "rows": 102704,
+   "test": "jpl",
+   "worstKm": 0.0016,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Mars Barycenter (4)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 87620,
+   "test": "jpl",
+   "worstKm": 0.0014,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Mars Barycenter (4)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 4,
+   "rows": 130,
+   "test": "jpl",
+   "worstKm": 0.0004,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Mercury (199)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 27,
+   "rows": 14737,
+   "test": "jpl",
+   "worstKm": 0.0031,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Mercury Barycenter (199)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 93611,
+   "test": "jpl",
+   "worstKm": 0.0026,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Mercury Barycenter (199)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 4,
+   "rows": 130,
+   "test": "jpl",
+   "worstKm": 0.0009,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Moon (301)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 55,
+   "rows": 94046,
+   "test": "jpl",
+   "worstKm": 0.0037,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Moon (301)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 22,
+   "rows": 27660,
+   "test": "jpl",
+   "worstKm": 0.0041,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Moon (301)",
+   "centre": 399,
+   "solution": "DE441",
+   "responses": 19,
+   "rows": 832,
+   "test": "jpl",
+   "worstKm": 0.0038,
+   "worstSeconds": 0.7038
+  },
+  {
+   "body": "Neptune Barycenter (8)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 86497,
+   "test": "jpl",
+   "worstKm": 0.0003,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Neptune Barycenter (8)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 4,
+   "rows": 130,
+   "test": "jpl",
+   "worstKm": 0.0001,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Pluto Barycenter (9)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 86497,
+   "test": "jpl",
+   "worstKm": 0.0003,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Pluto Barycenter (9)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 4,
+   "rows": 130,
+   "test": "jpl",
+   "worstKm": 0.0001,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Saturn Barycenter (6)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 86871,
+   "test": "jpl",
+   "worstKm": 0.0005,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Saturn Barycenter (6)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 4,
+   "rows": 130,
+   "test": "jpl",
+   "worstKm": 0.0002,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Sun (10)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 56,
+   "rows": 100429,
+   "test": "jpl",
+   "worstKm": 0.0,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Uranus Barycenter (7)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 86497,
+   "test": "jpl",
+   "worstKm": 0.0004,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Uranus Barycenter (7)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 4,
+   "rows": 130,
+   "test": "jpl",
+   "worstKm": 0.0001,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "Venus (299)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 86,
+   "rows": 135255,
+   "test": "jpl",
+   "worstKm": 0.0019,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Venus Barycenter (299)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 89867,
+   "test": "jpl",
+   "worstKm": 0.0019,
+   "worstSeconds": 0.0001
+  },
+  {
+   "body": "Venus Barycenter (299)",
+   "centre": 10,
+   "solution": "DE441",
+   "responses": 5,
+   "rows": 563,
+   "test": "jpl",
+   "worstKm": 0.0012,
+   "worstSeconds": 0.0
+  },
+  {
+   "body": "(2004 LW31)",
+   "centre": 10,
+   "solution": "JPL#12",
+   "responses": 3,
+   "rows": 426,
+   "test": "steps",
+   "usualStepKm": 0.8392
+  },
+  {
+   "body": "(2011 HF103)",
+   "centre": 10,
+   "solution": "JPL#11",
+   "responses": 3,
+   "rows": 500,
+   "test": "steps",
+   "usualStepKm": 0.7532
+  },
+  {
+   "body": "(2011 HJ103)",
+   "centre": 10,
+   "solution": "JPL#8",
+   "responses": 3,
+   "rows": 426,
+   "test": "steps",
+   "usualStepKm": 0.6722
+  },
+  {
+   "body": "(2011 HK103)",
+   "centre": 10,
+   "solution": "JPL#7",
+   "responses": 3,
+   "rows": 468,
+   "test": "steps",
+   "usualStepKm": 0.793
+  },
+  {
+   "body": "(2011 HZ102)",
+   "centre": 10,
+   "solution": "JPL#9",
+   "responses": 3,
+   "rows": 450,
+   "test": "steps",
+   "usualStepKm": 0.7098
+  },
+  {
+   "body": "(2011 JA32)",
+   "centre": 10,
+   "solution": "JPL#6",
+   "responses": 3,
+   "rows": 464,
+   "test": "steps",
+   "usualStepKm": 0.792
+  },
+  {
+   "body": "(2011 JW31)",
+   "centre": 10,
+   "solution": "JPL#10",
+   "responses": 3,
+   "rows": 426,
+   "test": "steps",
+   "usualStepKm": 0.8718
+  },
+  {
+   "body": "(2011 JY31)",
+   "centre": 10,
+   "solution": "JPL#7",
+   "responses": 3,
+   "rows": 468,
+   "test": "steps",
+   "usualStepKm": 0.792
+  },
+  {
+   "body": "(2012 HE85)",
+   "centre": 10,
+   "solution": "JPL#9",
+   "responses": 3,
+   "rows": 502,
+   "test": "steps",
+   "usualStepKm": 0.7666
+  },
+  {
+   "body": "(2014 OS393)",
+   "centre": 10,
+   "solution": "JPL#8",
+   "responses": 3,
+   "rows": 430,
+   "test": "steps",
+   "usualStepKm": 0.761
+  },
+  {
+   "body": "(2014 PN70)",
+   "centre": 10,
+   "solution": "JPL#5",
+   "responses": 3,
+   "rows": 500,
+   "test": "steps",
+   "usualStepKm": 0.8517
+  },
+  {
+   "body": "(2018 MF13)",
+   "centre": 10,
+   "solution": "JPL#2",
+   "responses": 3,
+   "rows": 426,
+   "test": "steps",
+   "usualStepKm": 0.8341
+  },
+  {
+   "body": "(2018 MG13)",
+   "centre": 10,
+   "solution": "JPL#3",
+   "responses": 3,
+   "rows": 426,
+   "test": "steps",
+   "usualStepKm": 0.8506
+  },
+  {
+   "body": "1 Ceres (A801 AA)",
+   "centre": 0,
+   "solution": "JPL#48",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 903.2418
+  },
+  {
+   "body": "1 Ceres (A801 AA)",
+   "centre": 10,
+   "solution": "JPL#48",
+   "responses": 2,
+   "rows": 4236,
+   "test": "steps",
+   "usualStepKm": 199.8027
+  },
+  {
+   "body": "10 Hygiea (A849 GA)",
+   "centre": 0,
+   "solution": "JPL#129",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 636.6779
+  },
+  {
+   "body": "11351 Leucus (1997 TS25)",
+   "centre": 0,
+   "solution": "JPL#28",
+   "responses": 4,
+   "rows": 6612,
+   "test": "steps",
+   "usualStepKm": 1.0839
+  },
+  {
+   "body": "11351 Leucus (1997 TS25)",
+   "centre": 10,
+   "solution": "JPL#28",
+   "responses": 12,
+   "rows": 7947,
+   "test": "steps",
+   "usualStepKm": 0.6789
+  },
+  {
+   "body": "132524 APL (2002 JF56)",
+   "centre": 10,
+   "solution": "JPL#71",
+   "responses": 6,
+   "rows": 1087,
+   "test": "steps",
+   "usualStepKm": 1.5816
+  },
+  {
+   "body": "136108 Haumea (2003 EL61)",
+   "centre": 10,
+   "solution": "JPL#132",
+   "responses": 10,
+   "rows": 2853,
+   "test": "steps",
+   "usualStepKm": 318.2191
+  },
+  {
+   "body": "136199 Eris (2003 UB313)",
+   "centre": 10,
+   "solution": "JPL#103",
+   "responses": 4,
+   "rows": 2001,
+   "test": "steps",
+   "usualStepKm": 317.6539
+  },
+  {
+   "body": "136472 Makemake (2005 FY9)",
+   "centre": 10,
+   "solution": "JPL#130",
+   "responses": 7,
+   "rows": 2425,
+   "test": "steps",
+   "usualStepKm": 317.8816
+  },
+  {
+   "body": "15 Eunomia (A851 OA)",
+   "centre": 0,
+   "solution": "JPL#109",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 983.6317
+  },
+  {
+   "body": "15094 Polymele (1999 WB2)",
+   "centre": 0,
+   "solution": "JPL#21",
+   "responses": 4,
+   "rows": 6612,
+   "test": "steps",
+   "usualStepKm": 1.1886
+  },
+  {
+   "body": "15094 Polymele (1999 WB2)",
+   "centre": 10,
+   "solution": "JPL#21",
+   "responses": 12,
+   "rows": 7947,
+   "test": "steps",
+   "usualStepKm": 0.5918
+  },
+  {
+   "body": "152830 Dinkinesh (1999 VD57)",
+   "centre": 0,
+   "solution": "JPL#23",
+   "responses": 4,
+   "rows": 6613,
+   "test": "steps",
+   "usualStepKm": 27.4684
+  },
+  {
+   "body": "152830 Dinkinesh (1999 VD57)",
+   "centre": 10,
+   "solution": "JPL#23",
+   "responses": 11,
+   "rows": 7836,
+   "test": "steps",
+   "usualStepKm": 0.5533
+  },
+  {
+   "body": "15810 Arawn (1994 JR1)",
+   "centre": 10,
+   "solution": "JPL#12",
+   "responses": 6,
+   "rows": 950,
+   "test": "steps",
+   "usualStepKm": 0.7362
+  },
+  {
+   "body": "2 Pallas (A802 FA)",
+   "centre": 0,
+   "solution": "JPL#74",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 724.4672
+  },
+  {
+   "body": "21900 Orus (1999 VQ10)",
+   "centre": 10,
+   "solution": "JPL#40",
+   "responses": 12,
+   "rows": 7947,
+   "test": "steps",
+   "usualStepKm": 0.7369
+  },
+  {
+   "body": "21900 Orus (1999 VQ10)",
+   "centre": 0,
+   "solution": "JPL#40",
+   "responses": 4,
+   "rows": 6612,
+   "test": "steps",
+   "usualStepKm": 0.8979
+  },
+  {
+   "body": "28978 Ixion (2001 KX76)",
+   "centre": 10,
+   "solution": "JPL#22",
+   "responses": 3,
+   "rows": 426,
+   "test": "steps",
+   "usualStepKm": 0.7619
+  },
+  {
+   "body": "3 Juno (A804 RA)",
+   "centre": 0,
+   "solution": "JPL#144",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 886.0751
+  },
+  {
+   "body": "307261 Mani (2002 MS4)",
+   "centre": 10,
+   "solution": "JPL#25",
+   "responses": 9,
+   "rows": 1288,
+   "test": "steps",
+   "usualStepKm": 0.8374
+  },
+  {
+   "body": "3548 Eurybates (1973 SO)",
+   "centre": 0,
+   "solution": "JPL#61",
+   "responses": 4,
+   "rows": 6612,
+   "test": "steps",
+   "usualStepKm": 1.1782
+  },
+  {
+   "body": "3548 Eurybates (1973 SO)",
+   "centre": 10,
+   "solution": "JPL#61",
+   "responses": 12,
+   "rows": 7944,
+   "test": "steps",
+   "usualStepKm": 0.5977
+  },
+  {
+   "body": "4 Vesta (A807 FA)",
+   "centre": 0,
+   "solution": "JPL#36",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 1338.1426
+  },
+  {
+   "body": "4 Vesta (A807 FA)",
+   "centre": 10,
+   "solution": "JPL#36",
+   "responses": 1,
+   "rows": 2209,
+   "test": "steps",
+   "usualStepKm": 0.4875
+  },
+  {
+   "body": "50000 Quaoar (2002 LM60)",
+   "centre": 10,
+   "solution": "JPL#52",
+   "responses": 12,
+   "rows": 1710,
+   "test": "steps",
+   "usualStepKm": 0.8333
+  },
+  {
+   "body": "511 Davida (A903 KB)",
+   "centre": 0,
+   "solution": "JPL#128",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 541.8239
+  },
+  {
+   "body": "516977 (2012 HZ84)",
+   "centre": 10,
+   "solution": "JPL#8",
+   "responses": 3,
+   "rows": 506,
+   "test": "steps",
+   "usualStepKm": 0.7658
+  },
+  {
+   "body": "52 Europa (A858 CA)",
+   "centre": 0,
+   "solution": "JPL#143",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 628.9206
+  },
+  {
+   "body": "556416 (2014 OE394)",
+   "centre": 10,
+   "solution": "JPL#19",
+   "responses": 6,
+   "rows": 856,
+   "test": "steps",
+   "usualStepKm": 0.8577
+  },
+  {
+   "body": "617 Patroclus (A906 UL)",
+   "centre": 10,
+   "solution": "JPL#87",
+   "responses": 12,
+   "rows": 7948,
+   "test": "steps",
+   "usualStepKm": 0.7182
+  },
+  {
+   "body": "617 Patroclus (A906 UL)",
+   "centre": 0,
+   "solution": "JPL#87",
+   "responses": 4,
+   "rows": 6612,
+   "test": "steps",
+   "usualStepKm": 1.1641
+  },
+  {
+   "body": "667474 (2011 JX31)",
+   "centre": 10,
+   "solution": "JPL#7",
+   "responses": 6,
+   "rows": 938,
+   "test": "steps",
+   "usualStepKm": 0.9329
+  },
+  {
+   "body": "704 Interamnia (A910 TC)",
+   "centre": 0,
+   "solution": "JPL#179",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 645.1533
+  },
+  {
+   "body": "87 Sylvia (A866 KA)",
+   "centre": 0,
+   "solution": "JPL#130",
+   "responses": 1,
+   "rows": 3142,
+   "test": "steps",
+   "usualStepKm": 489.9783
+  },
+  {
+   "body": "99942 Apophis (2004 MN4)",
+   "centre": 10,
+   "solution": "JPL#220",
+   "responses": 1,
+   "rows": 4129,
+   "test": "steps",
+   "usualStepKm": 0.2971
+  },
+  {
+   "body": "Arrokoth (2486958)",
+   "centre": 10,
+   "solution": "NH_merged",
+   "responses": 8,
+   "rows": 5093,
+   "test": "steps",
+   "usualStepKm": 0.8157
+  },
+  {
+   "body": "Callisto (504)",
+   "centre": 599,
+   "solution": "jup365_merged",
+   "responses": 11,
+   "rows": 451,
+   "test": "steps",
+   "usualStepKm": 33.5285
+  },
+  {
+   "body": "Charon (901)",
+   "centre": 999,
+   "solution": "plu060_merged",
+   "responses": 18,
+   "rows": 1818,
+   "test": "steps",
+   "usualStepKm": 41.3385
+  },
+  {
+   "body": "Ganymede (503)",
+   "centre": 599,
+   "solution": "jup365_merged",
+   "responses": 11,
+   "rows": 1111,
+   "test": "steps",
+   "usualStepKm": 6.8807
+  },
+  {
+   "body": "Iapetus (608)",
+   "centre": 699,
+   "solution": "sat441l",
+   "responses": 45,
+   "rows": 2779,
+   "test": "steps",
+   "usualStepKm": 2181.7401
+  },
+  {
+   "body": "Nereid (802)",
+   "centre": 899,
+   "solution": "nep098_merged",
+   "responses": 43,
+   "rows": 629,
+   "test": "steps",
+   "usualStepKm": 4624.7884
+  },
+  {
+   "body": "Oberon (704)",
+   "centre": 799,
+   "solution": "ura184_merged",
+   "responses": 18,
+   "rows": 1098,
+   "test": "steps",
+   "usualStepKm": 1.5421
+  },
+  {
+   "body": "Titan (606)",
+   "centre": 699,
+   "solution": "sat441l",
+   "responses": 20,
+   "rows": 814,
+   "test": "steps",
+   "usualStepKm": 8.2655
+  },
+  {
+   "body": "Titania (703)",
+   "centre": 799,
+   "solution": "ura184_merged",
+   "responses": 18,
+   "rows": 1458,
+   "test": "steps",
+   "usualStepKm": 1.0469
+  },
+  {
+   "body": "(2004 LW31)",
+   "centre": 10,
+   "solution": "JPL#12",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2006 QH181)",
+   "centre": 0,
+   "solution": "JPL#9",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2010 FX86)",
+   "centre": 0,
+   "solution": "JPL#8",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2010 KZ39)",
+   "centre": 0,
+   "solution": "JPL#6",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2011 HF103)",
+   "centre": 10,
+   "solution": "JPL#11",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2011 HJ103)",
+   "centre": 10,
+   "solution": "JPL#8",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2011 HK103)",
+   "centre": 10,
+   "solution": "JPL#7",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2011 HZ102)",
+   "centre": 10,
+   "solution": "JPL#9",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2011 JA32)",
+   "centre": 10,
+   "solution": "JPL#6",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2011 JW31)",
+   "centre": 10,
+   "solution": "JPL#10",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2011 JY31)",
+   "centre": 10,
+   "solution": "JPL#7",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2012 HE85)",
+   "centre": 10,
+   "solution": "JPL#9",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2014 OS393)",
+   "centre": 10,
+   "solution": "JPL#8",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2014 PN70)",
+   "centre": 10,
+   "solution": "JPL#5",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2018 MF13)",
+   "centre": 10,
+   "solution": "JPL#2",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "(2018 MG13)",
+   "centre": 10,
+   "solution": "JPL#3",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "11351 Leucus (1997 TS25)",
+   "centre": 10,
+   "solution": "JPL#28",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "11351 Leucus (1997 TS25)",
+   "centre": 0,
+   "solution": "JPL#28",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "120347 Salacia (2004 SB60)",
+   "centre": 0,
+   "solution": "JPL#42",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "132524 APL (2002 JF56)",
+   "centre": 10,
+   "solution": "JPL#71",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "136108 Haumea (2003 EL61)",
+   "centre": 10,
+   "solution": "JPL#132",
+   "responses": 6,
+   "rows": 6,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "136108 Haumea (2003 EL61)",
+   "centre": 0,
+   "solution": "JPL#132",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "136199 Eris (2003 UB313)",
+   "centre": 0,
+   "solution": "JPL#103",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "136199 Eris (2003 UB313)",
+   "centre": 10,
+   "solution": "JPL#103",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "136472 Makemake (2005 FY9)",
+   "centre": 10,
+   "solution": "JPL#130",
+   "responses": 4,
+   "rows": 4,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "136472 Makemake (2005 FY9)",
+   "centre": 0,
+   "solution": "JPL#130",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "145452 Ritona (2005 RN43)",
+   "centre": 0,
+   "solution": "JPL#46",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "15094 Polymele (1999 WB2)",
+   "centre": 10,
+   "solution": "JPL#21",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "15094 Polymele (1999 WB2)",
+   "centre": 0,
+   "solution": "JPL#21",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "152830 Dinkinesh (1999 VD57)",
+   "centre": 0,
+   "solution": "JPL#23",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "152830 Dinkinesh (1999 VD57)",
+   "centre": 10,
+   "solution": "JPL#23",
+   "responses": 4,
+   "rows": 6,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "15810 Arawn (1994 JR1)",
+   "centre": 10,
+   "solution": "JPL#12",
+   "responses": 4,
+   "rows": 4,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "16 Psyche (A852 FA)",
+   "centre": 10,
+   "solution": "JPL#92",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "162173 Ryugu (1999 JU3)",
+   "centre": 10,
+   "solution": "JPL#270",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "174567 Varda (2003 MW12)",
+   "centre": 0,
+   "solution": "JPL#17",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "19521 Chaos (1998 WH24)",
+   "centre": 0,
+   "solution": "JPL#19",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "19P/Borrelly",
+   "centre": 10,
+   "solution": "DASTCOM",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "1P/Halley",
+   "centre": 10,
+   "solution": "JPL#75",
+   "responses": 5,
+   "rows": 10,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "20000 Varuna (2000 WR106)",
+   "centre": 0,
+   "solution": "JPL#65",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "208996 Achlys (2003 AZ84)",
+   "centre": 0,
+   "solution": "JPL#52",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "21900 Orus (1999 VQ10)",
+   "centre": 0,
+   "solution": "JPL#40",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "21900 Orus (1999 VQ10)",
+   "centre": 10,
+   "solution": "JPL#40",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "21P/Giacobini-Zinner",
+   "centre": 10,
+   "solution": "DASTCOM",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "225088 Gonggong (2007 OR10)",
+   "centre": 0,
+   "solution": "JPL#25",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "230965 (2004 XA192)",
+   "centre": 0,
+   "solution": "JPL#31",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "243 Ida (A884 SB)",
+   "centre": 10,
+   "solution": "JPL#191",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "25143 Itokawa (1998 SF36)",
+   "centre": 10,
+   "solution": "JPL#237",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "26P/Grigg-Skjellerup",
+   "centre": 10,
+   "solution": "DASTCOM",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "278361 (2007 JJ43)",
+   "centre": 0,
+   "solution": "JPL#6",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "28978 Ixion (2001 KX76)",
+   "centre": 10,
+   "solution": "JPL#22",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "28978 Ixion (2001 KX76)",
+   "centre": 0,
+   "solution": "JPL#22",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "307261 Mani (2002 MS4)",
+   "centre": 10,
+   "solution": "JPL#25",
+   "responses": 6,
+   "rows": 6,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "307261 Mani (2002 MS4)",
+   "centre": 0,
+   "solution": "JPL#25",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "3548 Eurybates (1973 SO)",
+   "centre": 10,
+   "solution": "JPL#61",
+   "responses": 4,
+   "rows": 6,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "3548 Eurybates (1973 SO)",
+   "centre": 0,
+   "solution": "JPL#61",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "4 Vesta (A807 FA)",
+   "centre": 10,
+   "solution": "JPL#36",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "4179 Toutatis (1989 AC)",
+   "centre": 10,
+   "solution": "JPL#726",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "42301 (2001 UR163)",
+   "centre": 0,
+   "solution": "JPL#28",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "433 Eros (A898 PA)",
+   "centre": 10,
+   "solution": "JPL#659",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "455502 (2003 UZ413)",
+   "centre": 0,
+   "solution": "JPL#35",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "469219 Kamo`oalewa (2016 HO3)",
+   "centre": 10,
+   "solution": "JPL#37",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "50000 Quaoar (2002 LM60)",
+   "centre": 10,
+   "solution": "JPL#52",
+   "responses": 8,
+   "rows": 8,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "50000 Quaoar (2002 LM60)",
+   "centre": 0,
+   "solution": "JPL#52",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "516977 (2012 HZ84)",
+   "centre": 10,
+   "solution": "JPL#8",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "523639 (2010 RE64)",
+   "centre": 0,
+   "solution": "JPL#25",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "528381 (2008 ST291)",
+   "centre": 0,
+   "solution": "JPL#16",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "5535 Annefrank (1942 EM)",
+   "centre": 10,
+   "solution": "JPL#150",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "55565 Aya (2002 AW197)",
+   "centre": 0,
+   "solution": "JPL#39",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "55637 Uni (2002 UX25)",
+   "centre": 0,
+   "solution": "JPL#58",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "556416 (2014 OE394)",
+   "centre": 10,
+   "solution": "JPL#19",
+   "responses": 4,
+   "rows": 4,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "589683 (2010 RF43)",
+   "centre": 0,
+   "solution": "JPL#21",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "612911 (2004 XR190)",
+   "centre": 0,
+   "solution": "JPL#15",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "617 Patroclus (A906 UL)",
+   "centre": 10,
+   "solution": "JPL#87",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "617 Patroclus (A906 UL)",
+   "centre": 0,
+   "solution": "JPL#87",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "65803 Didymos (1996 GT)",
+   "centre": 10,
+   "solution": "JPL#240",
+   "responses": 2,
+   "rows": 4,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "667474 (2011 JX31)",
+   "centre": 10,
+   "solution": "JPL#7",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "67P/Churyumov-Gerasimenko",
+   "centre": 10,
+   "solution": "JPL#K154/5",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "81P/Wild 2",
+   "centre": 10,
+   "solution": "JPL#J974/1",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "84522 (2002 TC302)",
+   "centre": 0,
+   "solution": "JPL#37",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "90377 Sedna (2003 VB12)",
+   "centre": 0,
+   "solution": "JPL#51",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "90482 Orcus (2004 DW)",
+   "centre": 0,
+   "solution": "JPL#61",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "90568 Goibniu (2004 GV9)",
+   "centre": 0,
+   "solution": "JPL#24",
+   "responses": 1,
+   "rows": 1,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "951 Gaspra (A916 OJ)",
+   "centre": 10,
+   "solution": "JPL#162",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "9969 Braille (1992 KD)",
+   "centre": 10,
+   "solution": "JPL#87",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "9P/Tempel 1",
+   "centre": 10,
+   "solution": "JPL#K052/37",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Arrokoth (2486958)",
+   "centre": 10,
+   "solution": "NH_merged",
+   "responses": 2,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Hydra (903)",
+   "centre": 999,
+   "solution": "plu060_merged",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Hyperion (607)",
+   "centre": 699,
+   "solution": "sat441l",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Kerberos (904)",
+   "centre": 999,
+   "solution": "plu060_merged",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Mimas (601)",
+   "centre": 699,
+   "solution": "sat441l",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Nix (902)",
+   "centre": 999,
+   "solution": "plu060_merged",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Phoebe (609)",
+   "centre": 699,
+   "solution": "sat441l",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Proteus (808)",
+   "centre": 899,
+   "solution": "nep098_merged",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Saturn (699)",
+   "centre": 10,
+   "solution": "sat441l",
+   "responses": 4,
+   "rows": 8,
+   "test": "too few rows",
+   "usualStepKm": 0
+  },
+  {
+   "body": "Styx (905)",
+   "centre": 999,
+   "solution": "plu060_merged",
+   "responses": 1,
+   "rows": 2,
+   "test": "too few rows",
+   "usualStepKm": 0
+  }
+ ],
+ "waypoints": [
+  {
+   "body": "Mercury",
+   "waypoints": 317,
+   "maxKm": 0.002,
+   "maxMmS": 0.0021,
+   "secondsOffBefore1962": 0.756
+  },
+  {
+   "body": "Venus",
+   "waypoints": 475,
+   "maxKm": 0.001,
+   "maxMmS": 0.0004,
+   "secondsOffBefore1962": 0.762
+  },
+  {
+   "body": "Earth",
+   "waypoints": 852,
+   "maxKm": 0.001,
+   "maxMmS": 0.0002,
+   "secondsOffBefore1962": 0.761
+  },
+  {
+   "body": "Mars",
+   "waypoints": 440,
+   "maxKm": 0.001,
+   "maxMmS": 0.0001,
+   "secondsOffBefore1962": 0.76
+  },
+  {
+   "body": "Jupiter",
+   "waypoints": 245,
+   "maxKm": 0.0,
+   "maxMmS": 0.0,
+   "secondsOffBefore1962": 0.758
+  },
+  {
+   "body": "Saturn",
+   "waypoints": 168,
+   "maxKm": 0.0,
+   "maxMmS": 0.0,
+   "secondsOffBefore1962": 0.749
+  },
+  {
+   "body": "Uranus",
+   "waypoints": 142,
+   "maxKm": 0.0,
+   "maxMmS": 0.0,
+   "secondsOffBefore1962": 0.745
+  },
+  {
+   "body": "Neptune",
+   "waypoints": 147,
+   "maxKm": 0.0,
+   "maxMmS": 0.0,
+   "secondsOffBefore1962": 0.745
+  },
+  {
+   "body": "Pluto",
+   "waypoints": 141,
+   "maxKm": 0.0,
+   "maxMmS": 0.0,
+   "secondsOffBefore1962": 0.749
+  },
+  {
+   "body": "dinkinesh",
+   "waypoints": 4,
+   "worstStepKm": 0.56,
+   "at": "2023-11-01T16:58:50Z"
+  },
+  {
+   "body": "donaldjohanson",
+   "waypoints": 4,
+   "worstStepKm": 0.28,
+   "at": "2025-02-20T11:58:50Z"
+  },
+  {
+   "body": "eurybates",
+   "waypoints": 4,
+   "worstStepKm": 0.34,
+   "at": "2027-08-11T19:41:18Z"
+  },
+  {
+   "body": "polymele",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2027-07-17T11:58:50Z"
+  },
+  {
+   "body": "leucus",
+   "waypoints": 4,
+   "worstStepKm": 0.35,
+   "at": "2028-04-18T19:33:07Z"
+  },
+  {
+   "body": "orus",
+   "waypoints": 4,
+   "worstStepKm": 0.0,
+   "at": "2028-11-11T20:58:50Z"
+  },
+  {
+   "body": "patroclus",
+   "waypoints": 4,
+   "worstStepKm": 0.36,
+   "at": "2033-02-27T18:58:50Z"
+  },
+  {
+   "body": "apl",
+   "waypoints": 4,
+   "worstStepKm": 0.68,
+   "at": "2006-04-14T11:58:54Z"
+  },
+  {
+   "body": "arrokoth",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2019-01-01T05:58:50Z"
+  },
+  {
+   "body": "makemake",
+   "waypoints": 8,
+   "worstStepKm": 0.01,
+   "at": "2007-10-05T23:59:59Z"
+  },
+  {
+   "body": "haumea",
+   "waypoints": 12,
+   "worstStepKm": 0.01,
+   "at": "2007-10-05T23:59:59Z"
+  },
+  {
+   "body": "arawn",
+   "waypoints": 8,
+   "worstStepKm": 0.02,
+   "at": "2016-02-07T11:58:51Z"
+  },
+  {
+   "body": "quaoar",
+   "waypoints": 16,
+   "worstStepKm": 0.01,
+   "at": "2017-09-18T12:00:00Z"
+  },
+  {
+   "body": "mani",
+   "waypoints": 12,
+   "worstStepKm": 0.01,
+   "at": "2017-11-01T00:00:00Z"
+  },
+  {
+   "body": "ixion",
+   "waypoints": 4,
+   "worstStepKm": 0.0,
+   "at": "2016-05-15T11:58:51Z"
+  },
+  {
+   "body": "hz84",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2017-10-27T12:00:00Z"
+  },
+  {
+   "body": "oe394",
+   "waypoints": 8,
+   "worstStepKm": 0.01,
+   "at": "2018-06-21T11:58:50Z"
+  },
+  {
+   "body": "hj103",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2017-09-20T00:00:00Z"
+  },
+  {
+   "body": "he85",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2017-10-30T00:00:00Z"
+  },
+  {
+   "body": "hk103",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2018-06-18T11:58:50Z"
+  },
+  {
+   "body": "jw31",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2018-08-19T00:00:00Z"
+  },
+  {
+   "body": "jy31",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2018-06-21T11:58:50Z"
+  },
+  {
+   "body": "ja32",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2018-06-22T11:58:50Z"
+  },
+  {
+   "body": "hf103",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2018-08-27T11:58:50Z"
+  },
+  {
+   "body": "hz102",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2018-09-08T11:58:50Z"
+  },
+  {
+   "body": "pn70",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2018-11-06T11:58:50Z"
+  },
+  {
+   "body": "os393",
+   "waypoints": 4,
+   "worstStepKm": 0.01,
+   "at": "2019-01-07T12:00:00Z"
+  },
+  {
+   "body": "mf13",
+   "waypoints": 4,
+   "worstStepKm": 0.0,
+   "at": "2019-07-04T11:58:50Z"
+  },
+  {
+   "body": "lw31",
+   "waypoints": 4,
+   "worstStepKm": 0.0,
+   "at": "2019-07-05T11:58:50Z"
+  },
+  {
+   "body": "mg13",
+   "waypoints": 4,
+   "worstStepKm": 0.0,
+   "at": "2019-10-07T11:58:50Z"
+  },
+  {
+   "body": "jx31",
+   "waypoints": 8,
+   "worstStepKm": 0.01,
+   "at": "2020-02-25T11:58:50Z"
+  },
+  {
+   "body": "eris",
+   "waypoints": 4,
+   "worstStepKm": 0.0,
+   "at": "2020-03-28T11:58:50Z"
+  },
+  {
+   "body": "vesta",
+   "waypoints": 9,
+   "worstStepKm": 0.61,
+   "at": "2011-07-16T04:52:00Z"
+  },
+  {
+   "body": "ceres",
+   "waypoints": 10,
+   "worstStepKm": 1.11,
+   "at": "2017-12-08T00:00:00Z"
+  },
+  {
+   "body": "bennu",
+   "waypoints": 17,
+   "worstStepKm": 12.89,
+   "at": "2018-12-03T17:00:00Z"
+  },
+  {
+   "body": "apophis",
+   "waypoints": 43,
+   "worstStepKm": 4.94,
+   "at": "2029-06-04T01:09:59Z"
+  }
+ ],
+ "flags": []
+}
