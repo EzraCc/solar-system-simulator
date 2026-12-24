@@ -457,10 +457,10 @@ PLANS = {
             "stop": "2015-03-03T12:00:00Z",
             "zones": {},
             # At an asteroid the craft follows the body (user, 2026-12-23). Its path ends about 3 days before capture and starts
-            # again about 3 days after departure; a plain leg to or from the body joins them (Vesta: 26,000 km at most, Ceres: 52,000).
-            "stays": [{"body": "vesta", "last": "2011-07-13T06:00:00Z", "arrive": "2011-07-16T05:00:00Z",
-                       "leave": "2012-09-05T06:26:00Z", "first": "2012-09-08T00:00:00Z"}],
-            "arrive": {"body": "ceres", "t": "2015-03-06T12:39:00Z"},
+            # again about 3 days after departure (both at the minute the craft's speed crosses the asteroid's escape speed in the mission's files); a plain leg to or from the body joins them (Vesta: 26,000 km at most, Ceres: 52,000).
+            "stays": [{"body": "vesta", "last": "2011-07-13T06:00:00Z", "arrive": "2011-07-16T04:52:00Z",
+                       "leave": "2012-09-05T06:21:00Z", "first": "2012-09-08T00:00:00Z"}],
+            "arrive": {"body": "ceres", "t": "2015-03-06T12:47:00Z"},
         },
     },
 }
