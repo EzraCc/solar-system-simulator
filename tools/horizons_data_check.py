@@ -435,9 +435,9 @@ def spoiled(track, i0, i1, planets):
 
 
 # ------------------------------------------------------------ one craft
-def used_to(entry):
+def used_to(entry, key="usedTo"):
     """The moment (ET) a file is used to, where the manifest names one."""
-    return (dt.datetime.fromisoformat(entry["usedTo"]) - J2000.replace(tzinfo=None)).total_seconds() if entry.get("usedTo") else math.inf
+    return (dt.datetime.fromisoformat(entry[key]) - J2000.replace(tzinfo=None)).total_seconds() if entry.get(key) else math.inf
 
 
 def used_files(man, craft):
@@ -812,20 +812,21 @@ def named(events, listed):
 
 def cleaned_files(man, craft):
     """The mission's reconstructions that replace the served path from man["cleaned"]["from"] on, in order. Each runs to
-    its own end, or to its "usedTo", where the next takes over; the last to man["cleaned"]["to"] where given (the end of
+    its own end, or to its "partTo", where the next takes over ("partFrom", "partTo": one part of a file, apart from
+    "usedFrom" and "usedTo", which say when Horizons uses it); the last to man["cleaned"]["to"] where given (the end of
     its tracking). man["cleaned"]["gaps"] names the stretches none covers; the next file starts at its own first row."""
     out, at = [], et_of(hf.utc(man["cleaned"]["from"]))
     last = et_of(hf.utc(man["cleaned"]["to"])) if man["cleaned"].get("to") else math.inf
     for name in man["cleaned"]["files"]:
         e = next(e for e in man["files"] if e["name"] == name)
         tr = track_for(local_path(craft, e), int(man["horizonsId"]), file_planets(craft, man, e))
-        begin = et_of(hf.utc(e["usedFrom"])) if e.get("usedFrom") else tr.t[0]
+        begin = et_of(hf.utc(e["partFrom"])) if e.get("partFrom") else tr.t[0]
         gap = any(abs(et_of(hf.utc(g["from"])) - at) < 2 and abs(et_of(hf.utc(g["to"])) - begin) < 2 for g in man["cleaned"].get("gaps", []))
         if gap:
             at = begin
         if begin > at + 1e-3 or tr.t[-1] <= at:
             raise SystemExit(f"{craft}: {name} doesn't carry on from {iso(at)}")
-        out.append({"name": name, "file": e["file"], "kind": e["kind"], "start": at, "end": min(tr.t[-1], last, used_to(e)), "track": tr, "afterGap": gap,
+        out.append({"name": name, "file": e["file"], "kind": e["kind"], "start": at, "end": min(tr.t[-1], last, used_to(e, "partTo")), "track": tr, "afterGap": gap,
                     "de": file_planets(craft, man, e)})
         at = out[-1]["end"]
     return out

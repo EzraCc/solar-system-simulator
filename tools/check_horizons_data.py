@@ -217,8 +217,8 @@ def part1_chain():
     a = 6e8
     tracks = {"long": Track(a, a + 40 * 3600), "fine": Track(a + 10 * 3600, a + 20 * 3600)}
     entry = lambda name, file, **k: {"name": name, "file": file, "kind": "tracked", **k}
-    man = {"horizonsId": "1", "files": [entry("one", "long", usedTo=tdb(a + 10 * 3600).isoformat()), entry("two", "fine"),
-                                        entry("three", "long", usedFrom=at(a + 30 * 3600))],
+    man = {"horizonsId": "1", "files": [entry("one", "long", partTo=tdb(a + 10 * 3600).isoformat()), entry("two", "fine", usedFrom=at(a + 15 * 3600), usedTo=tdb(a + 16 * 3600).isoformat()),
+                                        entry("three", "long", partFrom=at(a + 30 * 3600))],
            "cleaned": {"from": at(a), "files": ["one", "two", "three"], "gaps": [{"from": at(a + 20 * 3600), "to": at(a + 30 * 3600)}]}}
     keep = C.track_for, C.local_path, C.file_planets
     C.track_for, C.local_path, C.file_planets = lambda p, *_: tracks[p], lambda _, e: e["file"], lambda *_: "none"
