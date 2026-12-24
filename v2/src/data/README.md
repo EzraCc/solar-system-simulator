@@ -19,6 +19,9 @@ promise, and the result stays cached in memory.
 | small-body fixes | Each flight's asteroid and comet fixes (engine `smallbodyfixes.js`, 0.17.0) ride in its path file as `smallBodyFixes` and are installed by `loadPath()` with `addSmallBodyFixes`: they matter only while the flight is shown, so no request of their own and no bytes for flights never opened. `init()` declares the bodies an index record names (`smallBodyFixes: [keys]`, `declareSmallBodyFixes`) so the engine hides them until the path lands. Skipped with `planetFixes: false`. `index.smallBodies.meta` (sources, bounds, provenance) is never fetched. |
 | `loadProv(key)` | Schema-2 provenance (sources, fixes with velocities, calculated fit values; `data/README.md`), merged as part `prov`; null for flights without it. |
 | `loadInfo(key)` | Returns the info object (v1 text, assets, timeline, milestones, sources) and merges it into the registry as part `info`. |
+| `loadSubcraft(key, P)` | Fetches a flight's sub-craft orbits at P (`sys/<P>/<key>.craft`, BepiColombo's MPO and Mio) and puts them back into `craft[]`, which comes with the info file. Asked for by P's system view. |
+| `loadDwarfs()` | The dwarf planets' positions for all years (`index.dwarfs`), once one is to be drawn. |
+| orbit-year names | The index gives only `files.sys[P].orbit = [first year, last year]`; the file names are in `index.orbitFiles[P]`, one list per system, fetched by `loadOrbitYears`. |
 | `loadHelio()` | Returns `{key: heliospherePath}` and merges each into the registry as part `helio`. |
 
 ## What the core sees (the guarantee)

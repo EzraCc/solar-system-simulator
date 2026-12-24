@@ -1,10 +1,10 @@
 // v2 data loader: fetches v2/data/ (written by tools/build_v2_data.py, contract
 // in docs/v2-port-plan.md §1.2) and registers it into the core registry.
 // Semantics are documented in ./README.md. No DOM beyond fetch.
-import { registerFlight, mergeFlightPart, hasPart } from '../../../engine/registry.js';
+import { registerFlight, mergeFlightPart, hasPart, getRaw } from '../../../engine/registry.js';
 import { declarePlanetFixChunks, addPlanetFixChunk, addPlanetStates } from '../../../engine/planetfixes.js';
 import { declareMoonFixChunks, addMoonFixChunk } from '../../../engine/moonfixes.js';
-import { declareSmallBodyFixes, addSmallBodyFixes } from '../../../engine/smallbodyfixes.js';
+import { declareSmallBodyFixes, addSmallBodyFixes, declareSmallBodyWindows, addDwarfFixes } from '../../../engine/smallbodyfixes.js';
 
 let base = null;          // URL of v2/data/
 let index = null;
@@ -60,6 +60,7 @@ export function init(baseUrl = new URL('../../data/', import.meta.url), { planet
       // Small-body fixes come with the flight's path file (loadPath); until
       // then the engine hides those bodies (engine 0.17.0).
       if (rec.smallBodyFixes && usePlanetFixes) declareSmallBodyFixes(rec.smallBodyFixes);
+      if (rec.smallBodyWindows) declareSmallBodyWindows(rec.smallBodyWindows);
       registerFlight(key, rec);
     }
     return index;
@@ -87,6 +88,18 @@ export async function loadMoonFixes(system, ids) {
     const c = table.find((x) => x.id === id);
     return c ? fetchJson(c.file).then((chunk) => { addMoonFixChunk(chunk); }) : null;
   }));
+}
+
+// The dwarf planets' positions for all years (engine 0.35.0), once one is to
+// be drawn outside its missions' dates.
+let dwarfsIn = null;
+export function loadDwarfs() {
+  if (!usePlanetFixes || !index || !index.dwarfs) return Promise.resolve();
+  if (!dwarfsIn) {
+    dwarfsIn = fetchJson(index.dwarfs).then(addDwarfFixes);
+    dwarfsIn.catch(() => { dwarfsIn = null; });
+  }
+  return dwarfsIn;
 }
 
 export async function loadPath(key) {
@@ -153,8 +166,9 @@ export function loadSystem(key, primary) {
 }
 
 export async function loadOrbitYears(key, primary, years) {
-  const orbit = ((files(key).sys || {})[primary] || {}).orbit;
-  if (!orbit) return;
+  if (!((files(key).sys || {})[primary] || {}).orbit) return;
+  // The index says which years there are; the system's own list names the files.
+  const orbit = (await fetchJson(index.orbitFiles[primary]))[key];
   const rels = years.map(String).filter((y) => orbit[y]).map((y) => orbit[y]);
   const chunks = await Promise.all(rels.map((r) => fetchJson(r)));
   const id = `${key}|${primary}`;
@@ -194,6 +208,16 @@ export async function loadInfo(key) {
     mergeFlightPart(key, 'info', fields);
   }
   return info;
+}
+// A sub-craft's own orbit about a planet (craft[].planetOrbit, engine 0.22.0;
+// BepiColombo's MPO and Mio): fetched by that planet's system view, and put
+// back into craft[], which comes with the info file.
+export async function loadSubcraft(key, primary) {
+  const rel = ((files(key).sys || {})[primary] || {}).subcraftFile;
+  const [data] = await Promise.all([rel ? fetchJson(rel) : null, loadInfo(key)]);
+  if (!data || hasPart(key, 'subcraft:' + primary)) return;
+  mergeFlightPart(key, 'subcraft:' + primary, {
+    craft: getRaw(key).craft.map((c) => (data.craft[c.key] ? { ...c, planetOrbit: data.craft[c.key] } : c)) });
 }
 export async function loadHelio() {
   await init();

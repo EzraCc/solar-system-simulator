@@ -1,10 +1,11 @@
 // Bodies tab (P4b, docs/ux-plan.md 3.5): the Sun, the planets, their moons
-// (grouped under each planet), then small bodies (dwarf planets, asteroids,
-// comets). Names and text come from the bodies catalog (loader.loadBodies,
+// (grouped under each planet), then the dwarf planets. Asteroids and comets
+// are found through the missions that met them (user, 2026-12-24).
+// Names and text come from the bodies catalog (loader.loadBodies,
 // fetched when the tab first opens); facts from the engine's body tables;
 // "Missions here" from the index only.
 import {
-  PLANET_ORDER, PLANET_META, PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, OBSERVED_MOONS, MOON_META, PHOBOS_META,
+  PLANET_ORDER, PLANET_META, PLANET_ELEMENTS, SMALL_BODIES, isDwarfPlanet, OUTER_MOONS, OBSERVED_MOONS, MOON_META, PHOBOS_META,
   DEIMOS_META, CHARON_META, resolveLockedMoonElements, systemPrimaryForBodyName, SYSTEM_VIEW_PRIMARIES,
 } from '../../../engine/index.js';
 import * as loader from '../data/loader.js';
@@ -80,7 +81,7 @@ export function missionsAt(name, index) {
   return out.sort((a, b) => index.flights[a].derived.launchDays - index.flights[b].derived.launchDays);
 }
 
-// Catalog order: Sun, planets (each followed by its moons), small bodies.
+// Catalog order: Sun, planets (each followed by its moons), dwarf planets.
 export function bodyGroups(info) {
   const names = Object.keys(info);
   const groups = [{ title: 'Sun', items: names.includes(SUN) ? [SUN] : [] }];
@@ -90,9 +91,11 @@ export function bodyGroups(info) {
     for (const n of names) if (moonPrimary(n) === p) planets.items.push(n);
   }
   groups.push(planets);
-  const small = { title: 'Dwarf planets, asteroids and comets', items: [] };
+  const small = { title: 'Dwarf planets', items: [] };
   for (const n of names) {
     if (n === SUN || PLANET_ORDER.includes(n) || moonPrimary(n)) continue; // moons follow their primary
+    const key = Object.keys(SMALL_BODIES).find((k) => SMALL_BODIES[k].name === n);
+    if (key && !isDwarfPlanet(key)) continue;
     small.items.push(n);
     for (const m of names) if (moonPrimary(m) === n) small.items.push(m);
   }

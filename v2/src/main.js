@@ -17,7 +17,7 @@ import { mountCamera } from './ui/camctl.js';
 import { mountHelp } from './ui/help.js';
 import { mountViewer, onResize } from './ui/viewer.js';
 import { mountNow, mountSelection } from './ui/now.js';
-import { mountTaps, exitMission } from './ui/taps.js';
+import { mountTaps, exitMission, missionForSmallBody } from './ui/taps.js';
 import { mountChapters } from './ui/chapters.js';
 import { mountMissions } from './ui/missions.js';
 import { mountCards } from './ui/cards.js';
@@ -45,7 +45,7 @@ function bootFailed(err) {
 }
 const index = await loader.init().catch(bootFailed);
 
-startRouter({ hasFlight: (k) => k in index.flights });
+startRouter({ hasFlight: (k) => k in index.flights, missionForBody: missionForSmallBody });
 mountViewer();
 mountTabs();
 mountSheet();
@@ -108,8 +108,10 @@ view.onNeedParts((reqs) => {
   for (const r of reqs) {
     const p = r.part === 'planets' ? loader.loadPlanetFixes(r.years)
       : r.part === 'moons' ? loader.loadMoonFixes(r.primary, r.years)
+      : r.part === 'dwarfs' ? loader.loadDwarfs()
       : r.part === 'helio' ? loader.loadHelio() // F21: heliosphere scope
       : r.part === 'sys' ? loader.loadSystem(r.key, r.primary)
+      : r.part === 'subcraft' ? loader.loadSubcraft(r.key, r.primary)
       : r.part === 'info' ? loader.loadInfo(r.key) // v2 (engine 0.13.0, was 0.6.1 on v2/data-cassini): sub-craft, see systemNeeds
       : loader.loadOrbitYears(r.key, r.primary, r.years);
     p.catch((e) => console.warn('v2: parts', r, e)).finally(requestRedraw);

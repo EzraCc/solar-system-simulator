@@ -21,12 +21,12 @@ import * as E from '../../../engine/index.js';
 import {
   getRaw, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
-  computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, smallBodyShown, getCurrentOrbitElements,
+  computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, smallBodyTier, isDwarfPlanet, dwarfFixesMissing, getCurrentOrbitElements,
   boundBodyAt, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
   PLANET_ORDER, PLANET_ELEMENTS, PLANET_META, MOON_ELEMENTS, MOON_META, PHOBOS_ELEMENTS, PHOBOS_META,
   DEIMOS_ELEMENTS, DEIMOS_META, OUTER_MOONS, OUTER_PLANET_GM_DAY2, SMALL_BODIES, CHARON_ELEMENTS,
-  CHARON_META, DIMORPHOS_ELEMENTS, DIMORPHOS_META, GM_EARTH_MOON_KM3_DAY2, GM_MARS_KM3_DAY2,
-  GM_PLUTO_CHARON_KM3_DAY2, GM_DIDYMOS_DIMORPHOS_KM3_DAY2, SUN_RADIUS_KM, SUN_COLOR, AU_KM,
+  CHARON_META, GM_EARTH_MOON_KM3_DAY2, GM_MARS_KM3_DAY2,
+  GM_PLUTO_CHARON_KM3_DAY2, SUN_RADIUS_KM, SUN_COLOR, AU_KM,
   BODY_ROTATION,
 } from '../../../engine/index.js';
 import { requestRedraw } from '../clock.js';
@@ -111,6 +111,16 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   const partFns = new Set();
   const askedParts = new Map(); // request id -> ms of the last request
   let partsNow = new Map();
+  // v2 (engine 0.35.0): asteroids and comets only around their missions
+  // (the engine's 'hidden'); dwarf planets at any date once asked for (the
+  // small-bodies layer, or followed), else around their missions too.
+  function smallBodyDrawn(key, body, t, vs) {
+    const tier = smallBodyTier(key, t);
+    if (tier !== 'hidden' && tier !== 'general') return true;
+    if (!isDwarfPlanet(key) || !(vs.lockedBodyName === body.name || (vs.layers && vs.layers.smallBodies))) return false;
+    if (tier === 'hidden' && dwarfFixesMissing()) needPart({ key: '', part: 'dwarfs' });
+    return tier === 'general';
+  }
   function needPart(req) {
     const id = [req.key, req.part, req.primary, (req.years || []).join(',')].join('|');
     partsNow.set(id, req);
@@ -220,22 +230,13 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // Pluto's stale content from before the click (formatLockedPanelContent
     // never got called again for a body drawLockedPanelConnector's `b`
     // lookup couldn't find) -- a real, pre-existing bug found while
-    // verifying the new Dimorphos satellite below hits the identical
-    // failure mode for the identical reason.
+    // verifying v1's Dimorphos hit the identical failure mode. (v2 doesn't
+    // draw Dimorphos: 1.2 km from Didymos, always under a pixel.)
     let charonAbs = null, plutoState = null;
     if (isSmallBodyVisible("pluto", daysSinceEpoch, vs) || isSatelliteVisible("Pluto and Charon", "Charon", vs)) {
       plutoState = computeSmallBodyState(SMALL_BODIES.pluto.elements, daysSinceEpoch);
       charonAbs = buildSatelliteAbs(CHARON_ELEMENTS, plutoState, GM_PLUTO_CHARON_KM3_DAY2);
       worldStates.Charon = { pos: charonAbs.pos, vel: charonAbs.vel };
-    }
-
-    // Dimorphos: same gating as Charon above (including the same direct-
-    // lock fix), keyed off Didymos instead of Pluto.
-    let dimorphosAbs = null, didymosState = null;
-    if (isSmallBodyVisible("didymos", daysSinceEpoch, vs) || isSatelliteVisible("Didymos (65803)", "Dimorphos", vs)) {
-      didymosState = computeSmallBodyState(SMALL_BODIES.didymos.elements, daysSinceEpoch);
-      dimorphosAbs = buildSatelliteAbs(DIMORPHOS_ELEMENTS, didymosState, GM_DIDYMOS_DIMORPHOS_KM3_DAY2);
-      worldStates.Dimorphos = { pos: dimorphosAbs.pos, vel: dimorphosAbs.vel };
     }
 
     // Outer moons: compute absolute states for all 16 bodies, keyed by name.
@@ -252,7 +253,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     });
 
     return { worldStates, earthState, marsState, moonAbs, phobosAbs, deimosAbs, charonAbs, plutoState,
-             dimorphosAbs, didymosState, outerMoonAbs };
+             outerMoonAbs };
   }
 
   // ---- Spacecraft position: v1 registered the selected craft in
@@ -363,11 +364,6 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       const pts = drawOrbitEllipseAroundPoint(CHARON_ELEMENTS, daysSinceEpoch, plutoState.pos);
       renderedPaths.push({ name: "Charon", color: CHARON_META.color, segments: [pts] });
     }
-    if (didymosState && isSatelliteVisible("Didymos (65803)", "Dimorphos", vs)) {
-      ctx.strokeStyle = hexWithAlpha(DIMORPHOS_META.color, 0.35);
-      const pts = drawOrbitEllipseAroundPoint(DIMORPHOS_ELEMENTS, daysSinceEpoch, didymosState.pos);
-      renderedPaths.push({ name: "Dimorphos", color: DIMORPHOS_META.color, segments: [pts] });
-    }
 
     // Small body orbit ellipses: narrower than the body's own dot
     // visibility (see isSmallBodyOrbitVisible) -- only clicking the body
@@ -377,7 +373,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     Object.entries(SMALL_BODIES).forEach(([key, body]) => {
       if (!isSmallBodyOrbitVisible(key, vs)) return;
       if (!missionKeepsSmallBody(key, body, vs)) return; // v2: mission mode
-      if (!smallBodyShown(key, daysSinceEpoch)) return;  // v2: past its fixes' reach (engine 0.16.0)
+      if (!smallBodyDrawn(key, body, daysSinceEpoch, vs)) return;
       ctx.strokeStyle = hexWithAlpha(body.meta.color, 0.35);
       // Long-period/near-parabolic comets (crossingWindowDays set) have no
       // meaningful "whole orbit" to draw -- just the arc through their
@@ -462,7 +458,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // ---- Pass 2: project everything to screen space now that the camera
   // (including any follow-correction above) is finalized for this frame.
   function collectBodies(W, daysSinceEpoch, vs) {
-    const { worldStates, moonAbs, phobosAbs, deimosAbs, charonAbs, dimorphosAbs, outerMoonAbs } = W;
+    const { worldStates, moonAbs, phobosAbs, deimosAbs, charonAbs, outerMoonAbs } = W;
     const worldToScreen = cam.worldToScreen;
     const selectedFlightKey = vs.selectedFlightKey;
     const bodies = [];
@@ -515,9 +511,6 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     if (charonAbs && isSatelliteVisible("Pluto and Charon", "Charon", vs)) {
       pushSatelliteBody("Charon", charonAbs, "Pluto and Charon", CHARON_META);
     }
-    if (dimorphosAbs && isSatelliteVisible("Didymos (65803)", "Dimorphos", vs)) {
-      pushSatelliteBody("Dimorphos", dimorphosAbs, "Didymos (65803)", DIMORPHOS_META);
-    }
 
     // Asteroids/comets: hidden by default (see isSmallBodyVisible) --
     // heliocentric like a planet, so the body record shape matches a
@@ -527,7 +520,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     Object.entries(SMALL_BODIES).forEach(([key, body]) => {
       if (!isSmallBodyVisible(key, daysSinceEpoch, vs)) return;
       if (!missionKeepsSmallBody(key, body, vs)) return; // v2: mission mode
-      if (!smallBodyShown(key, daysSinceEpoch)) return;  // v2: past its fixes' reach (engine 0.16.0)
+      if (!smallBodyDrawn(key, body, daysSinceEpoch, vs)) return;
       const state = computeSmallBodyState(body.elements, daysSinceEpoch);
       const [sx, sy, rz] = worldToScreen(state.pos[0], state.pos[1], state.pos[2]);
       bodies.push({

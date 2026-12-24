@@ -87,6 +87,8 @@ try {
         : r.part === 'helio' ? loader.loadHelio()
         : r.part === 'sys' ? loader.loadSystem(r.key, r.primary)
         : r.part === 'info' ? loader.loadInfo(r.key)
+        : r.part === 'dwarfs' ? loader.loadDwarfs()
+        : r.part === 'subcraft' ? loader.loadSubcraft(r.key, r.primary)
         : loader.loadOrbitYears(r.key, r.primary, r.years);
       p.then(() => { RT.partsLoaded.push(r); }, (err) => { RT.errors.push(String(err)); })
         .finally(() => { RT.inflight--; requestRedraw(); });

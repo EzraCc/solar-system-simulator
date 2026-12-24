@@ -9,7 +9,7 @@
 //     space releases a followed body. In a system view a body opens its card.
 import {
   flightColor, getFlightDestinations, getFlightDates, flightActiveSpan, PLANET_META, SUN_COLOR,
-  SMALL_BODIES, resolveLockedMoonElements, systemPrimaryForBodyName,
+  SMALL_BODIES, isDwarfPlanet, hasFlight, getFlightTimeline, resolveLockedMoonElements, systemPrimaryForBodyName,
 } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
 import { drawerClosedAt } from './sheet.js';
@@ -63,6 +63,22 @@ export function selectFlight(key, { jumpIfInactive = false } = {}) {
     } catch (e) { /* keep the date */ }
   }
   set(patch);
+}
+
+// An asteroid or comet is there only around the missions that met it, so it
+// is reached through one: the mission whose meeting is nearest the date.
+// Null for anything else (planets, moons, dwarf planets).
+export function missionForSmallBody(name, days) {
+  const hit = Object.entries(SMALL_BODIES).find(([, b]) => b.name === name);
+  if (!hit || isDwarfPlanet(hit[0])) return null;
+  let best = null;
+  for (const key of hit[1].targetOfFlights) {
+    if (!hasFlight(key)) continue;
+    const at = getFlightTimeline(key).entries.find((e) => e.body === name);
+    const t = at ? at.t0 : hit[1].elements.epochDays;   // a comet's tail: the crossing
+    if (!best || Math.abs(t - days) < Math.abs(best.days - days)) best = { key, days: t };
+  }
+  return best;
 }
 
 export function exitMission() {
@@ -122,7 +138,8 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
 
   function choose(h) {
     closeAll();
-    if (h.kind === 'flight') selectFlight(h.key);
+    const via = h.kind === 'flight' ? h : missionForSmallBody(h.key, get().days);
+    if (via) selectFlight(via.key);
     // In a system view the camera stays on the primary: a tap opens the card.
     else if (get().scope !== 'solar' && openCard) openCard(h.key);
     else set({ lockedBody: h.key, mode: 'body' });

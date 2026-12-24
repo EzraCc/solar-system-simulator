@@ -461,6 +461,7 @@ def layer_state(page, display, opts):
                moons: v.renderedBodies.filter((b) => b.primary && b.primary !== 'Sol' && !b.isFlight && !b.lpoint).map((b) => b.name),
                moonOrbits: v.renderedPaths.filter((p) => ['Moon', 'Phobos', 'Io', 'Titan'].includes(p.name)).length,
                small: v.renderedBodies.filter((b) => b.smallBodyKey).length,
+               keys: v.renderedBodies.filter((b) => b.smallBodyKey).map((b) => b.smallBodyKey),
                smallOrbits: v.renderedPaths.filter((p) => !p.flightKey && !P.includes(p.name)).length };
     }""")
 
@@ -473,13 +474,13 @@ def display_checks(page, check, w, h):
     page.screenshot(path=os.path.join(OUT, f"render-layers-simple-{w}x{h}.png"))
     power = layer_state(page, "power", None)
     page.screenshot(path=os.path.join(OUT, f"render-layers-power-{w}x{h}.png"))
-    # Small bodies off is v1's rule: dots only for targets of missions in
-    # flight (widened by a year), orbits only when locked or targeted by
-    # the selected flight.
+    # Asteroids and comets only around their missions, on or off (engine
+    # 0.35.0); the switch adds the dwarf planets at any date, and the orbits.
+    dwarfs = {"ceres", "pluto", "eris", "makemake", "haumea"}
     check(simple["planetOrbits"] == 8 and not simple["moons"] and simple["smallOrbits"] == 0 and simple["small"] < power["small"],
-          f"Simple: 8 planet orbits, no moons, small bodies by v1's rule only ({simple['planetOrbits']}, {simple['moons'][:3]}, {simple['small']} dots, {simple['smallOrbits']} orbits)")
-    check(len(power["moons"]) >= 10 and power["moonOrbits"] >= 4 and power["small"] >= 10 and power["smallOrbits"] >= 10,
-          f"Power: moons with orbits and small bodies with orbits ({len(power['moons'])} moons, {power['moonOrbits']} of 4 sample moon orbits, {power['small']} small bodies, {power['smallOrbits']} orbits)")
+          f"Simple: 8 planet orbits, no moons, small bodies near their missions only ({simple['planetOrbits']}, {simple['moons'][:3]}, {simple['small']} dots, {simple['smallOrbits']} orbits)")
+    check(len(power["moons"]) >= 10 and power["moonOrbits"] >= 4 and dwarfs <= set(power["keys"]) and set(power["keys"]) - dwarfs == set(simple["keys"]) - dwarfs and power["smallOrbits"] >= 10,
+          f"Power: moons with orbits, all five dwarf planets, and no asteroid Simple doesn't show ({len(power['moons'])} moons, {power['moonOrbits']} of 4 sample moon orbits, {power['small']} small bodies, {power['smallOrbits']} orbits)")
     off = layer_state(page, "custom", {"orbits": False, "labels": True, "moons": False, "smallBodies": False})
     check(off["planetOrbits"] == 0, f"orbits off: no planet orbits ({off['planetOrbits']})")
     lab_on = canvas_hash(page)

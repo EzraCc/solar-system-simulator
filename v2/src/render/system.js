@@ -345,13 +345,13 @@ export function systemNeeds(primary, t, selectedFlightKey) {
       if (here) parts.push({ key, part: 'info' });
     }
     // v2 (engine 0.22.0): sub-craft orbit phases (craft[].planetOrbit, e.g.
-    // BepiColombo's MPO and Mio after the separation) ride in the info tier
-    // with craft[]; the index names each one's span (build_v2_data.py).
-    if (sysFiles.subcraft && !hasPart(key, 'info') && raw.files.info &&
+    // BepiColombo's MPO and Mio after the separation) are a file of this
+    // system's; the index names each one's span (build_v2_data.py).
+    if (sysFiles.subcraft && !hasPart(key, 'subcraft:' + primary) &&
         (selected || Object.values(sysFiles.subcraft).some(([a, b]) => t >= isoDays(a) && t <= isoDays(b)))) {
-      parts.push({ key, part: 'info' });
+      parts.push({ key, part: 'subcraft', primary });
     }
-    if (sysFiles.orbit && sysFiles.orbit[year] && !orbitYearLoaded(raw, primary, year)) {
+    if (sysFiles.orbit && year >= sysFiles.orbit[0] && year <= sysFiles.orbit[1] && !orbitYearLoaded(raw, primary, year)) {
       parts.push({ key, part: 'orbit', primary, years: [Number(year)] });
     }
   }

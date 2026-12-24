@@ -798,6 +798,12 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
         akas = page.locator("#ms-list .row-aka").first.text_content() if page.locator("#ms-list .row-aka").count() else ""
         ck.check(vp, f"missions: aka search '{q}' -> {key} first", first == key, f"first={first} {akas}")
     shot("aka-search")
+    # A search for an asteroid or comet lists the missions that met it (user, 2026-12-24).
+    for q, want in (("bennu", {"osiris_rex"}), ("halley", {"giotto", "suisei", "sakigake", "vega_1", "vega_2"}), ("arrokoth", {"new_horizons"}), ("polymele", {"lucy"})):
+        page.fill("#ms-q", q)
+        hits = {n.get_attribute("data-flight") for n in page.locator("#ms-list [data-flight]").all()}
+        ck.check(vp, f"missions: a search for '{q}' lists its missions only", hits == want, f"{hits}")
+    page.fill("#ms-q", "MASCOT")
 
     # Mission card from the row's info button.
     page.click('#ms-list [data-info="hayabusa2"]')
@@ -832,7 +838,9 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     planets = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
     order_ok = all(n in names for n in planets) and names[0] == "Sun" and [n for n in names if n in planets] == planets \
         and names.index("Titan") > names.index("Saturn") and names.index("Titan") < names.index("Uranus")
-    ck.check(vp, "Bodies tab: Sun, planets with their moons, small bodies", order_ok and "Pluto" in names, f"{len(names)} bodies")
+    ck.check(vp, "Bodies tab: Sun, planets with their moons, dwarf planets", order_ok and "Pluto" in names and "Ceres (1)" in names, f"{len(names)} bodies")
+    small = [n for n in names if any(x in n for x in ("Bennu", "Vesta", "Halley", "67P", "Arrokoth", "Dinkinesh"))]
+    ck.check(vp, "Bodies tab: no asteroids or comets", not small, f"{small}")
     shot("bodies")
     page.click('#bodies-list [data-body="Saturn"]')
     page.wait_for_selector('#card[data-ready="1"][data-id="Saturn"]', timeout=10000)
@@ -873,6 +881,37 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     check_row_phases(page, base, vp, ck)
     ck.check(vp, "P4b no console errors", not errors, " | ".join(errors[:3]))
     browser.close()
+
+
+def run_small_bodies(p, base, vp, ctx_opts, ck):
+    """Asteroids and comets are reached through a mission and drawn only around it; dwarf planets at any date."""
+    ctx = p.chromium.launch().new_context(**ctx_opts)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
+    at = lambda: page.evaluate("({ f: __v2.state().selectedFlight, b: __v2.state().lockedBody, d: __v2.state().days })")
+    drawn = lambda: page.evaluate("__v2.view.renderedBodies.filter((b) => b.smallBodyKey).map((b) => b.smallBodyKey)")
+    go = lambda q: (page.goto(f"{base}/v2/?nosw=1&{q}", wait_until="load"), page.wait_for_selector("#chapbar", state="attached"), page.wait_for_function("window.__v2"))
+    go("body=" + "Bennu (101955)")
+    s = at()
+    ck.check(vp, "an asteroid's link opens its mission at the meeting", s["f"] == "osiris_rex" and s["b"] is None and abs(s["d"] - 6911) < 3, f"{s}")
+    page.wait_for_function("__v2.view.renderedBodies.some((b) => b.smallBodyKey === 'bennu')", timeout=15000)
+    page.evaluate("__v2.setState({ days: 9200 })")   # 2025-03
+    page.wait_for_timeout(300)
+    ck.check(vp, "... and Bennu is gone once the mission has moved on", "bennu" not in drawn(), f"{drawn()}")
+    go("body=Halley (1P)&date=1986-03-14")
+    ck.check(vp, "a comet with five missions opens the one nearest the date", at()["f"] == "giotto", f"{at()}")
+    del asked[:]
+    go("date=1970-01-01")
+    page.wait_for_timeout(500)
+    ck.check(vp, "the dwarf planets' file isn't fetched until one is drawn", not any("/dwarfs" in u for u in asked))
+    go("body=Ceres (1)&date=1970-01-01")
+    page.wait_for_function("__v2.view.renderedBodies.some((b) => b.smallBodyKey === 'ceres')", timeout=15000)
+    ck.check(vp, "a dwarf planet is there at any date", at()["b"] == "Ceres (1)" and drawn() == ["ceres"], f"{drawn()}")
+    ck.check(vp, "small bodies: no page errors", not errors, "; ".join(errors[:2]))
+    ctx.browser.close()
 
 
 def panel_open(page, kind):
@@ -1202,7 +1241,8 @@ def run_part(vp, base, root, index):
     ck, boot, out = Checker(), {}, io.StringIO()
     with contextlib.redirect_stdout(out), sync_playwright() as p:
         if vp == "plain":
-            runs = [("", lambda: run_plain_boot(p, base, ck))]
+            runs = [("", lambda: run_plain_boot(p, base, ck)),
+                    ("small bodies: ", lambda: run_small_bodies(p, base, "plain", {"viewport": {"width": 1280, "height": 800}}, ck))]
         else:
             opts, kind = next((o, k) for v, o, k in VIEWPORTS if v == vp)
             runs = [("", lambda: run_viewport(p, base, vp, opts, kind, index, ck, boot)),

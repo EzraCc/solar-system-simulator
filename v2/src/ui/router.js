@@ -31,6 +31,7 @@ const SCOPE_RE = /^[A-Z][a-z]+$/;
 const DATE_RE = /^(-?\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})Z?)?$/;
 
 let flightExists = () => true;
+let bodyMission = () => null; // name, days -> {key, days} for a body reached through its mission
 let applying = false;      // true while popstate writes state (don't push)
 let urlDate = null;         // the date= the URL carries: from the boot URL or a date the user chose
 const CAM_KEYS = ['yaw', 'pitch', 'zoom', 'hold', 'camx', 'camy', 'skm', 'spx', 'spy'];
@@ -84,6 +85,14 @@ function navFromURL(params) {
     chapter: null,
   };
   if (p.selectedFlight) p.lockedBody = null;
+  // An asteroid or comet link opens the mission that met it, at the meeting
+  // unless the link has a date.
+  const date = parseDate(params.get('date'));
+  const via = p.lockedBody && bodyMission(p.lockedBody, date === null ? get().days : date);
+  if (via) {
+    p.lockedBody = null; p.selectedFlight = via.key;
+    if (date === null) { p.days = via.days; p.playing = false; }
+  }
   if (p.selectedFlight && /^\d+$/.test(chapter || '')) p.chapter = +chapter;
   p.mode = modeFor(p);
   return p;
@@ -127,7 +136,8 @@ export function noteDateChosen() {
 
 // Reads the URL into state (call once at boot, after the index is loaded so
 // a flight= key can be checked) and starts mirroring pane choices into it.
-export function startRouter({ hasFlight } = {}) {
+export function startRouter({ hasFlight, missionForBody } = {}) {
+  if (missionForBody) bodyMission = missionForBody;
   if (hasFlight) flightExists = hasFlight;
   const params = new URLSearchParams(location.search);
   const patch = navFromURL(params);
