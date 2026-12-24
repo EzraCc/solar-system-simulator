@@ -920,7 +920,8 @@ def run_small_bodies(p, base, vp, ctx_opts, ck):
     free.append(True)
     for r in held:
         r.continue_()
-    page.wait_for_function(f"{marks % '!b.provisional'}.length >= {len(early)}", timeout=20000)
+    # Every one of them, not a count: a craft with no path file (MMX) is real from the start.
+    page.wait_for_function("(early) => { const real = " + marks % "!b.provisional" + "; return early.every((k) => real.includes(k)); }", arg=early, timeout=40000)
     real = page.evaluate(marks % "!b.provisional")
     ck.check(vp, "craft show from the startup file before their paths, then from the paths", set(early) <= set(real) and not page.evaluate(marks % "b.provisional"), f"{len(early)} early: {early}")
     ck.check(vp, "small bodies: no page errors", not errors, "; ".join(errors[:2]))
