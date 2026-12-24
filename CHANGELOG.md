@@ -6,6 +6,16 @@ published package), so entries are dated instead.
 
 ## 2026-12-23
 
+- **Dawn audited.** The path is flown with physics from the navigation team's
+  own files, from launch to Vesta and on to Ceres: 45 points, with the ion
+  thrust fitted to the record and both asteroids pulling. At Vesta and Ceres
+  the craft follows the asteroid. New text, chapters, and story.
+- **Vesta and Ceres are where they really were while Dawn flew there**, within
+  about 4,500 km; before, they were 1 to 10 million km off. Outside those years
+  they are drawn as before (engine 0.33.0).
+- **Four false flybys gone** from the chapters and timelines of Dawn (Vesta),
+  Hayabusa (Itokawa), Hayabusa2 (Ryugu), and OSIRIS-REx (Bennu): each was the
+  start of an orbit.
 - **Engine 0.32.0: Vesta and Ceres pull on a craft (no path change yet).** A
   coast can now feel an asteroid's gravity: its mass and its flattening.
   Checked against Dawn's record: a day's flight 3,000 km from Vesta ends within
