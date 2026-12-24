@@ -322,7 +322,11 @@ def main():
             # v1 is frozen (2026-12-20): bodies added to the engine since have nothing to compare with
             with open(os.path.join(REPO_ROOT, "src", "js", "app.js")) as f:
                 v1_src = f.read()
-            small = [k for k in small if re.search(r"^\s+%s: \{" % re.escape(k), v1_src, re.M)]
+            # and it reads its own snapshot (v1/data): the same for bodies whose fixes came later (Vesta, Ceres)
+            with open(os.path.join(REPO_ROOT, "data", "bodies", "small_body_fixes.json")) as f, \
+                    open(os.path.join(REPO_ROOT, "v1", "data", "bodies", "small_body_fixes.json")) as g:
+                later = set(json.load(f)["bodies"]) - set(json.load(g)["bodies"])
+            small = [k for k in small if k not in later and re.search(r"^\s+%s: \{" % re.escape(k), v1_src, re.M)]
             for bname in planets + ["Moon", "Sun"] + small + [f"{P}_{L}" for P in planets for L in ("L1", "L2", "L4", "L5")]:
                 q["bodies"][bname] = body_days
             for P in ["Jupiter", "Saturn", "Uranus", "Neptune"]:

@@ -100,17 +100,25 @@ def burns(craft, folder=None, least=0.05):
             for e in (in_use(flags)[0] if flags else []) if {"possible-burn", "listed-burn"} & set(e["flags"]) and e["dvMs"] >= least]
 
 
-def asteroid_fixes(craft, body, dates):
-    """An asteroid of the craft's check (files.json "smallBodies") at `dates` (UTC datetimes), from the mission's own path
-    of it: rows as in small_body_fixes.json [jdUt, x, y, z, vx, vy, vz], AU and AU/day, Sun-centred ecliptic J2000."""
+def asteroid_states(craft, body, et):
+    """An asteroid of the craft's check (files.json "smallBodies") at `et` (TDB seconds past J2000), from the mission's own
+    path of it: its GM (km^3/s^2), positions and velocities, AU and AU/day, Sun-centred ecliptic J2000. NaN outside the file."""
     with open(manifest_path(craft)) as f:
         man = json.load(f)
     pl = C.with_small(craft, man, C.de_path(craft, man))
-    p, v = pl.state_from_sun(body, np.array([C.et_of(d) for d in dates]))
+    p, v = pl.state_from_sun(body, np.asarray(et, float))
     e = math.radians(C.OBLIQUITY_J2000_DEG)
     m = np.array([[1, 0, 0], [0, math.cos(e), math.sin(e)], [0, -math.sin(e), math.cos(e)]])
-    p, v = p @ m.T / hf.AU_KM, v @ m.T / hf.AU_KM * hf.SEC_PER_DAY
-    return [[hf.jd_utc(d), *map(float, a), *map(float, b)] for d, a, b in zip(dates, p, v)]
+    p[np.isnan(v).any(axis=1)] = np.nan            # the file reader puts it far away there
+    gm = next(b["gmKm3s2"] for b in man["smallBodies"] if b["name"] == body)
+    return gm, p @ m.T / hf.AU_KM, v @ m.T / hf.AU_KM * hf.SEC_PER_DAY
+
+
+def asteroid_fixes(craft, body, dates):
+    """asteroid_states at `dates` (UTC datetimes) as rows of small_body_fixes.json: [jdUt, x, y, z, vx, vy, vz].
+    Dates outside the file give no row."""
+    _, p, v = asteroid_states(craft, body, [C.et_of(d) for d in dates])
+    return [[hf.jd_utc(d), *map(float, a), *map(float, b)] for d, a, b in zip(dates, p, v) if not np.isnan(a).any()]
 
 
 class CleanPull(hf.Pull):

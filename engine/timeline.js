@@ -177,6 +177,9 @@ export function getFlightTimeline(key) {
   const hasOrbit = (body) => explicit.some((e) => e.body === body && e.kind === "orbit");
   const nearExplicit = (body, t) => explicit.some((e) => e.body === body && !TL_BAR_KINDS.has(e.kind) && Math.abs(e.t0 - t) < 2);
 
+  // An arrival that begins an orbit or a landed stay (or falls inside one) is not a flyby (Dawn at Vesta).
+  const inStay = (body, t) => explicit.some((e) => e.body === body && TL_BAR_KINDS.has(e.kind) && t > e.t0 - 2 && t < (e.t1 === null ? Infinity : e.t1) + 2);
+
   if (isMultiLeg(raw)) {
     const legs = raw.legs;
     const lastLambert = legs.map((l) => l.type).lastIndexOf("lambert");
@@ -193,7 +196,7 @@ export function getFlightTimeline(key) {
         const next = legs[i + 1];
         if (!body || (next && next.type === "gravity_assist")) return;
         const t = day(leg.arrivalDate);
-        if (i !== lastLambert && SMALL_BODIES[leg.toBody.toLowerCase()] && !nearExplicit(body, t)) {
+        if (i !== lastLambert && SMALL_BODIES[leg.toBody.toLowerCase()] && !nearExplicit(body, t) && !inStay(body, t)) {
           derived.push({ body, kind: "flyby", t0: t, label: "Flyby" });
         }
       }

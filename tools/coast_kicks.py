@@ -65,6 +65,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import fit_horizons_path as h1  # noqa: E402
 G0 = 9.80665
 
 FIT_JS = r"""
@@ -199,6 +201,8 @@ class Engine:
         self.page.goto(f"http://127.0.0.1:{port}/engine/README.md")
         # coasts fly on the planet fixes, as in the app (engine 0.26.0)
         self.page.evaluate("async () => { const E = await import('/engine/index.js'); E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json()); }")
+        if h1.SMALL_BODY_FIXES:
+            self.page.evaluate(h1.LOAD_SMALL_JS, h1.SMALL_BODY_FIXES)
         return self
 
     def __exit__(self, *exc):

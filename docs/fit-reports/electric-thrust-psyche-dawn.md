@@ -78,7 +78,7 @@ One throttle per arc fits as well as or better than a level with a drift, with f
 
 ## Open
 
-- Dawn after 2011-05: the Vesta and Ceres orbits need those bodies' gravity in the model (a planet-centred step, like the system views).
+- ~~Dawn after 2011-05~~ Done 2026-12-23: the asteroids pull while the thrust is fitted (`--small-bodies vesta,ceres`, engine 0.32.0), up to capture at each. The orbits themselves are not fitted: the craft follows the asteroid.
 - Psyche's true power curve: only its ceiling is seen. An array-power source (kW against distance) would separate the arrays from the operators' throttle.
 - Dawn's kicks (0.62 m/s on 2008-11-21, about 1.2 m/s on 2009-04-27 and 05-01): ion or hydrazine.
 - Placing fixes against the app's coast legs, and the data PR, as for BepiColombo.

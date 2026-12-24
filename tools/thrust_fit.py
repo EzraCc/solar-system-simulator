@@ -188,6 +188,7 @@ def main():
     ap.add_argument("--sphere", type=float, default=0.01, help="flyby days: inside the sphere where a planet pulls this fraction of the Sun's pull")
     ap.add_argument("--join-gap", type=int, default=1, help="quiet days allowed inside one span")
     ap.add_argument("--iterations", type=int, default=2, help="Newton refinements of each day's thrust")
+    ap.add_argument("--small-bodies", metavar="KEY,KEY", help="asteroids that pull on the craft (vesta,ceres), placed from the mission's files")
     ap.add_argument("--validate", action="store_true", help="integrate each span with the derived thrust and compare")
     ap.add_argument("--rel", type=float, default=1e-5, help="bound for --validate: this times the distance from the Sun")
     ap.add_argument("--json", help="write the result here")
@@ -208,6 +209,8 @@ def main():
     hi = len(jd) - 1 if not args.to else int(np.searchsorted(jd, utc_jd(args.to) + 0.01)) - 1
     days = list(range(lo, hi))                    # day i: sample i -> i + 1
     days = [i for i in days if abs(jd[i + 1] - jd[i] - 1.0) < 1e-6]
+    if args.small_bodies:
+        model.add_small(args.flight, args.small_bodies.split(","), jd[max(lo - 2, 0):hi + 3])          # the check starts the day before
     log(f"{args.flight} ({target}): {len(days)} days {af.jd_iso(jd[lo])} .. {af.jd_iso(jd[hi])} UTC; "
         f"Horizons revised {hd['revised']}, {hd['fitLine']}")
 
@@ -308,7 +311,8 @@ def main():
         "model": {"srp": {"cr": cr, "areaM2": area} if cr else None, "isp": args.isp, "ispRange": args.isp_range,
                   "ispChem": args.isp_chem, "mass0": args.mass0, "massAt": args.mass_at,
                   "maxThrustN": args.max_thrust_n, "minDvMs": args.min_dv, "ionOff": args.ion_off,
-                  "minIonN": args.min_ion_n, "smallDays": args.small_days, "sphere": args.sphere,
+                  "minIonN": args.min_ion_n, "smallDays": args.small_days,
+                  **({"smallBodies": args.small_bodies.split(",")} if args.small_bodies else {}), "sphere": args.sphere,
                   "frame": "rtn (R from the Sun, T = N x R, N along r x v), middle of each day",
                   "iterations": args.iterations},
         "summary": {"ionDays": len(ion_days), "spans": len(spans), "ionDvMs": round(dv_ion, 1),

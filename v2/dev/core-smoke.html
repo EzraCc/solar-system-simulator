@@ -207,6 +207,12 @@ async function main() {
     }
     check(`${k} after sys merge: positions identical to the full record`, diff === 0 && core.hasPart(k, `sys:${sysP[0]}`), `${diff} differ`);
   }
+  // an arrival that begins an orbit is not also a flyby (engine 0.33.0); a real asteroid flyby stays one
+  core.registerFlight('_stay', { key: '_stay', name: 'test', timeline: [{ body: 'vesta', kind: 'orbit', start: '2011-07-16', end: '2012-09-05' }],
+    legs: [['Earth', '2007-09-27', 'vesta', '2011-07-16'], ['vesta', '2012-09-05', 'eros', '2013-06-01'], ['eros', '2013-06-01', 'ceres', '2015-03-06']]
+      .map(([fromBody, departDate, toBody, arrivalDate]) => ({ type: 'lambert', fromBody, departDate, toBody, arrivalDate })) });
+  const kinds = core.getFlightTimeline('_stay').entries.map((e) => `${e.body.split(' ')[0]} ${e.kind}`).join();
+  check('an arrival into orbit is not a flyby', kinds === 'Vesta orbit,Eros flyby,Ceres arrival', kinds);
   check('Jupiter tours rebuilt after merges', core.getPlanetTours('Jupiter').length === tours.length);
 }
 

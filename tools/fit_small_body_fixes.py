@@ -16,6 +16,12 @@ between the fixes (engine/smallbodyfixes.js).
    get the same window either side of the sightings and are shown in it
    alone, with no show interval (user, 2026-12-22: "only bookend the smaller
    objects so that the periods around the interactions are mapped").
+   A **stay** (timeline kind "orbit", start to end: Dawn at Vesta and Ceres) is
+   one window from --window-days before arrival to as long after departure.
+   The app draws no orbit at an asteroid: the craft stands at the body (user,
+   2026-12-23). The body is read from the mission's own files, as the craft is
+   (tools/clean_record.py), and the bound in 4 follows the craft's distance
+   on the way in and out only; in between it is 1e-5 of the Sun's distance.
 2. **Window:** --window-days either side of closest approach (default 60:
    the approach phase starts 60 days out, NSSDCA's Lucy encounter
    timeline). Inside it the body is `pinned`; outside, `approximate`.
@@ -97,7 +103,7 @@ def small_bodies():
     src = open(os.path.join(ROOT, "engine", "bodies.js")).read()
     blk = src[src.index("export const SMALL_BODIES"):]
     out = {}
-    for m in re.finditer(r"^  '?([\w-]+)'?: \{\s*\n\s*name: '([^']+)'", blk, re.M):
+    for m in re.finditer(r"^  '?([\w-]+)'?: \{\s*\n(?:\s*//[^\n]*\n)*\s*name: '([^']+)'", blk, re.M):
         key, name = m.group(1), m.group(2)
         tail = blk[m.end():m.end() + 3000]
         nxt = re.search(r"^  '?[\w-]+'?: \{", tail, re.M)
@@ -221,20 +227,19 @@ def model(fix_t, fix_p, fix_v, ts):
     """Blended two-body arcs between neighbouring fixes; coast outside."""
     order = np.argsort(fix_t)
     ft, fp, fv = fix_t[order], fix_p[order], fix_v[order]
+    ts = np.asarray(ts, float)
     out = np.empty((len(ts), 3))
-    for i, t in enumerate(ts):
-        if t <= ft[0]:
-            out[i] = hf.propagate(fp[0], fv[0], np.array([t - ft[0]]), GM_SUN)[0][0]
-        elif t >= ft[-1]:
-            out[i] = hf.propagate(fp[-1], fv[-1], np.array([t - ft[-1]]), GM_SUN)[0][0]
-        else:
-            hi = int(np.searchsorted(ft, t, side="right")); lo = hi - 1
-            if ft[lo] == t:
-                out[i] = fp[lo]; continue
-            u = (t - ft[lo]) / (ft[hi] - ft[lo]); w = u * u * (3 - 2 * u)
-            a = hf.propagate(fp[lo], fv[lo], np.array([t - ft[lo]]), GM_SUN)[0][0]
-            b = hf.propagate(fp[hi], fv[hi], np.array([t - ft[hi]]), GM_SUN)[0][0]
-            out[i] = (1 - w) * a + w * b
+    arc = lambda k, t: hf.propagate(fp[k], fv[k], t - ft[k], GM_SUN)[0]  # noqa: E731
+    seg = np.searchsorted(ft, ts, side="right")                       # ts lies between fixes seg - 1 and seg
+    for hi in np.unique(seg):
+        m = seg == hi
+        t = ts[m]
+        if hi == 0 or hi == len(ft):
+            out[m] = arc(0 if hi == 0 else -1, t)
+            continue
+        lo = hi - 1
+        u = (t - ft[lo]) / (ft[hi] - ft[lo]); w = (u * u * (3 - 2 * u))[:, None]
+        out[m] = (1 - w) * arc(lo, t) + w * arc(hi, t)
     return out
 
 
@@ -250,6 +255,67 @@ def place(ts, P, V, bound_km, anchors):
             return idx, err, ratio
         idx = sorted(set(idx) | {k})
     raise SystemExit("fix placement did not converge")
+
+
+# ------------------------------------------------------------------ a stay
+def stay(flight, name, start, end, half, last):
+    """A body the craft stayed at from start to end (UTC datetimes): the window, fixes and report, from the mission's files.
+    `last`: nothing flies after it, so the window ends with it."""
+    import clean_record
+    day = dt.timedelta(days=1)
+    a, b = start - half * day, end if last else end + half * day
+    midnight = lambda d: d.replace(hour=0, minute=0, second=0, microsecond=0)  # noqa: E731
+    ds = {a, b, start, end}
+    for lo, hi, step in ((a, start, 0.25), (start, end, 1), (end, b, 0.25)):       # the pull is felt from the legs either side
+        d = midnight(lo) + day
+        while d < hi:
+            ds.add(d); d += step * day
+    ds = sorted(ds)
+    rows = np.array(clean_record.asteroid_fixes(flight, name, ds))
+    if len(rows) != len(ds):
+        raise SystemExit(f"{name}: the mission's file doesn't cover {a:%Y-%m-%d} to {b:%Y-%m-%d}")
+    ts = np.array([hf.tdb_jd(d) for d in ds]); P, V = rows[:, 1:4], rows[:, 4:7]
+    bound = REL * np.linalg.norm(P, axis=1) * AU_KM
+    craft = clean_record.CleanPull(flight, "'" + IDS[flight]["id"] + "'", "500@10", "AU-D")
+    for lo, hi in ((a, start), (end, b)):
+        if hi > lo:
+            craft.fetch(midnight(lo), midnight(hi) + day, "6 h")
+    held = craft.arrays()
+    ct = np.array([hf.tdb_jd(d) for d in held[0]])
+    out = np.array([d <= start or d >= end for d in ds])                          # on the way in or out
+    k = np.array([int(np.argmin(np.abs(ct - t))) for t in ts])
+    out &= np.abs(ct[k] - ts) < 0.02                                               # one the check left out has no distance: the wider bound
+    dcraft = np.linalg.norm(held[2][k] - P, axis=1) * AU_KM
+    bound[out] = np.minimum(np.maximum(FRACTION * dcraft[out], FLOOR_KM), bound[out])
+    at = [ds.index(a), ds.index(start), ds.index(end), ds.index(b)]
+    # a fix is added at the worst sample; every fourth day will do to find it inside the stay
+    some = np.array([o or i in at or i % 4 == 0 for i, o in enumerate(out)])
+    where = np.nonzero(some)[0]
+    idx, _, _ = place(ts[some], P[some], V[some], bound[some], [int(np.searchsorted(where, i)) for i in at])
+    idx = where[idx]
+    err = np.linalg.norm(model(ts[idx], P[idx], V[idx], ts) - P, axis=1) * AU_KM
+    ratio = err / bound
+    if ratio.max() > 1.05:
+        raise SystemExit(f"{name}: {ratio.max():.2f} of the bound between the samples used")
+    dj = lambda d: round(hf.jd_utc(d) - J2000, 8)  # noqa: E731
+    window = {"from": round(dj(a), 6), "to": round(dj(b), 6), "flight": flight, "event": "stay", "ca": dj(start), "caDistanceKm": None,
+              "stay": [dj(start), dj(end)]}
+    log(f"{name.lower()} {start:%Y-%m-%d} .. {end:%Y-%m-%d}: {len(idx)} fixes ({len(ds)} samples of the mission's file), "
+        f"max {err.max():,.0f} km, worst ratio {ratio.max():.2f}; on the way in and out max {err[out].max():,.0f} km")
+    return window, [rows[i].tolist() for i in idx], {"fixes": len(idx), "samples": len(ds), "maxKm": float(err.max()), "maxRatio": float(ratio.max()),
+                                                    "caErrKm": 0.0, "ca": hf.iso(start), "caDistanceKm": None}
+
+
+def stay_source(flight, name, text):
+    """The sources[] entry of a body read from the mission's own file of it."""
+    from fetch_trajectory_files import manifest_path
+    man = json.load(open(manifest_path(flight)))
+    b = next(q for q in man["smallBodies"] if q["name"] == name)
+    e = next(q for q in man["files"] if q["name"] == b["ephemeris"])
+    return {"id": f"{flight}-{name.lower()}-{e['name']}", "type": "spice", "target": str(b["naifId"]), "centre": "500@10",
+            "files": [{q: e[q] for q in ("name", "url", "sha256", "accessed") if q in e}],
+            "statesSha256": hashlib.sha256(text.encode()).hexdigest(),
+            "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval"}
 
 
 # ------------------------------------------------------------------ show interval
@@ -308,7 +374,7 @@ def check_show(key, hid, fixes, w, texts):
     jd, P, used = truth_daily(hid, show[0], show[1], texts)
     tu = jd - J2000 - np.array([hf.tdb_minus_utc_s(hf.EPOCH + dt.timedelta(days=float(j - J2000))) for j in jd]) / 86400
     res = run_engine_js("""async (a) => {
-      const E = await import('/engine/smallbodyfixes.js');
+      const E = await import('/engine/index.js');
       const side = (f, t1, ts) => { if (!ts.length) return [];
         const g = E.integrateSmallBody(f[0] - 2451545, f.slice(1, 4), f.slice(4), t1);
         return ts.map((t) => E.hermiteSample(g, t).pos); };
@@ -439,6 +505,17 @@ def main():
     import event_points as ep
     ep.h1.CACHE = horizons_dir("event_points")
     report, bodies_out, sources_out, show_texts = [], {}, [], {}
+    stays = {e["body"]: e for e in flight.get("timeline", []) if e.get("body") in inter and e.get("kind") == "orbit" and e.get("end")}
+    final = max((e["start"] for e in flight.get("timeline", []) if e.get("start")), default="")
+    for key, e in stays.items():
+        if len(inter.pop(key)) > 1:
+            raise SystemExit(f"{key}: a stay and other meetings with one body aren't supported yet")
+        name = key.capitalize()
+        w, rows, r = stay(args.flight, name, hf.utc(e["start"]), hf.utc(e["end"]), args.window_days, e["start"] == final)
+        src = stay_source(args.flight, name, json.dumps(rows))
+        report.append({"body": key, "horizons": horizons_id(key, sb[key]["name"]), "local": 0, "fetched": [], **r})
+        sources_out.append(src)
+        bodies_out[key] = {"source": src["id"], "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"], "fixes": sorted(rows), "windows": [w]}
     for key, dates in inter.items():
         hid = horizons_id(key, sb[key]["name"])
         windows, all_ts, all_P, all_V, all_err, all_ratio, fix_idx = [], [], [], [], [], [], []
@@ -516,12 +593,15 @@ def main():
                 r.update({"show": w["show"]})
                 continue
             w["show"] = show_interval(events, w["ca"])
+            if w["event"] == "stay":             # to the next event after it leaves
+                w["show"][1] = min([e for e in events if e > w["stay"][1]], default=w["to"])
+                w["show"] = [min(w["show"][0], w["from"]), max(w["show"][1], w["to"])]
             w["show"], ratio, km, used = check_show(k, hid, sorted(b["fixes"]), w, show_texts.setdefault(k, []))
             r.update({"show": w["show"], "showMaxRatio": ratio, "showMaxKm": km})
             src = next(x for x in sources_out if x["id"] == b["source"])
-            src["archived"] = sorted(set(src["archived"]) | set(used))
-            src["fetchedNow"] = src["fetchedNow"] + len(show_texts[k])
-            src["note"] = ("states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; "
+            src["archived"] = sorted(set(src.get("archived", [])) | set(used))
+            src["fetchedNow"] = src.get("fetchedNow", 0) + len(show_texts[k])
+            src["note"] = src["note"] if w["event"] == "stay" else ("states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; "
                            "daily states over each show interval check the n-body span")
             yrs = (w["show"][1] - w["show"][0]) / 365.25
             log(f"{k}: shown {w['from'] - w['show'][0]:.0f} d before and {w['show'][1] - w['to']:.0f} d after the window "
