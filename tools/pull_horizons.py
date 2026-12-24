@@ -1000,6 +1000,8 @@ def cruise(args, plan, flight):
                 log(f"  provisional fix {hf.iso(ds[k])}: coast {hf.iso(ds[a])} .. {hf.iso(ds[b])} missed by "
                     f"{lg['maxKm']:,.1f} km ({lg['ratioPosTiming']:.2f} of the bound, timing {lg['timingS']:+.1f} s)")
         pts = sorted(pts)
+    else:
+        log(f"STOPPED after {it} passes with {len(over)} legs still over the bound at the last one: rerun with a larger --max-engine-iter")
 
     # Midway fixes are added one at a time and never taken back, so a later fix, or a kick given back
     # its fixes, can leave an earlier one unneeded: drop each in turn (join its two coasts) and keep it
@@ -1066,6 +1068,12 @@ def record_jumps(flight, folder=None):
     No burn is ever fitted there, published or not (user, 2026-12-22: "don't do burns on position jumps ... We can't fill in
     gaps we don't have data to support")."""
     return [(a, b) for a, b, *_ in cr.jumps(flight, folder)]
+
+
+def in_refit(stretches, j0, j1):
+    """Whether a burn between two dates (JD) lies in a stretch tools/thrust_refit.py fitted from one end to the other
+    (physical.thrust.refitted). Its arcs and kicks carry every push in there, small steps too: another kick counts twice."""
+    return any(hf.jd_utc(hf.utc(a)) <= j0 and j1 <= hf.jd_utc(hf.utc(b)) for a, b in stretches or [])
 
 
 def kicks_on_jumps(kicks, jumps, days=0.5, share=1 / 3):
@@ -1266,6 +1274,10 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         while queue:
             x = queue.pop(0)
             i0, i1 = x["i0"], x["i1"]
+            if in_refit((th0 or {}).get("refitted"), jd[i0], jd[i1]):
+                skipped += 1
+                log(f"  burn {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: inside a stretch fitted end to end, its push is in the thrust already")
+                continue
             if any(jd[i0] - 0.25 <= h <= jd[i1] + 0.25 for h in have) or any(a < jd[i1] and jd[i0] < b for a, b in have_arcs):
                 skipped += 1
                 log(f"  burn {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: modelled by physical.thrust already")

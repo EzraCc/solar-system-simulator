@@ -457,6 +457,7 @@ def main():
                         "betaDeg": [round(c, 6) for c in a["beta"]]} for a in arcs],
               "kicks": [{"t": tf.utc_iso(q["t"]), "dvMs": [round(x, 4) for x in q["dv"]], "kind": q["kind"]} for q in kicks],
               "isp": T["isp"], "ispChem": T.get("ispChem"), "source": "derived", "tool": "tools/thrust_refit.py", "commit": commit, "command": cmd,
+              "refitted": [[hf.iso(anchors[0]), hf.iso(anchors[-1])]],          # no other tool adds a push in here (pull_horizons.py)
               "how": "engine arcs and kicks refitted in flight order inside the engine's own coasts, each from the state the model had reached; "
                      f"first fit: {T['tool']} at {T['commit']}"}
     json.dump({"mass": rows, "massSummary": {"startKg": rows[0]["kg"], "endKg": rows[-1]["kg"], "xenonKg": round(used["xenon"], 1), "chemicalKg": round(used["chemical"], 1)},
