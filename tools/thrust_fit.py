@@ -68,6 +68,11 @@ Usage:
         --to 2026-09-02 --srp-spec 1.3,30.2 --mass0 4074 --mass-at 2018-10-20T01:45 \\
         --ion-off 2026-06-15T13:24 --validate --json staging/bepicolombo/thrust-fit.json
 
+--checked reads the craft from the record the data check cleaned (tools/clean_record.py) instead: for a craft whose
+Horizons path is wrong where its engines ran (Hayabusa2), and wherever solutions jump. A day in which the velocity
+jumps by --min-dv or more shows no push of its own: inside a run of the engines it takes the mean of the days on
+either side, elsewhere it is `jump` and takes none.
+
 Report only: nothing under data/ is written.
 """
 import argparse
@@ -168,6 +173,31 @@ def git_head():
         return None
 
 
+def record(craft, start, stop):
+    """The craft's daily states from its checked record, without the plan's stays at a body, and a header like Horizons'."""
+    import clean_record
+    import pull_horizons as ph
+    jd, pos, vel = clean_record.daily(craft, start, stop, ph.stay_gaps(ph.PLANS[craft]["cruise"]))
+    with open(clean_record.manifest_path(craft)) as f:
+        man = json.load(f)
+    return jd, pos, vel, {"revised": man["horizonsRevised"], "fitLine": f"checked record, tracked through {man['trackedThrough']}"}
+
+
+def jump_days(craft, days, jd, least_ms):
+    """{day index: km} of the days in which the checked record's velocity jumps by least_ms or more."""
+    import clean_record
+    import horizons_fit as hf
+    out = {}
+    for a, b, km, ms in clean_record.jumps(craft):
+        if ms < least_ms:
+            continue
+        a, b = (hf.tdb_jd(hf.dt_of_jd_utc(q)) for q in (a, b))
+        for i in days:
+            if a < jd[i + 1] - 1e-4 and b > jd[i] + 1e-4:
+                out[i] = max(km, out.get(i, 0.0))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("flight")
@@ -190,6 +220,7 @@ def main():
     ap.add_argument("--join-gap", type=int, default=1, help="quiet days allowed inside one span")
     ap.add_argument("--iterations", type=int, default=2, help="Newton refinements of each day's thrust")
     ap.add_argument("--small-bodies", metavar="KEY,KEY", help="asteroids that pull on the craft (vesta,ceres), placed from the mission's files")
+    ap.add_argument("--checked", action="store_true", help="read the craft from its checked record (tools/clean_record.py), not Horizons")
     ap.add_argument("--validate", action="store_true", help="integrate each span with the derived thrust and compare")
     ap.add_argument("--json", help="write the result here")
     ap.add_argument("--physical", metavar="FILE", help="write the flight's physical block (thrust rows, mass points) here")
@@ -199,8 +230,11 @@ def main():
     commit = git_head()                           # the code this run is: taken before anything can change it
 
     target = af.IDS[args.flight]["id"]
-    jd, hpos, hvel, text = af.vectors(target, args.start, args.stop, header=True, centre="500@10")
-    hd = af.craft_header(text)
+    if args.checked:
+        jd, hpos, hvel, hd = record(args.flight, args.start, args.stop)
+    else:
+        jd, hpos, hvel, text = af.vectors(target, args.start, args.stop, header=True, centre="500@10")
+        hd = af.craft_header(text)
     model = af.Model(af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd])
     sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
@@ -230,6 +264,9 @@ def main():
     acc = np.zeros((len(jd), 3))                  # RTN, AU/day^2, per day i
     axes = {i: mid_axes(hpos[i], hvel[i], hpos[i + 1], hvel[i + 1]) for i in days}
     flyby = flyby_days(days, jd, pos, model, args.sphere)
+    jumps = jump_days(args.flight, days, jd, args.min_dv) if args.checked else {}
+    if jumps:
+        log(f"{len(jumps)} days with a velocity jump of {args.min_dv} m/s or more in the record")
     log(f"flyby days (inside a {args.sphere:.0%} sphere, no thrust taken): "
         + ", ".join(f"{day(jd[i])} {b}" for i, b in sorted(flyby.items())))
     with af.Engine() as eng:
@@ -250,6 +287,9 @@ def main():
             # mass: rocket equation over the ion days, forward and back from mass_at
             dvms = np.linalg.norm(acc, axis=1) * ACC_TO_SI * dt_s
             kind = classify(days, jd, dvms, mass, args, ion_off, flyby)
+            if jumps:
+                over_jumps(jumps, kind, acc)
+                dvms = np.linalg.norm(acc, axis=1) * ACC_TO_SI * dt_s
             mass = mass_history(days, jd, dvms, kind, args.mass0, mass_at, ve,
                                 args.isp_chem * G0 if args.isp_chem else None)
             log(f"pass {it}: largest velocity still missing after a day {worst:.4f} m/s")
@@ -312,7 +352,8 @@ def main():
                   "ispChem": args.isp_chem, "mass0": args.mass0, "massAt": args.mass_at,
                   "maxThrustN": args.max_thrust_n, "minDvMs": args.min_dv, "ionOff": args.ion_off,
                   "minIonN": args.min_ion_n, "smallDays": args.small_days,
-                  **({"smallBodies": args.small_bodies.split(",")} if args.small_bodies else {}), "sphere": args.sphere,
+                  **({"smallBodies": args.small_bodies.split(",")} if args.small_bodies else {}),
+                  **({"checked": True} if args.checked else {}), "sphere": args.sphere,
                   "frame": "rtn (R from the Sun, T = N x R, N along r x v), middle of each day",
                   "iterations": args.iterations},
         "summary": {"ionDays": len(ion_days), "spans": len(spans), "ionDvMs": round(dv_ion, 1),
@@ -406,6 +447,16 @@ def classify(days, jd, dvms, mass, args, ion_off, flyby):
         else:
             kind[i] = "ion"
     return kind
+
+
+def over_jumps(jumps, kind, acc):
+    """A day with a jump: the mean push of the days on either side inside a run of the engines, else none."""
+    for i in jumps:
+        a, b = (next((j for j in (i + s, i + 2 * s) if j in kind and j not in jumps), None) for s in (-1, 1))
+        if a is not None and b is not None and kind[a] == kind[b] == "ion":
+            kind[i], acc[i] = "ion", (acc[a] + acc[b]) / 2
+        else:
+            kind[i], acc[i] = "jump", 0.0
 
 
 def mass_history(days, jd, dvms, kind, m0, mass_at, ve, ve_chem):

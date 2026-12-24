@@ -489,6 +489,30 @@ PLANS = {
             "arrive": {"body": "apophis", "t": "2029-06-04T01:10:00Z"},
         },
     },
+    "hayabusa2": {
+        "target": "-37",
+        "sourceNote": ("Horizons record 'hayabusa-2_merged' (-37), revised 2026-12-08: a chain of short solutions from JAXA, tracking data to "
+                       "2026-12-01, prediction after; fixes after fitThrough are kind 'predicted' (drawn as projected). Used only where JAXA's own "
+                       "reconstructions (NAIF's Hayabusa2 archive, 2014-12-03 to 2023-09-05) have no usable path. Asked Sun-centred. The stay at "
+                       "Ryugu is not placed: the craft stands at the asteroid from arrival to departure."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2014-12-03T04:22:04Z", "launchSrc": "jaxa-timeline",
+            "start": "2014-12-03T07:00:00Z",      # JAXA's file starts 06:58:53, after the separation of 06:09:25
+            "stop": "2027-03-04T23:58:00Z",       # Horizons' path ends 2027-03-05 00:00 TDB
+            "zones": {},
+            # Published chemical burns (data/horizons-check/hayabusa2/listed.json). The approach to Ryugu is part of the stay.
+            "burnsAt": [{"t": t, "name": n, "src": s} for t, n, s in [
+                ("2015-11-03T05:00:00Z", "TCM1 for the Earth flyby", "jaxa-timeline"), ("2015-11-26T00:45:00Z", "TCM2 for the Earth flyby", "jaxa-timeline"),
+                ("2020-10-22T09:30:00Z", "TCM-1", "jaxa-timeline"), ("2020-11-12T07:15:00Z", "TCM-2", "jaxa-timeline"),
+                ("2020-11-26T07:30:00Z", "TCM-3", "jaxa-briefing-2020-11-30"), ("2020-12-01T07:00:00Z", "TCM-4", "jaxa-timeline"),
+                ("2020-12-05T07:00:00Z", "TCM-5, leaving the capsule's path", "jaxa-timeline")]],
+            "anchorsAt": [{"t": "2026-07-05T09:30:00Z", "why": "encounter"}],      # Torifune, Horizons header
+            # Arrival at the home position 20 km out and departure: the published ones (JAXA's mission event timeline).
+            "stays": [{"body": "ryugu", "last": "2018-06-23T18:00:00Z", "arrive": "2018-06-27T00:35:00Z",
+                       "leave": "2019-11-13T01:05:00Z", "first": "2019-11-16T00:00:00Z"}],
+        },
+    },
 }
 
 

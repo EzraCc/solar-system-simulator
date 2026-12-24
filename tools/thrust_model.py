@@ -26,6 +26,8 @@ parameter set as its own particle in one engine run. A span of at most
 --kick-max-days days is fitted both as an arc and as one kick per day, and
 the better is kept (kicks on a tie: fewer numbers).
 
+The craft's states come from where the detector had them (--checked: the record the data check cleaned).
+
 Check: the fitted model's largest miss in each span against the path
 bound (60 s along the path, 1,000 km off it; arc_fit.of_bound), as thrust_fit.py --validate.
 
@@ -484,7 +486,7 @@ def main():
         return af.srp_beta(cr, area, m) if cr else 0.0
 
     target = af.IDS[args.flight]["id"]
-    jd, hpos, hvel = af.vectors(target, start, stop, centre="500@10")
+    jd, hpos, hvel = tf.record(args.flight, start, stop)[:3] if M.get("checked") else af.vectors(target, start, stop, centre="500@10")
     model = af.Model(af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd]); sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
     pos, vel = hpos + sun, hvel + sunv
@@ -510,8 +512,9 @@ def main():
                      "beta": math.degrees(math.asin(dv[2] / n)) if n else 0.0})
     pushes = [r for r in rows if r["kind"] in ("ion", "small", "impulse")]
     spans, cur = [], []
+    parts = [r["k"] for r in rows if r["kind"] == "jump"]       # the record's velocity jumps there, with no engine running around it
     for r in pushes:
-        if cur and (r["k"] - cur[-1]["k"] > 2 or r["kind"] == "impulse" or cur[-1]["kind"] == "impulse"
+        if cur and (any(cur[-1]["k"] < k < r["k"] for k in parts) or r["k"] - cur[-1]["k"] > 2 or r["kind"] == "impulse" or cur[-1]["kind"] == "impulse"
                     or (r["kind"] == "small") != (cur[-1]["kind"] == "small")):
             spans.append(cur); cur = []
         cur.append(r)
