@@ -258,6 +258,22 @@ def place(ts, P, V, bound_km, anchors):
 
 
 # ------------------------------------------------------------------ a stay
+def earth_pass(flight, name, a, b):
+    """More samples (UTC) where the body itself passes Earth between a and b, bent within hours (Apophis, 2029-04-13):
+    hourly inside 3 million km, every 5 minutes inside 300,000 km."""
+    import clean_record
+    n = int((b - a).total_seconds() // 3600)
+    ds = [a.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=k + 1) for k in range(n)]
+    planets = clean_record.CleanPull(flight, "'" + IDS[flight]["id"] + "'", "500@10", "AU-D").planets
+    et = [clean_record.C.et_of(d) for d in ds]
+    _, p, _ = clean_record.asteroid_states(flight, name, et)
+    q = math.radians(clean_record.C.OBLIQUITY_J2000_DEG)
+    m = np.array([[1, 0, 0], [0, math.cos(q), math.sin(q)], [0, -math.sin(q), math.cos(q)]])
+    km = np.linalg.norm(p * AU_KM - planets.from_sun("Earth", np.array(et)) @ m.T, axis=1)
+    out = {d for d, r in zip(ds, km) if r < 3e6 and d < b}
+    return out | {d + dt.timedelta(minutes=5 * k) for d, r in zip(ds, km) if r < 3e5 for k in range(12) if d + dt.timedelta(minutes=5 * k) < b}
+
+
 def stay(flight, name, start, end, half, last):
     """A body the craft stayed at from start to end (UTC datetimes): the window, fixes and report, from the mission's files.
     `last`: nothing flies after it, so the window ends with it."""
@@ -270,6 +286,7 @@ def stay(flight, name, start, end, half, last):
         d = midnight(lo) + day
         while d < hi:
             ds.add(d); d += step * day
+    ds |= earth_pass(flight, name, a, b)
     ds = sorted(ds)
     rows = np.array(clean_record.asteroid_fixes(flight, name, ds))
     if len(rows) != len(ds):

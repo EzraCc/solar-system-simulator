@@ -463,6 +463,32 @@ PLANS = {
             "arrive": {"body": "ceres", "t": "2015-03-06T12:47:00Z"},
         },
     },
+    "osiris_rex": {
+        "target": "-64",
+        "sourceNote": ("Horizons record 'OSIRIS-REx/APEX, merged' (-64), revised 2025-09-18: 46 trajectory files from KinetX's navigation "
+                       "joined by Horizons, tracking data to 2025-01-27, prediction after; fixes after fitThrough are kind 'predicted' "
+                       "(drawn as projected). Asked Sun-centred. The time at Bennu and at Apophis is not placed: the craft stands at the "
+                       "asteroid from arrival to departure."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2016-09-08T23:05:00Z", "launchSrc": "nssdca-osiris-rex",
+            "start": "2016-09-09T00:10:00Z",      # the record starts at liftoff; free flight after the separation from the Centaur
+            "stop": "2029-06-01T00:00:00Z",
+            "zones": {},
+            # Published manoeuvres (data/horizons-check/osiris_rex/listed.json); dates only, the time comes from the residuals.
+            "burnsAt": [{"t": f"{d}T12:00:00Z", "name": n, "src": s} for d, n, s in [
+                ("2016-12-28", "DSM-1", "getzandanner2021"), ("2018-06-28", "DSM-2", "antreasian2019"), ("2018-10-01", "AAM-1", "antreasian2019"),
+                ("2018-10-15", "AAM-2", "antreasian2019"), ("2018-10-29", "AAM-3", "antreasian2019"), ("2018-11-05", "AAM-3a", "antreasian2019"),
+                ("2018-11-12", "AAM-4", "antreasian2019"), ("2022-09-21", "TCM-9", "wibben2024"), ("2023-07-26", "TCM-10", "wibben2024"),
+                ("2023-09-10", "TCM-11", "wibben2024"), ("2023-09-24", "divert after the capsule's release", "wibben2024")]],
+            # Bennu holds the craft too weakly for escape speed to mark capture (it is crossed 50 times). Arrival is the published
+            # one, 2018-12-03 17:00, 18.6 km out (Antreasian et al. 2019); departure is the start of the burn of 2021-05-10.
+            # Apophis: the plan's first moment within the same 18.6 km.
+            "stays": [{"body": "bennu", "last": "2018-11-30T00:00:00Z", "arrive": "2018-12-03T17:00:00Z",
+                       "leave": "2021-05-10T20:00:00Z", "first": "2021-05-12T00:00:00Z"}],
+            "arrive": {"body": "apophis", "t": "2029-06-04T01:10:00Z"},
+        },
+    },
 }
 
 
