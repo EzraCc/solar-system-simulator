@@ -65,7 +65,7 @@ JS = """async (only) => {
     if (rec.files.path) {
       const p = await (await fetch('/v2/data/' + rec.files.path)).json();
       states = p.planetStates || {};
-      variants.push(['path legs', { ...rec, legs: p.legs }]);
+      variants.push(['path legs', { ...rec, legs: p.legs, ...(p.physical && { physical: p.physical }) }]);     // as the loader does: a coast without its thrust is another path
     }
     variants.push(['full legs', await (await fetch('/data/flights/' + key + '.json')).json()]);
     res[key] = { states: Object.keys(states).length, variants: {} };

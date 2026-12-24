@@ -863,10 +863,19 @@ def mark_arc_joins(events, rule):
             e["flags"] = ["arc-join"]
 
 
+def on_table(et, every):
+    """Rows of the one regular table held of the whole record (`every` seconds, counted from 0h TDB, as a daily table
+    starts): rows asked for later, at other times, don't join it."""
+    return np.round(et, 1) % every == 0
+
+
 def served_off(man, ours):
     """How far the path Horizons serves is from the reconstructions, on the Horizons rows we hold: where no file behind the
     record is public, this is all that shows which of the two to use. Yearly, with the largest in each."""
     et, x = held_rows(int(man["horizonsId"]), man["horizonsRevised"])
+    every = next((z["rowsEveryS"] for z in man.get("servedOnly", []) if z.get("rowsEveryS")), None)
+    if every:
+        et, x = et[on_table(et, every)], x[on_table(et, every)]
     d = np.full(len(et), np.nan)
     for s in ours:
         m = (et >= s["start"]) & (et <= s["end"])
@@ -1005,11 +1014,11 @@ def served_only(craft, man, spans, pl):
     for a, b, z in zones:
         m = (rows[0] >= a - 1) & (rows[0] <= b + 1)
         t, x = rows[0][m], rows[1][m]
+        if z.get("rowsEveryS"):         # first: a later row within a minute of the table's must not push that one out
+            on = on_table(t, z["rowsEveryS"])
+            t, x = t[on], x[on]
         keep = np.append(True, np.diff(t) > 60)         # rows asked for twice in different time scales
         t, x = t[keep], x[keep]
-        if z.get("rowsEveryS"):         # one table of the whole record is held: rows asked for later, at other times, don't join it
-            on = np.round(t, 1) % z["rowsEveryS"] == 0           # counted from 0h TDB, as a daily table starts
-            t, x = t[on], x[on]
         v = {**z, "rows": len(t)}
         out.append(v)
         if len(t) < 20:
