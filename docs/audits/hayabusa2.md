@@ -31,6 +31,7 @@
 
 - **Ion engines:** 197 stretches of thrust and 49 short burns. The most is 33 mN; JAXA gives 28 at most. Our stretches trade length against level, so a few come out high.
 - **Size of the pushes, ours and JAXA's (m/s):** March 2015 45.1 and 44; May 3.9 and 4; June 11.1 and 11; September 1.3 and 1.3; spring 2016 about 130 and 127; 2018 about 388 and 393.
+- **Four unlisted pushes** on 2021-02-09, 02-15, 02-23, and 03-16 (0.35 to 0.57 m/s) looked like joins between weekly solutions. They are not: in JAXA's hourly rows each is a steady push for about three hours, 0.175 m/s an hour or about 25 mN, the level of the ion engines. They are flown as short burns.
 - **Xenon:** 23.7 kg to Ryugu (JAXA: 24), and 5.9 on the way home (7).
 - **Sunlight** (reflectivity factor 1.3): 12 m². The record alone gives 14.9 at 0.95 AU, 12.1 at 1.15, and 8.9 at 1.4.
 - **Mass:** 609 kg at launch. About 543 at departure from Ryugu and 520 after the Earth return, both worked back from the published xenon and speed left; about 2% uncertain. We found no published mass for the capsule and assumed 16 kg.
