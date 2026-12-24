@@ -266,7 +266,8 @@ class Model:
                 self.states[name].update({round(j, 6): (pp.tolist(), vv.tolist()) for j, pp, vv in zip(jd, p, v)})
 
     def add_small(self, craft, keys, jds):
-        """Asteroids that pull on the craft as points (Dawn: vesta, ceres), at jds (TDB), from the mission's own files of them."""
+        """Asteroids that pull on the craft as points (Dawn: vesta, ceres), at jds (TDB), from the mission's own files of them.
+        Outside its file an asteroid is far from the craft and left out; a time not given here is an error."""
         import clean_record
         for key in keys:
             name = key.capitalize()
@@ -275,7 +276,7 @@ class Model:
             self.states[name] = {}
             for j, pp, vv in zip(jds, p, v):
                 sp, sv = self.states["Sun"][round(j, 6)]
-                self.states[name][round(j, 6)] = ((pp + sp).tolist(), (vv + sv).tolist())
+                self.states[name][round(j, 6)] = None if np.isnan(pp).any() else ((pp + sp).tolist(), (vv + sv).tolist())
 
     def scene(self, jd0):
         k = round(jd0, 6)
@@ -286,7 +287,7 @@ class Model:
             if name == "Earth":
                 b["zonal"] = {"R": EARTH_RE_KM / AU_KM, "J": EARTH_J, "pole": EARTH_POLE}
             bodies.append(b)
-        bodies += [{"name": n, "gm": gm, "pos": self.states[n][k][0], "vel": self.states[n][k][1]} for n, gm in self.small.items() if k in self.states[n]]
+        bodies += [{"name": n, "gm": gm, "pos": self.states[n][k][0], "vel": self.states[n][k][1]} for n, gm in self.small.items() if self.states[n][k]]
         return {"sunGm": GM_AU["Sun"], "sun": self.states["Sun"][k], "bodies": bodies, "t0": jd0 - J2000_JD}
 
 

@@ -373,6 +373,7 @@ def main():
         phys["smallBodies"] = args.small_bodies.split(",")
         days = [ds[0] + k * dt.timedelta(days=1) for k in range(-5, (ds[-1] - ds[0]).days + 7)]
         small = {k: clean_record.asteroid_fixes(args.flight, k.capitalize(), days) for k in phys["smallBodies"]}
+        small = {k: rows for k, rows in small.items() if rows}      # none in its file: too far away to matter
     pool = cf.ProcessPoolExecutor(max_workers=args.jobs)
     gaps = []
     if law:

@@ -210,7 +210,7 @@ def main():
     days = list(range(lo, hi))                    # day i: sample i -> i + 1
     days = [i for i in days if abs(jd[i + 1] - jd[i] - 1.0) < 1e-6]
     if args.small_bodies:
-        model.add_small(args.flight, args.small_bodies.split(","), jd[lo:hi + 1])
+        model.add_small(args.flight, args.small_bodies.split(","), jd[max(lo - 2, 0):hi + 3])          # the check starts the day before
     log(f"{args.flight} ({target}): {len(days)} days {af.jd_iso(jd[lo])} .. {af.jd_iso(jd[hi])} UTC; "
         f"Horizons revised {hd['revised']}, {hd['fitLine']}")
 
