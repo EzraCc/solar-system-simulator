@@ -242,16 +242,6 @@
   },
   {
    "body": "Saturn Barycenter (6)",
-   "centre": 0,
-   "solution": "DE441",
-   "responses": 52,
-   "rows": 86871,
-   "test": "jpl",
-   "worstKm": 0.0005,
-   "worstSeconds": 0.0001
-  },
-  {
-   "body": "Saturn Barycenter (6)",
    "centre": 10,
    "solution": "DE441",
    "responses": 4,
@@ -259,6 +249,16 @@
    "test": "jpl",
    "worstKm": 0.0002,
    "worstSeconds": 0.0
+  },
+  {
+   "body": "Saturn Barycenter (6)",
+   "centre": 0,
+   "solution": "DE441",
+   "responses": 52,
+   "rows": 86871,
+   "test": "jpl",
+   "worstKm": 0.0005,
+   "worstSeconds": 0.0001
   },
   {
    "body": "Sun (10)",

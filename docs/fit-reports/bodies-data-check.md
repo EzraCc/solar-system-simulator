@@ -1,7 +1,7 @@
 # Data check: planets, moons, and small bodies (2026-12-24)
 
 The craft records have their own check (`data/horizons-check/README.md`). This one covers everything else the app
-draws or flies past. Tool: `tools/check_body_data.py`; results by body: `data/horizons-check/bodies/flags.json`.
+draws or flies past. Tool: `tools/check_body_data.py`; results by body: `data/body-check/flags.json`.
 
 ## Held rows and waypoints: clean
 

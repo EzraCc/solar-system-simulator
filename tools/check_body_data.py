@@ -16,7 +16,7 @@ Looks for bad rows and bad waypoints before anything is trusted or refitted. Rea
                  in order, no repeats, and each waypoint flown to the next with the Sun's, planets' and Moon's pull.
     tools/.venv/bin/python tools/check_body_data.py                  # about 15 s on 12 processes
     tools/.venv/bin/python tools/check_body_data.py --elements       # small bodies drawn from one set of elements
-    tools/.venv/bin/python tools/check_body_data.py --write          # also data/horizons-check/bodies/flags.json
+    tools/.venv/bin/python tools/check_body_data.py --write          # also data/body-check/flags.json
 
 Time: Horizons' "UT" is UTC from 1962 (its Earth-rotation file starts 1962-01-20) and UT1 before. 1962 to 1971 uses the
 published UTC formulas (they reproduce its rows to a metre); before 1962 the Delta T table engine/planetfixes.js uses,
@@ -38,7 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 HELD = os.path.join(ROOT, "sources", "horizons")
 GENERIC = os.path.join(ROOT, "sources", "naif", "generic")
-OUT = os.path.join(ROOT, "data", "horizons-check", "bodies", "flags.json")
+OUT = os.path.join(ROOT, "data", "body-check", "flags.json")
 AU, DAY, J2000 = 149597870.7, 86400.0, 2451545.0
 OBLIQUITY = math.radians(84381.448 / 3600)     # Horizons' ecliptic of J2000 (IAU 1976)
 TO_ECL = np.array([[1, 0, 0], [0, math.cos(OBLIQUITY), math.sin(OBLIQUITY)], [0, -math.sin(OBLIQUITY), math.cos(OBLIQUITY)]])
@@ -429,7 +429,7 @@ def bodies_only(path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--jobs", type=int, default=min(12, (os.cpu_count() or 4) - 2))
-    ap.add_argument("--write", action="store_true", help="write data/horizons-check/bodies/flags.json")
+    ap.add_argument("--write", action="store_true", help="write data/body-check/flags.json")
     ap.add_argument("--self-test", action="store_true", help="made-up faults only")
     ap.add_argument("--elements", action="store_true", help="small bodies without waypoints, against Horizons on the day of each meeting")
     a = ap.parse_args()
