@@ -647,6 +647,42 @@
       "archived": ["fit_small_body_fixes/1f5d6aac58cdd8ec0545ff3e49295401d5b80f58.txt", "fit_small_body_fixes/27c293ff66ad9a5730bbffad06118528cfb1f035.txt", "fit_small_body_fixes/3875f439e30a553aa486ab72f17024cd0e336c9c.txt", "fit_small_body_fixes/73bb769fc6683b85d84f5fd3ba8cc8e60cd7805f.txt"],
       "fetchedNow": 0,
       "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"
+    },
+    {
+      "id": "dawn-vesta-sb_vesta_grv_221108",
+      "type": "spice",
+      "target": "2000004",
+      "centre": "500@10",
+      "files": [
+        {
+          "name": "sb_vesta_grv_221108",
+          "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/spk/sb_vesta_grv_221108.bsp",
+          "sha256": "03a21a8019b0d4f6240572ecf2eecb070cb2ce5cb7c801e3b141f0a62c9a4a14",
+          "accessed": "2026-12-23"
+        }
+      ],
+      "statesSha256": "3dc5f92f8f5ed8d336c4f3465bc70a9d17896b9cf3399ed1cf51b86f31061316",
+      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
+      "archived": ["event_points/82edac1aaf62fa3b2f4f33bad3dc3986d493a9fb.txt", "event_points/a52101f5321dfba2d3c4aaa18f2b0037d7eba8c2.txt", "event_points/da0c60f89edc5e7130e866414bdb2ef7dc2887e2.txt", "fit_small_body_fixes/067f9e41d287e3b34a8f3c9d966d45f56503d061.txt", "fit_small_body_fixes/0d3f3fdbfa2e08b8543283ac8e677ffc95455173.txt", "fit_small_body_fixes/2db210a67a85d4ddaa275d983ece0d8bba11a72c.txt", "fit_small_body_fixes/3c561274822b4e8c37ca25d0b772f846e884e16f.txt", "fit_small_body_fixes/4f3b6035162ece7a862df93293be96c3bc9fc75f.txt", "fit_small_body_fixes/82edac1aaf62fa3b2f4f33bad3dc3986d493a9fb.txt", "fit_small_body_fixes/a52101f5321dfba2d3c4aaa18f2b0037d7eba8c2.txt", "fit_small_body_fixes/b739ab888fe86c39611f868950aa027287a73cff.txt", "fit_small_body_fixes/ba86dc43b5187cf8204ee3036e07e368a99bcdd5.txt", "fit_small_body_fixes/bf68e59b9d6b89c78cadb85fead0e937fc9b58ec.txt", "fit_small_body_fixes/c40775c774febb1f00b934d58b6414b47919a0ca.txt", "fit_small_body_fixes/d8928de9c2d7a85f49f4486c503ae1838487003f.txt", "fit_small_body_fixes/da0c60f89edc5e7130e866414bdb2ef7dc2887e2.txt"],
+      "fetchedNow": 1
+    },
+    {
+      "id": "dawn-ceres-sb_ceres_grv_171219",
+      "type": "spice",
+      "target": "2000001",
+      "centre": "500@10",
+      "files": [
+        {
+          "name": "sb_ceres_grv_171219",
+          "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/spk/sb_ceres_grv_171219.bsp",
+          "sha256": "a09ee1b0667a5e37f867f4e1e59e3ea8a8cbe91c48dcdccf01a922910035f69f",
+          "accessed": "2026-12-23"
+        }
+      ],
+      "statesSha256": "c4d9efaa60d87743cb10295ddfd593b01cb5a46f9f99836bb74760d7b39969d5",
+      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
+      "archived": ["event_points/a7f9a1262d42f2e902f769183294510fb7002161.txt", "event_points/d55aa8e6a654c8950ec7f8efb9acda339f58c70e.txt", "extend_path/-30_2001-09-22T00_00_2001-12-18T00_00_6_h.txt", "fit_small_body_fixes/014c70dda44e72dd3e1678a2e9ba9848ce8adbf7.txt", "fit_small_body_fixes/08d4b2d4101fa1f0e06e42932834c48686e86721.txt", "fit_small_body_fixes/69fcd4daa2eaec65c445a61c3adbde585050af6f.txt", "fit_small_body_fixes/90269a743b31bd0c9f3b60fe373c99d74c6ab802.txt", "fit_small_body_fixes/a7f9a1262d42f2e902f769183294510fb7002161.txt", "fit_small_body_fixes/ccc62592e7425a2fc9b1ddf03407a4ec7728ed7a.txt", "fit_small_body_fixes/d55aa8e6a654c8950ec7f8efb9acda339f58c70e.txt", "fit_small_body_fixes/f7426c5008624714cfe112d27e5122eb8eb19f63.txt", "fit_small_body_fixes/fc8446f958dacd948bbfebacd79227639f614309.txt"],
+      "fetchedNow": 0
     }
   ],
   "bodies": {
@@ -1464,6 +1500,61 @@
           "show": [7391.999199, 7514.999199]
         }
       ]
+    },
+    "vesta": {
+      "source": "dawn-vesta-sb_vesta_grv_221108",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2455698.702777778, 0.6704022073235351, -2.0776061603765306, -0.01896461198359266, 0.011556484154887884, 0.0031570410737083564, -0.0014990867356360167],
+        [2455758.702777778, 1.3188503947479497, -1.7876149039634641, -0.10647487537409907, 0.009894075153639274, 0.006398877413020856, -0.001394624675650425],
+        [2455860.5, 2.109458177803718, -0.9298528630196581, -0.22833514392921472, 0.0053895478263700025, 0.010009765782123531, -0.0009558935889953964],
+        [2455964.5, 2.3928956780288084, 0.18218118781389378, -0.29621379277250476, 6.527358801371678e-05, 0.01092436094121889, -0.00033637460397658187],
+        [2456016.5, 2.3301451972164533, 0.7400407253983762, -0.30535882329195807, -0.0024440991735519696, 0.010437958205853057, -1.6738472841945446e-05],
+        [2456068.5, 2.143124195060303, 1.2587482712194058, -0.2982201005990346, -0.0046997765481612795, 0.009433498342893351, 0.00028769878586342834],
+        [2456120.5, 1.8470626651131237, 1.7137008372155278, -0.27590632699189893, -0.00662766237101978, 0.008000637718239894, 0.0005652179745431801],
+        [2456175.7645833334, 1.4336187356318006, 2.105022188572043, -0.2374044190761073, -0.008258940869289506, 0.006105126007122953, 0.0008206259319973424],
+        [2456235.7645833334, 0.8981843043617204, 2.4013080724703926, -0.1812075818564771, -0.009491839694071894, 0.003724757816955834, 0.0010421952316641337]
+      ],
+      "windows": [
+        {
+          "from": 4153.702778,
+          "to": 4690.764583,
+          "flight": "dawn",
+          "event": "stay",
+          "ca": 4213.70277778,
+          "caDistanceKm": null,
+          "stay": [4213.70277778, 4630.76458333],
+          "show": [3335.519421, 5415.499222]
+        }
+      ]
+    },
+    "ceres": {
+      "source": "dawn-ceres-sb_ceres_grv_171219",
+      "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+      "fixes": [
+        [2457028.032638889, -0.34438550382430444, -2.8043775115407232, -0.024613033864414668, 0.009765172792517419, -0.0019264549192561182, -0.0018608868898215647],
+        [2457088.032638889, 0.2450113940329277, -2.8541188947764735, -0.1348389074969274, 0.009805462569059967, 0.0002585751168124549, -0.0017996157417828724],
+        [2457275.5, 1.9078512232695513, -2.223865496935779, -0.42158059714097146, 0.007349945560725329, 0.0061358431497920704, -0.0011620816169916402],
+        [2457471.5, 2.8484885526898664, -0.6413790266061778, -0.5452292919613722, 0.00190811828562904, 0.009418450744201223, -5.5553470743099356e-05],
+        [2457663.5, 2.605661721911262, 1.1715410845784513, -0.4434405617550676, -0.004431517602381839, 0.008773265201922035, 0.0010929386729191782],
+        [2457835.5, 1.4154961307328928, 2.3714383809347344, -0.18628513818616296, -0.009060264022518274, 0.004637433792963081, 0.0018161791655832828],
+        [2457967.5, 0.09529549084970992, 2.6646350937622176, 0.06632208644549302, -0.010539990497848086, -0.00038384309630709883, 0.001930986168538671],
+        [2458095.5, -1.206650520706575, 2.2738475504681026, 0.29403932697285956, -0.009330062173643381, -0.005662095471527319, 0.0015418174745231198],
+        [2458263.5, -2.3640810280932523, 0.8639726315670769, 0.4630385985531213, -0.00384578945976175, -0.010458209059929231, 0.0003797862932586739],
+        [2458422.5, -2.43022109927449, -0.8639997435428516, 0.4208313923051366, 0.002972747739318961, -0.010484717006814791, -0.0008781989767469194]
+      ],
+      "windows": [
+        {
+          "from": 5483.032639,
+          "to": 6877.5,
+          "flight": "dawn",
+          "event": "stay",
+          "ca": 5543.03263889,
+          "caDistanceKm": null,
+          "stay": [5543.03263889, 6877.5],
+          "show": [4298.499234, 6877.5]
+        }
+      ]
     }
   },
   "calculated": {
@@ -1737,6 +1828,26 @@
           "fixes": 4,
           "maxKm": 954.62,
           "maxRatio": 0.007,
+          "caErrKm": 0.0
+        }
+      }
+    },
+    "dawn": {
+      "engine": "0.32.0",
+      "tool": "fit_small_body_fixes.py@1e86b84b7a03",
+      "generated": "2026-12-24T00:27:57Z",
+      "windowDays": 60.0,
+      "bodies": {
+        "vesta@2011-07-16": {
+          "fixes": 9,
+          "maxKm": 2196.41,
+          "maxRatio": 0.655,
+          "caErrKm": 0.0
+        },
+        "ceres@2015-03-06": {
+          "fixes": 10,
+          "maxKm": 3580.92,
+          "maxRatio": 0.872,
           "caErrKm": 0.0
         }
       }
