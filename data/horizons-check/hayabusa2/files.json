@@ -72,7 +72,7 @@
    "kind": "tracked",
    "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/hyb2_20141203-20180628_0001h_final_ver1.bsp",
    "note": "Not in Horizons' list. One row an hour, launch to the arrival at Ryugu. Used in two parts, with the minute file of the Earth flyby in between.",
-   "usedTo": "2015-11-23T00:00:00",
+   "partTo": "2015-11-23T00:00:00",
    "bytes": 1763328,
    "sha256": "cd6dce6742a32c317a19e633890c2f961f64313d0d0263498b3ca4bfec94082f",
    "accessed": "2026-12-24"
@@ -116,7 +116,7 @@
    "bytes": 710656,
    "sha256": "9359879865f290d7f133ac47aee2126da435fa2e3f9832f54b14d05a5541b3b9",
    "accessed": "2026-12-24",
-   "usedTo": "2020-12-05T17:00:00"
+   "partTo": "2020-12-05T17:00:00"
   },
   {
    "name": "hyb2_20201202-20201210_0001m_final_ver2, after the flyby",
@@ -127,7 +127,7 @@
    "bytes": 710656,
    "sha256": "9359879865f290d7f133ac47aee2126da435fa2e3f9832f54b14d05a5541b3b9",
    "accessed": "2026-12-24",
-   "usedFrom": "2020-12-06T22:58:51Z"
+   "partFrom": "2020-12-06T22:58:51Z"
   },
   {
    "name": "hyb2_20201210-20201230_0001h_final_ver1",
