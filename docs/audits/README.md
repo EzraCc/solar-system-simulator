@@ -14,9 +14,9 @@ Update the row in the same pull request that finishes a step.
 | Dawn | audited | 2026-12-23 | 2026-12-23 | 2026-12-23 | 2026-12-23 | [audit](dawn.md), [flight data](../../data/flights/dawn.json), [data check](../../data/horizons-check/dawn/) |
 | New Horizons | audited | 2026-12-23 | 2026-12-23 | 2026-12-23 | 2026-12-22 | [audit](new_horizons.md), [flight data](../../data/flights/new_horizons.json), [data check](../../data/horizons-check/new_horizons/) |
 | OSIRIS-REx | audited | 2026-12-23 | 2026-12-23 | 2026-12-24 | 2026-12-24 | [audit](osiris_rex.md), [flight data](../../data/flights/osiris_rex.json), [data check](../../data/horizons-check/osiris_rex/) |
-| Hayabusa2 | in progress | 2026-12-24 | 2026-12-24 |  |  | [flight data](../../data/flights/hayabusa2.json), [data check](../../data/horizons-check/hayabusa2/) |
+| Hayabusa2 | audited | 2026-12-24 | 2026-12-24 | 2026-12-24 | 2026-12-24 | [audit](hayabusa2.md), [flight data](../../data/flights/hayabusa2.json), [data check](../../data/horizons-check/hayabusa2/) |
 
-**Next:** Deep Space 1, after Hayabusa2.
+**Next:** Deep Space 1.
 
 - **Pulled:** the trajectory files behind the Horizons record were fetched.
 - **Cleaned:** the data check is done ([what it found](../../data/horizons-check/README.md)).

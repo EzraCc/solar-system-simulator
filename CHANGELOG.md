@@ -6,12 +6,19 @@ published package), so entries are dated instead.
 
 ## 2026-12-24
 
+- **Hayabusa2 audited.** Its path is flown with physics from JAXA's own files,
+  with the push of its ion engines and of sunlight fitted to the record. It
+  used to follow Horizons, which is up to 895,000 km off before September
+  2023. New text, chapters, and story.
+- **Torifune is new:** the snowman-shaped asteroid Hayabusa2 flew past on 5
+  July 2026. Ryugu is now where it really was while Hayabusa2 was there.
+- **Fixed: the placement tool counted some pushes twice** where the thrust had
+  already been fitted from end to end. No other drawn path is affected.
 - **Hayabusa2's Horizons record checked** (`data/horizons-check/hayabusa2/`).
   Horizons' path is a chain of short solutions and predictions that jumps by
   up to 846,000 km, because some left out the ion engines. JAXA's own
   after-the-fact files, public at NAIF, replace it from launch to September
-  2023; all 18 published burns were found in them. The drawn path is unchanged
-  for now.
+  2023; all 18 published burns were found in them.
 - **Asteroids and comets appear only around the missions that met them.** The
   Bodies tab now lists the Sun, planets, moons, and dwarf planets. Searching
   for an asteroid or comet lists its missions, and tapping one, or opening a
