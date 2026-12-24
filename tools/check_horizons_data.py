@@ -165,6 +165,23 @@ def part1_systems():
         C.with_small = read
 
 
+def part1_range():
+    """No planet position outside the planet file: an error, or no state for a craft's rows beyond it."""
+    from spk_arrays import Centres, Planets
+    pl = Planets.__new__(Planets)
+    flat = lambda x: (0.0, 100.0, np.array([[50.0, 50.0, x, 1.0, 0.0, 0.0, 0.0, 0.0]] * 2))      # 0 to 200 s
+    pl.seg, pl.small = {3: flat(5.0), 399: flat(1.0), 10: flat(0.0)}, {}
+    try:
+        pl.state_from_sun("Earth", np.array([50.0, 900.0]))
+        stopped = False
+    except ValueError:
+        stopped = True
+    ok(stopped, "a time outside the planet file is an error, not a made-up position")
+    got = Centres(None, pl)(399, np.array([50.0, 900.0]))
+    ok(np.isfinite(got[0]).all() and np.isnan(got[1]).all(), "a craft's row outside its planet file has no state")
+    ok(pl.covers(0.0, 200.0) and not pl.covers(0.0, 900.0), "whether a planet file covers a span")
+
+
 def part1_apart():
     """A long event close to a planet: a miss that only adds up across it is our model's, not the record's."""
     pl, h = CirclePlanets(), 60.0
@@ -273,6 +290,7 @@ if __name__ == "__main__":
     part1()
     part1_small()
     part1_systems()
+    part1_range()
     part1_apart()
     craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
     with ThreadPoolExecutor(5) as pool:

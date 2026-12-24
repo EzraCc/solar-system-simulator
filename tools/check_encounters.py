@@ -11,10 +11,10 @@ physics (engine 0.26.0).
 2. **Flybys:** the coast engine flies straight through real flybys (1.5 days
    before closest approach to 1.5 after, one Horizons state at the start, no
    fixes between) and is compared with Horizons at every archived sample.
-   What is left is not the planets: flown on Horizons' own hourly planet the
-   misses are the same to a few km (2026-12-22). It is point-mass gravity,
-   and the craft's record not being on quite the same planet as DE441 (1 km
-   there is ~80 km for Parker a day and a half after its closest pass).
+   Each craft is flown with its own sunlight law (physical.srp). Until
+   2026-12-24 it was flown without, and most of the miss was that: 278 km
+   at worst at Mercury, now 15; 80 km at Venus, now 14.
+   (Far from the Sun, for New Horizons, it changes nothing.)
    Needs the local archive (sources/horizons, no network); skipped without it.
 
     tools/.venv/bin/python tools/check_encounters.py [--fixes FILE] [--waypoints-only]
@@ -36,7 +36,7 @@ from check_planets_horizons import run_engine_js  # noqa: E402
 
 HALF_DAYS = 1.5
 # craft, Horizons id, body, closest approach (UTC, to the hour). Closest approaches: the flights' own flyby legs.
-LIMIT_KM = {"Venus": 100, "Earth": 20, "Mercury": 300, "Jupiter": 30, "Pluto": 30, "Mars": 20}     # measured (engine 0.28.0): see docs/fit-reports/close-planets.md
+LIMIT_KM = {"Venus": 30, "Earth": 15, "Mercury": 30, "Jupiter": 30, "Pluto": 30, "Mars": 15}     # about twice the worst measured with each flight's own sunlight (2026-12-24)
 PASSES = [("psp", "-96", "Venus", d) for d in ("2018-10-03T08", "2019-12-26T18", "2020-07-11T03", "2021-02-20T20",
                                                    "2021-10-16T09", "2023-08-21T12", "2024-11-06T18")] + [
           ("psp", "-96", "Venus", "2026-02-02T12")] + [
@@ -52,7 +52,7 @@ JS = r"""async ({ fixes, runs }) => {
   E.setPlanetFixes(fixes);
   return runs.map((r) => {
     const s = r.rows[0], end = r.rows[r.rows.length - 1];
-    const seg = E.integrateCoast({ t0: s[0], pos: s[1], vel: s[2], t1: end[0] });
+    const seg = E.integrateCoast({ t0: s[0], pos: s[1], vel: s[2], t1: end[0], srp: r.flight ? E.coastForces(r.flight, { forces: { thrust: false } }).srp : null });
     let worst = 0, last = 0;
     for (const q of r.rows) {
       const p = E.coastSample(seg, q[0]).pos;
@@ -85,6 +85,13 @@ def archive(targets):
             tt = (d - EPOCH).total_seconds() / 86400 if scale.group(1) == "TDB" else hf.tdb_jd(d.replace(tzinfo=dt.timezone.utc)) - 2451545.0
             out[t.group(1)].setdefault(round(tt, 7), (v[:3], v[3:]))
     return out
+
+
+def sunlight(craft):
+    """The flight's own sunlight law and mass (what its coasts are flown with), or None."""
+    with open(os.path.join(ROOT, "data", "flights", craft + ".json")) as f:
+        phys = json.load(f).get("physical") or {}
+    return {"physical": {k: phys[k] for k in ("srp", "mass") if k in phys}} if phys.get("srp") else None
 
 
 def main():
@@ -126,7 +133,7 @@ def main():
             if len(rows) < 24 or rows[-1][0] - rows[0][0] < 2 * HALF_DAYS - 0.2:
                 print(f"skip  {craft} at {body} {at[:10]}: {len(rows)} archived samples")
                 continue
-            runs.append({"rows": rows}); names.append((craft, body, at, lim, len(rows)))
+            runs.append({"rows": rows, "flight": sunlight(craft)}); names.append((craft, body, at, lim, len(rows)))
         for (craft, body, at, lim, n), r in zip(names, run_engine_js(JS, {"fixes": data, "runs": runs}) if runs else []):
             ok = r["worst"] <= lim
             fails += not ok

@@ -345,6 +345,17 @@ export const SMALL_BODIES = {
     meta: { color: '#4a4640', radiusKm: 0.24222, dimensionsKm: [0.565, 0.535, 0.508], shapeNote: 'spinning-top shape' },
     targetOfFlights: ['osiris_rex'],
   },
+  // OSIRIS-APEX's target. JPL SBDB solution of 2024-06-25, epoch 2026-06-09: the orbit before the pass of Earth on
+  // 2029-04-13 (38,011 km from the centre), which changes it. The fixes carry it through the pass (small_body_fixes.json).
+  // radiusKm: diameter 0.34 km (Brozovic et al. 2018).
+  apophis: {
+    name: 'Apophis (99942)', types: ['asteroid'],
+    elements: { a: 0.9223592206975018, e: 0.1911492279663492, iDeg: 3.340996879880978,
+                OmDeg: 203.8936514240762, wDeg: 126.6795706895841, M0Deg: 175.3304026592739,
+                epochDays: 9655.5 },
+    meta: { color: '#9a8468', radiusKm: 0.17 },
+    targetOfFlights: ['osiris_rex'],
+  },
   ryugu: {
     name: 'Ryugu (162173)', types: ['asteroid'],
     elements: { a: 1.190918932477906, e: 0.1910730049967184, iDeg: 5.866442495106322,
