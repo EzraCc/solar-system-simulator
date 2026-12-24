@@ -4,6 +4,24 @@ Written 2026-12-19 for the Lucy pilot. A first version: each choice is tested an
 
 ## 1. Arc-fit bound ("this arc fits")
 
+**Current (2026-12-24): the craft path bound of section 4, 60 s along the path and 1,000 km off it.** One function,
+`arc_fit.of_bound`, is used by `arc_fit.py`, `srp_fit.py`, `thrust_fit.py`, and `thrust_model.py`. A share of the
+distance from the Sun is no longer used for craft: it is too tight near the Sun and far too loose far from it.
+
+Same runs as below, with solar pressure (engine 0.35.0):
+
+| Craft | SRP | Arcs | Median arc | Median arc rms | Breaks >= 10 m/s | Smaller breaks |
+|---|---|---|---|---|---|---|
+| Lucy | yes | 17 | 176 d | 187 km | 6 | 10 |
+| STEREO-A | yes | 16 | 518 d | 654 km | 0 | 15 |
+
+Lucy has 17 arcs (16 before), STEREO-A 16 (17 before), and every large Lucy burn is still found. For Psyche's thrust model the
+misses in km are the same in all 31 spans; the worst, 362 km at 2.6 AU, now reads 0.40 of the bound instead of 0.09.
+
+### Replaced: 1e-5 of the distance from the Sun (2026-12-19 to 12-24)
+
+Kept as the record of the first trial. Its `--rel` option is gone; to repeat these runs, check out commit e331118.
+
 **Tool:** `tools/arc_fit.py` (commit e331118, engine 0.14.0). Daily Horizons samples; n-body model: Sun, planets, the Moon, Earth J2-J5, the Sun's 1PN term; DE440 GMs. An arc fits while every sample is within `rel * r` (r = distance from the Sun, floor 10 km), allowing at most two consecutive outliers.
 
 **Runs** (output in `staging/bounds/` and `staging/lucy/`, git-ignored):
@@ -29,7 +47,7 @@ Written 2026-12-19 for the Lucy pilot. A first version: each choice is tested an
 - **STEREO-A's 2023 pass near Earth fits** inside one arc (2023-02-13 to 2024-05-25, 342 km rms) with the n-body model. This is the stretch that was 0.073 AU off with Sun-only legs (TODO §1).
 - STEREO-A's 2015 solar conjunction is a short, odd arc (47 days, beta 3.6e-5).
 
-**Choice (v1):** the arc fit classifies with **rel = 1e-5** and SRP on where the craft has it. It finds every large burn and the fewest spurious breaks. Small-burn times come from the 10-minute detector in `pull_horizons.py`, not from break times. The drawn path keeps the §7.1 bounds (relPos 1e-5 r, timing 60 s, relVel 1e-3): those apply to what the engine draws (two-body arcs between fixes), not to this n-body fit.
+**Choice (v1, replaced 2026-12-24):** the arc fit classifies with **rel = 1e-5** and SRP on where the craft has it. It finds every large burn and the fewest spurious breaks. Small-burn times come from the 10-minute detector in `pull_horizons.py`, not from break times. The drawn path keeps the §7.1 bounds (relPos 1e-5 r, timing 60 s, relVel 1e-3): those apply to what the engine draws (two-body arcs between fixes), not to this n-body fit.
 
 **Not run:** Cassini's cruise and a separate clean-coast control. Cassini has ended, and Horizons is not polled again for ended craft (CLAUDE.md, tools/source_store.py). Its archived 6-hour UTC pulls could be read instead (a tool change). Lucy's predicted span 2026-04 to 2027-04 serves as the clean coast: one arc of 363 days at 28 km rms with SRP.
 
