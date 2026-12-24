@@ -12,6 +12,8 @@ published package), so entries are dated instead.
   link to one, goes to its mission.
 - **Dwarf planets are there at any date.** Ceres, Eris, Makemake, and Haumea
   have positions for 1955 to 2039, checked against JPL Horizons.
+- **Craft are on screen as soon as the app is up,** drawn from a 3 KB file of
+  points until their full paths have loaded.
 - **Faster start:** the browser is told about every file it needs at once, so
   the app is up about half a second sooner on a slow phone.
 - **Orbit data loads only in that planet's view.** BepiColombo's two orbiters

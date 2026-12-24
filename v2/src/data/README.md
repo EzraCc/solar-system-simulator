@@ -20,6 +20,7 @@ promise, and the result stays cached in memory.
 | `loadProv(key)` | Schema-2 provenance (sources, fixes with velocities, calculated fit values; `data/README.md`), merged as part `prov`; null for flights without it. |
 | `loadInfo(key)` | Returns the info object (v1 text, assets, timeline, milestones, sources) and merges it into the registry as part `info`. |
 | `loadSubcraft(key, P)` | Fetches a flight's sub-craft orbits at P (`sys/<P>/<key>.craft`, BepiColombo's MPO and Mio) and puts them back into `craft[]`, which comes with the info file. Asked for by P's system view. |
+| `loadStartup()` | The startup file (`manifest.startup`, `startup.js`): a few points per craft from a week before the build to a year after, within 0.002 AU, for markers until the paths are in. Written by `tools/build_v2_startup.py`, the build's last step; `--check` compares it with the paths. |
 | `loadDwarfs()` | The dwarf planets' positions for all years (`index.dwarfs`), once one is to be drawn. |
 | orbit-year names | The index gives only `files.sys[P].orbit = [first year, last year]`; the file names are in `index.orbitFiles[P]`, one list per system, fetched by `loadOrbitYears`. |
 | `loadHelio()` | Returns `{key: heliospherePath}` and merges each into the registry as part `helio`. |

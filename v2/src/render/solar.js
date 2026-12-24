@@ -18,6 +18,7 @@
 // into the registry, the view asks for a redraw (engine onFlightChange).
 // v1 code kept with its comments; changes are marked "v2:".
 import * as E from '../../../engine/index.js';
+import { startupPos } from '../data/startup.js';
 import {
   getRaw, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
@@ -544,8 +545,20 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       const { launchDays, arrivalDays } = getFlightDates(key);
       if (daysSinceEpoch < launchDays || daysSinceEpoch > arrivalDays) return;
       const raw = getRaw(key);
-      // v2: no legs yet, so no position: request the path, no marker.
-      if (pathPending(raw)) { need(key); return; }
+      // v2: no legs yet: request the path, and draw the marker from the
+      // startup file when it covers the date (data/startup.js).
+      if (pathPending(raw)) {
+        need(key);
+        const p = isFlightVisible(key, daysSinceEpoch, vs) && startupPos(key, daysSinceEpoch);
+        if (!p) return;
+        const [sx, sy, rz] = worldToScreen(p[0], p[1], p[2]), r = Math.hypot(...p);
+        bodies.push({
+          name: raw.name, flightKey: key, sx, sy, rz, provisional: true,
+          screenR: 3, color: flightColor(key), isSun: false, isFlight: true, primary: null,
+          pos: p, vel: [0, 0, 0], r, e: 0, i: 0, a: r
+        });
+        return;
+      }
       // Bound to a body: no marker in this view (boundBodyAt). A selected
       // flight gets an undrawn "ghost" at the body so its info panel's
       // connector still has somewhere to point.
