@@ -37,6 +37,7 @@ KB = 1024
 # category -> (limit in gzip KB, applies to the "total" or to "each" file)
 BUDGETS = {
     "manifest+index": (30, "total"),
+    "startup": (6, "total"),
     "path": (40, "each"),
     "info": (10, "each"),
     "sys legs": (80, "each"),
@@ -51,7 +52,7 @@ BUDGETS = {
     # system view (provisional limit, pending the moon bound decision).
     "moon chunk": (110, "each"),
 }
-ORDER = ["manifest+index", "planet chunk", "planet meta", "moon chunk", "moon meta", "path", "info", "sys legs", "sub-craft orbits", "orbit lists", "orbit-year", "dwarf planets", "helio", "bodies", "credits"]
+ORDER = ["manifest+index", "startup", "planet chunk", "planet meta", "moon chunk", "moon meta", "path", "info", "sys legs", "sub-craft orbits", "orbit lists", "orbit-year", "dwarf planets", "helio", "bodies", "credits"]
 
 
 def read(rel):
@@ -67,6 +68,7 @@ def referenced_files(index_rel, index):
     """-> {category: [relative paths]} for everything the index names."""
     cats = {c: [] for c in ORDER}
     cats["manifest+index"] = ["manifest.json", index_rel]
+    cats["startup"] = [json.loads(read("manifest.json"))["startup"]]
     for c in ("helio", "bodies", "credits"):
         cats[c].append(index[c])
     if index.get("planets"):  # PL1 planet fixes (optional), lazy chunks + provenance

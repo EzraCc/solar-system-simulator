@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The preload links in v2/index.html: every module v2/src/main.js needs at
-start, the manifest, and the index. Without them the browser learns of each
+start, the manifest, the startup file, and the index. Without them the browser learns of each
 module only when the one importing it has arrived, several round trips deep.
 
 Modules imported on demand (`import(...)`, the 3D spheres) are left out. The
@@ -39,9 +39,9 @@ def modules():
 
 def block():
     with open(os.path.join(V2, "data", "manifest.json")) as f:
-        index = json.load(f)["index"]
+        man = json.load(f)
     rel = lambda p: os.path.relpath(p, V2).replace(os.sep, "/")
-    lines = [f'<link rel="preload" as="fetch" crossorigin href="data/{f}">' for f in ("manifest.json", index)]
+    lines = [f'<link rel="preload" as="fetch" crossorigin href="data/{f}">' for f in ("manifest.json", man.get("startup"), man["index"]) if f]
     lines += [f'<link rel="modulepreload" href="{rel(p)}">' for p in modules()]
     return "\n".join(lines) + "\n"
 

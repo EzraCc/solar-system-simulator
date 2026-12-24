@@ -94,6 +94,7 @@ view.camera.setFromURL(new URLSearchParams(location.search));
 const camctl = mountCamera(view, index);
 onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
 onFrame(() => view.render());
+loader.loadStartup().then(requestRedraw, (e) => console.warn('v2: startup file', e));
 // Share: a permalink to this exact view (selection, date, camera).
 const sharePermalink = () => permalink(view.camera.toURLParams());
 mountShare(sharePermalink);

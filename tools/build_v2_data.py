@@ -56,6 +56,7 @@ import json
 import os
 import sys
 
+import build_v2_startup
 import v2_preloads
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -718,6 +719,7 @@ def main():
     if not args.dry_run:
         removed = write_out(files)
         if not args.out:
+            build_v2_startup.write()   # sampled from the data just written
             v2_preloads.write()    # v2/index.html preloads the index by name
         print(f"wrote {os.path.relpath(OUT_DIR, REPO_ROOT)}/ ({removed} stale files removed)")
     print()

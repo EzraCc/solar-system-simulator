@@ -910,6 +910,19 @@ def run_small_bodies(p, base, vp, ctx_opts, ck):
     go("body=Ceres (1)&date=1970-01-01")
     page.wait_for_function("__v2.view.renderedBodies.some((b) => b.smallBodyKey === 'ceres')", timeout=15000)
     ck.check(vp, "a dwarf planet is there at any date", at()["b"] == "Ceres (1)" and drawn() == ["ceres"], f"{drawn()}")
+    # Craft are drawn from the startup file while their paths are held back, then from the paths.
+    held, free = [], []
+    page.route("**/data/paths/*", lambda r: r.continue_() if free else held.append(r))
+    page.goto(f"{base}/v2/?nosw=1", wait_until="commit")
+    marks = "__v2.view.renderedBodies.filter((b) => b.isFlight && !b.ghost && %s).map((b) => b.flightKey)"
+    page.wait_for_function("window.__v2 && " + marks % "b.provisional" + ".length > 5", timeout=15000)
+    early = page.evaluate(marks % "b.provisional")
+    free.append(True)
+    for r in held:
+        r.continue_()
+    page.wait_for_function(f"{marks % '!b.provisional'}.length >= {len(early)}", timeout=20000)
+    real = page.evaluate(marks % "!b.provisional")
+    ck.check(vp, "craft show from the startup file before their paths, then from the paths", set(early) <= set(real) and not page.evaluate(marks % "b.provisional"), f"{len(early)} early: {early}")
     ck.check(vp, "small bodies: no page errors", not errors, "; ".join(errors[:2]))
     ctx.browser.close()
 

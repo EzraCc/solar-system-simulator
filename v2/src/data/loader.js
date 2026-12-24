@@ -4,10 +4,12 @@
 import { registerFlight, mergeFlightPart, hasPart, getRaw } from '../../../engine/registry.js';
 import { declarePlanetFixChunks, addPlanetFixChunk, addPlanetStates } from '../../../engine/planetfixes.js';
 import { declareMoonFixChunks, addMoonFixChunk } from '../../../engine/moonfixes.js';
+import { setStartup } from './startup.js';
 import { declareSmallBodyFixes, addSmallBodyFixes, declareSmallBodyWindows, addDwarfFixes } from '../../../engine/smallbodyfixes.js';
 
 let base = null;          // URL of v2/data/
 let index = null;
+let startupFile = null;   // manifest.startup
 let initPromise = null;
 let usePlanetFixes = true; // init opts.planetFixes
 const inflight = new Map(); // url -> Promise<json> (dedupe + memory cache)
@@ -49,6 +51,7 @@ export function init(baseUrl = new URL('../../data/', import.meta.url), { planet
   base = new URL(baseUrl, import.meta.url);
   initPromise = (async () => {
     const manifest = await fetchJson('manifest.json', { cache: 'no-cache' });
+    startupFile = manifest.startup || null;
     index = await fetchJson(manifest.index);
     usePlanetFixes = !!(planetFixes && index.planets && index.planets.chunks);
     if (usePlanetFixes) declarePlanetFixChunks(index.planets.chunks, { meta: index.planets.meta });
@@ -88,6 +91,12 @@ export async function loadMoonFixes(system, ids) {
     const c = table.find((x) => x.id === id);
     return c ? fetchJson(c.file).then((chunk) => { addMoonFixChunk(chunk); }) : null;
   }));
+}
+
+// The startup file (startup.js): craft on screen before their paths are in.
+export async function loadStartup() {
+  await init();
+  if (startupFile) setStartup(await fetchJson(startupFile));
 }
 
 // The dwarf planets' positions for all years (engine 0.35.0), once one is to
