@@ -238,6 +238,15 @@ def part1_chain():
     C.ENDS["long"] = [(0, 10), (30, 40)]
     ok(C.job_ends(None, ("long", 1, 32, 38, "")) == (30, 40) and C.job_ends(None, ("long", 1, 0, 9, "")) == (0, 10), "each part of a file keeps its own first and last row")
     C.ENDS.clear()
+    _, t, x = made_up(n=12)
+
+    class Table:
+        plain = True
+        table_at = lambda self, *_: (t, x, 6, C.hermite)
+    Table.t = t
+    np.full(x.shape[0] * 600, 1e9)              # memory with something in it
+    e = C.spoiled(Table(), 10, 11, None)
+    ok(e[2] < 1e-3, f"a step at a file's last row: no velocity error made up from nothing ({e[2]:.2g} m/s)")
     day = 86400.0
     ev = [{"et": a + q * day, "flags": [f]} for q, f in ((0.2, "possible-burn"), (35.1, "possible-burn"), (17, "possible-burn"), (70, "listed-burn"), (-35, "possible-burn"))]
     C.mark_arc_joins(ev, {"at": at(a), "from": at(a - 5 * day), "everyDays": 35, "withinHours": 12})

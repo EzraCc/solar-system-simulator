@@ -409,7 +409,7 @@ def spoiled(track, i0, i1, planets):
     et = np.arange(ep[lo], ep[hi] + 1, max(30.0, (ep[hi] - ep[lo]) / 5000))
     mid = (ep[a] + ep[b]) / 2
     served = how(ep, st, w, et)
-    clean = np.empty_like(served)
+    clean = np.full_like(served, np.nan)        # stays so where a side has a single row: nothing to compare with
     m = et <= mid
     if not track.plain:             # rows at uneven spacing don't extrapolate: fly from the last good row on each side
         for k, side in ((a, m), (b, ~m)):
