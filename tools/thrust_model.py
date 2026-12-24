@@ -487,7 +487,7 @@ def main():
 
     target = af.IDS[args.flight]["id"]
     jd, hpos, hvel = tf.record(args.flight, start, stop)[:3] if M.get("checked") else af.vectors(target, start, stop, centre="500@10")
-    model = af.Model(af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])
+    model = af.Model(*(M["planets"].split(",") if M.get("planets") else (af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])))
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd]); sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
     pos, vel = hpos + sun, hvel + sunv
     global POWER, R_OF, SHORT_ISP
@@ -514,7 +514,7 @@ def main():
     spans, cur = [], []
     parts = [r["k"] for r in rows if r["kind"] == "jump"]       # the record's velocity jumps there, with no engine running around it
     for r in pushes:
-        if cur and (any(cur[-1]["k"] < k < r["k"] for k in parts) or r["k"] - cur[-1]["k"] > 2 or r["kind"] == "impulse" or cur[-1]["kind"] == "impulse"
+        if cur and (any(cur[-1]["k"] < k < r["k"] for k in parts) or r["jd"] - cur[-1]["jd"] > r["k"] - cur[-1]["k"] + 0.5 or r["k"] - cur[-1]["k"] > 2 or r["kind"] == "impulse" or cur[-1]["kind"] == "impulse"
                     or (r["kind"] == "small") != (cur[-1]["kind"] == "small")):
             spans.append(cur); cur = []
         cur.append(r)

@@ -71,7 +71,7 @@ Usage:
 --checked reads the craft from the record the data check cleaned (tools/clean_record.py) instead: for a craft whose
 Horizons path is wrong where its engines ran (Hayabusa2), and wherever solutions jump. A day in which the velocity
 jumps by --min-dv or more shows no push of its own: inside a run of the engines it takes the mean of the days on
-either side, elsewhere it is `jump` and takes none.
+either side, elsewhere (and where the position jumps by over 100 km) it is `jump`, takes none, and parts two spans.
 
 Report only: nothing under data/ is written.
 """
@@ -93,6 +93,7 @@ ROOT = af.ROOT
 AU_KM, AU_M, DAY = af.AU_KM, af.AU_KM * 1000.0, af.DAY
 ACC_TO_SI = AU_M / DAY ** 2        # AU/day^2 -> m/s^2
 G0 = 9.80665
+JUMP_PARTS_KM = 100.0              # a position jump this large parts two orbit solutions: no thrust is fitted across it
 
 RUN_JS = r"""
 async (a) => {
@@ -220,6 +221,8 @@ def main():
     ap.add_argument("--join-gap", type=int, default=1, help="quiet days allowed inside one span")
     ap.add_argument("--iterations", type=int, default=2, help="Newton refinements of each day's thrust")
     ap.add_argument("--small-bodies", metavar="KEY,KEY", help="asteroids that pull on the craft (vesta,ceres), placed from the mission's files")
+    ap.add_argument("--planets", metavar="START,STOP", help="dates of a planet table already in the archive that covers the craft's "
+                    "(default: the craft's own, which asks Horizons for a new one)")
     ap.add_argument("--checked", action="store_true", help="read the craft from its checked record (tools/clean_record.py), not Horizons")
     ap.add_argument("--validate", action="store_true", help="integrate each span with the derived thrust and compare")
     ap.add_argument("--json", help="write the result here")
@@ -235,7 +238,7 @@ def main():
     else:
         jd, hpos, hvel, text = af.vectors(target, args.start, args.stop, header=True, centre="500@10")
         hd = af.craft_header(text)
-    model = af.Model(af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])
+    model = af.Model(*(args.planets.split(",") if args.planets else (af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])))
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd])
     sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
     pos, vel = hpos + sun, hvel + sunv           # barycentric, as the scene
@@ -353,7 +356,7 @@ def main():
                   "maxThrustN": args.max_thrust_n, "minDvMs": args.min_dv, "ionOff": args.ion_off,
                   "minIonN": args.min_ion_n, "smallDays": args.small_days,
                   **({"smallBodies": args.small_bodies.split(",")} if args.small_bodies else {}),
-                  **({"checked": True} if args.checked else {}), "sphere": args.sphere,
+                  **({"checked": True} if args.checked else {}), **({"planets": args.planets} if args.planets else {}), "sphere": args.sphere,
                   "frame": "rtn (R from the Sun, T = N x R, N along r x v), middle of each day",
                   "iterations": args.iterations},
         "summary": {"ionDays": len(ion_days), "spans": len(spans), "ionDvMs": round(dv_ion, 1),
@@ -451,9 +454,9 @@ def classify(days, jd, dvms, mass, args, ion_off, flyby):
 
 def over_jumps(jumps, kind, acc):
     """A day with a jump: the mean push of the days on either side inside a run of the engines, else none."""
-    for i in jumps:
+    for i, km in jumps.items():
         a, b = (next((j for j in (i + s, i + 2 * s) if j in kind and j not in jumps), None) for s in (-1, 1))
-        if a is not None and b is not None and kind[a] == kind[b] == "ion":
+        if km <= JUMP_PARTS_KM and a is not None and b is not None and kind[a] == kind[b] == "ion":
             kind[i], acc[i] = "ion", (acc[a] + acc[b]) / 2
         else:
             kind[i], acc[i] = "jump", 0.0
@@ -490,8 +493,11 @@ def sum_xenon(days, jd, dvms, kind, m0, mass_at, ve):
 
 
 def make_spans(days, jd, kind, gap):
-    spans, cur, quiet = [], [], 0
+    spans, cur, quiet, last = [], [], 0, None
     for i in days:
+        if cur and (kind[i] == "jump" or i != last + 1):        # a jump, or days without a record
+            spans.append(cur); cur, quiet = [], 0
+        last = i
         if kind[i] == "ion":
             cur.append(i); quiet = 0
         elif cur:
