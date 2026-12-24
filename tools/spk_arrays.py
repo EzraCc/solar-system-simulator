@@ -296,12 +296,16 @@ class Planets:
     def covers(self, t0, t1):
         return bool(self.inside([t0, t1]).all())
 
-    def add_small(self, name, naif_id, path):
-        spk = SPK(path)
-        got = [s for s in spk.segments if s["target"] == naif_id and s["type"] == 2 and s["centre"] == 10]
-        if not got:
-            raise SystemExit(f"spk_arrays: {path} has no Sun-centred type 2 path for {naif_id}")
-        self.small[name] = naif_id, [(s["et0"], s["et1"], chebyshev_table(spk, s)) for s in got]
+    def add_small(self, name, naif_id, *paths):
+        """An asteroid from its own Sun-centred files (types 2 and 9). Where two cover a time, the later one named counts."""
+        parts = []
+        for path in paths:
+            spk = SPK(path)
+            got = [s for s in spk.segments if s["target"] == naif_id and s["type"] in (2, 9) and s["centre"] == 10 and s["frame"] == 1]
+            if not got:
+                raise SystemExit(f"spk_arrays: {path} has no Sun-centred type 2 or 9 path for {naif_id}")
+            parts += [(s["et0"], s["et1"], chebyshev_table(spk, s) if s["type"] == 2 else lagrange_table(spk, s)) for s in got]
+        self.small[name] = naif_id, parts
 
     def add_system(self, centre, bodies, path):
         """Take a planet's system apart: {name: NAIF id} read relative to its centre of mass from a satellite file
@@ -334,7 +338,7 @@ class Planets:
         for a, b, table in self.small[name][1]:
             m = (et >= a) & (et <= b)
             if m.any():
-                pos[m], vel[m] = chebyshev(table, et[m], True)
+                pos[m], vel[m] = np.split(table(et[m]), 2, axis=1) if callable(table) else chebyshev(table, et[m], True)
         return (pos, vel) if velocity else pos
 
     def from_sun(self, body, et):
@@ -354,6 +358,14 @@ class Planets:
         q = [chebyshev(self.seg[k], et, True) for k in self.CHAIN[body]]
         s = chebyshev(self.seg[10], et, True)
         return sum(a for a, _ in q) - s[0], sum(b for _, b in q) - s[1]
+
+
+def lagrange_table(spk, s):
+    """A type 9 segment as a function of time: states [n,6]."""
+    deg, n = (int(q) for q in words(spk, s["end"] - 1, s["end"]))
+    w = words(spk, s["begin"], s["begin"] + 7 * n - 1)
+    ep, st = w[6 * n:].copy(), w[:6 * n].reshape(n, 6).copy()
+    return lambda et: lagrange(ep, st, deg + 1, et)
 
 
 def chebyshev_table(spk, s):

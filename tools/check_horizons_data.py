@@ -263,13 +263,14 @@ def reader(craft):
         return
     with open(manifest_path(craft)) as f:
         man = json.load(f)
-    entries = [e for e in man["files"] if e.get("url") and not e.get("shared")]
+    entries = [e for e in man["files"] if e.get("url") and not e.get("shared") and not e.get("body")]      # "body": an asteroid's path
     paths = [local_path(craft, e) for e in entries]
     if not all(map(os.path.exists, paths)):
         return
     C.add_small(craft, man)
     de, target = C.de_path(craft, man), int(man["horizonsId"])
-    bodies = [local_path(craft, e) for e in man["files"] if e["name"] in {b["ephemeris"] for b in man.get("smallBodies", [])}]
+    named = [n for b in man.get("smallBodies", []) for n in C.ephemerides(b)]
+    bodies = [local_path(craft, next(e for e in man["files"] if e["name"] == n)) for n in named]
     rng, worst, types = np.random.default_rng(1), 0.0, set()
     for p, e in zip(paths, entries):
         de = C.file_planets(craft, man, e)
@@ -284,6 +285,11 @@ def reader(craft):
             sp.furnsh(q)
         ref = np.array([sp.spkgeo(target, t, "J2000", tr.centre)[0] for t in et])
         worst = max(worst, float(np.nanmax(np.linalg.norm(tr.states(et)[:, :3] - ref[:, :3], axis=1))))
+    for b in man.get("smallBodies", []):
+        for _, (a, z, _) in zip(range(6), C.planets_for(de).small[b["name"]][1]):
+            et = np.linspace(a + 1, z - 1, 60)
+            ref = np.array([sp.spkgeo(b["naifId"], t, "J2000", 10)[0] for t in et])
+            worst = max(worst, float(np.linalg.norm(C.planets_for(de).state_from_sun(b["name"], et)[0] - ref[:, :3], axis=1).max()))
     sp.kclear()
     ok(worst < 2e-5, f"{craft}: file types {sorted(types)} read as NAIF's toolkit reads them (worst {worst * 1e5:.2f} cm)")
 

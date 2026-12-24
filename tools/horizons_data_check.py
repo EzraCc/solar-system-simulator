@@ -479,13 +479,17 @@ def file_planets(craft, man, entry):
     return local_path(craft, next(e for e in man["files"] if e["name"] == name)) if name else de_path(craft, man)
 
 
+def ephemerides(b):
+    """The files of one of the manifest's asteroids; "ephemeris" names one, or several of which a later one counts first."""
+    return b["ephemeris"] if isinstance(b["ephemeris"], list) else [b["ephemeris"]]
+
+
 def with_small(craft, man, path):
     """A planet file with the manifest's asteroids added."""
     pl = planets_for(path)
     pl.small = {}
     for b in man.get("smallBodies", []):
-        e = next(e for e in man["files"] if e["name"] == b["ephemeris"])
-        pl.add_small(b["name"], b["naifId"], local_path(craft, e))
+        pl.add_small(b["name"], b["naifId"], *(local_path(craft, next(e for e in man["files"] if e["name"] == n)) for n in ephemerides(b)))
     pl.apart = {}
     for q in man.get("systems", []):
         e = next(e for e in man["files"] if e["name"] == q["ephemeris"])
@@ -927,7 +931,7 @@ def run_check(craft, jobs=JOBS):
     laps = [q for a, b in zip(spans, spans[1:]) if (q := overlap(a, b))]
     used = {s["name"] for s in spans}
     for e in man["files"]:          # public files Horizons doesn't list, against each listed one they overlap
-        if e.get("url") and not e.get("shared") and e["name"] not in used:
+        if e.get("url") and not e.get("shared") and not e.get("body") and e["name"] not in used:
             x = {"name": e["name"], "track": track_for(local_path(craft, e), int(man["horizonsId"]), file_planets(craft, man, e))}
             laps += [q for s in spans if (q := overlap(s, x))]
     merged = merge_passes(passed)
@@ -1003,6 +1007,9 @@ def served_only(craft, man, spans, pl):
         t, x = rows[0][m], rows[1][m]
         keep = np.append(True, np.diff(t) > 60)         # rows asked for twice in different time scales
         t, x = t[keep], x[keep]
+        if z.get("rowsEveryS"):         # one table of the whole record is held: rows asked for later, at other times, don't join it
+            on = np.round(t, 1) % z["rowsEveryS"] == 0           # counted from 0h TDB, as a daily table starts
+            t, x = t[on], x[on]
         v = {**z, "rows": len(t)}
         out.append(v)
         if len(t) < 20:

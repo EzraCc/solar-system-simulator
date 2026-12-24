@@ -280,6 +280,8 @@ def stay(flight, name, start, end, half, last):
     import clean_record
     day = dt.timedelta(days=1)
     a, b = start - half * day, end if last else end + half * day
+    while b > end and not clean_record.asteroid_fixes(flight, name, [b]):         # the mission's file of the body ends sooner
+        b = max(end, b - day)
     midnight = lambda d: d.replace(hour=0, minute=0, second=0, microsecond=0)  # noqa: E731
     ds = {a, b, start, end}
     for lo, hi, step in ((a, start, 0.25), (start, end, 1), (end, b, 0.25)):       # the pull is felt from the legs either side
@@ -325,12 +327,14 @@ def stay(flight, name, start, end, half, last):
 
 def stay_source(flight, name, text):
     """The sources[] entry of a body read from the mission's own file of it."""
+    import clean_record
     from fetch_trajectory_files import manifest_path
     man = json.load(open(manifest_path(flight)))
     b = next(q for q in man["smallBodies"] if q["name"] == name)
-    e = next(q for q in man["files"] if q["name"] == b["ephemeris"])
-    return {"id": f"{flight}-{name.lower()}-{e['name']}", "type": "spice", "target": str(b["naifId"]), "centre": "500@10",
-            "files": [{q: e[q] for q in ("name", "url", "sha256", "accessed") if q in e}],
+    names = clean_record.C.ephemerides(b)
+    es = [next(q for q in man["files"] if q["name"] == n) for n in names]
+    return {"id": f"{flight}-{name.lower()}-{names[0]}", "type": "spice", "target": str(b["naifId"]), "centre": "500@10",
+            "files": [{q: e[q] for q in ("name", "url", "sha256", "accessed") if q in e} for e in es],
             "statesSha256": hashlib.sha256(text.encode()).hexdigest(),
             "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval"}
 
