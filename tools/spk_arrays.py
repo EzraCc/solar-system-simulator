@@ -163,8 +163,10 @@ class Centres:
         self.spk, self.planets, self.seg = spk, planets, {}
 
     def __call__(self, body, et):
-        if body in self.PLANET:
-            return np.hstack(self.planets.state_from_sun(self.PLANET[body], et))
+        if body in self.PLANET:                     # a craft's file can run on past its planet file: no state there
+            out, m = np.full((len(et), 6), np.nan), self.planets.inside(et)
+            out[m] = np.hstack(self.planets.state_from_sun(self.PLANET[body], et[m]))
+            return out
         if body in self.SYSTEM:
             return np.hstack(self.planets.barycentre_from_sun(body, et))
         if body in (small := {n: name for name, (n, _) in getattr(self.planets, "small", {}).items()}):
@@ -285,6 +287,15 @@ class Planets:
             self.seg[s["target"]] = chebyshev_table(spk, s)
         self.small = {}         # asteroids from their own files: {name: (NAIF id, [(from, to, table) relative to the Sun])}
 
+    def inside(self, et):
+        """Which of the times (ET) the file has every planet for."""
+        a = max(i for i, _, _ in self.seg.values())
+        b = min(i + step * len(rec) for i, step, rec in self.seg.values())
+        return (np.asarray(et) >= a) & (np.asarray(et) <= b)
+
+    def covers(self, t0, t1):
+        return bool(self.inside([t0, t1]).all())
+
     def add_small(self, name, naif_id, path):
         spk = SPK(path)
         got = [s for s in spk.segments if s["target"] == naif_id and s["type"] == 2 and s["centre"] == 10]
@@ -356,6 +367,9 @@ def chebyshev_table(spk, s):
 def chebyshev(table, et, velocity=False):
     """Position, or (position, velocity), from type 2 records."""
     init, step, rec = table
+    if len(et) and (np.nanmin(et) < init - 1 or np.nanmax(et) > init + step * len(rec) + 1):
+        raise ValueError(f"spk_arrays: asked for {(np.nanmin(et) if np.nanmin(et) < init - 1 else np.nanmax(et)) / 31557600 + 2000:.2f}, "
+                         f"the file covers {init / 31557600 + 2000:.2f} to {(init + step * len(rec)) / 31557600 + 2000:.2f}")
     i = np.clip(((et - init) // step).astype(int), 0, len(rec) - 1)
     x = (et - rec[i, 0]) / rec[i, 1]
     n = (rec.shape[1] - 2) // 3

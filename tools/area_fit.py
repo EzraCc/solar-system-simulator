@@ -36,8 +36,8 @@ import thrust_refit as tr  # noqa: E402
 MIN_MS, NEAR_DAYS, SHORTEST, LONGEST, SAMPLES = 0.01, 3.0, 20.0, 400.0, 24
 
 
-def stretches(craft, pull, until):
-    """[(jd TDB, pos AU, vel AU/day)] of each quiet stretch, SAMPLES states each."""
+def stretches(craft, pull, until, skip=()):
+    """[(jd TDB, pos AU, vel AU/day)] of each quiet stretch, SAMPLES states each. `skip`: [(from, to)] UTC left out."""
     flags = cr.checked(craft)
     cuts = [(C.et_of(hf.utc(e["from"])), C.et_of(hf.utc(e["to"]))) for e in cr.in_use(flags)[0] if e.get("dvMs", 0) >= MIN_MS]
     day = 86400.0
@@ -48,6 +48,7 @@ def stretches(craft, pull, until):
         d = np.linalg.norm(x[:, :3] - pull.planets.state_from_sun(n, grid)[0], axis=1)
         for t in grid[np.nan_to_num(d, nan=1e12) < far]:
             cuts.append((t - day, t + day))
+    cuts += [(C.et_of(hf.utc(a)), C.et_of(hf.utc(b))) for a, b in skip]
     cuts = sorted(cuts) + [(grid[-1], grid[-1])]
     out, at = [], grid[0]
     for a, b in cuts:
@@ -97,6 +98,7 @@ def main():
     ap.add_argument("--cr", type=float, default=1.3)
     ap.add_argument("--at", required=True, help="distances from the Sun, AU")
     ap.add_argument("--steps", default="", help="dates (UTC) at which the area's scale may step: the large burns")
+    ap.add_argument("--skip", action="append", default=[], metavar="FROM/TO", help="UTC dates to leave out: a stay at an asteroid (repeatable)")
     ap.add_argument("--first", type=float, default=80.0, help="first guess, m^2")
     ap.add_argument("--passes", type=int, default=3)
     ap.add_argument("--jobs", type=int, default=8)
@@ -108,7 +110,7 @@ def main():
     kg, src = args.mass.split(",")
     first = man["liftoff"]["utc"] if man.get("liftoff") else hf.iso(C.utc(pull.cover[0][0]))
     mass = [{"t": first, "kg": float(kg), "kind": "known", "source": src}]
-    legs = stretches(args.craft, pull, math.inf)
+    legs = stretches(args.craft, pull, math.inf, [s.split("/") for s in args.skip])
     v = np.array([args.first] * len(at) + [1.0] * len(steps))
     w0 = np.array([1 / (g[0][-1] - g[0][0]) ** 2 for g in legs])
     peak = lambda x: float(np.linalg.norm(x.reshape(-1, 3), axis=1).max())  # noqa: E731

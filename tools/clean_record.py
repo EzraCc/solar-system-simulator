@@ -144,7 +144,10 @@ class CleanPull(hf.Pull):
         if self.man.get("pathOn") == "horizons":        # planet-centred parts on Horizons' planets, the ones we draw
             spans = C.on_horizons_planets(craft, spans)[0]
         self.spans = spans
-        self.planets = C.planets_for(C.de_path(craft, self.man))      # the craft's own; a file made with another one names it
+        # The craft's own; a file made with another one names it. For the whole record, one that covers all of it (DE424,
+        # OSIRIS-REx's, ends in January 2025).
+        self.planets = next((p for p in map(C.planets_for, [C.de_path(craft, self.man)] + [q["de"] for q in reversed(spans)])
+                             if p.covers(spans[0]["start"], spans[-1]["end"])), C.planets_for(C.de_path(craft, self.man)))
         self.runs = unbroken(*in_use(self.flags))
         self.up = C.et_of(hf.utc(self.man["liftoff"]["utc"])) if self.man.get("liftoff") else -math.inf
         self.cover = []                             # [(from, to)] ET, unbroken
