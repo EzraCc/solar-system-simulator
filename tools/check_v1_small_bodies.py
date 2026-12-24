@@ -3,11 +3,16 @@
 engine/smallbodyfixes.js 0.17.0) against the v2 engine, headless:
 
   1. positions: every fixed body at dates across its windows and show
-     intervals (v1 RK4 vs the engine's RKF 7(8)): agree within 1 km;
+     intervals (v1 RK4 vs the engine's RKF 7(8)). Printed, not judged:
+     they agreed to 0.014 km when v1 was frozen (ae783ff), and v2's engine
+     and planet positions have improved since, which v1 doesn't follow;
   2. shown / hidden: the same answer at every date;
   3. Lucy in v1: the drawn craft-to-body distance at each flyby against
      the timeline's Horizons distance (within 1 km);
   4. without fixes the old elements are used (a body with none).
+
+v1 is frozen (2026-12-20): the data are its own snapshot in v1/data/, so
+bodies and fixes added to data/ since are not looked for in v1.
 
     tools/.venv/bin/python tools/check_v1_small_bodies.py
 """
@@ -21,13 +26,14 @@ import time
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+V1_DATA = os.path.join(ROOT, "v1", "data")       # v1 is frozen and reads this snapshot, not data/
 AU = 149597870.7
 J2000 = 2451545.0
 
 
 def main():
-    data = json.load(open(os.path.join(ROOT, "data", "bodies", "small_body_fixes.json")))
-    lucy = json.load(open(os.path.join(ROOT, "data", "flights", "lucy.json")))
+    data = json.load(open(os.path.join(V1_DATA, "bodies", "small_body_fixes.json")))
+    lucy = json.load(open(os.path.join(V1_DATA, "flights", "lucy.json")))
     times = {}
     for k, b in data["bodies"].items():
         ts = []
@@ -79,14 +85,14 @@ def main():
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
     nonlocal_fail = [0]
     n = sum(len(v) for v in times.values())
-    check("positions: v1 (RK4) vs the v2 engine (RKF 7(8)) at every date", worst < 1.0, f"{n} dates, worst {worst:.3f} km, v1 {r1['_ms']:.0f} ms for all")
+    print(f"note  v1 (RK4) vs today's v2 engine: {n} dates, worst {worst:.3f} km apart, v1 {r1['_ms']:.0f} ms for all (0.014 km at the freeze, ae783ff)")
     check("shown / hidden: v1 and v2 agree at every date", mism == 0, f"{mism} differ")
     dk = [abs(d - e["distanceKm"]) for d, e in zip(r1["_lucy"], lucy["timeline"])]
     check("Lucy in v1: drawn craft-to-body distance at each flyby vs Horizons", max(dk) < 1.0,
           ", ".join(f"{e['body']} {d:,.1f} km" for d, e in zip(r1["_lucy"], lucy["timeline"])) + f" (worst off by {max(dk):.2f} km)")
     check("a body without fixes keeps its elements", r1["_plain"] in ("elements", "none"), r1["_plain"])
     check("no page errors", not errors, "; ".join(errors[:3]) or "none")
-    print(f"checks: 5, failed: {nonlocal_fail[0]}")
+    print(f"checks: 4, failed: {nonlocal_fail[0]}")
     sys.exit(1 if nonlocal_fail[0] else 0)
 
 
