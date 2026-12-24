@@ -6,6 +6,17 @@ published package), so entries are dated instead.
 
 ## 2026-12-24
 
+- **Asteroids and comets appear only around the missions that met them.** The
+  Bodies tab now lists the Sun, planets, moons, and dwarf planets. Searching
+  for an asteroid or comet lists its missions, and tapping one, or opening a
+  link to one, goes to its mission.
+- **Dwarf planets are there at any date.** Ceres, Eris, Makemake, and Haumea
+  have positions for 1955 to 2039, checked against JPL Horizons.
+- **Faster start:** the browser is told about every file it needs at once, so
+  the app is up about half a second sooner on a slow phone.
+- **Orbit data loads only in that planet's view.** BepiColombo's two orbiters
+  and the lists of orbit files no longer come with the mission text or at the
+  start.
 - **OSIRIS-REx audited, and its second mission is drawn.** The path is flown
   with physics from the navigation team's own files, from launch to Bennu,
   back to Earth, and on to the planned arrival at the asteroid Apophis in June

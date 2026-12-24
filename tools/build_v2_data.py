@@ -56,6 +56,8 @@ import json
 import os
 import sys
 
+import v2_preloads
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 SRC_FLIGHTS = os.path.join(REPO_ROOT, "data", "flights")
@@ -64,6 +66,7 @@ SRC_BODIES = os.path.join(REPO_ROOT, "data", "bodies", "info.json")
 SRC_PLANET_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "planet_fixes.json")  # PL1; optional
 SRC_MOON_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "moon_fixes.json")  # PL1c system layer; optional
 SRC_SMALL_BODY_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "small_body_fixes.json")  # engine 0.16.0; optional
+SRC_DWARF_FIXES = os.path.join(REPO_ROOT, "data", "bodies", "dwarf_planet_fixes.json")  # engine 0.35.0; tools/fit_dwarf_fixes.py
 SRC_CREDITS = os.path.join(REPO_ROOT, "data", "images", "credits.json")
 OUT_DIR = os.path.join(REPO_ROOT, "v2", "data")
 
@@ -91,6 +94,17 @@ INFO_FIELDS = ["significance", "statusNote", "payload", "assets",
                # mission-audit text (docs/flight-audit-checklist.md §5-6; Lucy first): lazy, never at boot
                "summary", "goals", "route", "findings", "surprises", "modelNote", "story",
                "history", "chapters", "statusDetail", "related", "auditRecord"]
+NOTE_FIELDS = {"_designNote"}   # notes to ourselves in data/flights: not shipped
+# Text and records inside `physical` that say where a number came from. The
+# engine doesn't read them, so the path file goes without; the provenance
+# file has `physical` whole (physicalRecord).
+PHYSICAL_NOTES = {"how", "source", "src", "note", "about", "kickFit", "command", "tool", "commit", "massSummary", "timeFrom", "fitKm", "name", "file"}
+
+
+def without_notes(obj):
+    if isinstance(obj, dict):
+        return {k: without_notes(v) for k, v in obj.items() if k not in PHYSICAL_NOTES}
+    return [without_notes(v) for v in obj] if isinstance(obj, list) else obj
 
 
 def is_info_field(name):
@@ -429,6 +443,7 @@ def build(derived_override=None, run_derive=True):
     agencies = flight_agencies()
     akas = flight_aka()
     pending_paths, state_variants = {}, {}
+    orbit_files = {}   # {primary: {flight: {year: file}}}: one list per system, fetched by its view
     sb_src = load_json(SRC_SMALL_BODY_FIXES) if os.path.exists(SRC_SMALL_BODY_FIXES) else None
     sb_parts = small_body_parts(sb_src) if sb_src else {}
     for key in order:
@@ -436,7 +451,7 @@ def build(derived_override=None, run_derive=True):
         if raw.get("key", key) != key:
             raise SystemExit(f"build_v2_data: {key}.json has key {raw.get('key')!r}")
         record = {k: v for k, v in raw.items()
-                  if k not in TIERED_FIELDS and k not in PROV_FIELDS and k != "schemaVersion"
+                  if k not in TIERED_FIELDS and k not in PROV_FIELDS and k != "schemaVersion" and k not in NOTE_FIELDS
                   and not is_info_field(k)}
         names = agencies.get(key) or ([AGENCY_FALLBACK[key]] if key in AGENCY_FALLBACK else [])
         if not names:
@@ -463,7 +478,7 @@ def build(derived_override=None, run_derive=True):
                 raise SystemExit(f"build_v2_data: SELF-CHECK FAILED, {key} legs don't rebuild")
             pending_paths[key] = {"key": key, "legs": path_legs}  # written after the planet states (PL1b)
             if "physical" in raw:   # coast legs (engine 0.18.0) read it when they are solved
-                pending_paths[key]["physical"] = raw["physical"]
+                pending_paths[key]["physical"] = without_notes(raw["physical"])
             coasts = [lg for lg in legs if lg.get("model") == "nbody"]
             if coasts:              # ... and need the planet chunks of their dates (engine 0.26.0)
                 record["coastPlanets"] = planet_chunks_for(min(lg["departDate"] for lg in coasts), max(lg["arrivalDate"] for lg in coasts))
@@ -481,10 +496,31 @@ def build(derived_override=None, run_derive=True):
         for k, v in raw.items():
             if k.endswith("Source"):
                 info[k] = v
+        # engine 0.22.0: a sub-craft's own orbit phases (craft[].planetOrbit,
+        # BepiColombo's MPO and Mio after the separation) are a sys file of
+        # their own, for the system view; the index names each one's span so
+        # it knows to fetch it when the sub-craft is flying.
+        sub_orbits = {}
+        for c in raw.get("craft") or []:
+            po = c.get("planetOrbit")
+            if c.get("role") != "sub-craft" or not po or not po.get("phases"):
+                continue
+            ph = po["phases"]
+            if any(parse_utc(p["end"]) < parse_utc(p["start"]) for p in ph):
+                raise SystemExit(f"build_v2_data: {key} craft {c.get('key')} has a phase ending before it starts")
+            sub_orbits.setdefault(po["primaryBody"], {})[c["key"]] = po
+        if sub_orbits:
+            info["craft"] = [{k: v for k, v in c.items() if k != "planetOrbit" or c["key"] not in sub_orbits.get(v.get("primaryBody"), {})}
+                             for c in raw["craft"]]
+        for prim, crafts in sub_orbits.items():
+            sys_files.setdefault(prim, {})["subcraft"] = {k: [po["phases"][0]["start"], po["phases"][-1]["end"]] for k, po in crafts.items()}
+            sys_files[prim]["subcraftFile"] = w.add(f"sys/{prim}/{key}.craft", {"key": key, "primaryBody": prim, "craft": crafts})
         files["info"] = w.add(f"info/{key}", info)
 
         # provenance tier (schema 2): only for flights that have it
         prov = {k: raw[k] for k in PROV_FIELDS if k in raw}
+        if "physical" in raw:
+            prov["physicalRecord"] = raw["physical"]
         if prov:
             prov["key"] = key
             prov["schemaVersion"] = raw.get("schemaVersion", 2)
@@ -504,22 +540,13 @@ def build(derived_override=None, run_derive=True):
                 orbit[str(y)] = w.add(f"sys/{prim}/{key}.orbit.{y}", {
                     "key": key, "primaryBody": prim, "year": y,
                     "meta": meta, "phases": years[y]})
-            sys_files.setdefault(prim, {})["orbit"] = orbit
+            ys = sorted(years)
+            if ys != list(range(ys[0], ys[-1] + 1)):
+                raise SystemExit(f"build_v2_data: {key} has no orbit phases in some year of {ys[0]} to {ys[-1]}")
+            sys_files.setdefault(prim, {})["orbit"] = [ys[0], ys[-1]]
+            orbit_files.setdefault(prim, {})[key] = orbit
             stats["orbit_years"] += len(orbit)
             stats["phases"] += len(po.get("phases", []))
-
-        # engine 0.22.0: a sub-craft's own orbit phases (craft[].planetOrbit,
-        # BepiColombo's MPO and Mio after the separation) stay with craft[] in
-        # the info tier; the index names each one's span so a system view
-        # knows to fetch the info file when the sub-craft is flying.
-        for c in raw.get("craft") or []:
-            po = c.get("planetOrbit")
-            if c.get("role") != "sub-craft" or not po or not po.get("phases"):
-                continue
-            ph = po["phases"]
-            if any(parse_utc(p["end"]) < parse_utc(p["start"]) for p in ph):
-                raise SystemExit(f"build_v2_data: {key} craft {c.get('key')} has a phase ending before it starts")
-            sys_files.setdefault(po["primaryBody"], {}).setdefault("subcraft", {})[c["key"]] = [ph[0]["start"], ph[-1]["end"]]
 
         if sys_files:
             files["sys"] = sys_files
@@ -565,6 +592,11 @@ def build(derived_override=None, run_derive=True):
     if unknown:
         raise SystemExit(f"build_v2_data: derived fields for unknown flights {unknown}")
     for key, d in derived.items():
+        # engine 0.35.0: asteroids and comets still without fixes are drawn
+        # only around their missions; those with fixes carry their own spans.
+        rough = {b: s for b, s in (d.pop("bodyWindows", None) or {}).items() if b not in sb_parts.get(key, {})}
+        if rough:
+            records[key]["smallBodyWindows"] = rough
         records[key]["derived"] = d
 
     index = {
@@ -575,6 +607,7 @@ def build(derived_override=None, run_derive=True):
         "credits": w.add("credits", load_json(SRC_CREDITS)),
         "helio": w.add("helio", helio),
     }
+    index["orbitFiles"] = {prim: w.add(f"sys/{prim}/orbit-files", t) for prim, t in orbit_files.items()}
     # PL1: planet fixes, lazily by decade (tier 0 stays small). Absent
     # file: no key, v1's analytic planets.
     if os.path.exists(SRC_PLANET_FIXES):
@@ -586,6 +619,9 @@ def build(derived_override=None, run_derive=True):
     # (the fixes themselves ride in each flight's path file; this is meta).
     if os.path.exists(SRC_SMALL_BODY_FIXES):
         index["smallBodies"] = small_body_meta(w, load_json(SRC_SMALL_BODY_FIXES))
+    # Dwarf planets for all years, fetched when one is to be drawn.
+    if os.path.exists(SRC_DWARF_FIXES):
+        index["dwarfs"] = w.add("small_bodies/dwarfs", {n: {"fixes": b["fixes"]} for n, b in load_json(SRC_DWARF_FIXES)["bodies"].items()})
     index_rel = w.add("index", index)
     generated = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     w.add("manifest", {"schema": SCHEMA, "generated": generated, "index": index_rel}, hashed=False)
@@ -681,6 +717,8 @@ def main():
           f"{stats['phases']} orbit phases in {stats['orbit_years']} year files")
     if not args.dry_run:
         removed = write_out(files)
+        if not args.out:
+            v2_preloads.write()    # v2/index.html preloads the index by name
         print(f"wrote {os.path.relpath(OUT_DIR, REPO_ROOT)}/ ({removed} stale files removed)")
     print()
     print_summary(files)

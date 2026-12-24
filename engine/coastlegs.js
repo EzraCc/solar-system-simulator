@@ -120,8 +120,8 @@ import { getRaw } from './registry.js';
 import { AU_KM, GM_SUN_AU3_DAY2 } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { makeSystem, integrate, keplerDrift, accelerations } from './nbody.js';
-import { PLANET_PERTURBERS, smallBodyFixesEpoch, smallBodyPending } from './smallbodyfixes.js';
-import { stateVectorToElements, computeSatelliteOffsetAnalytic, computeSmallBodyState } from './kepler.js';
+import { PLANET_PERTURBERS, missionSmallBodyState, smallBodyFixesEpoch, smallBodyPending } from './smallbodyfixes.js';
+import { stateVectorToElements, computeSatelliteOffsetAnalytic } from './kepler.js';
 import { BODY_ROTATION, eqToEcl } from './axes.js';
 import { ttMinusUtcSeconds, planetBarycentreAt, planetFixesEpoch, MOON_GM } from './planetfixes.js';
 import { moonGeocentricKm } from './lunar.js';
@@ -340,8 +340,8 @@ export function planetTable(ta, tb, step = PLANET_TABLE_DAYS, moon = true, bodie
   for (let i = 0; i < mn; i++) { const g = moonGeocentricKm(m0 + i * ms); for (let j = 0; j < 3; j++) M[i * 3 + j] = g[j] / AU_KM; }
   const nc = COAST_BODIES.length, small = bodies.map((key, q) => {
     if (smallBodyPending(key)) throw new Error('coast legs: the positions of ' + key + ' are not loaded');
-    const p = smallBodyPull(key), S = new Float64Array(n * 3), el = SMALL_BODIES[key].elements;
-    for (let i = 0; i < n; i++) S.set(computeSmallBodyState(el, toUTC(t0 + i * step)).pos, i * 3);
+    const p = smallBodyPull(key), S = new Float64Array(n * 3);
+    for (let i = 0; i < n; i++) S.set(missionSmallBodyState(key, toUTC(t0 + i * step)).pos, i * 3);
     return { ...p, k: nc + q, X: S };
   });
   return { t0, step, n, np, X, m0, ms, mn, M, moon, small, gms: [...COAST_BODIES.map((q) => q[1]), ...small.map((q) => q.gm)],

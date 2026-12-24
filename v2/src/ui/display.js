@@ -21,7 +21,7 @@ export const DISPLAY_GROUPS = [
     ['orbits', 'Planet orbits', 'The path of each planet around the Sun'],
     ['labels', 'Labels', 'Names next to planets and spacecraft'],
     ['moons', 'Moons', 'Moons around their planets'],
-    ['smallBodies', 'Small bodies', 'Asteroids, comets and dwarf planets'],
+    ['smallBodies', 'Small bodies', 'Dwarf planets at any date; asteroids and comets around their missions'],
   ] },
   { id: 'data', title: 'Data', items: [
     ['waypoints', 'Fitted waypoints', 'Coming later: the JPL Horizons points each path is fitted to'],

@@ -28,6 +28,29 @@ function primaries(raw) {
   return out;
 }
 
+// Asteroids and comets this flight meets, and from when to when each is
+// drawn: from the event before the meeting to the event after it (the rule
+// of tools/fit_small_body_fixes.py show_interval), or to the end of the
+// flight when it stays there, and never more than a year outside the visit
+// (a single orbit's place gets worse the further it is carried). build_v2_data.py keeps those without fixes.
+function bodyWindows(k) {
+  const all = core.getFlightTimeline(k).entries.filter((e) => e.kind !== 'observation');
+  const d = core.getFlightDates(k), end = core.flightActiveSpan(k)[1];
+  const events = [d.launchDays, d.arrivalDays, ...all.flatMap((e) => [e.t0, e.t1])].filter(Number.isFinite);
+  const out = {};
+  for (const [key, b] of Object.entries(core.SMALL_BODIES)) {
+    if (b.types.includes('dwarf_planet')) continue;
+    const at = all.filter((e) => e.body === b.name);
+    if (!at.length) continue;
+    const a = Math.min(...at.map((e) => e.t0)), z = Math.max(...at.map((e) => Math.max(e.t0, e.t1 || e.t0)));
+    const before = events.filter((e) => e < a - 1), after = events.filter((e) => e > z + 1);
+    const stays = at.some((e) => e.kind === 'arrival' || e.ongoing);
+    out[key] = [Math.max(a - 365, before.length ? Math.max(...before) : a),
+      Math.min(z + 365, after.length ? Math.min(...after) : stays && end > z ? end : z)];
+  }
+  return out;
+}
+
 async function main() {
   const manifest = await json('../../data/flights/manifest.json');
   const raws = await Promise.all(manifest.order.map((k) => json(`../../data/flights/${k}.json`)));
@@ -50,6 +73,7 @@ async function main() {
       primaries: primaries(raw),
       ...(Object.keys(core.flightPasses(raw)).length ? { passes: core.flightPasses(raw) } : {}), // flybys on the Sun-centred path
       destinations: core.getFlightDestinations(k),
+      bodyWindows: bodyWindows(k),
       endpoints: { launchBody: ep.launchBody, launchDate: ep.launchDate, destinationBody: ep.destinationBody, arrival: ep.arrival },
     };
   }

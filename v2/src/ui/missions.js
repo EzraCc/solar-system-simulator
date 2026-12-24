@@ -1,8 +1,9 @@
 // Missions tab (P3.2, docs/ux-plan.md 3.5): search over name, aka, agencies,
-// destinations and rocket; single-choice filter chips for agency, target,
+// destinations, rocket, and every asteroid, comet or dwarf planet it met or
+// observed (a search for one lists its missions); single-choice filter chips for agency, target,
 // decade and status; A–Z by default with a launch-date sort. A row tap
 // selects the flight (Mission mode). Index only: no path files.
-import { flightColor, dateFromDaysSinceJ2000, daysSinceJ2000 } from '../../../engine/index.js';
+import { flightColor, SMALL_BODIES, dateFromDaysSinceJ2000, daysSinceJ2000 } from '../../../engine/index.js';
 import { get, subscribe } from '../state.js';
 import { selectFlight } from './taps.js';
 
@@ -50,11 +51,12 @@ export function mountMissions(index, { cards } = {}) {
     const agencies = rec.agencies || (rec.agency ? [rec.agency] : []);
     const targets = targetsOf(rec).map(shortName);
     const aka = [].concat(rec.aka || []);
+    const met = Object.values(SMALL_BODIES).filter((b) => b.targetOfFlights.includes(key)).map((b) => b.name);
     return {
-      key, rec, launch, year, agencies, targets, status: statusGroup(rec),
+      key, rec, launch, year, agencies, targets, met, status: statusGroup(rec),
       names: [rec.name, ...aka].map(fold),
       decade: Math.floor(year / 10) * 10,
-      hay: fold([rec.name, ...aka, ...agencies, ...targets, ...(rec.derived.destinations || []), rec.rocket].join(' ')),
+      hay: fold([rec.name, ...aka, ...agencies, ...targets, ...(rec.derived.destinations || []), ...met, rec.rocket].join(' ')),
     };
   });
 
@@ -130,6 +132,9 @@ export function mountMissions(index, { cards } = {}) {
       // Show the alternate name that matched the search, if any.
       const akaHit = phrase && !fold(r.rec.name).includes(phrase) && (r.rec.aka || []).find((a) => fold(a).includes(phrase));
       if (akaHit) main.append(el('span', 'row-aka', `also ${akaHit}`));
+      // ... or the small body that did, unless the row already names it.
+      const bodyHit = phrase && !akaHit && !fold([r.rec.name, ...r.targets].join(' ')).includes(phrase) && r.met.find((n) => fold(n).includes(phrase));
+      if (bodyHit) main.append(el('span', 'row-aka', `includes ${bodyHit}`));
       main.append(el('span', 'row-sub', [r.agencies.join(' / '), r.year, r.targets.join(', ')].filter(Boolean).join(' · ')));
       const st = el('span', `phase ${r.status === 'Active' ? 'cruise' : r.status === 'Success' ? 'orbit' : 'deep'}`, r.status);
       b.append(dot, main, st);

@@ -27,6 +27,8 @@ import json
 import os
 import sys
 
+import v2_preloads
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 DATA_DIR = os.path.join(REPO_ROOT, "v2", "data")
@@ -39,6 +41,9 @@ BUDGETS = {
     "info": (10, "each"),
     "sys legs": (80, "each"),
     "orbit-year": (40, "each"),
+    "sub-craft orbits": (40, "each"),
+    "orbit lists": (5, "each"),
+    "dwarf planets": (15, "each"),
     # PL1 planet fixes, one chunk per decade, fetched lazily around the
     # view's date (boot: one or two; check_v2_ui.py checks that).
     "planet chunk": (25, "each"),
@@ -46,7 +51,7 @@ BUDGETS = {
     # system view (provisional limit, pending the moon bound decision).
     "moon chunk": (110, "each"),
 }
-ORDER = ["manifest+index", "planet chunk", "planet meta", "moon chunk", "moon meta", "path", "info", "sys legs", "orbit-year", "helio", "bodies", "credits"]
+ORDER = ["manifest+index", "planet chunk", "planet meta", "moon chunk", "moon meta", "path", "info", "sys legs", "sub-craft orbits", "orbit lists", "orbit-year", "dwarf planets", "helio", "bodies", "credits"]
 
 
 def read(rel):
@@ -71,6 +76,12 @@ def referenced_files(index_rel, index):
         cats["moon meta"].append(index["moons"]["meta"])
         for table in index["moons"]["chunks"].values():
             cats["moon chunk"].extend(c["file"] for c in table)
+    if index.get("dwarfs"):
+        cats["dwarf planets"].append(index["dwarfs"])
+    for rel in index.get("orbitFiles", {}).values():   # one list per system, fetched by its view
+        cats["orbit lists"].append(rel)
+        for years in json.loads(read(rel)).values():
+            cats["orbit-year"].extend(years.values())
     for key in index["order"]:
         files = index["flights"][key]["files"]
         if "path" in files:
@@ -79,7 +90,8 @@ def referenced_files(index_rel, index):
         for prim in files.get("sys", {}).values():
             if "legs" in prim:
                 cats["sys legs"].append(prim["legs"])
-            cats["orbit-year"].extend(prim.get("orbit", {}).values())
+            if "subcraftFile" in prim:
+                cats["sub-craft orbits"].append(prim["subcraftFile"])
     return cats
 
 
@@ -120,6 +132,9 @@ def main():
         print(f"ERROR: index names {rel}, which is missing")
     for cat, rel, s, limit in breaches:
         print(f"{'FAIL' if args.strict else 'WARN'}: {cat} {rel} is {s / KB:.1f} KB gzip > {limit} KB")
+    if v2_preloads.stale():
+        print("ERROR: v2/index.html's preload links are stale: run tools/v2_preloads.py")
+        missing.append("preloads")
     if not breaches and not missing:
         print("all budgets met")
     return 1 if missing or (args.strict and breaches) else 0

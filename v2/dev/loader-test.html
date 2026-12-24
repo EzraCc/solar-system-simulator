@@ -64,6 +64,14 @@ try {
   check('odyssey phases identical + sorted', JSON.stringify(po.phases) === JSON.stringify(expect));
   check('odyssey meta kept', po.primaryBody === 'Mars' && 'timeScale' in po);
 
+  // Sub-craft orbits: a Mercury file, put back into craft[] (which comes with the info file).
+  const bepi = (await (await fetch('../../data/flights/bepicolombo.json')).json()).craft;
+  await L.loadInfo('bepicolombo');
+  check('info has craft[] without the sub-craft orbits', getRaw('bepicolombo').craft.length === bepi.length && !getRaw('bepicolombo').craft.some((c) => c.planetOrbit && c.planetOrbit.phases));
+  await L.loadSubcraft('bepicolombo', 'Mercury');
+  const orb = (c) => JSON.stringify(c.map((x) => (x.planetOrbit ? x.planetOrbit.phases : null)));
+  check('sub-craft orbits identical to v1', orb(getRaw('bepicolombo').craft) === orb(bepi));
+
   const info = await L.loadInfo('voyager_2');
   check('loadInfo', info.significance === v1.significance);
   const [h, bo, cr] = await Promise.all([L.loadHelio(), L.loadBodies(), L.loadCredits()]);
