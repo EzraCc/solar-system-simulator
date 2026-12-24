@@ -4,6 +4,23 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-24
+
+- **OSIRIS-REx audited, and its second mission is drawn.** The path is flown
+  with physics from the navigation team's own files, from launch to Bennu,
+  back to Earth, and on to the planned arrival at the asteroid Apophis in June
+  2029: 32 points, with 24 burns and the push of sunlight fitted to the
+  record. New text, chapters, and story.
+- **Five passes of Earth, not one:** 2017, 2023, 2025, and the planned ones of
+  2027 and 2029.
+- **Apophis is new**, shown from December 2028. It follows the mission's own
+  file through its close pass of Earth on 13 April 2029. Bennu is now where it
+  really was while OSIRIS-REx was there.
+- **Fixed: planet files read past their last date** gave made-up positions
+  without an error. No drawn path was affected.
+- **The flyby check now includes sunlight**, and its limits are three to ten
+  times tighter at Venus and Mercury.
+
 ## 2026-12-23
 
 - **Dawn audited.** The path is flown with physics from the navigation team's
