@@ -30,6 +30,9 @@
 //  - beyond every `show` interval (`hidden`): the app doesn't draw the body.
 //    `show` runs from the flight's previous event to its next one (launch,
 //    flybys, end): while the mission is heading to the body and leaving it.
+// A body with `alwaysShown` in SMALL_BODIES (Vesta and Ceres; engine 0.33.0)
+// is never hidden: beyond every `show` interval, and until its fixes land,
+// it keeps its elements, as a body without fixes does.
 // A window without `show` falls back to `reach` (engine 0.16.0 data:
 // two-body for that many days) or, without either, two-body everywhere.
 // A body with no fixes keeps its elements (computeSmallBodyStateAnalytic).
@@ -114,6 +117,12 @@ export function hermiteSample(seg, t) {
            vel: [0, 1, 2].map((j) => d00 * a[j] + d10 * va[j] + d01 * b[j] + d11 * vb[j]) };
 }
 
+// Is t in a window or its show interval (or reach, or anywhere for a window with neither)?
+function inShow(key, t) {
+  return inWindow(key, t) || (_windows[key] || []).some((w) => (w.show ? t >= w.show[0] && t <= w.show[1]
+    : w.reach ? t >= w.from - w.reach[0] && t <= w.to + w.reach[1] : true));
+}
+
 function inWindow(key, t) {
   return (_windows[key] || []).some((w) => t >= w.from && t <= w.to);
 }
@@ -145,6 +154,7 @@ function build(key) {
   const span = (g) => g.seg || (g.seg = integrateSmallBody(ts[g.from], P[g.from], V[g.from], g.to));
   const drift = (k, dt) => keplerDrift(GM_SUN_AU3_DAY2, P[k], V[k], dt);
   el._fix = (t) => {
+    if (SMALL_BODIES[key].alwaysShown && !inShow(key, t)) return computeSmallBodyStateAnalytic(el, t);
     let s;
     const seg = inWindow(key, t) ? null : ext.find((g) => t >= g.t0 && t <= g.t1);
     if (seg) s = hermiteSample(span(seg), t);
@@ -198,15 +208,13 @@ export function setSmallBodyFixes(data) {
 
 // 'pinned' inside a fixed window, 'approximate' within a window's show
 // interval (or reach, or anywhere for a window with neither), 'hidden'
-// beyond, and while declared fixes haven't landed; null for a body without
-// fixes.
+// beyond, and while declared fixes haven't landed; null for a body on its
+// elements: without fixes, or alwaysShown where it would be hidden.
 export function smallBodyTier(key, t) {
-  if (!_rows[key]) return _declared.has(key) ? 'hidden' : null;
-  const ws = _windows[key] || [];
+  const beyond = SMALL_BODIES[key] && SMALL_BODIES[key].alwaysShown ? null : 'hidden';
+  if (!_rows[key]) return _declared.has(key) ? beyond : null;
   if (inWindow(key, t)) return 'pinned';   // the window always counts as shown
-  const shown = ws.some((w) => (w.show ? t >= w.show[0] && t <= w.show[1]
-    : w.reach ? t >= w.from - w.reach[0] && t <= w.to + w.reach[1] : true));
-  return shown ? 'approximate' : 'hidden';
+  return inShow(key, t) ? 'approximate' : beyond;
 }
 // Draw the body at t? False beyond every show interval and while declared
 // fixes are on their way.
@@ -226,7 +234,7 @@ export function smallBodyFixesInfo() {
 // 1.4 million km (Patroclus) off their own fixed positions at the flybys.
 export function smallBodyOrbitElements(key, t) {
   const el = SMALL_BODIES[key] && SMALL_BODIES[key].elements, o = _orbits[key];
-  if (!o || !o.length) return el;
+  if (!o || !o.length || (SMALL_BODIES[key].alwaysShown && !inShow(key, t))) return el;
   let best = o[0];
   for (const q of o) if (Math.abs(q._t - t) < Math.abs(best._t - t)) best = q;
   return best;

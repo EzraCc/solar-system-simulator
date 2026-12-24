@@ -436,6 +436,15 @@ SELF_CHECK_JS = """async () => {
   const shown = [E.smallBodyShown(key, t0 + 239), E.smallBodyShown(key, t0 + 241)];
   const orb = E.smallBodyOrbitElements(key, t0 + 44), orbOk = orb !== el && Math.abs(orb.epochDays - (t0 + 45)) < 1e-9
     && Math.hypot(...E.computeSmallBodyStateAnalytic(orb, orb.epochDays).pos.map((q, j) => q - fixes[2][1 + j])) < 1e-12;
+  // alwaysShown (Vesta, Ceres): on its elements where another body would be hidden, on its fixes elsewhere
+  const vel = E.SMALL_BODIES.vesta.elements, vb = (t) => E.computeSmallBodyStateAnalytic(vel, t);
+  const off = (t) => Math.hypot(...E.computeSmallBodyState(vel, t).pos.map((q, j) => q - vb(t).pos[j]));
+  E.setSmallBodyFixes(null);
+  E.declareSmallBodyFixes(['vesta', key]);
+  const landing = [E.smallBodyShown('vesta', t0), E.smallBodyShown(key, t0)];
+  E.setSmallBodyFixes({bodies: {vesta: {fixes: ts.map((t, k) => [t + 2451545, ...nudge(vb(t), k)]), windows: [{from: t0, to: t0 + 90, flight: 'test', show: [t0 - 30, t0 + 240]}]}}});
+  const stays = [E.smallBodyShown('vesta', t0 + 241), E.smallBodyTier('vesta', t0 + 241) === null, off(t0 + 241) === 0, off(t0 - 31) === 0,
+                 off(t0 + 20) > 1e-6, off(t0 + 200) > 1e-6, E.smallBodyOrbitElements('vesta', t0 + 241) === vel, E.smallBodyOrbitElements('vesta', t0 + 20) !== vel];
   E.setSmallBodyFixes(null);
   const back = Math.hypot(...E.computeSmallBodyState(el, t0 + 10).pos.map((q, j) => q - base(t0 + 10).pos[j]));
   check('exact at every fix', exact < 1e-13, exact.toExponential(1) + ' AU');
@@ -446,6 +455,8 @@ SELF_CHECK_JS = """async () => {
   check('tier: pinned in a window, approximate within its show interval, hidden beyond, null without fixes',
         tiers.join() === 'pinned,approximate,,approximate,hidden,hidden' && shown.join() === 'true,false', tiers.join() + ' / ' + shown.join());
   check("orbit line: the nearest fix's elements pass through it", orbOk, String(orbOk));
+  check('alwaysShown: elements beyond the show interval and while fixes are on their way, fixes inside; another body is hidden',
+        landing.join() === 'true,false' && stays.every(Boolean), landing.join() + ' / ' + stays.join());
   check('setSmallBodyFixes(null) gives the elements back', back === 0, String(back));
   return out;
 }"""
