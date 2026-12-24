@@ -448,14 +448,19 @@ PLANS = {
     "dawn": {
         "target": "-203",
         "sourceNote": ("Horizons record 'dawn_final' (-203), revised 2019-01-03: JPL navigation's final reconstruction from tracking "
-                       "data, 2007-09-27 to 2018-10-31. Asked Sun-centred. Placed to the Vesta approach (2011-05-01): the orbits of "
-                       "Vesta and Ceres need those bodies' gravity in the model."),
+                       "data, 2007-09-27 to 2018-10-31. Asked Sun-centred. The orbits of Vesta and "
+                       "Ceres are not placed: the craft stands at the asteroid from capture to departure."),
         "speedRelaxedIn": "burn windows, first 3 days after launch",
         "cruise": {
             "launchBody": "Earth", "launch": "2007-09-27T11:34:00Z", "launchSrc": "horizons-203-header",
             "start": "2007-09-27T12:40:00Z",      # the record starts 12:40:50 TDB
-            "stop": "2011-05-01T00:00:00Z",
+            "stop": "2015-03-03T12:00:00Z",
             "zones": {},
+            # At an asteroid the craft follows the body (user, 2026-12-23). Its path ends about 3 days before capture and starts
+            # again about 3 days after departure; a plain leg to or from the body joins them (Vesta: 26,000 km at most, Ceres: 52,000).
+            "stays": [{"body": "vesta", "last": "2011-07-13T06:00:00Z", "arrive": "2011-07-16T05:00:00Z",
+                       "leave": "2012-09-05T06:26:00Z", "first": "2012-09-08T00:00:00Z"}],
+            "arrive": {"body": "ceres", "t": "2015-03-06T12:39:00Z"},
         },
     },
 }
@@ -572,7 +577,18 @@ def cruise_truth(plan, target, auto=False, craft=None):
     # leg's arrival before its departure. The truth starts at the plan's start.
     for k in [k for k, row in pull.rows.items() if row[0] < t0]:
         del pull.rows[k]
+    for a, b in stay_gaps(c):
+        for k in [k for k, row in pull.rows.items() if a < row[0] < b]:
+            del pull.rows[k]
+            if craft:
+                pull.from_file.discard(k)
+    zones = [z for z in zones if not any(a < z["caGuess"] < b for a, b in stay_gaps(c))]
     return pull, zones, t_h
+
+
+def stay_gaps(c):
+    """[(last sample before, first after)] of the plan's stays: the craft is at the body, and nothing is placed."""
+    return [(hf.utc(s["last"]), hf.utc(s["first"])) for s in c.get("stays", [])]
 
 
 def plan_anchors(c, auto):
@@ -660,7 +676,7 @@ def cruise(args, plan, flight):
     burn_mask = zone_mask | flyby_mask()
 
     # Burns in Horizons' own track (outside zones and launch).
-    seams = pull.seams()
+    seams = [s for s in pull.seams() if not any(a < s < b for a, b in stay_gaps(c))]
     seams_jd = [hf.jd_utc(s) for s in seams]
     quiet = ~(burn_mask | launch_win)
     near_dist = np.where(zone_mask, 0.0, 1.0)
@@ -734,6 +750,13 @@ def cruise(args, plan, flight):
             for k in (i0, i1):
                 anchors.setdefault(k, "seam")
             seam_fix.append((i0, i1))
+    # A stay: the last sample before it and the first after are fixes, and nothing flies between them.
+    for a, b in stay_gaps(c):
+        i0, i1 = idx_of[a], idx_of[b]
+        if i1 != i0 + 1:
+            raise SystemExit(f"pull_horizons: samples left inside the stay {a:%Y-%m-%d} .. {b:%Y-%m-%d}")
+        anchors[i0], anchors[i1] = "arrival", "departure"
+        seam_fix.append((i0, i1))
     burn_fix = []
     kicks, kick_fail = [], []
     use_kicks = getattr(args, "coast", False) and getattr(args, "kicks", True)
@@ -1387,7 +1410,15 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
                  "toBody": {"fixedPos": raw_pos(raw, ds[first]), "fix": ids[first]},
                  "departDate": c["launch"], "arrivalDate": hf.iso(ds[first])})
     ca_at = {ca["idx"]: ca for ca in (cas or []) if ca["idx"] > 0}
+    stays = {hf.utc(s["last"]): s for s in c.get("stays", [])}
+    fixed = lambda i: {"fixedPos": raw_pos(raw, ds[i]), "fix": ids[i]}  # noqa: E731
+    end = lambda i, body, t: {"type": "lambert", "fromBody": fixed(i), "toBody": body, "departDate": hf.iso(ds[i]), "arrivalDate": t}  # noqa: E731
     for a, b in zip(pts, pts[1:]):
+        if ds[a] in stays:       # to the body, a gap in which the engine holds the craft at it, and away again
+            s = stays[ds[a]]
+            legs += [end(a, s["body"], s["arrive"]),
+                     {"type": "lambert", "fromBody": s["body"], "toBody": fixed(b), "departDate": s["leave"], "arrivalDate": hf.iso(ds[b])}]
+            continue
         # A pass that stays outside the body's sphere of influence is not a gravity
         # assist (Parker's 2026-02-02 Venus pass, 1.51 million km, SOI 0.6 million):
         # no marker, though its 1% sphere still gets event points (anchorsAt).
@@ -1415,6 +1446,8 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
                      "fromBody": {"fixedPos": raw_pos(raw, ds[a]), "fix": ids[a]},
                      "toBody": {"fixedPos": raw_pos(raw, ds[b]), "fix": ids[b]},
                      "departDate": hf.iso(ds[a]), "arrivalDate": hf.iso(ds[b])})
+    if c.get("arrive"):
+        legs.append(end(pts[-1], c["arrive"]["body"], c["arrive"]["t"]))
     out["legs"] = legs + legs_after
     if PHYSICAL:
         out["physical"] = PHYSICAL
@@ -1850,6 +1883,8 @@ def main():
     ap.add_argument("--kick-min-ms", type=float, default=None,
                     help="a fitted kick below this (m/s) is no burn: the engine's coast explains the step (default max(0.01, "
                          "3 x the detector's residual floor))")
+    ap.add_argument("--small-body-fixes", metavar="FILE", default=os.path.join(ROOT, "data", "bodies", "small_body_fixes.json"),
+                    help="where the asteroids of physical.smallBodies and of the plan's stays are (tools/fit_small_body_fixes.py --out)")
     ap.add_argument("--kick-isp", type=float, help="Isp (s) of the kicks' thrusters: the mass steps at each kick")
     ap.add_argument("--kick-isp-src", default="", help="where --kick-isp comes from (written with it)")
     ap.add_argument("--physical", metavar="FILE",
@@ -1866,6 +1901,8 @@ def main():
     plan = PLANS.get(args.flight)
     if not plan:
         sys.exit(f"no plan for {args.flight!r} in PLANS")
+    if PHYSICAL.get("smallBodies") or plan.get("cruise", {}).get("stays"):
+        h1.SMALL_BODY_FIXES = "/" + os.path.relpath(os.path.abspath(args.small_body_fixes), ROOT).replace(os.sep, "/")
     if plan.get("cache"):
         h1.CACHE = horizons_dir(plan["cache"])      # archive folder for this plan's responses
     args.checked = args.checked and args.coast and cr.checked(args.flight) is not None

@@ -415,6 +415,10 @@ def free_port():
         return s.getsockname()[1]
 
 
+SMALL_BODY_FIXES = None      # serve-relative path of a small_body_fixes.json the engine loads first (a flight that stays at an asteroid)
+LOAD_SMALL_JS = "async (u) => { const E = await import('/engine/index.js'); E.setSmallBodyFixes(await (await fetch(u)).json()); }"
+
+
 def run_engine(key, ts, ga_bodies, flight_url=None):
     """flight_url: serve-relative path of the flight JSON (default
     /data/flights/<key>.json); pull_horizons.py points it at a candidate."""
@@ -432,6 +436,8 @@ def run_engine(key, ts, ga_bodies, flight_url=None):
             page.on("pageerror", lambda e: errors.append(str(e)))
             # Any same-origin page will do: the engine is imported dynamically.
             page.goto(f"http://127.0.0.1:{port}/engine/README.md")
+            if SMALL_BODY_FIXES:
+                page.evaluate(LOAD_SMALL_JS, SMALL_BODY_FIXES)
             fd_idx = list(range(0, len(ts), max(1, len(ts) // 400)))
             res = page.evaluate(ENGINE_JS, {"flightUrl": flight_url or f"/data/flights/{key}.json", "key": key,
                                             "ts": list(map(float, ts)), "fdIdx": fd_idx, "gaBodies": ga_bodies})

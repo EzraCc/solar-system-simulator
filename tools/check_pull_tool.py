@@ -118,7 +118,30 @@ def clean():
     check(cr.jumps("no_such_craft") == [] and cr.burns("no_such_craft") == [], "a craft not yet checked has neither")
 
 
+def stays():
+    """A flight that stops at an asteroid: to the body, a gap, away again, and a last leg to where it ends."""
+    d = [dt.datetime(2020, 1, n, tzinfo=dt.timezone.utc) for n in (1, 5, 20, 25)]
+    iso = [hf.iso(q) for q in d]
+    c = {"launchBody": "Earth", "launch": "2019-12-31T00:00:00Z", "arrive": {"body": "ceres", "t": "2020-01-28T00:00:00Z"},
+         "stays": [{"body": "vesta", "last": iso[1], "arrive": "2020-01-08T00:00:00Z", "leave": "2020-01-17T00:00:00Z", "first": iso[2]}]}
+    check(ph.stay_gaps(c) == [(d[1], d[2])] and ph.stay_gaps({}) == [], "a stay is a gap from the last sample before it to the first after")
+    was = ph.PULL_ROWS.get("cruise")
+    ph.PULL_ROWS["cruise"] = type("P", (), {"rows": {round((q - hf.EPOCH).total_seconds() * 1000): (q, 0, [1.0, 0.0, 0.0], [0.0, 0.01, 0.0]) for q in d}})
+    try:
+        track = type("T", (), {"p": [[hf.AU_KM, 0, 0]] * 4})
+        legs = ph.build_cruise_flight({"legs": []}, {"cruise": c}, track, [0, 1, 2, 3], d, [], {}, coast={(0, 1), (2, 3)})["legs"]
+    finally:
+        ph.PULL_ROWS["cruise"] = was
+    end = lambda b: b if isinstance(b, str) else "fix"  # noqa: E731
+    got = [(end(q["fromBody"]), end(q["toBody"]), q["departDate"], q["arrivalDate"], q.get("model")) for q in legs]
+    check(got == [("Earth", "fix", c["launch"], iso[0], None), ("fix", "fix", iso[0], iso[1], "nbody"),
+                  ("fix", "vesta", iso[1], "2020-01-08T00:00:00Z", None), ("vesta", "fix", "2020-01-17T00:00:00Z", iso[2], None),
+                  ("fix", "fix", iso[2], iso[3], "nbody"), ("fix", "ceres", iso[3], "2020-01-28T00:00:00Z", None)],
+          "the legs around it name the body, and no leg spans the stay")
+
+
 encounters()
+stays()
 burns()
 clean()
 ids()
