@@ -34,6 +34,7 @@ QUICK = {
     "check_asteroid_gravity": "Vesta and Ceres pulling on Dawn, against its record",
     "check_horizons_data": "Horizons data check: made-up cases, committed flags, held Horizons rows",
     "check_pull_tool": "Horizons tool: encounters found, fix ids",
+    "check_body_data": "planets, moons, asteroids: held rows and waypoints against JPL's files",
     "check_frames": "frame and sign conventions",
     "check_v2_core": "engine smoke test",
     "check_subcraft": "sub-craft paths",
@@ -42,7 +43,7 @@ QUICK = {
     "check_v2_budget": "v2 data sizes",
 }
 FULL = {"check_v2_render": "v2 drawing", "check_v2_ui": "v2 interface"}
-LOCAL_ONLY = {"check_earth_moon_coasts"}       # reads sources/horizons, which isn't in git
+LOCAL_ONLY = {"check_earth_moon_coasts", "check_body_data"}       # read sources/, which isn't in git
 ARGS = {"check_earth_moon_coasts": ["--strict"]}
 TIMEOUT_S = 600
 
