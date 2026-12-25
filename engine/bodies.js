@@ -368,6 +368,16 @@ export const SMALL_BODIES = {
     meta: { color: '#5c5650', radiusKm: 0.448, dimensionsKm: [1.004, 1.004, 0.875], shapeNote: 'spinning-top shape' },
     targetOfFlights: ['hayabusa2'],
   },
+  // Flown past by Hayabusa2 on 2026-07-05, 744 m from the centre (JAXA, 2026-07-30). JPL SBDB solution 322, epoch 2026-06-09.
+  // dimensionsKm: 840 m long and 340 m wide (JST Science Japan, 2026-09-11); radiusKm: a sphere of that volume.
+  torifune: {
+    name: 'Torifune (98943)', types: ['asteroid'],
+    elements: { a: 1.03218079466168, e: 0.2191666914570141, iDeg: 4.808321173612089,
+                OmDeg: 75.35576942440626, wDeg: 179.4132967801467, M0Deg: 328.7043276576105,
+                epochDays: 9655.5 },
+    meta: { color: '#a08c74', radiusKm: 0.23, dimensionsKm: [0.84, 0.34, 0.34], shapeNote: 'snowman shape, two lobes with a narrow waist' },
+    targetOfFlights: ['hayabusa2'],
+  },
   didymos: {
     name: 'Didymos (65803)', types: ['asteroid'],
     elements: { a: 1.642709608529702, e: 0.3831233242624545, iDeg: 3.413876519313629,

@@ -11,6 +11,7 @@ Where no public file covers a time (later predictions), the Horizons row is used
     jumps(craft)                                the position jumps, for the path to break at
     burns(craft)                                the burns the check found
     asteroid_fixes(craft, body, dates)          where an asteroid was, from the mission's file
+    daily(craft, start, stop, skip)             a state a day, as the thrust tools take them
 
 Needs the raw files (tools/fetch_trajectory_files.py <craft>).
 """
@@ -121,6 +122,35 @@ def asteroid_fixes(craft, body, dates):
     return [[hf.jd_utc(d), *map(float, a), *map(float, b)] for d, a, b in zip(dates, p, v) if not np.isnan(a).any()]
 
 
+def daily(craft, start, stop, skip=()):
+    """The path we use, a state a day at 0h TDB (the grid of tools/arc_fit.py's planets): (jd TDB, positions AU, velocities
+    AU/day), Sun-centred ecliptic J2000. From the files; where none covers a day, from the Horizons rows we hold (no
+    network). Days inside a flagged step, days with neither, and those inside `skip` ([(from, to)] UTC) are left out."""
+    t0, t1 = (dt.datetime.fromisoformat(s[:10]) for s in (start, stop))
+    et = np.array([(t0 - dt.datetime(2000, 1, 1, 12)).total_seconds() + 86400.0 * k for k in range((t1 - t0).days + 1)])
+    pull = CleanPull(craft, "0")
+    x = pull.states(et)
+    # A file's own row inside a burn's step is good (what can't be used there is the interpolation); inside a jump it isn't.
+    broken = [(C.et_of(hf.utc(e["from"])), C.et_of(hf.utc(e["to"]))) for e in in_use(pull.flags)[0]
+              if {"solution-jump", "misplaced-row", "rough-rows"} & set(e["flags"])]
+    for i in np.where(np.isnan(x[:, 0]) & pull.covered(et))[0]:
+        if not any(a - 1 < et[i] < b + 1 for a, b in broken):
+            x[i] = pull.own_row(et[i])
+    bare = np.where(~pull.covered(et))[0]
+    if len(bare):
+        ht, hx = C.held_rows(int(pull.man["horizonsId"]), pull.man["horizonsRevised"])
+        for i in bare:
+            k = int(np.argmin(np.abs(ht - et[i]))) if len(ht) else 0
+            if len(ht) and abs(ht[k] - et[i]) < 0.01:
+                x[i] = hx[k]
+    keep = ~np.isnan(x[:, 0])
+    for a, b in skip:
+        keep &= ~((et > C.et_of(a)) & (et < C.et_of(b)))
+    e = math.radians(C.OBLIQUITY_J2000_DEG)
+    m = np.array([[1, 0, 0], [0, math.cos(e), math.sin(e)], [0, -math.sin(e), math.cos(e)]])
+    return 2451545.0 + et[keep] / 86400, x[keep, :3] @ m.T / hf.AU_KM, x[keep, 3:] @ m.T / hf.AU_KM * hf.SEC_PER_DAY
+
+
 class CleanPull(hf.Pull):
     """A Pull filled from the checked files. `fromFile` holds the row keys that came from them."""
 
@@ -212,6 +242,15 @@ class CleanPull(hf.Pull):
                 good = ~np.isnan(x[:, 0])
                 out[m[good]] = x[good]
         return out
+
+    def own_row(self, et):
+        """The row a file itself has at `et`, as states() gives it; NaN if none has one."""
+        for q in self.spans:
+            k = int(np.argmin(np.abs(q["track"].t - et)))
+            if q["start"] <= et <= q["end"] and et >= self.up and abs(q["track"].t[k] - et) < 0.01:
+                sun = 0 if q["track"].centre == 10 else np.hstack(C.planets_for(q["de"]).state_from_sun(C.CENTRES[q["track"].centre], np.array([et])))[0]
+                return q["track"].x[k] + sun
+        return np.full(6, np.nan)
 
     def gaps(self):
         """The parts of the Horizons record no file covers, as UTC datetimes."""

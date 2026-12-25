@@ -106,6 +106,11 @@ def clean():
     k = lambda jd, ms: {"t": hf.iso(hf.dt_of_jd_utc(jd)), "dvMs": [0, ms, 0]}  # noqa: E731
     ks = [k(2459000.05, 0.36), k(2459000.4, 3.6), k(2459002.0, 0.35)]
     check(ph.kicks_on_jumps(ks, j) == [ks[0]["t"]], "a modelled kick that is a position jump goes; a bigger burn beside it and one days away stay")
+    jd = lambda s: hf.jd_utc(hf.utc(s))  # noqa: E731
+    fit = [["2015-01-01T00:00:00Z", "2015-06-01T00:00:00Z"]]
+    check([ph.in_refit(f, jd(a), jd(b)) for f, a, b in ((fit, "2015-03-01T00:00:00Z", "2015-03-01T06:00:00Z"),
+           (fit, "2015-05-31T18:00:00Z", "2015-06-01T06:00:00Z"), (None, "2015-03-01T00:00:00Z", "2015-03-01T06:00:00Z"))] == [True, False, False],
+          "no burn is added inside a stretch the thrust was fitted to end to end; one across its edge, or with no such stretch, is")
     off = ph.kicks_on_jumps([{"t": "2021-10-31T20:31:38Z", "dvMs": [0, .874, 0]}, {"t": "2023-02-16T23:58:52Z", "dvMs": [0, .023, 0]}], cr.jumps("bepicolombo"))
     check(off == ["2023-02-16T23:58:52Z"], "BepiColombo: the short ion firing of 2021-10-31 stays, the 2023-02-17 jump's step goes")
     near = [{"t": "2006-12-21T16:06:46Z", "dvMs": [2.9, -3.5, -10.1]}, {"t": "2006-11-14T16:13:11Z", "dvMs": [16.3, 11.6, 20.1]}]

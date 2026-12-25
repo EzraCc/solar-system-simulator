@@ -489,6 +489,30 @@ PLANS = {
             "arrive": {"body": "apophis", "t": "2029-06-04T01:10:00Z"},
         },
     },
+    "hayabusa2": {
+        "target": "-37",
+        "sourceNote": ("Horizons record 'hayabusa-2_merged' (-37), revised 2026-12-08: a chain of short solutions from JAXA, tracking data to "
+                       "2026-12-01, prediction after; fixes after fitThrough are kind 'predicted' (drawn as projected). Used only where JAXA's own "
+                       "reconstructions (NAIF's Hayabusa2 archive, 2014-12-03 to 2023-09-05) have no usable path. Asked Sun-centred. The stay at "
+                       "Ryugu is not placed: the craft stands at the asteroid from arrival to departure."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "2014-12-03T04:22:04Z", "launchSrc": "jaxa-timeline",
+            "start": "2014-12-03T07:00:00Z",      # JAXA's file starts 06:58:53, after the separation of 06:09:25
+            "stop": "2027-03-04T23:58:00Z",       # Horizons' path ends 2027-03-05 00:00 TDB
+            "zones": {},
+            # Published chemical burns (data/horizons-check/hayabusa2/listed.json). The approach to Ryugu is part of the stay.
+            "burnsAt": [{"t": t, "name": n, "src": s} for t, n, s in [
+                ("2015-11-03T05:00:00Z", "TCM1 for the Earth flyby", "jaxa-timeline"), ("2015-11-26T00:45:00Z", "TCM2 for the Earth flyby", "jaxa-timeline"),
+                ("2020-10-22T09:30:00Z", "TCM-1", "jaxa-timeline"), ("2020-11-12T07:15:00Z", "TCM-2", "jaxa-timeline"),
+                ("2020-11-26T07:30:00Z", "TCM-3", "jaxa-briefing-2020-11-30"), ("2020-12-01T07:00:00Z", "TCM-4", "jaxa-timeline"),
+                ("2020-12-05T07:00:00Z", "TCM-5, leaving the capsule's path", "jaxa-timeline")]],
+            "anchorsAt": [{"t": "2026-07-05T09:30:00Z", "why": "encounter"}],      # Torifune, Horizons header
+            # Arrival at the home position 20 km out and departure: the published ones (JAXA's mission event timeline).
+            "stays": [{"body": "ryugu", "last": "2018-06-23T18:00:00Z", "arrive": "2018-06-27T00:35:00Z",
+                       "leave": "2019-11-13T01:05:00Z", "first": "2019-11-16T00:00:00Z"}],
+        },
+    },
 }
 
 
@@ -976,6 +1000,8 @@ def cruise(args, plan, flight):
                 log(f"  provisional fix {hf.iso(ds[k])}: coast {hf.iso(ds[a])} .. {hf.iso(ds[b])} missed by "
                     f"{lg['maxKm']:,.1f} km ({lg['ratioPosTiming']:.2f} of the bound, timing {lg['timingS']:+.1f} s)")
         pts = sorted(pts)
+    else:
+        log(f"STOPPED after {it} passes with {len(over)} legs still over the bound at the last one: rerun with a larger --max-engine-iter")
 
     # Midway fixes are added one at a time and never taken back, so a later fix, or a kick given back
     # its fixes, can leave an earlier one unneeded: drop each in turn (join its two coasts) and keep it
@@ -1042,6 +1068,12 @@ def record_jumps(flight, folder=None):
     No burn is ever fitted there, published or not (user, 2026-12-22: "don't do burns on position jumps ... We can't fill in
     gaps we don't have data to support")."""
     return [(a, b) for a, b, *_ in cr.jumps(flight, folder)]
+
+
+def in_refit(stretches, j0, j1):
+    """Whether a burn between two dates (JD) lies in a stretch tools/thrust_refit.py fitted from one end to the other
+    (physical.thrust.refitted). Its arcs and kicks carry every push in there, small steps too: another kick counts twice."""
+    return any(hf.jd_utc(hf.utc(a)) <= j0 and j1 <= hf.jd_utc(hf.utc(b)) for a, b in stretches or [])
 
 
 def kicks_on_jumps(kicks, jumps, days=0.5, share=1 / 3):
@@ -1242,6 +1274,10 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         while queue:
             x = queue.pop(0)
             i0, i1 = x["i0"], x["i1"]
+            if in_refit((th0 or {}).get("refitted"), jd[i0], jd[i1]):
+                skipped += 1
+                log(f"  burn {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: inside a stretch fitted end to end, its push is in the thrust already")
+                continue
             if any(jd[i0] - 0.25 <= h <= jd[i1] + 0.25 for h in have) or any(a < jd[i1] and jd[i0] < b for a, b in have_arcs):
                 skipped += 1
                 log(f"  burn {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: modelled by physical.thrust already")

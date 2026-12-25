@@ -15,7 +15,8 @@
     "hyb2_141205_150210_dsn_v1.V0.1",
     "hyb2_141209_180605_dsn_v1.V0.1",
     "20[1-2][0-9]*-20[1-2][0-9]*-HYB2.OEM.V0.*"
-   ]
+   ],
+   "rowsEveryS": 3600
   }
  ],
  "cleaned": {
@@ -55,6 +56,19 @@
    "why": "The newest file is put together from orbit solutions 35 days long that meet in position but not in velocity: from February 2022 on, nearly every 35th Tuesday has a step, up to 5.4 m/s, also in months of coasting. Horizons, from other solutions, has none of them."
   }
  },
+ "smallBodies": [
+  {
+   "name": "Ryugu",
+   "naifId": 2162173,
+   "gmKm3s2": 3e-08,
+   "ephemeris": [
+    "2162173_ryugu_approach_od_v01",
+    "2162173_ryugu_hpk_proximity_v01"
+   ],
+   "gmSource": "4.50e11 kg, from the descents of August 2018: Watanabe et al. 2019, Science 364, 268, https://doi.org/10.1126/science.aav8032",
+   "note": "Mass only. JAXA's own positions of the asteroid, the ones its craft positions go with (21 km apart at arrival, published 20). JPL's file in the same archive (2162173_ryugu_v02) puts it a steady 109 to 124 km elsewhere, read with DE430's Sun."
+  }
+ ],
  "files": [
   {
    "name": "hyb2_20141203-20141214_0001m_final_ver1",
@@ -168,6 +182,26 @@
    "bytes": 4364288,
    "sha256": "488970e63ddc0537964431da007336005be0a79ad36b041471b8a043f6457787",
    "accessed": "2026-12-23"
+  },
+  {
+   "name": "2162173_ryugu_approach_od_v01",
+   "file": "2162173_ryugu_approach_od_v01.bsp",
+   "role": "Ryugu's path from JAXA's orbit determination on the way in",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/2162173_ryugu_approach_od_v01.bsp",
+   "bytes": 180224,
+   "sha256": "0b5add342ffc883436c1b022ed378005d163eee96fbfc7855e27061a08d454a8",
+   "accessed": "2026-12-24",
+   "body": "Ryugu"
+  },
+  {
+   "name": "2162173_ryugu_hpk_proximity_v01",
+   "file": "2162173_ryugu_hpk_proximity_v01.bsp",
+   "role": "Ryugu's path during the stay, from JAXA's housekeeping data",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/2162173_ryugu_hpk_proximity_v01.bsp",
+   "bytes": 696320,
+   "sha256": "142974024b9c78a83ea76e02f56532c6b781afe4c6c8ffd53b17f7f9587363b7",
+   "accessed": "2026-12-24",
+   "body": "Ryugu"
   }
  ]
 }
