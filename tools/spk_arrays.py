@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SPICE trajectory files as numpy arrays: the raw rows of type 13 files and
 fast evaluation at many times, for the Horizons data check. Planets: type 2 (moons: 2 and 3).
-Craft: type 1 (integrator records), 9 (Lagrange), 13 and 19 (Hermite).
+Craft: type 1 (integrator records), 5 (two-body arcs between rows), 9 (Lagrange), 13 and 19 (Hermite).
 
 tools/spk_type13.py reads the file structure; this adds nothing to the
 format, only speed and access to the stored rows. Times are seconds past
@@ -25,9 +25,9 @@ def words(spk, a, b):
 class RawTrack:
     """One craft's path in one file: its nodes and the file's own interpolation.
 
-    Nodes t, x [n,6] are the stored rows (types 9, 13, 19) or the ends of the integrator's records (type 1). Where two
+    Nodes t, x [n,6] are the stored rows (types 5, 9, 13, 19) or the ends of the integrator's records (type 1). Where two
     pieces meet, x is the later piece's state and seam (km) how far the earlier piece's is from it: a position jump
-    read straight off the file. A craft given relative to more than one centre is put relative to the Sun with
+    read straight off the file; atOnce (s) is the half-length of a burn that explains it (burn_at_once). A craft given relative to more than one centre is put relative to the Sun with
     `planets` and the small bodies in the file; one centre stays as it is.
     """
 
@@ -46,16 +46,16 @@ class RawTrack:
         self.segs = []          # (epochs, states [n,6], window[, evaluator]), by start time
         self.pieces = []        # (start, end, centre, evaluate(et))
         for s in segs:
-            if s["type"] not in (1, 9, 13, 19) or s["frame"] != 1:
+            if s["type"] not in (1, 5, 9, 13, 19) or s["frame"] != 1:
                 raise SystemExit(f"spk_arrays: {path}: segment type {s['type']}, frame {s['frame']}")
-            {1: self._records, 9: self._rows, 13: self._rows, 19: self._packed}[s["type"]](spk, s)
+            {1: self._records, 5: self._arcs, 9: self._rows, 13: self._rows, 19: self._packed}[s["type"]](spk, s)
         self.start = np.array([p[0] for p in self.pieces])
         self.stop = np.array([p[1] for p in self.pieces])
         if self.plain:
             t = np.concatenate([s[0] for s in self.segs])
             x = np.concatenate([s[1] for s in self.segs])
             self.t, first = np.unique(t, return_index=True)     # segments share their end rows
-            self.x, self.seam = x[first], np.zeros(len(self.t))
+            self.x, self.seam, self.atOnce = x[first], np.zeros(len(self.t)), np.zeros(len(self.t))
             self.exact = np.zeros(len(self.t), bool)
             return
         t, x, end, exact = [], [], [], []
@@ -72,7 +72,8 @@ class RawTrack:
         self.t, self.x = t[last], x[last]
         self.exact = np.concatenate(exact)[last]                # from here on the path is an integrator's: it can't jump unseen
         first = np.append(True, np.diff(t) > 0)
-        self.seam = np.linalg.norm((x[last] - end[first])[:, :3], axis=1)
+        step = x[last] - end[first]
+        self.seam, self.atOnce = np.linalg.norm(step[:, :3], axis=1), burn_at_once(step)
 
     def _sun(self, centre, et, state):
         return state if centre == self.centre else state + self.shift(centre, et)
@@ -118,6 +119,14 @@ class RawTrack:
             k = np.clip(np.searchsorted(ep, et, side="right" if right else "left"), 0, n - 1)
             return integrator_state(rec[k], et)
         self._piece(s["et0"], s["et1"], s["centre"], record, ep)
+
+    def _arcs(self, spk, s):
+        """Type 5: rows joined by two-body orbits around the centre, with the GM the file gives."""
+        gm, n = words(spk, s["end"] - 1, s["end"])
+        n = int(n)
+        w = words(spk, s["begin"], s["begin"] + 7 * n - 1)
+        ep, st = w[6 * n:].copy(), w[:6 * n].reshape(n, 6).copy()
+        self._table(ep, st, 2, lambda ep, st, w, et: two_body_blend(ep, st, gm, et), s["et0"], s["et1"], s["centre"])
 
     def states(self, et):
         """Interpolated states [n,6] (NaN outside coverage), as SPICE does."""
@@ -219,6 +228,57 @@ def integrator_state(rec, et):
         ks -= 1
         q = np.einsum("nij,nj->ni", diffs * used, w[:, ks:ks + 15])
         out[m, 3:] = vel + D * q
+    return out
+
+
+LONGEST_HALF_S = 7200       # half the longest burn read as one instant
+
+
+def burn_at_once(step):
+    """Half-length (s) of the burn behind each step [n,6], or 0. Navigation software can write a short burn as one instant:
+    the velocity steps by dv and the position by dv times half the burn's length, the way the craft moved meanwhile.
+    Two orbit solutions never differ along dv this exactly (to a millimetre, or a thousandth of the step)."""
+    dp, dv = step[:, :3], step[:, 3:]
+    s = np.sum(dp * dv, axis=1) / np.maximum(np.sum(dv * dv, axis=1), 1e-30)
+    off = np.linalg.norm(dp - s[:, None] * dv, axis=1)
+    return np.where((s > 0) & (s <= LONGEST_HALF_S) & (off <= np.maximum(1e-6, 1e-3 * np.linalg.norm(dp, axis=1))), s, 0.0)
+
+
+def two_body(st, gm, dt):
+    """States [n,6] flown for dt [n] seconds on their two-body orbits (universal variable, Newton's method)."""
+    r0, v0 = st[:, :3], st[:, 3:]
+    r, k = np.linalg.norm(r0, axis=1), np.sqrt(gm)
+    rv, al = np.sum(r0 * v0, axis=1) / k, 2 / r - np.sum(v0 * v0, axis=1) / gm
+
+    def stumpff(z):
+        c, s = 0.5 - z / 24 + z * z / 720, 1 / 6 - z / 120 + z * z / 5040       # near zero: the series
+        p, m = z > 1e-3, z < -1e-3
+        q, h = np.sqrt(z[p]), np.sqrt(-z[m])
+        c[p], s[p] = (1 - np.cos(q)) / z[p], (q - np.sin(q)) / q ** 3
+        c[m], s[m] = (np.cosh(h) - 1) / -z[m], (np.sinh(h) - h) / h ** 3
+        return c, s
+    x = k * dt / r
+    for _ in range(20):
+        c, s = stumpff(al * x * x)
+        far = x * x * c + rv * x * (1 - al * x * x * s) + r * (1 - al * x * x * c)      # distance at x
+        step = (rv * x * x * c + (1 - al * r) * x ** 3 * s + r * x - k * dt) / far
+        x = x - step
+        if np.all(np.abs(step) <= 1e-13 * (1 + np.abs(x))):
+            break
+    c, s = stumpff(al * x * x)
+    p = (1 - x * x / r * c)[:, None] * r0 + (dt - x ** 3 / k * s)[:, None] * v0
+    d = np.linalg.norm(p, axis=1)
+    return np.hstack([p, (k / (d * r) * (al * x ** 3 * s - x))[:, None] * r0 + (1 - x * x / d * c)[:, None] * v0])
+
+
+def two_body_blend(ep, st, gm, et):
+    """Type 5: the rows on both sides flown to et, weighted by a cosine (SPK Required Reading)."""
+    i = np.clip(np.searchsorted(ep, et, side="right") - 1, 0, len(ep) - 2)
+    a, b = two_body(st[i], gm, et - ep[i]), two_body(st[i + 1], gm, et - ep[i + 1])
+    turn = np.pi / (ep[i + 1] - ep[i])
+    w = 0.5 + 0.5 * np.cos(turn * (et - ep[i]))
+    out = w[:, None] * a + (1 - w)[:, None] * b
+    out[:, 3:] += (-0.5 * turn * np.sin(turn * (et - ep[i])))[:, None] * (a[:, :3] - b[:, :3])
     return out
 
 

@@ -7,7 +7,9 @@ position with velocity as its derivative (NAIF SPK Required Reading,
 one SPK type we need (ESA's BepiColombo kernels for Mio, NAIF -68).
 
 Little-endian ("LTL-IEEE", every ESA SPICE kernel) and big-endian
-("BIG-IEEE", STEREO's files of 2006-2010) files.
+("BIG-IEEE", STEREO's files of 2006-2010) files, and older ones that don't
+name their byte order (Deep Space 1's, "NAIF/DAF"): an SPK's summaries always
+hold 2 doubles and 6 integers, so those two numbers show it.
 Times are ephemeris seconds past J2000 TDB, positions km, velocities km/s,
 in the segment's own frame (J2000 = ICRF equatorial for these files; use
 equatorial_to_ecliptic for the engine's ecliptic J2000).
@@ -35,6 +37,8 @@ class SPK:
         self.data = open(path, "rb").read()
         d = self.data
         self.order = {b"LTL-IEEE": "<", b"BIG-IEEE": ">"}.get(d[88:96])
+        if not self.order and d[:8] == b"NAIF/DAF":     # before 2002 or so files didn't name their byte order
+            self.order = next((o for o in "<>" if struct.unpack(o + "ii", d[8:16]) == (2, 6)), None)
         if not self.order:
             raise SystemExit(f"spk_type13: {path} is not an IEEE DAF")
         o_ = self.order

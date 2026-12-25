@@ -1,0 +1,23 @@
+{
+ "source": "Riedel et al., Autonomous Optical Navigation (AutoNav), Deep Space 1 Technology Validation Report, JPL Publication 00-10 (October 2000), report pages 25 to 30: https://pds-smallbodies.astro.umd.edu/holdings/ds1-c-micas-3-rdr-visccd-borrelly-v1.0/document/doc_Apr04/DS1_Integrated_Reports_A.pdf",
+ "accessed": "2026-12-25",
+ "note": "Only the approach to Braille has maneuvers with published times. Most trajectory corrections were made with the ion engine and are part of the thrust. Left out, because no step of the record can be matched to them: an ion correction of 1.5 m/s dated 1999-06-14 (the record has steps of 0.65, 0.23, and 0.82 m/s on 1999-06-10 and 1.15 m/s on 1999-06-19); the ion correction of 1999-07-23 14:30 to 1999-07-24 04:00, about 500 km at Braille, over which the record changes solution; and the last one, 1999-07-28 22:25, no size given, where the radio solution served to 1999-07-29 07:58 has no step.",
+ "burns": [
+  {
+   "utc": "1999-07-13T13:35:00",
+   "name": "Encounter rehearsal, first hydrazine correction",
+   "dvMs": 1.7,
+   "timeFrom": "date published; hour from the record"
+  },
+  {
+   "utc": "1999-07-13T16:32:00",
+   "name": "Encounter rehearsal, second hydrazine correction",
+   "dvMs": 0.3,
+   "timeFrom": "date published; hour from the record"
+  },
+  {
+   "utc": "1999-07-27T19:45:00",
+   "name": "Correction one day before Braille (published window 18:30 to 21:00)"
+  }
+ ]
+}

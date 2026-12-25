@@ -1,0 +1,57 @@
+{
+ "craft": "deep_space_1",
+ "horizonsId": "-30",
+ "record": "ds1-final.020114",
+ "horizonsRevised": "2002-01-14",
+ "trackedThrough": "2001-12-15",
+ "producer": "Deep Space 1 navigation team (JPL); archived by NAIF (DS1-A/C-SPICE-6-V1.0)",
+ "burnsWrittenAtOnce": true,
+ "files": [
+  {
+   "name": "ds1_radionav",
+   "file": "ds1_radionav.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/ds1-a_c-spice-6-v1.0/ds1sp_1000/data/spk/ds1_radionav.bsp",
+   "planets": "de405s",
+   "bytes": 45437952,
+   "sha256": "8e5730c19779316030e5585af81e3bd0c480abd9f1f644862f5b4d14d2af6dac",
+   "accessed": "2026-12-25",
+   "horizonsName": "ds1-final.020114",
+   "horizonsStart": "1998-Oct-24",
+   "horizonsStop": "2003-Dec-31",
+   "note": "NAIF's archive copy of the file Horizons names (its own comments call it spk.merged.bsp, January 2002): held Horizons rows are its values. The navigation team's best radio solutions, 25 segments, merged. Type 1 records. Tracking to 2001-12-15; a prediction after that."
+  },
+  {
+   "name": "ds1_opnav_braille",
+   "file": "ds1_opnav_braille.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/ds1-a_c-spice-6-v1.0/ds1sp_1000/data/spk/ds1_opnav_braille.bsp",
+   "planets": "de405s",
+   "bytes": 22528,
+   "sha256": "1063100c31f84af003d061944e1138de44a7efd29fe5858f7e5ef67a96aaaead",
+   "accessed": "2026-12-25",
+   "note": "Not in Horizons' record. The optical navigation team's path from 1999-07-02 to 1999-07-29 06:00 TDB, with its own orbit of Braille (closest 28.4 km). Right relative to Braille, not around the Sun: both are about 384 km from JPL's present orbit of the asteroid (JPL#87). Use it for distances at the flyby only."
+  },
+  {
+   "name": "ds1_opnav_borrelly",
+   "file": "ds1_opnav_borrelly.bsp",
+   "kind": "tracked",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/ds1-a_c-spice-6-v1.0/ds1sp_1000/data/spk/ds1_opnav_borrelly.bsp",
+   "planets": "de405s",
+   "bytes": 3627008,
+   "sha256": "3bbbc79296db9cfe95093aae65cda6cb0170c43fffb17a7f74ea668948b58fe7",
+   "accessed": "2026-12-25",
+   "note": "Not in Horizons' record. The optical navigation team's path from 2001-08-24 to 2001-09-24, with its own orbit of Borrelly (closest 2,171.4 km at 22:29:33 UTC). Use it for distances at the flyby only."
+  },
+  {
+   "name": "de405s",
+   "file": "de405s.bsp",
+   "shared": true,
+   "url": "https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/spk/de405s.bsp",
+   "role": "planet positions (JPL DE405) for the files delivered 2008-12-18: the launch file's Earth-centred and Sun-centred parts meet only with these",
+   "bytes": 6547456,
+   "sha256": "505af704127294f9046c4bb6ce316fe32bc538d8ad8da63671561d3e8a0fa845",
+   "accessed": "2026-12-23"
+  }
+ ]
+}

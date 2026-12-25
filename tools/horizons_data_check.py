@@ -40,6 +40,9 @@ Flags
   rough-rows       many rows in a row with noise on them, back and forth (gapKm, dvMs: the worst single step)
   before-launch    rows from before liftoff (files.json: "liftoff"): the orbit run backwards, not the craft's motion
   possible-burn    a velocity step without a position jump, and nothing published
+                   writtenAtOnceS: the file gives a short burn as one instant and moves the craft by the step times this
+                   many seconds, half the burn's length. gapKm is that move; it is the burn's, not a jump. Only looked for where
+                   files.json says "burnsWrittenAtOnce"
   arc-join         the same, at the regular interval at which the file was put together from separate orbit solutions
                    that meet in position only (files.json: "arcJoins"): a break in the path, not a burn
   horizonsPlanetJumps  jumps only Horizons' serving has, where a file passes from one centre to another and Horizons'
@@ -103,6 +106,7 @@ CENTRES = {10: "Sun", 399: "Earth"}
 PLANET_NAMES = {"Mercury", "Venus", "Earth", "Moon", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
 SYSTEMS = []        # bodies of the planet systems taken apart for the craft being checked (files.json "systems")
 SMALL = []          # asteroids of the craft being checked (files.json "smallBodies"): mass and J2, or mass alone
+AT_ONCE = []        # not empty: the craft being checked has burns written as one instant (files.json "burnsWrittenAtOnce")
 UNTESTED_KMS2 = 1e-7     # no step test where J2 leaves out more of an asteroid's pull than this (0.1 mm/s each second)
 J2000 = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 MIN_GAP_KM, MIN_DV_MS = 0.010, 0.001     # smallest jump and velocity step reported
@@ -507,6 +511,7 @@ def add_small(craft, man):
             else:
                 table.pop(b, None)
     SMALL.clear()
+    AT_ONCE[:] = [craft] if man.get("burnsWrittenAtOnce") else []
     SYSTEMS.clear()
     for q in man.get("systems", []):
         for b in q["bodies"]:
@@ -566,15 +571,21 @@ def check_file(job):
     for a, b in (q for e in events for q in flown_apart(pl, centre, t, x, seam, acc, limP, limV, *e)):
         if not (i0 <= a + lo < i1 or (a + lo == i1 == final)):
             continue
-        step = float(seam[a + 1:b + 1].max())
+        at_once = tr.atOnce[a + lo + 1:b + lo + 1] if AT_ONCE else np.zeros(b - a)
+        # a move that belongs to a burn written as one instant is no jump
+        step = float(np.where(at_once > 0, 0.0, seam[a + 1:b + 1]).max())
         if untested(pl, centre, t[a:b + 1], x[a:b + 1]).any():       # no flight: two records of the file at one moment
             out.append({"t0": t[a], "t1": t[b], "rows": [int(a + lo), int(b + lo)], "jump": True, "gapKm": step, "dvMs": None,
                         "spoiled": None, "back": None, "rough": None, "seconds": None, "atSeam": True})
             continue
         dp, dv, s, gap = measure(pl, centre, t[a], x[a], t[b], x[b], acc[max(0, a - 1)])
+        once = None
         big = is_jump(gap, dv, t[b] - t[a], limP[a:b].max())
         if tr.exact[a + lo:b + lo + 1].all():       # an integrator's path only jumps between two records, and there we see it
             big, gap = step > SEAM_KM, step if step > SEAM_KM else gap
+            if not big and seam[a + 1:b + 1].max() > SEAM_KM:
+                k = int(np.argmax(seam[a + 1:b + 1]))
+                once, gap, s = float(at_once[k]), float(seam[a + 1 + k]), t[b] - t[a + 1 + k] + float(at_once[k])
         elif step > max(MIN_GAP_KM, 2 * SEAM_KM):   # two pieces of the file disagree at their shared moment
             big, gap = True, max(step, gap) if big else step
         back, rough = None, None
@@ -600,7 +611,7 @@ def check_file(job):
         out.append({"t0": t[a], "t1": t[b], "rows": [int(a + lo), int(b + lo)], "jump": bool(big), "gapKm": gap,
                     "missKm": float(np.linalg.norm(dp)), "dvMs": float(np.linalg.norm(dv)) * 1000,
                     "rtnMs": [q * 1000 for q in rtn(x[a], dv)], "burnAt": t[b] - s, "spoiled": sp, "back": back, "rough": rough,
-                    "seconds": whole_s})
+                    "seconds": whole_s, "once": once})
     step, faults = rows_check(tr, i0, i1)
     own = slice(i0 - lo, i1 - lo + 1)
     t, x, acc = t[own], x[own], acc[i0 - lo:i1 - lo]
@@ -792,6 +803,8 @@ def check_spans(craft, man, spans, jobs, before=None):
                     v["wholeSeconds"] = e["seconds"]
             else:
                 v["burnAt"] = iso(e["burnAt"])
+                if e.get("once"):
+                    v["writtenAtOnceS"] = sig(e["once"])
             if e["spoiled"]:
                 a, z, worst, at = e["spoiled"]
                 v["dontInterpolate"] = {"from": iso(a), "to": iso(z), "worstMs": sig(worst), "at": iso(at)}
