@@ -1,8 +1,8 @@
 {
- "operatingAsOf": "2026-09-11",
+ "operatingAsOf": "2026-12-09",
  "key": "hayabusa2",
  "name": "Hayabusa2",
- "destinationLabel": "Asteroid Ryugu, back to Earth, then Torifune and 1998 KY26",
+ "destinationLabel": "Asteroid Ryugu, back to Earth, then Torifune and 2015 BM510",
  "rocket": "H-IIA",
  "payload": "Hayabusa2 sample-return spacecraft (609 kg at launch)",
  "status": "Success",
@@ -14461,7 +14461,7 @@
    "url": "https://www.isas.jaxa.jp/en/missions/spacecraft/current/hayabusa2.html",
    "accessed": "2026-12-24",
    "tier": "primary",
-   "note": "Launch site and rocket, event dates (Japan time), goal, extended mission: 1998 KY26 in 2031, Earth in 2027 and 2028.",
+   "note": "Launch site and rocket, event dates (Japan time), goal, extended mission: 1998 KY26 in 2031, Earth in 2027 and 2028. (Plans after Torifune are out of date: see jaxa-status-2026-12.)",
    "read": true
   },
   {
@@ -14506,7 +14506,7 @@
    "url": "https://sj.jst.go.jp/stories/2026/s0911-01p.html",
    "accessed": "2026-12-24",
    "tier": "secondary",
-   "note": "18:30 Japan time; about 400 m from the surface; 5.3 km/s; about 840 by 340 m; Earth in December 2027 and June 2028, 1998 KY26 in July 2031.",
+   "note": "18:30 Japan time; about 400 m from the surface; 5.3 km/s; about 840 by 340 m; Earth in December 2027 and June 2028, 1998 KY26 in July 2031. (Plans after Torifune are out of date: see jaxa-status-2026-12.)",
    "read": true
   },
   {
@@ -14724,6 +14724,36 @@
    "sha256": "cf6ebcbb37a5d50a48ef3959aaddb773041cec485926c446e56c2a1db77ed754",
    "responses": 19,
    "note": "Horizons record 'hayabusa-2_merged' (-37), revised 2026-12-08: a chain of short solutions from JAXA, tracking data to 2026-12-01, prediction after; fixes after fitThrough are kind 'predicted' (drawn as projected). Used only where JAXA's own reconstructions (NAIF's Hayabusa2 archive, 2014-12-03 to 2023-09-05) have no usable path. Asked Sun-centred. The stay at Ryugu is not placed: the craft stands at the asteroid from arrival to departure."
+  },
+  {
+   "id": "jaxa-ion-engines-2026-09",
+   "type": "web page",
+   "authors": [
+    "JAXA Hayabusa2 Extended Mission Team"
+   ],
+   "year": 2026,
+   "title": "Ion engine operation after the Torifune flyby (in Japanese)",
+   "venue": "JAXA, 28 September 2026",
+   "url": "https://www.hayabusa2.jaxa.jp/topics/20260928_IES/index.html",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "Engine work from 9 July 2026; engine B failing from mid-August, its ion source supply found broken in late August; thrust again from engine D's ion source with engine B's neutralizer.",
+   "read": true
+  },
+  {
+   "id": "jaxa-status-2026-12",
+   "type": "web page",
+   "authors": [
+    "JAXA Hayabusa2 Project"
+   ],
+   "year": 2026,
+   "title": "Operations report, 24 June to 8 December 2026 (in Japanese)",
+   "venue": "JAXA, 9 December 2026",
+   "url": "https://www.hayabusa2.jaxa.jp/news/status/",
+   "accessed": "2026-12-24",
+   "tier": "primary",
+   "note": "1998 KY26 dropped; flyby of 2015 BM510, a D-type asteroid, in April 2028, with no Earth swing-by; Torifune at about 744 m from the centre and 400 m from the surface.",
+   "read": true
   }
  ],
  "frame": {
@@ -19027,12 +19057,12 @@
  },
  "statusDetail": {
   "state": "operating",
-  "asOf": "2026-09-11",
+  "asOf": "2026-12-09",
   "source": [
-   "jst-torifune-2026",
-   "isas-hayabusa2"
+   "jaxa-status-2026-12",
+   "jaxa-ion-engines-2026-09"
   ],
-  "text": "Flew past the asteroid Torifune on 5 July 2026. Next come two passes of Earth, in December 2027 and June 2028, then the asteroid 1998 KY26 in July 2031."
+  "text": "Flew past the asteroid Torifune on 5 July 2026. The ion engine it relied on failed that August, so the plan to reach 1998 KY26 in 2031 was dropped. The craft is now to fly past the asteroid 2015 BM510 in April 2028."
  },
  "summary": "Hayabusa2 brought back about 5.4 grams of the dark, carbon-rich asteroid Ryugu, some of it dug from a crater the mission made itself. It dropped the capsule over Australia in 2020 and flew on. In July 2026 it passed about 400 meters above the asteroid Torifune.",
  "goals": "The mission set out to learn how the solar system began and where the ingredients of life came from. The plan was to bring home at least a tenth of a gram of a carbon-rich asteroid, and to reach beneath its weathered surface by making a crater first.",
@@ -19104,6 +19134,15 @@
    "label": "Second touchdown",
    "text": "01:06 UTC, within 60 centimeters of the target, near the new crater.",
    "source": "jaxa-timeline"
+  },
+  {
+   "date": "2026-08",
+   "label": "Ion engine B fails",
+   "text": "The trouble began in mid-August. By pairing the ion source of engine D with the neutralizer of engine B, the team got thrust back.",
+   "source": [
+    "jaxa-ion-engines-2026-09",
+    "jaxa-status-2026-12"
+   ]
   }
  ],
  "chapters": [
@@ -19162,8 +19201,8 @@
    ]
   }
  ],
- "story": "# Hayabusa2: beneath the surface of Ryugu\n\nSunlight and space wear down the face of an asteroid. To find what the early solar system left there, you have to get underneath. Hayabusa2 carried a way to do it.\n\n## A year beside Earth\n\nIt left Tanegashima on 3 December 2014 and came back exactly a year later. Passing 3,090 kilometers up, it let Earth's gravity bend and stretch its path. Then the ion engines pushed, softly, for most of two and a half years.\n\n## A crater of its own\n\nRyugu turned out to be a dark heap of boulders. In September 2018 the craft dropped two hopping rovers onto it, and in October a lander the size of a microwave oven, MASCOT, which worked for 17 hours on one battery. On 21 February 2019 the craft itself came down, touched, and rose again.\n\nIn April it let go of a charge, hid, and left a small camera to watch. The blast opened a crater more than 10 meters wide. On 11 July the craft came down beside it, within 60 centimeters of its mark, for the material thrown out from below.\n\n## Five grams\n\nOn 5 December 2020 the capsule left the craft and, twelve hours later, came down in the Australian desert. The plan had asked for a tenth of a gram. Inside were about 5.4 grams of black grains and pebbles, steeped long ago in water, carrying amino acids and one of the letters of RNA.\n\n## Past Torifune\n\nHayabusa2 had fuel left, so it kept going. On 5 July 2026 it aimed itself at Torifune, an asteroid shaped like a snowman and less than a kilometer long, and went by 400 meters above the ground at more than five kilometers a second. It was built to creep up on an asteroid and hover. This time it had one look.\n\nTwo more passes of Earth will bend its path toward 1998 KY26. It is due there in July 2031, and it is not coming back.\n",
- "operatingSource": "JST Science Japan, 'Hayabusa2 achieves closest flyby in history: 400 meters from asteroid surface' (https://sj.jst.go.jp/stories/2026/s0911-01p.html)",
+ "story": "# Hayabusa2: beneath the surface of Ryugu\n\nSunlight and space wear down the face of an asteroid. To find what the early solar system left there, you have to get underneath. Hayabusa2 carried a way to do it.\n\n## A year beside Earth\n\nIt left Tanegashima on 3 December 2014 and came back exactly a year later. Passing 3,090 kilometers up, it let Earth's gravity bend and stretch its path. Then the ion engines pushed, softly, for most of two and a half years.\n\n## A crater of its own\n\nRyugu turned out to be a dark heap of boulders. In September 2018 the craft dropped two hopping rovers onto it, and in October a lander the size of a microwave oven, MASCOT, which worked for 17 hours on one battery. On 21 February 2019 the craft itself came down, touched, and rose again.\n\nIn April it let go of a charge, hid, and left a small camera to watch. The blast opened a crater more than 10 meters wide. On 11 July the craft came down beside it, within 60 centimeters of its mark, for the material thrown out from below.\n\n## Five grams\n\nOn 5 December 2020 the capsule left the craft and, twelve hours later, came down in the Australian desert. The plan had asked for a tenth of a gram. Inside were about 5.4 grams of black grains and pebbles, steeped long ago in water, carrying amino acids and one of the letters of RNA.\n\n## Past Torifune\n\nHayabusa2 had fuel left, so it kept going. On 5 July 2026 it aimed itself at Torifune, an asteroid shaped like a snowman and less than a kilometer long, and went by 400 meters above the ground at more than five kilometers a second. It was built to creep up on an asteroid and hover. This time it had one look.\n\nThe plan was to go on to a tiny, fast-spinning world, 1998 KY26, and arrive in 2031. In August 2026 the last ion engine it could count on stopped working. The engineers coaxed a push out of the working half of one engine and the working half of another, but nobody could say how long it would last, and the long way was given up. There is a nearer target instead: 2015 BM510, a rare kind of dark asteroid, in April 2028.\n",
+ "operatingSource": "JAXA Hayabusa2 Project, operations report of 9 December 2026, in Japanese (https://www.hayabusa2.jaxa.jp/news/status/)",
  "ids": {
   "horizons": "-37",
   "source": [
@@ -19226,5 +19265,5 @@
    "operatingSource": "Sci.News, 'Hayabusa-2 Snaps Stunning Close-Up Images of Asteroid Torifune during Flyby' (https://www.sci.news/space/hayabusa-2-close-up-images-asteroid-torifune-14902.html): flyby of (98943) Torifune (2001 CC21) on 5 July 2026; on to 1998 KY26 in 2031"
   }
  },
- "modelNote": "Drawn from 169 points: JAXA's own reconstructed path up to September 2023, and JPL Horizons for one day at the Earth pass of 2020 and for everything after. Between them the engine flies the craft with physics (planets, relativity, sunlight on its panels, 197 stretches of ion thrust, and 49 short burns fitted to the record) on 75 of the 170 legs. Every leg stays within 60 seconds along the path and 1,000 km to the side. Horizons' own path before September 2023 is up to 895,000 km from JAXA's, so it is not used there. After it, Horizons joins week-long solutions that disagree by up to 6,700 km, and the path breaks where they do. At Ryugu the craft is drawn at the asteroid itself, from arrival to departure: 20 km is too small to see at this scale. The last three days before arrival and the first three after leaving are a simple connecting curve. Points after 1 December 2026 are predictions."
+ "modelNote": "Drawn from 169 points: JAXA's own reconstructed path up to September 2023, and JPL Horizons for one day at the Earth pass of 2020 and for everything after. Between them the engine flies the craft with physics (planets, relativity, sunlight on its panels, 197 stretches of ion thrust, and 49 short burns fitted to the record) on 75 of the 170 legs. Every leg stays within 60 seconds along the path and 1,000 km to the side. Horizons' own path before September 2023 is up to 895,000 km from JAXA's, so it is not used there. After it, Horizons joins week-long solutions that disagree by up to 6,700 km, and the path breaks where they do. Those solutions run a few days ahead, so the ion thrust drawn from mid-August to 15 September 2026, when the engine had failed, is probably the plan and not what was flown. At Ryugu the craft is drawn at the asteroid itself, from arrival to departure: 20 km is too small to see at this scale. The last three days before arrival and the first three after leaving are a simple connecting curve. Points after 1 December 2026 are predictions."
 }

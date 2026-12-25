@@ -32,6 +32,7 @@
 - **Ion engines:** 197 stretches of thrust and 49 short burns. The most is 33 mN; JAXA gives 28 at most. Our stretches trade length against level, so a few come out high.
 - **Size of the pushes, ours and JAXA's (m/s):** March 2015 45.1 and 44; May 3.9 and 4; June 11.1 and 11; September 1.3 and 1.3; spring 2016 about 130 and 127; 2018 about 388 and 393.
 - **Four unlisted pushes** on 2021-02-09, 02-15, 02-23, and 03-16 (0.35 to 0.57 m/s) looked like joins between weekly solutions. They are not: in JAXA's hourly rows each is a steady push for about three hours, 0.175 m/s an hour or about 25 mN, the level of the ion engines. They are flown as short burns.
+- **Thrust from mid-August to 15 September 2026 is probably not real.** JAXA says ion engine B failed in mid-August, and its supply was found broken in late August. Horizons' weekly solutions run a few days ahead, so they seem to hold the planned push: the path jumps by 1,920 to 3,567 km at handovers from 12 August to 9 September, and on 16 September by 2,202 km, with 6.2 m/s taken back off the speed along the path. We follow Horizons there, inside the bound, until JAXA's own path is out. The restart matches: JAXA gives 9 July, our fit 2026-07-09 02:41.
 - **Xenon:** 23.7 kg to Ryugu (JAXA: 24), and 5.9 on the way home (7).
 - **Sunlight** (reflectivity factor 1.3): 12 m². The record alone gives 14.9 at 0.95 AU, 12.1 at 1.15, and 8.9 at 1.4.
 - **Mass:** 609 kg at launch. About 543 at departure from Ryugu and 520 after the Earth return, both worked back from the published xenon and speed left; about 2% uncertain. We found no published mass for the capsule and assumed 16 kg.
@@ -54,12 +55,13 @@
 
 ## Text
 
-- The old text gave one Earth flyby. There are two, 2015 and 2020, and two more are planned (December 2027 and June 2028), past the end of the published path.
+- **The plan changed in November 2026:** 1998 KY26 was dropped after the engine failure, and the next target is 2015 BM510 in April 2028 (JAXA, 9 December 2026, in Japanese). JAXA's mission page in English still gave the old plan on 2026-12-24.
+- The old text gave one Earth flyby. There are two, 2015 and 2020. The two planned for 2027 and 2028 went with the plan to reach 1998 KY26.
 - Sources: JAXA's event timeline, mission page, and press releases, NASA, DLR, CNES, JST Science Japan, Saiki et al. (2023), and four papers on the crater and the samples (abstracts only), read 2026-12-24.
 
 ## Not done
 
 - The flight around Ryugu itself: no asteroid view exists or is planned.
 - The capsule's own path: it left the craft twelve hours before landing.
-- 1998 KY26, until the published path reaches it. It ends on 2027-03-05.
+- 2015 BM510 (April 2028), until the published path reaches it. It ends on 2027-03-05.
 - An image of Torifune, and instruments.
