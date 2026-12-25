@@ -419,23 +419,28 @@ def truth_daily(hid, d0, d1, texts):
         rows, text, params = fetch(hid, min(missing), max(max(missing), min(missing) + 1), "1 d")
         texts.append((text, params)); have.update(rows)
     ok = [t for t in want if t in have]
-    return np.array(ok), np.array([have[t][0] for t in ok]), np.array([have[t][1] for t in ok]), used
+    return np.array(ok), np.array([have[t][0] for t in ok]), used
 
 
-def check_show(key, hid, fixes, w, texts, own=False):
+def check_show(key, hid, fixes, w, texts, own=None):
     """Integrate from the window's outer fixes to the show edges (the
     engine's own code, headless) and cut the interval where it passes
     SHOW_REL x r of Horizons. Returns (show, maxRatio, maxKm, used).
-    own: the fixes come from the mission's path of the body, not Horizons' orbit of it. The two disagree from the start, so
-    what is measured is the n-body span itself: flown from Horizons' own states at the window's ends."""
+    own: (flight, name) where the fixes come from the mission's path of the body: the span is measured against that file, not
+    Horizons, and cut where the file ends. (Borrelly's holds the push of its own gas, which the engine doesn't fly.)"""
     inside = [f for f in fixes if w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6]
     lo, hi = inside[0], inside[-1]
     show = list(w["show"])
-    jd, P, V, used = truth_daily(hid, show[0], show[1], texts)
-    tu = jd - J2000 - np.array([hf.tdb_minus_utc_s(hf.EPOCH + dt.timedelta(days=float(j - J2000))) for j in jd]) / 86400
     if own:
-        ends = [int(np.argmax(tu >= lo[0] - J2000)), len(tu) - 1 - int(np.argmax(tu[::-1] <= hi[0] - J2000))]
-        lo, hi = ([float(tu[i]) + J2000, *map(float, P[i]), *map(float, V[i])] for i in ends)
+        import clean_record
+        jd = np.arange(math.floor(show[0] + J2000 - 0.5) + 0.5, show[1] + J2000 + 1, 1.0)
+        P, V = clean_record.asteroid_states(*own, (jd - J2000) * 86400)[1:]
+        ok, used = ~np.isnan(P).any(axis=1) & ~np.isnan(V).any(axis=1), set()
+        jd, P = jd[ok], P[ok]
+        show = [max(show[0], jd[0] - J2000), min(show[1], jd[-1] - J2000)]
+    else:
+        jd, P, used = truth_daily(hid, show[0], show[1], texts)
+    tu = jd - J2000 - np.array([hf.tdb_minus_utc_s(hf.EPOCH + dt.timedelta(days=float(j - J2000))) for j in jd]) / 86400
     res = run_engine_js("""async (a) => {
       const E = await import('/engine/index.js');
       const side = (f, t1, ts) => { if (!ts.length) return [];
@@ -655,7 +660,7 @@ def main():
                             "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"})
         if own:
             src = {**stay_source(args.flight, key.capitalize(), json.dumps(sorted(fix_idx))),
-                   "note": f"the mission's own path of the body, only as long as its file; Horizons' orbit ({hid.rstrip(';')}) checks the n-body span over the show interval"}
+                   "note": "the mission's own path of the body; it also checks the n-body span over the show interval"}
             sources_out[-1], sid = src, src["id"]
         bodies_out[key] = {"source": sid, "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
                            "fixes": sorted(fix_idx), "windows": windows}
@@ -673,7 +678,7 @@ def main():
                 w["show"][1] = min([e for e in events if e > w["stay"][1]], default=w["to"])
                 w["show"] = [min(w["show"][0], w["from"]), max(w["show"][1], w["to"])]
             w["show"], ratio, km, used = check_show(k, hid, sorted(b["fixes"]), w, show_texts.setdefault(k, []),
-                                                  own=w["event"] != "stay" and in_mission_file(args.flight, k.capitalize()))
+                                                  own=(args.flight, k.capitalize()) if w["event"] != "stay" and in_mission_file(args.flight, k.capitalize()) else None)
             r.update({"show": w["show"], "showMaxRatio": ratio, "showMaxKm": km})
             src = next(x for x in sources_out if x["id"] == b["source"])
             src["archived"] = sorted(set(src.get("archived", [])) | set(used))
