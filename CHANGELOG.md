@@ -8,8 +8,7 @@ published package), so entries are dated instead.
 
 - **Deep Space 1 audited.** Its path is flown with physics from the navigation
   team's own file, with three years of ion thrust fitted to the record. It
-  used to be 11 plain curves, up to about 3 million km off. New text,
-  chapters, and story.
+  used to be 11 plain curves. New text, chapters, and story.
 - **Comet Borrelly and asteroid Braille are where Deep Space 1 met them.**
   Borrelly's place comes from the mission's own file: today's orbit of the
   comet does not reach back to 2001.
