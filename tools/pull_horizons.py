@@ -513,6 +513,24 @@ PLANS = {
                        "leave": "2019-11-13T01:05:00Z", "first": "2019-11-16T00:00:00Z"}],
         },
     },
+    "deep_space_1": {
+        "target": "-30",
+        "sourceNote": ("Horizons record 'ds1-final.020114' (-30), revised 2002-01-14: the navigation team's radio solutions, 25 merged, read from "
+                       "NAIF's archive copy (ds1_radionav.bsp); tracking data to 2001-12-15, prediction after. Asked Sun-centred."),
+        "speedRelaxedIn": "burn windows, first 3 days after launch",
+        "cruise": {
+            "launchBody": "Earth", "launch": "1998-10-24T12:08:00Z", "launchSrc": "rayman-2000",
+            "start": "1998-10-24T18:00:00Z",      # the record starts 17:58:57
+            "stop": "2001-12-18T20:00:00Z",       # the day the engine was turned off and the mission ended
+            "zones": {},
+            # Published hydrazine burns (data/horizons-check/deep_space_1/listed.json); all others were made with the ion engine.
+            "burnsAt": [{"t": t, "name": n, "src": "riedel-2000"} for t, n in [
+                ("1999-07-13T13:35:00Z", "encounter rehearsal, first correction"), ("1999-07-13T16:32:00Z", "encounter rehearsal, second correction"),
+                ("1999-07-27T19:45:00Z", "correction one day before Braille")]],
+            "anchorsAt": [{"t": "1999-07-29T04:46:00Z", "why": "encounter"},       # Braille
+                          {"t": "2001-09-22T22:29:33Z", "why": "encounter"}],      # Borrelly (the optical file's closest approach)
+        },
+    },
 }
 
 
