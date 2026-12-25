@@ -161,14 +161,17 @@ def local_states(hid):
 
 def fetch(hid, jd0, jd1, step, centre="500@10"):
     """Fetch [jd0, jd1] (TDB) at step; archived in sources/horizons/fit_small_body_fixes/."""
-    h1.CACHE = horizons_dir("fit_small_body_fixes")
+    before, h1.CACHE = h1.CACHE, horizons_dir("fit_small_body_fixes")
     def iso(j):   # to the nearest minute (a float just under the hour must not print as :59)
         d = dt.datetime(2000, 1, 1, 12) + dt.timedelta(days=j - J2000) + dt.timedelta(seconds=30)
         return d.strftime("%Y-%m-%d %H:%M")
     params = {"COMMAND": f"'{hid}'", "EPHEM_TYPE": "VECTORS", "CENTER": f"'{centre}'", "REF_PLANE": "ECLIPTIC",
               "REF_SYSTEM": "J2000", "VEC_TABLE": "2", "OUT_UNITS": "AU-D", "CSV_FORMAT": "YES", "OBJ_DATA": "YES",
               "START_TIME": f"'{iso(jd0)}'", "STOP_TIME": f"'{iso(jd1)}'", "STEP_SIZE": f"'{step}'"}
-    text = h1.hz_get(params)
+    try:
+        text = h1.hz_get(params)
+    finally:
+        h1.CACHE = before           # the craft's own tables are archived elsewhere (event_points), and looked for there on a rerun
     if "$$SOE" not in text:
         raise h1.HorizonsUnavailable(f"no vectors for {hid}: {text[-400:]}")
     rows = {}
