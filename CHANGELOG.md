@@ -4,6 +4,13 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-25
+
+- **Deep Space 1's Horizons record checked** (`data/horizons-check/deep_space_1/`).
+  It is the navigation team's final file, 25 orbit solutions end to end. The
+  check finds all 22 jumps its archive lists, and 5 more it doesn't, the
+  largest 5,861 km on 2001-05-23. No drawn path changes yet.
+
 ## 2026-12-24
 
 - **Hayabusa2 audited.** Its path is flown with physics from JAXA's own files,

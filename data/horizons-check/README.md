@@ -15,7 +15,7 @@ One folder per craft:
 - `header.json`: corrections to the text of the Horizons object page, with evidence.
 - `known.json`: errors found by other means, which the check must also find.
 
-## What was found (2026-12-22 and 23)
+## What was found (2026-12-22 to 25)
 
 | Craft | Rows checked | Position jumps | Largest | Burns without a jump | Notes |
 |---|---|---|---|---|---|
@@ -29,6 +29,7 @@ One folder per craft:
 | New Horizons | 13,300 integrator records | 3 | 4,719 km | 18 | all 18 published burns found, in the mission's reconstructions; about 500 thruster pulses of 5 cm/s or less |
 | OSIRIS-REx / OSIRIS-APEX | 1.11 million | 50 | 2,574 km | 160 | all 12 published burns found, most within 1% of their size; planned from 2025-01-27 |
 | Hayabusa2 | 118,824 in JAXA's files, 107,393 of Horizons' | 16 (Horizons: 352 over 5 km) | 0.8 km (Horizons: 846,300 km) | 423 | all 18 published burns found, in JAXA's reconstructions, which replace Horizons' path to 2023-09-05 |
+| Deep Space 1 | 78,845 integrator records | 27 | 44,250 km | 297 | 22 of the jumps are in the archive's own list; 5 are not; ion thrust in 11 spans |
 
 - **New Horizons:** Horizons serves old predictions for three stretches that the navigation team has since reconstructed: 2006 (up to
   1,159 km off), 2007-03-19 to 2012-05-01 (up to 198 km), and 2019-12-14 to 2021-10-01 (up to 4,760 km). That is where its two large jumps
@@ -79,6 +80,18 @@ One folder per craft:
   - JAXA's newest file is made of solutions 35 days long that meet in position but not in velocity: 17 steps of up to 5.4 m/s
     from February 2022 on (`arc-join`), which are not burns. In the first half of May 2023 it also holds a push like an ion engine's that Horizons
     doesn't have; the two are up to 1,434 km apart there, and we can't tell which is closer.
+- **Deep Space 1:** Horizons serves the navigation team's final file, 25 orbit solutions end to end; NAIF's archive holds the same
+  file (`ds1_radionav`). NAIF listed the jumps where the solutions meet in the file's comments: the check finds all 22, with the same sizes.
+  The comments call each solution continuous, but three larger jumps sit inside them: 610 km on 1999-11-03, and 27 km and
+  5,861 km on 2001-05-23. (Two of 1 and 2 km, in November 1998, aren't in the list either, and a 128 km one on 2001-05-29 comes 52 minutes
+  before a listed jump and is counted with it.)
+  - The largest jumps are in the months of ion thrust: 14,710 km on 1999-09-06, 44,250 km on 1999-10-21, 15,500 km on 2000-06-18.
+  - 189 steps are short burns that the file writes as one instant: the velocity steps, and the position moves by that step times half the
+    burn's length (300 s in most). They are burns, not jumps (`writtenAtOnceS`).
+  - At Braille the archive's optical navigation file is right relative to the asteroid (closest 28.4 km; the radio path passes the
+    same asteroid orbit at 310 km), but not around the Sun: seen from JPL's present orbit of Braille, the radio path passes at 102 km and the
+    optical one at 340 km. So we keep Horizons' path, and take flyby distances from the optical files. At Borrelly they give 2,171.4 km.
+  - The last correction before Braille (1999-07-28 22:25) isn't in the radio path.
 - **Parker's planet changes:** Horizons' copy jumps by 0.12 to 0.17 km at 13 changes of centre near Venus and at launch, for the
   same reason (`horizonsPlanetJumps`).
 - **Lucy, Parker, BepiColombo:** every jump in the files Horizons uses sits where two pieces or records meet, so nothing is interpolated
