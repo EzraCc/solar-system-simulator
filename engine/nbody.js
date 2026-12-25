@@ -101,10 +101,14 @@
 // Engines on a massless particle: `thrust` (engine 0.19.0), piecewise-
 // constant spans in RTN or inertial axes, as acceleration or as force with
 // a mass that falls by the rocket equation; see thrustEntry. rkf78 only.
+// A flexible push on a massless particle: `push` (engine 0.37.0), e.g. a
+// comet's own gas, or that gas on a craft near it; see push.js. rkf78 only.
 //
 // Self-checks (tools/check_engine_nbody.py): energy and angular momentum
 // conservation, a two-body system against Kepler, the integrators against
 // each other, and the order of convergence.
+
+import { pushEntries, pushEdges, pushAccelerations, pushMaxStep } from './push.js';
 
 export const C_AU_PER_DAY = 299792.458 * 86400 / 149597870.7;
 
@@ -209,7 +213,7 @@ export function makeSystem(def) {
   });
   if (parts.some((p) => p.figure || p.tides)) throw new Error('nbody: a massless particle has no figure or tides');
   // Radiation pressure from the star on particles (engine 0.16.0): see srpBeta.
-  const srp = [], thermal = [], thrust = [];
+  const srp = [], thermal = [], thrust = [], push = [];
   parts.forEach((p, j) => {
     if (p.srp) {
       const e = srpEntry(p.srp, star, def.units);
@@ -219,15 +223,16 @@ export function makeSystem(def) {
     if (p.thermal) thermal.push({ k: nMassive + j, ...thermalEntry(p.thermal, p.srp, star, def.units),
       sh: p.srp && p.srp.shadow ? occultersOf(p.srp.shadow, bodies, star, def.units) : null });
     if (p.thrust) { const e = thrustEntry(p.thrust, def.units, def.epoch || 0); if (e.t0.length || e.kt.length) thrust.push({ k: nMassive + j, ...e }); }
+    if (p.push) push.push(...pushEntries(p.push, nMassive + j, (name) => { const i = names.indexOf(name); return i < nMassive ? i : -1; }, def.units));
   });
-  if (bodies.some((b) => b.srp || b.thermal || b.thrust)) throw new Error('nbody: srp, thermal and thrust are for massless particles (craft), not massive bodies');
+  if (bodies.some((b) => b.srp || b.thermal || b.thrust || b.push)) throw new Error('nbody: srp, thermal, thrust and push are for massless particles (craft), not massive bodies');
   for (const f of figures) if (f.locked) {
     const q = names.indexOf(f.locked);
     if (q < 0 || q >= nMassive || q === f.k) throw new Error('nbody figure: locked needs another massive body, not ' + f.locked);
     f.host = q;
   }
-  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp, thermal, thrust,
-    thrustEdges: thrustEdges(thrust) };
+  const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp, thermal, thrust, push,
+    thrustEdges: thrustEdges(thrust), pushEdges: pushEdges(push) };
   if (frame === 'star') toBarycentric(sys);
   return sys;
 }
@@ -919,6 +924,7 @@ export function accelerations(sys, x, v, out, relativity = false, t = sys.t) {
   if (sys.srp?.length && !off?.srp) srpAccelerations(sys, x, v, out, t);
   if (sys.thermal?.length && !off?.thermal) thermalAccelerations(sys, x, v, out, t);
   if (sys.thrust?.length && !off?.thrust) thrustAccelerations(sys, x, v, out, t);
+  if (sys.push?.length && !off?.push) pushAccelerations(sys, x, v, out, t);
   if (relativity === 'eih') eihAccelerations(sys, x, v, out);
   else if (relativity) {
     const g0 = gm[0], c2 = sys.c * sys.c;
@@ -1405,7 +1411,7 @@ export const RKF78_TABLE = { c: RK_C, a: RK_A, b8: RK_B8 };
 function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
   const N = x.length;
   const kx = scratch.kx, kv = scratch.kv, xs = scratch.xs, vs = scratch.vs;
-  if (sys.thrust?.length) sys.tStepMid = t + h / 2;   // thrust: the span this step lies in
+  if (sys.thrust?.length || sys.pushEdges?.length) sys.tStepMid = t + h / 2;   // thrust, push: the span this step lies in
   for (let s = 0; s < 13; s++) {
     const row = RK_A[s];
     for (let q = 0; q < N; q++) {
@@ -1459,16 +1465,18 @@ function rkf78(sys, t1, opts) {
   if (opts.maxStep && !opts.fixed) h = dir * Math.min(Math.abs(h), typeof opts.maxStep === 'function' ? opts.maxStep(s) : opts.maxStep);
   let steps = 0, rejected = 0;
   const onStep = opts.onStep;
-  const edges = s.thrust?.length && !s.off?.thrust ? s.thrustEdges : null;
+  const kicks = s.thrust?.length && !s.off?.thrust ? s.thrustEdges : null, pushes = s.push?.length && !s.off?.push;
+  const edges = pushes && s.pushEdges.length ? Float64Array.from([...(kicks || []), ...s.pushEdges].sort((p, q) => p - q)) : kicks;
   let kickedAt = dir < 0 ? null : s.t;   // a kick at the start is already in the state going forward
   while (dir * (t1 - s.t) > 0) {
+    if (pushes && !opts.fixed) h = dir * Math.min(Math.abs(h), pushMaxStep(s));
     let land = null;   // the exact time a clamped step lands on (t1 or an edge)
     if (dir * (s.t + h - t1) >= 0) { h = t1 - s.t; land = t1; }
     if (edges) {   // stop at the next thrust edge ahead, so no step straddles a switch
       const e = nextEdge(edges, s.t, dir);
       if (e != null && dir * (s.t + h - e) >= 0) { h = e - s.t; land = e; }
     }
-    if (edges && dir < 0 && kickedAt !== s.t) {   // leaving a kick backward: take it off (onStep sees both sides, engine 0.23.0)
+    if (kicks && dir < 0 && kickedAt !== s.t) {   // leaving a kick backward: take it off (onStep sees both sides, engine 0.23.0)
       const k = onStep && kickAt(s, s.t);
       applyKicks(s, s.t, -1); kickedAt = s.t;
       if (k) onStep(s);
@@ -1476,7 +1484,7 @@ function rkf78(sys, t1, opts) {
     const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch, s.t, forces);
     if (r.err <= 1 || opts.fixed) {
       s.x = r.x; s.v = r.v; s.t = land ?? s.t + h; steps++;
-      if (edges && dir > 0) {   // arriving at a kick forward: apply it (onStep sees both sides, engine 0.23.0)
+      if (kicks && dir > 0) {   // arriving at a kick forward: apply it (onStep sees both sides, engine 0.23.0)
         if (onStep && kickAt(s, s.t)) onStep(s);
         applyKicks(s, s.t, 1);
       }
@@ -1528,8 +1536,8 @@ export function keplerDrift(gm, r0v, v0v, dt) {
 function wh(sys, t1, opts) {
   const off = offSet(opts.off);
   if (opts.relativity === 'eih' || opts.forces?.length || (sys.figures?.length && !off?.figure) || (sys.tides?.length && !off?.tides)
-      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)) || (sys.srp?.length && !off?.srp) || (sys.thermal?.length && !off?.thermal) || (sys.thrust?.length && !off?.thrust))
-    throw new Error("nbody wh: relativity 'eih', forces, figure, tides, srp, thermal, thrust and a moving zonal pole need rkf78");
+      || (!off?.zonal && sys.zonal?.some((z) => !z.pole)) || (sys.srp?.length && !off?.srp) || (sys.thermal?.length && !off?.thermal) || (sys.thrust?.length && !off?.thrust) || (sys.push?.length && !off?.push))
+    throw new Error("nbody wh: relativity 'eih', forces, figure, tides, srp, thermal, thrust, push and a moving zonal pole need rkf78");
   const s = cloneSystem(sys);
   s.off = off;
   const n = s.gm.length, nM = s.nMassive, g0 = s.gm[0];
@@ -1600,7 +1608,7 @@ function wh(sys, t1, opts) {
 }
 
 // Terms a run leaves out: opts.off, e.g. ['figure', 'tides'] or {tides: true}.
-const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp', 'thermal', 'thrust'];
+const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp', 'thermal', 'thrust', 'push'];
 function offSet(off) {
   if (!off) return null;
   const o = Array.isArray(off) ? Object.fromEntries(off.map((q) => [q, true])) : { ...off };
@@ -1626,7 +1634,7 @@ export function unnormalise(n, m) {
 //   eihMinGM: the least GM that is a 1PN source);
 //   forces: [f(t, x, v, out, sys)] extra accelerations added to out (rkf78);
 //   off: terms the system carries but this run leaves out ('zonal', 'rings',
-//   'figure', 'tides', 'srp', 'thermal', 'thrust'), e.g. to see what each one does.
+//   'figure', 'tides', 'srp', 'thermal', 'thrust', 'push'), e.g. to see what each one does.
 export function integrate(sys, t1, opts = {}) {
   const m = opts.method || 'rkf78';
   if (m === 'rkf78') return rkf78(sys, t1, opts);

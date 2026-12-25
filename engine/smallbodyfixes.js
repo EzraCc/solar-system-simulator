@@ -37,7 +37,8 @@
 // Data, per flight (the v2 build puts a flight's bodies in its path file,
 // fetched when the flight is shown; the index record names the bodies so
 // the app hides them until they land: declareSmallBodyFixes):
-//   { <key>: { fixes: [[jdUt, x, y, z, vx, vy, vz], ...],
+//   { <key>: { push?: {accel: [A1, A2, A3], sun: 'water-ice', ...}, a comet's own gas (engine 0.37.0; push.js),
+//       fixes: [[jdUt, x, y, z, vx, vy, vz], ...],
 //       windows: [{ from, to, flight, event, ca, show: [from, to] }] } }
 //   (days since J2000, UT)
 //
@@ -71,6 +72,7 @@ const _rows = {};      // key -> Map(jdUt -> row)
 const _windows = {};   // key -> [{from, to, show?, reach?, ...}]
 const _orbits = {};    // key -> [elements of each fix] (orbit lines)
 const _ext = {};       // key -> [{t0, t1, ts, P, V}] integrated spans outside windows
+const _push = {};      // key -> a comet's push from its own gas (push.js), flown in the spans outside windows
 const _declared = new Set();
 const _general = {};   // key -> {ts, P, V, orbits} a dwarf planet's fixes for all years
 const _missionWindows = {};   // key -> [[from, to], ...] bodies without fixes
@@ -99,9 +101,10 @@ function planetPull(t, x, out, q) {
 
 // Integrate a body from (t0, pos, vel) to t1 with the Sun and planets;
 // samples every SMALL_BODY_SAMPLE_DAYS and at t1, in time order. Exported
-// for tools/fit_small_body_fixes.py's check against Horizons.
-export function integrateSmallBody(t0, pos, vel, t1) {
-  const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [{ name: 'b', pos, vel }], epoch: t0 });
+// for tools/fit_small_body_fixes.py's check against Horizons. push: the
+// body's own (a comet's gas), or null.
+export function integrateSmallBody(t0, pos, vel, t1, push = null) {
+  const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [{ name: 'b', pos, vel, push }], epoch: t0 });
   const forces = [(t, x, v, out) => planetPull(t, x, out, 3)];
   const dir = Math.sign(t1 - t0), n = Math.max(1, Math.ceil(Math.abs(t1 - t0) / SMALL_BODY_SAMPLE_DAYS));
   const ts = [t0], P = [pos.slice()], V = [vel.slice()];
@@ -156,7 +159,7 @@ function build(key) {
     if (w.show[1] > ts[b]) ext.push({ t0: ts[b], t1: w.show[1], from: b, to: w.show[1], seg: null });
   }
   _ext[key] = ext;
-  const span = (g) => g.seg || (g.seg = integrateSmallBody(ts[g.from], P[g.from], V[g.from], g.to));
+  const span = (g) => g.seg || (g.seg = integrateSmallBody(ts[g.from], P[g.from], V[g.from], g.to, _push[key]));
   const mission = _mission[key] = (t) => {
     let s;
     const seg = inWindow(key, t) ? null : ext.find((g) => t >= g.t0 && t <= g.t1);
@@ -229,6 +232,7 @@ export function addSmallBodyFixes(bodies) {
     if (!SMALL_BODIES[key] || !b.fixes || !b.fixes.length) continue;
     if (!_rows[key]) _rows[key] = new Map();
     for (const r of b.fixes) _rows[key].set(r[0], r);
+    if (b.push) _push[key] = b.push;
     _epochs[key] = (_epochs[key] || 0) + 1;
     const have = new Set((_windows[key] || []).map((w) => w.flight + '@' + w.ca));
     _windows[key] = [...(_windows[key] || []), ...(b.windows || []).filter((w) => !have.has(w.flight + '@' + w.ca))];
@@ -241,7 +245,7 @@ export function addSmallBodyFixes(bodies) {
 // The whole file, or null to go back to the elements everywhere.
 export function setSmallBodyFixes(data) {
   for (const key of Object.keys(_rows)) {
-    delete _rows[key]; delete _windows[key]; delete _orbits[key]; delete _ext[key]; delete _mission[key];
+    delete _rows[key]; delete _windows[key]; delete _push[key]; delete _orbits[key]; delete _ext[key]; delete _mission[key];
     _epochs[key] = (_epochs[key] || 0) + 1;
     if (SMALL_BODIES[key]) delete SMALL_BODIES[key].elements._fix;
   }
