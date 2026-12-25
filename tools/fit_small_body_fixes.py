@@ -325,6 +325,40 @@ def stay(flight, name, start, end, half, last):
                                                     "caErrKm": 0.0, "ca": hf.iso(start), "caDistanceKm": None}
 
 
+def in_mission_file(flight, name):
+    """Whether the craft's checked record (files.json "smallBodies") has the mission's own path of this body."""
+    from fetch_trajectory_files import manifest_path
+    path = manifest_path(flight)
+    return os.path.exists(path) and any(b["name"] == name for b in json.load(open(path)).get("smallBodies", []))
+
+
+def met(flight, name, jd_guess, half):
+    """A body flown past, read from the mission's own path of it (Borrelly in 2001: JPL's present orbit of the comet, fitted
+    to 2014-2025, is 230,000 km from where Deep Space 1 met it): closest approach (JD TDB), its distance (km), the grid and states where the
+    file covers it, the craft's distance (km), and the state at closest approach. The craft's path is its checked record."""
+    import clean_record
+    e = math.radians(clean_record.C.OBLIQUITY_J2000_DEG)
+    m = np.array([[1, 0, 0], [0, math.cos(e), math.sin(e)], [0, -math.sin(e), math.cos(e)]])
+    pull = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D")
+    et = lambda jd: (np.asarray(jd, float) - J2000) * 86400  # noqa: E731
+    body = lambda jd: clean_record.asteroid_states(flight, name, et(jd))[1:]  # noqa: E731
+
+    def distance(jd):
+        return np.linalg.norm(pull.states(et(jd))[:, :3] @ m.T - body(jd)[0] * AU_KM, axis=1)
+    jdc = jd_guess
+    for span, step in ((1.5, 600), (900 / 86400, 5), (6 / 86400, 0.05)):
+        t = jdc + np.arange(-span, span, step / 86400)
+        jdc = float(t[int(np.nanargmin(distance(t)))])
+    ts = np.array(grid(jdc, half))
+    P, V = body(ts)
+    ok = ~np.isnan(P).any(axis=1) & ~np.isnan(V).any(axis=1)
+    ts, P, V = ts[ok], P[ok], V[ok]
+    d = distance(ts)
+    good = ~np.isnan(d)                 # the check leaves out steps in the craft's path
+    at = body([jdc])
+    return jdc, float(distance([jdc])[0]), ts, P, V, np.interp(ts, ts[good], d[good]), [*at[0][0], *at[1][0]]
+
+
 def stay_source(flight, name, text):
     """The sources[] entry of a body read from the mission's own file of it."""
     import clean_record
@@ -382,18 +416,23 @@ def truth_daily(hid, d0, d1, texts):
         rows, text, params = fetch(hid, min(missing), max(max(missing), min(missing) + 1), "1 d")
         texts.append((text, params)); have.update(rows)
     ok = [t for t in want if t in have]
-    return np.array(ok), np.array([have[t][0] for t in ok]), used
+    return np.array(ok), np.array([have[t][0] for t in ok]), np.array([have[t][1] for t in ok]), used
 
 
-def check_show(key, hid, fixes, w, texts):
+def check_show(key, hid, fixes, w, texts, own=False):
     """Integrate from the window's outer fixes to the show edges (the
     engine's own code, headless) and cut the interval where it passes
-    SHOW_REL x r of Horizons. Returns (show, maxRatio, maxKm, used)."""
+    SHOW_REL x r of Horizons. Returns (show, maxRatio, maxKm, used).
+    own: the fixes come from the mission's path of the body, not Horizons' orbit of it. The two disagree from the start, so
+    what is measured is the n-body span itself: flown from Horizons' own states at the window's ends."""
     inside = [f for f in fixes if w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6]
     lo, hi = inside[0], inside[-1]
     show = list(w["show"])
-    jd, P, used = truth_daily(hid, show[0], show[1], texts)
+    jd, P, V, used = truth_daily(hid, show[0], show[1], texts)
     tu = jd - J2000 - np.array([hf.tdb_minus_utc_s(hf.EPOCH + dt.timedelta(days=float(j - J2000))) for j in jd]) / 86400
+    if own:
+        ends = [int(np.argmax(tu >= lo[0] - J2000)), len(tu) - 1 - int(np.argmax(tu[::-1] <= hi[0] - J2000))]
+        lo, hi = ([float(tu[i]) + J2000, *map(float, P[i]), *map(float, V[i])] for i in ends)
     res = run_engine_js("""async (a) => {
       const E = await import('/engine/index.js');
       const side = (f, t1, ts) => { if (!ts.length) return [];
@@ -539,6 +578,7 @@ def main():
         bodies_out[key] = {"source": src["id"], "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"], "fixes": sorted(rows), "windows": [w]}
     for key, dates in inter.items():
         hid = horizons_id(key, sb[key]["name"])
+        own = in_mission_file(args.flight, key.capitalize())
         windows, all_ts, all_P, all_V, all_err, all_ratio, fix_idx = [], [], [], [], [], [], []
         texts, local_used = [], set()
         for d, d_end, seen in dates:
@@ -549,14 +589,21 @@ def main():
                 span = hf.tdb_jd(hf.utc(d_end)) - jd_guess
                 jdc, dmin, vrel = round(jd_guess + span / 2, 6), None, None
                 half += math.ceil(span / 2)
+            elif own:
+                jdc, dmin, ts, P, V, dcraft, ca_state = met(args.flight, key.capitalize(), jd_guess, half)
             elif craft:
                 jdc, dmin, vrel = ep.refine_min(craft, hid, jd_guess)
             else:
                 jdc, dmin, vrel = jd_guess, None, None
-            ts, P, V, used, fetched = truth(hid, jdc, half, texts)
+            if own:
+                used, fetched = [], []
+            else:
+                ts, P, V, used, fetched = truth(hid, jdc, half, texts)
             local_used.update(used)
             # craft distance for the bound
-            if craft:
+            if own:
+                pass
+            elif craft:
                 cj, cp, _ = ep.window(craft, ts[0], ts[-1], "1 h")
                 cpi = np.stack([np.interp(ts, cj, cp[:, j]) for j in range(3)], axis=1)
                 dcraft = np.linalg.norm(cpi - P, axis=1) * AU_KM
@@ -567,7 +614,8 @@ def main():
             ca_i = int(np.argmin(np.abs(ts - jdc)))
             idx, err, ratio = place(ts, P, V, bound, [0, len(ts) - 1, ca_i])
             # exact closest-approach state as a fix too (TLIST)
-            ca_state = ep.states_at(hid, [jdc])[0] if craft else None
+            if not own:
+                ca_state = ep.states_at(hid, [jdc])[0] if craft else None
             ts_f = list(ts[idx]); P_f = list(P[idx]); V_f = list(V[idx])
             if ca_state is not None:
                 ts_f.append(jdc); P_f.append(np.array(ca_state[:3])); V_f.append(np.array(ca_state[3:]))
@@ -602,6 +650,10 @@ def main():
                                       "OUT_UNITS": "AU-D", "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"},
                             "sha256": sha, "archived": sorted(local_used), "fetchedNow": len(texts),
                             "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"})
+        if own:
+            src = {**stay_source(args.flight, key.capitalize(), json.dumps(sorted(fix_idx))),
+                   "note": f"the mission's own path of the body, only as long as its file; Horizons' orbit ({hid.rstrip(';')}) checks the n-body span over the show interval"}
+            sources_out[-1], sid = src, src["id"]
         bodies_out[key] = {"source": sid, "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
                            "fixes": sorted(fix_idx), "windows": windows}
     # show interval: previous to next flight event, checked against Horizons
@@ -617,12 +669,13 @@ def main():
             if w["event"] == "stay":             # to the next event after it leaves
                 w["show"][1] = min([e for e in events if e > w["stay"][1]], default=w["to"])
                 w["show"] = [min(w["show"][0], w["from"]), max(w["show"][1], w["to"])]
-            w["show"], ratio, km, used = check_show(k, hid, sorted(b["fixes"]), w, show_texts.setdefault(k, []))
+            w["show"], ratio, km, used = check_show(k, hid, sorted(b["fixes"]), w, show_texts.setdefault(k, []),
+                                                  own=w["event"] != "stay" and in_mission_file(args.flight, k.capitalize()))
             r.update({"show": w["show"], "showMaxRatio": ratio, "showMaxKm": km})
             src = next(x for x in sources_out if x["id"] == b["source"])
             src["archived"] = sorted(set(src.get("archived", [])) | set(used))
             src["fetchedNow"] = src.get("fetchedNow", 0) + len(show_texts[k])
-            src["note"] = src["note"] if w["event"] == "stay" else ("states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; "
+            src["note"] = src["note"] if src["type"] == "spice" else ("states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; "
                            "daily states over each show interval check the n-body span")
             yrs = (w["show"][1] - w["show"][0]) / 365.25
             log(f"{k}: shown {w['from'] - w['show'][0]:.0f} d before and {w['show'][1] - w['to']:.0f} d after the window "

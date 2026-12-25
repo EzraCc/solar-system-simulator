@@ -53,5 +53,14 @@
    "sha256": "505af704127294f9046c4bb6ce316fe32bc538d8ad8da63671561d3e8a0fa845",
    "accessed": "2026-12-23"
   }
+ ],
+ "smallBodies": [
+  {
+   "name": "Borrelly",
+   "naifId": 1000005,
+   "gmKm3s2": 1.3e-06,
+   "ephemeris": "ds1_opnav_borrelly",
+   "gmSource": "order of magnitude only, no measured mass; at 2,171 km it pulls on nothing"
+  }
  ]
 }

@@ -290,7 +290,9 @@ def reader(craft):
         end = min(tr.t[-1], sp.wnfetd(cover, sp.wncard(cover) - 1)[1])
         et = np.sort(rng.uniform(tr.t[0] + 1, end - 1, 1500 // len(paths) + 50))
         sp.kclear()
-        for q in (de, p, *bodies):       # the manifest's asteroid orbit wins over the one a file carries, as in our reading
+        # The manifest's asteroid orbit wins over the one a file carries, as in our reading; but one that holds a path of the
+        # craft too (Deep Space 1's optical file at Borrelly) mustn't cover the path under test, so it goes in first.
+        for q in (de, *(b for b in bodies if b in paths), p, *(b for b in bodies if b not in paths)):
             sp.furnsh(q)
         ref = np.array([sp.spkgeo(target, t, "J2000", tr.centre)[0] for t in et])
         worst = max(worst, float(np.nanmax(np.linalg.norm(tr.states(et)[:, :3] - ref[:, :3], axis=1))))
