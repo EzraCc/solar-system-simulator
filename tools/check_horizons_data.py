@@ -182,6 +182,15 @@ def part1_range():
     ok(pl.covers(0.0, 200.0) and not pl.covers(0.0, 900.0), "whether a planet file covers a span")
 
 
+def part1_at_once():
+    """A burn written as one instant moves the craft along its own velocity step; a change of orbit solution doesn't."""
+    from spk_arrays import burn_at_once
+    dv = np.array([3e-5, -4e-5, 0.0])           # 5 cm/s
+    s = burn_at_once(np.array([[*(300 * dv), *dv], [*(300 * dv + [0, 0, 1e-3]), *dv], [*(-300 * dv), *dv], [*(1e5 * dv), *dv], [0.0] * 6]))
+    ok(abs(s[0] - 300) < 1e-6, "a ten-minute burn written as one instant is recognised, with its half-length")
+    ok(not s[1:].any(), "a move off the velocity step, against it, or a day long is a jump")
+
+
 def part1_apart():
     """A long event close to a planet: a miss that only adds up across it is our model's, not the record's."""
     pl, h = CirclePlanets(), 60.0
@@ -348,6 +357,7 @@ if __name__ == "__main__":
     part1_systems()
     part1_range()
     part1_apart()
+    part1_at_once()
     part1_chain()
     craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
     with ThreadPoolExecutor(5) as pool:
