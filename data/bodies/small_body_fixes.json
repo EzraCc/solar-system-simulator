@@ -770,7 +770,7 @@
       "target": "9969;",
       "centre": "500@10",
       "solution": "JPL#87",
-      "fetched": "2026-12-25T21:53:29Z",
+      "fetched": "2026-12-25T23:39:24Z",
       "query": {
         "CENTER": "500@10",
         "REF_PLANE": "ECLIPTIC",
@@ -1842,6 +1842,12 @@
       ]
     },
     "borrelly": {
+      "push": {
+        "accel": [6.817e-09, -1.26e-09, 0.0],
+        "sun": "water-ice",
+        "how": "fitted to the mission's path of the comet within 3 AU of the Sun, 2000-12-26 to 2002-04-20, in 20-day flights: 98 km off without it, 0.1 with it",
+        "law": "Marsden, Sekanina, and Yeomans 1973, AJ 78, 211"
+      },
       "source": "deep_space_1-borrelly-ds1_opnav_borrelly",
       "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
       "fixes": [
@@ -1858,7 +1864,7 @@
           "event": "flyby",
           "ca": 630.43716319,
           "caDistanceKm": 2185.3,
-          "show": [380.499257, 717.25]
+          "show": [-156.301389, 717.25]
         }
       ]
     }
@@ -2199,9 +2205,9 @@
       }
     },
     "deep_space_1": {
-      "engine": "0.36.0",
-      "tool": "fit_small_body_fixes.py@f0acdafd093e",
-      "generated": "2026-12-25T21:53:39Z",
+      "engine": "0.37.0",
+      "tool": "fit_small_body_fixes.py@8fa5e2ea373b",
+      "generated": "2026-12-25T23:39:35Z",
       "windowDays": 60.0,
       "bodies": {
         "braille@1999-07-29": {

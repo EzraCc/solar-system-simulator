@@ -6,6 +6,11 @@ published package), so entries are dated instead.
 
 ## 2026-12-25
 
+- **Comets are pushed by their own gas** (engine 0.37.0). Ice turning to gas on
+  the sunlit side moves a comet off the path gravity alone gives it: Borrelly
+  by 820 km in 60 days near the Sun. Borrelly now follows its real path from
+  Deep Space 1's Braille flyby on. The same model covers the gas felt by a
+  craft near a comet, with jets that turn with the comet.
 - **Deep Space 1 audited.** Its path is flown with physics from the navigation
   team's own file, with three years of ion thrust fitted to the record. It
   used to be 11 plain curves. New text, chapters, and story.

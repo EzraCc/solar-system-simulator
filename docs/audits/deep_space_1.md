@@ -51,7 +51,7 @@
 
 - The path is the radio one. The distances shown in the app come from the optical files, which were measured against the bodies.
 - **Borrelly's place comes from the optical file.** JPL's present orbit of it is fitted to 2014 to 2025 and is 230,000 km out in 2001; the older one is 37,000 km out.
-- **Borrelly's own gas pushes it,** and the optical file holds that push: it fits the standard comet law with constant terms (A1 6.83e-9 and A2 -1.26e-9 AU a day squared), in the same direction as JPL's present ones and about twice as strong. The engine doesn't fly it, so the comet is shown from 14 January 2001, where its path is still inside our limit for bodies, and not from the Braille flyby. `tools/check_body_data.py` now counts the push; without it the comet's 60-day steps miss by 818 km, with it by 2.
+- **Borrelly's own gas pushes it,** and the optical file holds that push: it fits the standard comet law with constant terms (A1 6.82e-9 and A2 -1.26e-9 AU a day squared), in the same direction as JPL's present ones and about twice as strong. Since engine 0.37.0 the comet is flown with it, so it is shown from the Braille flyby on, within 831 km of the mission's own path (0.37 of our limit for bodies). Without the push that limit is passed on 14 January 2001. `tools/check_body_data.py` counts it too: the comet's 60-day steps miss by 818 km without it and by 2 with it.
 - A last correction before Braille, on 1999-07-28 at 22:25, is not in the radio path.
 
 ## Text
