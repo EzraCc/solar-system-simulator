@@ -770,7 +770,7 @@
       "target": "9969;",
       "centre": "500@10",
       "solution": "JPL#87",
-      "fetched": "2026-12-25T21:45:53Z",
+      "fetched": "2026-12-25T21:53:29Z",
       "query": {
         "CENTER": "500@10",
         "REF_PLANE": "ECLIPTIC",
@@ -798,9 +798,9 @@
         }
       ],
       "statesSha256": "9d5947b90f5757aa2b930aca9802f10837bdc2f709ead8e7b467e049ccd2d8d7",
-      "note": "the mission's own path of the body, only as long as its file; Horizons' orbit (90000304) checks the n-body span over the show interval",
+      "note": "the mission's own path of the body; it also checks the n-body span over the show interval",
       "archived": [],
-      "fetchedNow": 1
+      "fetchedNow": 0
     }
   ],
   "bodies": {
@@ -1858,7 +1858,7 @@
           "event": "flyby",
           "ca": 630.43716319,
           "caDistanceKm": 2185.3,
-          "show": [-156.301389, 717.25]
+          "show": [380.499257, 717.25]
         }
       ]
     }
@@ -2200,8 +2200,8 @@
     },
     "deep_space_1": {
       "engine": "0.36.0",
-      "tool": "fit_small_body_fixes.py@bc73ce95245b",
-      "generated": "2026-12-25T21:46:06Z",
+      "tool": "fit_small_body_fixes.py@f0acdafd093e",
+      "generated": "2026-12-25T21:53:39Z",
       "windowDays": 60.0,
       "bodies": {
         "braille@1999-07-29": {
