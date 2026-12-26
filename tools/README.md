@@ -457,3 +457,45 @@ Shared maths (UTC→TDB, universal Kepler, Lambert, bounds, horizons) is in
 `horizons_fit.py`. Per-flight settings live in `PLANS` at the top of the
 writer. Commit code first; the writer refuses `--write` on a dirty tree and
 stamps `calculated.tool` with the commit.
+
+## `pipeline.py` — mission audits by agents
+
+One session per mission reads the sources and checks the trajectory data (job `base`). The jobs `text`, `bodies`, and
+`path` are branches of it, so they already know the sources; `review` starts fresh. The agents are defined in
+`.claude/agents/`, and work in `staging/pipeline/<mission>/` (not in git). Needs the `claude` command.
+
+    tools/.venv/bin/python tools/pipeline.py new hayabusa          # then fill in its brief.md
+    tools/.venv/bin/python tools/pipeline.py run hayabusa base
+    tools/.venv/bin/python tools/pipeline.py run hayabusa text     # can run beside bodies
+    tools/.venv/bin/python tools/pipeline.py status
+
+**Mission agents touch their mission's data and nothing else.** Each one runs with the whole project read-only (`bwrap`,
+from the package `bubblewrap`; without it no agent starts), except its job's folder and the source archives. So two
+missions side by side can't change the engine, the tools, the app, or each other's files. What they need changed there,
+they ask for, and the coordinator (the session the maintainer talks to) answers:
+
+    tools/.venv/bin/python tools/pipeline.py requests                       # what is open
+    tools/.venv/bin/python tools/pipeline.py decide R001 build "why"        # or elevate, decline, merged
+    tools/.venv/bin/python tools/pipeline.py build R001                     # the engine or UI agent makes the change
+
+- **To the maintainer (`elevate`):** a new force or model, a changed limit, sign, or frame, anything that moves an audited
+  mission, anything new to see or press in the app, and whatever the coordinator isn't sure of. After the answer, `decide`
+  again with it.
+- **To an agent (`build`):** a clear bug with a clear fix. `engine` changes `engine/` and `tools/`, `ui` changes `v2/`. Each
+  works in a git worktree (branch `agents/r001`, from `main`), one per area at a time, and commits nothing.
+- **By the coordinator:** `data` requests (files that missions share), one at a time.
+- **Then:** read the diff in `staging/pipeline/requests/R001/tree`, commit it there, and open a PR. When it is merged:
+  `decide R001 merged "PR #N"`, `git worktree remove --force` its folder, and `run MISSION JOB --again --note "R001 is in"`.
+- **Don't change the main checkout's engine, tools, or `data/bodies/` while a job runs** (`status` shows it): no pull, no
+  branch switch. If it happens, the job's last line in the log says so, and the job has to run again.
+
+`pipeline.py online -- tools/X.py ...` runs a tool that may ask Horizons, one at a time across all missions;
+`offline --` runs one with the network blocked. Measured 2026-12-25: a branch of a 30,000-token session reused all of
+it and cost under a cent before doing any work; a fresh start on the same files cost 10 cents.
+
+The tools it uses, each also usable by hand:
+
+- `audit_text.py`: checks a mission's text (sources, dates, facts told twice) and puts it into the flight file.
+- `thrust_pieces.py`: ion thrust fitted one orbit solution at a time, then joined with one mass history.
+- `anchor_path.py`: a calculated path for a craft with no trajectory data (`docs/fit-reports/anchor-paths.md`).
+- `check_pipeline.py`, `check_anchor_path.py`: their tests, in `check_all.py`.

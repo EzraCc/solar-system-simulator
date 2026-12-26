@@ -60,6 +60,11 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 **Source states**
 - [ ] Horizons coverage: revision, kernels, tracked span ("fit to tracking through") vs predicted span; screen for frozen or zero rows and kernel seams (H1 found both for Parker). Record the ephemeris header and its date range as each fix's quality tier.
 - [ ] Fixes stored with position **and velocity**, UTC and TDB, `tracked` / `predicted`, source ID (schema 2).
+- [ ] **The record is checked before any use** (`tools/horizons_data_check.py`): jumps, planned stretches, and dated real events against it. An engine that was off while the record thrusts means a plan.
+- [ ] **No path data (maintainer, 2026-12-25): calculate it from anchors** (`tools/anchor_path.py`), marked calculated and drawn dashed.
+  - **Anchors** are where the craft met a body: the body's real position plus the published distance and time. Moons passed on the same flyby are anchors too. Each carries its margin and, where the side isn't published, says it is a best guess.
+  - **Checks** are published facts that aren't anchors (distance from Earth or the Sun on a date, perihelion, aphelion). Gather them: two different paths can meet the same anchors, and these tell them apart. List how far the path misses each.
+  - **State the error to expect:** about 0.03% of the distance from the Sun for a coasting craft, a few percent for one with ion thrust (`docs/fit-reports/anchor-paths.md`).
 - [ ] Without Horizons: the best available source. Agency SPICE kernels first, then published state vectors, then published elements (perihelion, aphelion, inclination, period, epoch) and events, recorded as source values. Calculated waypoints are marked as such.
 
 **Whole-trajectory arc fit (W1, run per mission)** (docs/v2-port-plan.md "Waypoint policy"; waypoints are evidence, not truth)
