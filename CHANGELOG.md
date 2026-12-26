@@ -11,6 +11,13 @@ published package), so entries are dated instead.
   mission had to have its own file of the asteroid, and Hayabusa has none we
   can use that way. The stays already in the app come out the same.
 
+- **Calculated ion-engine paths use the least thrust that works**
+  (`tools/anchor_path.py`). The solver used to stop with the engine at full
+  power: Hayabusa's way to Itokawa needed 2,707 m/s, and now 785. The real
+  craft used 1,400, so a calculated path's thrust is a lower limit. Times are
+  written to the nearest second, leap seconds included, and a published speed
+  change or amount of xenon can be listed as a check.
+
 ## 2026-12-25
 
 - **Comets are pushed by their own gas** (engine 0.37.0). Ice turning to gas on
