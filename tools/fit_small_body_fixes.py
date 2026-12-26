@@ -20,8 +20,12 @@ between the fixes (engine/smallbodyfixes.js).
    one window from --window-days before arrival to as long after departure.
    The app draws no orbit at an asteroid: the craft stands at the body (user,
    2026-12-23). The body is read from the mission's own files, as the craft is
-   (tools/clean_record.py), and the bound in 4 follows the craft's distance
-   on the way in and out only; in between it is 1e-5 of the Sun's distance.
+   (tools/clean_record.py), or from Horizons (6-hourly) when they have none of
+   it. The bound in 4 follows the craft's distance on the way in and out only,
+   where its checked record has it; otherwise it is 1e-5 of the Sun's distance.
+   Other meetings with the body between the stay's start and end (landings,
+   releases, sightings) belong to the stay; one that reaches outside it is
+   refused.
 2. **Window:** --window-days either side of closest approach (default 60:
    the approach phase starts 60 days out, NSSDCA's Lucy encounter
    timeline). Inside it the body is `pinned`; outside, `approximate`.
@@ -188,10 +192,13 @@ def fetch(hid, jd0, jd1, step, centre="500@10"):
     return rows, text, params
 
 
-def grid(jdc, half):
+BANDS = ((1 / 24, 3, "1 h"), (0.25, 20, "6 h"), (1.0, math.inf, "1 d"))        # step (days), to this far from the middle, Horizons' name
+
+
+def grid(jdc, half, bands=BANDS):
     """Truth times (TDB JD): hourly to 3 d, 6-hourly to 20 d, daily to the edge."""
     out = set()
-    for step, span in ((1 / 24, 3), (0.25, 20), (1.0, half)):
+    for step, span, _ in bands:
         span = min(span, half)
         k = math.floor(span / step)
         base = round(jdc / step) * step
@@ -202,17 +209,17 @@ def grid(jdc, half):
     return sorted(out)
 
 
-def truth(hid, jdc, half, log_texts):
+def truth(hid, jdc, half, log_texts, bands=BANDS):
     """The body's states on the grid: local first, then fetch the missing
     pieces (one request per grid band)."""
     have, used = local_states(hid)
-    want = grid(jdc, half)
+    want = grid(jdc, half, bands)
     missing = [t for t in want if t not in have]
     fetched = []
     if missing:
-        for step, span, label in ((1 / 24, 3, "1 h"), (0.25, 20, "6 h"), (1.0, half, "1 d")):
+        for step, span, label in bands:
             span = min(span, half)
-            band = [t for t in missing if abs(t - jdc) <= span + step + 1e-9 and abs(t / step - round(t / step)) < 1e-4]
+            band = [t for t in missing if abs(t - jdc) <= span + step + 1e-9 and abs(t / step - round(t / step)) < 1e-3]
             if not band:
                 continue
             a, b = min(band), max(band)
@@ -272,7 +279,11 @@ def earth_pass(flight, name, a, b):
     import clean_record
     n = int((b - a).total_seconds() // 3600)
     ds = [a.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=k + 1) for k in range(n)]
-    planets = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D").planets
+    if clean_record.has_files(flight):
+        planets = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D").planets
+    else:                           # the mission has a path of the body, and none of its own craft
+        with open(clean_record.manifest_path(flight)) as f:
+            planets = clean_record.C.planets_for(clean_record.C.de_path(flight, json.load(f)))
     et = [clean_record.C.et_of(d) for d in ds]
     _, p, _ = clean_record.asteroid_states(flight, name, et)
     q = math.radians(clean_record.C.OBLIQUITY_J2000_DEG)
@@ -282,41 +293,110 @@ def earth_pass(flight, name, a, b):
     return out | {d + dt.timedelta(minutes=5 * k) for d, r in zip(ds, km) if r < 3e5 for k in range(12) if d + dt.timedelta(minutes=5 * k) < b}
 
 
-def stay(flight, name, start, end, half, last):
-    """A body the craft stayed at from start to end (UTC datetimes): the window, fixes and report, from the mission's files.
-    `last`: nothing flies after it, so the window ends with it."""
+def split_stays(timeline):
+    """{body: its stay} from timeline entries (kind "orbit", start to end). The body's other entries must lie inside the
+    stay, which covers them; one that reaches outside would need a window of its own beside the stay's: refused."""
+    out = {}
+    for body in dict.fromkeys(e["body"] for e in timeline if e.get("kind") == "orbit" and e.get("end")):
+        mine = [(hf.utc(e["start"]), hf.utc(e.get("end") or e["start"]), e) for e in timeline if e.get("body") == body]
+        a, b, whole = max((q for q in mine if q[2].get("kind") == "orbit" and q[2].get("end")), key=lambda q: q[1] - q[0])
+        past = [f"{e.get('kind')} {e['start']}" + (f" to {e['end']}" if e.get("end") else "") for lo, hi, e in mine if lo < a or hi > b]
+        if past:
+            raise SystemExit(f"{body}: {', '.join(past)} reaches outside the stay {whole['start']} to {whole['end']}: "
+                             "meetings with one body both in and outside a stay aren't supported yet")
+        out[body] = whole
+    return out
+
+
+def horizons_stay(hid, a, b, texts):
+    """The body's Horizons states over a stay's window (UTC datetimes), 6-hourly, from just before a to just after b; closer
+    together where the body passes Earth, as earth_pass has it. (JD TDB, positions, velocities, files used, steps fetched)"""
+    lo, hi = hf.tdb_jd(a), hf.tdb_jd(b)
+    mid, half = (lo + hi) / 2, (hi - lo) / 2 + 0.25
+    ts, P, V, used, fetched = truth(hid, mid, half, texts, ((0.25, half, "6 h"),))
+    used, wide = set(used), 0.25
+    for step, km, label in ((1 / 24, 3e6, "1 h"), (1 / 288, 3e5, "5 m")):
+        earth = run_engine_js("""async (ts) => { const E = await import('/engine/index.js');
+          return ts.map((t) => E.computeStateVector(E.PLANET_ELEMENTS.Earth, t).pos); }""", [float(t) - J2000 for t in ts])
+        near = ts[np.linalg.norm(P - np.array(earth), axis=1) * AU_KM < km]
+        if not len(near):
+            break
+        span = (near[-1] - near[0]) / 2 + wide
+        t, p, v, u, f = truth(hid, (near[0] + near[-1]) / 2, span, texts, ((step, span, label),))
+        ts, k = np.unique(np.concatenate([ts, t]), return_index=True)
+        P, V = np.concatenate([P, p])[k], np.concatenate([V, v])[k]
+        used, fetched, wide = used | set(u), fetched + f, step
+    return ts, P, V, used, fetched
+
+
+def craft_distance(flight, ts, P):
+    """The craft's distance (km) from a body at P (AU, ecliptic) at ts (JD TDB), from its checked record: NaN where that
+    has nothing."""
     import clean_record
+    if not clean_record.has_files(flight):
+        return np.full(len(ts), np.nan)
+    e = math.radians(clean_record.C.OBLIQUITY_J2000_DEG)
+    m = np.array([[1, 0, 0], [0, math.cos(e), math.sin(e)], [0, -math.sin(e), math.cos(e)]])
+    x = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D").states((ts - J2000) * 86400)
+    return np.linalg.norm(x[:, :3] @ m.T - P * AU_KM, axis=1)
+
+
+def stay(flight, name, start, end, half, last, hid, texts):
+    """A body the craft stayed at from start to end (UTC datetimes): the window, fixes and report, from the mission's files,
+    or from Horizons (`hid`; new responses go to `texts`) when they have no path of the body.
+    `last`: nothing flies after it, so the window ends with it."""
     day = dt.timedelta(days=1)
     a, b = start - half * day, end if last else end + half * day
-    while b > end and not clean_record.asteroid_fixes(flight, name, [b]):         # the mission's file of the body ends sooner
-        b = max(end, b - day)
-    midnight = lambda d: d.replace(hour=0, minute=0, second=0, microsecond=0)  # noqa: E731
-    ds = {a, b, start, end}
-    for lo, hi, step in ((a, start, 0.25), (start, end, 1), (end, b, 0.25)):       # the pull is felt from the legs either side
-        d = midnight(lo) + day
-        while d < hi:
-            ds.add(d); d += step * day
-    ds |= earth_pass(flight, name, a, b)
-    ds = sorted(ds)
-    rows = np.array(clean_record.asteroid_fixes(flight, name, ds))
-    if len(rows) != len(ds):
-        raise SystemExit(f"{name}: the mission's file doesn't cover {a:%Y-%m-%d} to {b:%Y-%m-%d}")
-    ts = np.array([hf.tdb_jd(d) for d in ds]); P, V = rows[:, 1:4], rows[:, 4:7]
+    dj = lambda d: round(hf.jd_utc(d) - J2000, 8)  # noqa: E731
+    own, used, fetched = in_mission_file(flight, name), set(), []
+    if own:
+        import clean_record
+        while b > end and not clean_record.asteroid_fixes(flight, name, [b]):     # the mission's file of the body ends sooner
+            b = max(end, b - day)
+        midnight = lambda d: d.replace(hour=0, minute=0, second=0, microsecond=0)  # noqa: E731
+        ds = {a, b, start, end}
+        for lo, hi, step in ((a, start, 0.25), (start, end, 1), (end, b, 0.25)):   # the pull is felt from the legs either side
+            d = midnight(lo) + day
+            while d < hi:
+                ds.add(d); d += step * day
+        ds |= earth_pass(flight, name, a, b)
+        ds = sorted(ds)
+        rows = clean_record.asteroid_fixes(flight, name, ds)
+        if len(rows) != len(ds):
+            raise SystemExit(f"{name}: the mission's file doesn't cover {a:%Y-%m-%d} to {b:%Y-%m-%d}")
+        ts = np.array([hf.tdb_jd(d) for d in ds]); P, V = np.array(rows)[:, 1:4], np.array(rows)[:, 4:7]
+        goes_in, goes_out = np.array([d <= start for d in ds]), np.array([d >= end for d in ds])
+        dcraft = np.full(len(ts), np.nan)
+        if clean_record.has_files(flight):
+            craft = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D")
+            for lo, hi in ((a, start), (end, b)):
+                if hi > lo:
+                    craft.fetch(midnight(lo), midnight(hi) + day, "6 h")
+            held = craft.arrays()
+            ct = np.array([hf.tdb_jd(d) for d in held[0]])
+            k = np.array([int(np.argmin(np.abs(ct - t))) for t in ts])
+            near = np.abs(ct[k] - ts) < 0.02                                      # one the check left out has no distance
+            dcraft[near] = np.linalg.norm(held[2][k] - P, axis=1)[near] * AU_KM
+        at = [ds.index(a), ds.index(start), ds.index(end), ds.index(b)]
+        edges = [round(dj(a), 6), round(dj(b), 6)]
+    else:
+        ts, P, V, used, fetched = horizons_stay(hid, a, b, texts)
+        rows = [[round(tdb_to_ut(float(t)), 9), *map(float, p), *map(float, v)] for t, p, v in zip(ts, P, V)]
+        t0, t1 = hf.tdb_jd(start), hf.tdb_jd(end)
+        goes_in, goes_out = ts <= t0, ts >= t1
+        dcraft = craft_distance(flight, ts, P)
+        at = [0, int(np.argmin(np.abs(ts - t0))), int(np.argmin(np.abs(ts - t1))), len(ts) - 1]
+        edges = [round(rows[0][0] - J2000, 6), round(rows[-1][0] - J2000, 6)]
     bound = REL * np.linalg.norm(P, axis=1) * AU_KM
-    craft = clean_record.CleanPull(flight, IDS[flight]["id"], "500@10", "AU-D")
-    for lo, hi in ((a, start), (end, b)):
-        if hi > lo:
-            craft.fetch(midnight(lo), midnight(hi) + day, "6 h")
-    held = craft.arrays()
-    ct = np.array([hf.tdb_jd(d) for d in held[0]])
-    out = np.array([d <= start or d >= end for d in ds])                          # on the way in or out
-    k = np.array([int(np.argmin(np.abs(ct - t))) for t in ts])
-    out &= np.abs(ct[k] - ts) < 0.02                                               # one the check left out has no distance: the wider bound
-    dcraft = np.linalg.norm(held[2][k] - P, axis=1) * AU_KM
+    for way, leg in (("in", goes_in), ("out", goes_out & (b > end))):
+        bare = int(np.sum(leg & np.isnan(dcraft)))
+        if bare:
+            log(f"{name.lower()}: no distance from a checked record of the craft at {bare} of {int(leg.sum())} samples on the way {way}: "
+                f"the bound there is {REL:g} r")
+    out = (goes_in | goes_out) & ~np.isnan(dcraft)
     bound[out] = np.minimum(np.maximum(FRACTION * dcraft[out], FLOOR_KM), bound[out])
-    at = [ds.index(a), ds.index(start), ds.index(end), ds.index(b)]
-    # a fix is added at the worst sample; every fourth day will do to find it inside the stay
-    some = np.array([o or i in at or i % 4 == 0 for i, o in enumerate(out)])
+    # a fix is added at the worst sample; in a mission's file every fourth day will do to find it inside the stay
+    some = np.array([not own or o or i in at or i % 4 == 0 for i, o in enumerate(out)])
     where = np.nonzero(some)[0]
     idx, _, _ = place(ts[some], P[some], V[some], bound[some], [int(np.searchsorted(where, i)) for i in at])
     idx = where[idx]
@@ -324,13 +404,15 @@ def stay(flight, name, start, end, half, last):
     ratio = err / bound
     if ratio.max() > 1.05:
         raise SystemExit(f"{name}: {ratio.max():.2f} of the bound between the samples used")
-    dj = lambda d: round(hf.jd_utc(d) - J2000, 8)  # noqa: E731
-    window = {"from": round(dj(a), 6), "to": round(dj(b), 6), "flight": flight, "event": "stay", "ca": dj(start), "caDistanceKm": None,
+    window = {"from": edges[0], "to": edges[1], "flight": flight, "event": "stay", "ca": dj(start), "caDistanceKm": None,
               "stay": [dj(start), dj(end)]}
-    log(f"{name.lower()} {start:%Y-%m-%d} .. {end:%Y-%m-%d}: {len(idx)} fixes ({len(ds)} samples of the mission's file), "
-        f"max {err.max():,.0f} km, worst ratio {ratio.max():.2f}; on the way in and out max {err[out].max():,.0f} km")
-    return window, [rows[i].tolist() for i in idx], {"fixes": len(idx), "samples": len(ds), "maxKm": float(err.max()), "maxRatio": float(ratio.max()),
-                                                    "caErrKm": 0.0, "ca": hf.iso(start), "caDistanceKm": None}
+    log(f"{name.lower()} {start:%Y-%m-%d} .. {end:%Y-%m-%d}: {len(idx)} fixes ({len(ts)} samples of "
+        + ("the mission's file" if own else f"Horizons; local files {len(used)}, fetched {fetched or 'none'}")
+        + f"), max {err.max():,.0f} km, worst ratio {ratio.max():.2f}"
+        + (f"; on the way in and out max {err[out].max():,.0f} km" if out.any() else ""))
+    return window, [rows[i] for i in idx], {"fixes": len(idx), "samples": len(ts), "maxKm": float(err.max()), "maxRatio": float(ratio.max()),
+                                            "caErrKm": float(err[at[1]]), "ca": hf.iso(start), "caDistanceKm": None,
+                                            "local": len(used), "fetched": fetched}, used
 
 
 def in_mission_file(flight, name):
@@ -379,6 +461,19 @@ def stay_source(flight, name, text):
             "files": [{q: e[q] for q in ("name", "url", "sha256", "accessed") if q in e} for e in es],
             "statesSha256": hashlib.sha256(text.encode()).hexdigest(),
             "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval"}
+
+
+def horizons_source(hid, texts, local_used, steps):
+    """The sources[] entry of a body read from Horizons, and the responses its states came from: fetched now, then
+    archived (sorted by path)."""
+    blobs = [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), "rb").read().decode("utf-8", "replace") for f in sorted(local_used)]
+    sol = next((m.group(1).strip() for m in (re.search(r"Target body name:[^\n]*\{source:\s*([^}]+)\}", t) for t in blobs) if m), None)
+    return {"id": f"hz-{number_of(hid)}-{dt.date.today():%Y-%m-%d}", "type": "horizons", "target": hid, "centre": "500@10", "solution": sol,
+            "fetched": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
+                      "OUT_UNITS": "AU-D", "steps": steps},
+            "sha256": hashlib.sha256("".join(blobs).encode()).hexdigest(), "archived": sorted(local_used), "fetchedNow": len(texts),
+            "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"}, blobs
 
 
 # ------------------------------------------------------------------ show interval
@@ -622,17 +717,23 @@ def main():
     import event_points as ep
     ep.h1.CACHE = horizons_dir("event_points")
     report, bodies_out, sources_out, show_texts = [], {}, [], {}
-    stays = {e["body"]: e for e in flight.get("timeline", []) if e.get("body") in inter and e.get("kind") == "orbit" and e.get("end")}
-    final = max((e["start"] for e in flight.get("timeline", []) if e.get("start")), default="")
-    for key, e in stays.items():
-        if len(inter.pop(key)) > 1:
-            raise SystemExit(f"{key}: a stay and other meetings with one body aren't supported yet")
-        name = key.capitalize()
-        w, rows, r = stay(args.flight, name, hf.utc(e["start"]), hf.utc(e["end"]), args.window_days, e["start"] == final)
-        src = stay_source(args.flight, name, json.dumps(rows))
-        report.append({"body": key, "horizons": horizons_id(key, sb[key]["name"]), "local": 0, "fetched": [], **r})
+    for key, e in split_stays([e for e in flight.get("timeline", []) if e.get("body") in inter]).items():
+        del inter[key]                          # the body's other meetings are inside the stay
+        name, hid, texts = key.capitalize(), horizons_id(key, sb[key]["name"]), []
+        start, end = hf.utc(e["start"]), hf.utc(e["end"])
+        last = not any(q > hf.jd_utc(end) - J2000 + 1 for q in flight_events(flight))       # the flight ends there
+        w, rows, r, used = stay(args.flight, name, start, end, args.window_days, last, hid, texts)
+        push = None
+        if in_mission_file(args.flight, name):
+            src = stay_source(args.flight, name, json.dumps(rows))
+        else:
+            src, blobs = horizons_source(hid, texts, used, "6 h over the window, 1 h and 5 min where the body passes Earth")
+            if "comet" in sb[key].get("types", []):
+                push = next(filter(None, map(horizons_push, blobs)), None)
+        report.append({"body": key, "horizons": hid, **r})
         sources_out.append(src)
-        bodies_out[key] = {"source": src["id"], "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"], "fixes": sorted(rows), "windows": [w]}
+        bodies_out[key] = {**({"push": push} if push else {}), "source": src["id"], "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
+                           "fixes": sorted(rows), "windows": [w]}
     for key, dates in inter.items():
         hid = horizons_id(key, sb[key]["name"])
         own = in_mission_file(args.flight, key.capitalize())
@@ -691,22 +792,9 @@ def main():
                            "maxRatio": float(ratio.max()), "caErrKm": caerr, "local": len(used), "fetched": fetched})
             log(f"{key} {report[-1]['ca']}: {len(ts_f)} fixes over +-{half:.0f} d ({len(ts)} samples; local files {len(used)}, "
                 f"fetched {fetched or 'none'}), max {err.max():,.1f} km, worst ratio {ratio.max():.2f}, at CA {caerr:.2f} km")
-        sol = None
-        for text in [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), errors="replace").read() for f in sorted(local_used)]:
-            mm = re.search(r"Target body name:[^\n]*\{source:\s*([^}]+)\}", text)
-            if mm:
-                sol = mm.group(1).strip()
-                break
-        # sha256 over every response the states came from: fetched now and archived (sorted by path)
-        blobs = [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), "rb").read().decode("utf-8", "replace") for f in sorted(local_used)]
-        sha = hashlib.sha256("".join(blobs).encode()).hexdigest()
-        sid = f"hz-{number_of(hid)}-{dt.date.today():%Y-%m-%d}"
-        sources_out.append({"id": sid, "type": "horizons", "target": hid, "centre": "500@10", "solution": sol,
-                            "fetched": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                            "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
-                                      "OUT_UNITS": "AU-D", "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"},
-                            "sha256": sha, "archived": sorted(local_used), "fetchedNow": len(texts),
-                            "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched"})
+        src, blobs = horizons_source(hid, texts, local_used, "1 h within 3 d, 6 h within 20 d, 1 d to the window edge")
+        sources_out.append(src)
+        sid = src["id"]
         if own:
             src = {**stay_source(args.flight, key.capitalize(), json.dumps(sorted(fix_idx))),
                    "note": "the mission's own path of the body; it also checks the n-body span over the show interval"}

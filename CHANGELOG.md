@@ -4,6 +4,13 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-26
+
+- **A stay at an asteroid can be placed from Horizons alone**
+  (`tools/fit_small_body_fixes.py`), with landings inside it. Before, the
+  mission had to have its own file of the asteroid, and Hayabusa has none we
+  can use that way. The stays already in the app come out the same.
+
 ## 2026-12-25
 
 - **Comets are pushed by their own gas** (engine 0.37.0). Ice turning to gas on
