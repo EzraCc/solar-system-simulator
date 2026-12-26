@@ -22,6 +22,11 @@ published package), so entries are dated instead.
   check finds all 22 jumps its archive lists, and 5 more it doesn't, the
   largest 5,861 km on 2001-05-23.
 
+- **Hayabusa's Horizons record checked** (`data/horizons-check/hayabusa/`).
+  Horizons has its path only from January 2009, and nearly all of that is
+  plans made beforehand: one ends 443,700 km from the next. Only the last 4.3
+  days come from tracking. No public file has the way out to Itokawa.
+
 ## 2026-12-24
 
 - **Hayabusa2 audited.** Its path is flown with physics from JAXA's own files,

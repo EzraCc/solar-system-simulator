@@ -1,0 +1,23 @@
+{
+ "note": "Corrections to the Horizons object page for -130, as revised 2010-06-12. The three are in the page's own trajectory list and background text.",
+ "corrections": [
+  {
+   "field": "Trajectory list, 090126-100613-ISAS-SPK.V0.1 (2009-Jan-27 to 2009-Dec-04)",
+   "now": "listed with no word on what it is",
+   "correct": "a plan made about 2009-01-26, before the ion engines were lit again on 2009-02-04",
+   "evidence": "it thrusts at full level from 2009-11-04 to 11-19, when JAXA had no engine it could use, and its end is 443,700 km and 44 m/s from the start of the next file"
+  },
+  {
+   "field": "Trajectory list, reftraj_091204-100613-ISAS (2009-Dec-04 to 2010-Jun-09)",
+   "now": "listed with no word on what it is",
+   "correct": "a reference path made about 2009-12-04, not the path flown",
+   "evidence": "coasting from its state of 2010-03-20 the craft would hit Earth (5,600 km from the centre), while JAXA's own orbit of that day passed at about 46,000 km (https://www.isas.jaxa.jp/j/enterp/missions/hayabusa/trj_2010_1.shtml); corrections TCM-0 to TCM-2 are missing; it ends 1,757 km from the tracked file"
+  },
+  {
+   "field": "The spacecraft departed Itokawa in January 2007",
+   "now": "January 2007",
+   "correct": "April 2007",
+   "evidence": "JAXA, 2007-04-25: 'Hayabusa leaves for Earth', https://global.jaxa.jp/projects/sas/muses_c/topics.html"
+  }
+ ]
+}

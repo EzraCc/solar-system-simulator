@@ -1,0 +1,43 @@
+{
+ "source": "K. Nishiyama and H. Kuninaka, 'Discussion on Performance History and Operations of Hayabusa Ion Engines', Trans. JSASS Aerospace Tech. Japan 10 (ists28), Tb_1-Tb_8, 2012, Table 1 (plan of the corrections), https://www.jstage.jst.go.jp/article/tastj/10/ists28/10_ists28_Tb_1/_article",
+ "accessed": "2026-12-25",
+ "note": "All five were made with the ion engine, over hours or days. The sizes are the planned ones; the paper says they were flown very accurately. Dates as printed, no time zone given. TCM-0 to TCM-2 are not in Horizons' record (its path there is a plan without them). Long ion runs: from 2009-02-04 02:35 UTC to 2010-03-27, with thruster D stopping on 2009-11-04 and thrust back by 2009-11-19 (JAXA topics, https://global.jaxa.jp/projects/sas/muses_c/topics.html; end of the run: https://www.isas.jaxa.jp/j/enterp/missions/hayabusa/trj.shtml).",
+ "burns": [],
+ "ionCorrections": [
+  {
+   "from": "2010-04-04",
+   "to": "2010-04-06",
+   "name": "TCM-0",
+   "hours": 41,
+   "dvMs": 2.07
+  },
+  {
+   "from": "2010-05-01",
+   "to": "2010-05-04",
+   "name": "TCM-1",
+   "hours": 64,
+   "dvMs": 3.39
+  },
+  {
+   "from": "2010-05-22",
+   "to": "2010-05-26",
+   "name": "TCM-2",
+   "hours": 93,
+   "dvMs": 5.07
+  },
+  {
+   "from": "2010-06-03",
+   "to": "2010-06-05",
+   "name": "TCM-3",
+   "hours": 50,
+   "dvMs": 2.75
+  },
+  {
+   "from": "2010-06-09",
+   "to": "2010-06-09",
+   "name": "TCM-4",
+   "hours": 3,
+   "dvMs": 0.14
+  }
+ ]
+}

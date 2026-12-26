@@ -1,0 +1,104 @@
+{
+ "craft": "hayabusa",
+ "horizonsId": "-130",
+ "record": "four files end to end (090126-100613-ISAS-SPK.V0.1, reftraj_091204-100613-ISAS, 100609-100613-ISAS-SPK, 100613-100613-ISAS-SPK)",
+ "horizonsRevised": "2010-06-12",
+ "trackedThrough": "2010-06-12",
+ "producer": "JAXA/ISAS; none of the four files is public",
+ "servedOnly": [
+  {
+   "from": "2009-01-26T05:00:00",
+   "to": "2010-06-13T13:00:00",
+   "joins": [
+    "2009-12-04T06:00:00",
+    "2010-06-09T06:04:00",
+    "2010-06-13T00:00:00"
+   ],
+   "names": [
+    "090126-100613-ISAS-SPK.V0.1",
+    "reftraj_091204-100613-ISAS",
+    "100609-100613-ISAS-SPK",
+    "100613-100613-ISAS-SPK"
+   ],
+   "rowsEveryS": 3600,
+   "plans": [
+    {
+     "name": "090126-100613-ISAS-SPK.V0.1",
+     "from": "2009-01-26T04:20:48Z",
+     "to": "2009-12-04T06:00:00Z",
+     "why": "A plan made about 2009-01-26, before the engines were lit again: it thrusts at full level through 2009-11-04 to 11-19, when JAXA had no engine it could use, and ends 443,700 km from the next file."
+    },
+    {
+     "name": "reftraj_091204-100613-ISAS",
+     "from": "2009-12-04T06:00:00Z",
+     "to": "2010-06-09T06:04:00Z",
+     "why": "A reference path made about 2009-12-04: it has none of the corrections TCM-0 to TCM-2 of April and May 2010 (2.07, 3.39, and 5.07 m/s), and is aimed at the landing from 2010-03-20 on, while JAXA's own orbit then passed Earth at about 46,000 km (20,000 km on 2010-03-29). It ends 1,757 km from the tracked file."
+    }
+   ]
+  }
+ ],
+ "smallBodies": [],
+ "files": [
+  {
+   "name": "de430s",
+   "file": "de430s.bsp",
+   "shared": true,
+   "role": "planet and Moon positions (JPL DE430) used by the check",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/LUCY/kernels/spk/de430s.bsp",
+   "bytes": 4364288,
+   "sha256": "488970e63ddc0537964431da007336005be0a79ad36b041471b8a043f6457787",
+   "accessed": "2026-12-23"
+  }
+ ],
+ "trackedFrom": "2010-06-09T06:04:00Z",
+ "notCovered": [
+  {
+   "from": "2003-05-09",
+   "to": "2005-09-12",
+   "why": "Launch to Itokawa. Horizons' page lists four files for 2004-01-09 to 2007-06-10, 'available on request', not served. No public file."
+  },
+  {
+   "from": "2005-09-12",
+   "to": "2009-01-26",
+   "why": "Itokawa, the wait beside it, and the first powered part of the return. Files relative to the asteroid exist for 2005-09-10 to 2005-11-22 only (asteroidRelative)."
+  }
+ ],
+ "asteroidRelative": [
+  {
+   "name": "hay_jaxa_050916_051119_v1n",
+   "file": "hay_jaxa_050916_051119_v1n.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/data/spk/hay_jaxa_050916_051119_v1n.bsp",
+   "bytes": 13445120,
+   "sha256": "89d87303d7f18651e19224c2870673935183a8f3f047892a09a6372ad63bdf48",
+   "accessed": "2026-12-25",
+   "note": "Hayabusa relative to Itokawa, repackaged by NAIF, 2005-09-16 to 2005-11-19 with 3 gaps."
+  },
+  {
+   "name": "hayabusa_itokawarendezvous_v01",
+   "file": "hayabusa_itokawarendezvous_v01.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/data/spk/hayabusa_itokawarendezvous_v01.bsp",
+   "bytes": 17330176,
+   "sha256": "d87d1114b02783e8696a8e16b48d0c1e64b45a997c66f7fecbb771df95a7fc52",
+   "accessed": "2026-12-25",
+   "note": "Hayabusa relative to Itokawa, as the science team made it, 2005-09-10 to 2005-11-22."
+  },
+  {
+   "name": "sb_25143_140",
+   "file": "sb_25143_140.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/data/spk/sb_25143_140.bsp",
+   "bytes": 137216,
+   "sha256": "4bfb9746545f93832dcc6fc462df583b5283d6271b20f70879cb86cded212c68",
+   "accessed": "2026-12-25",
+   "note": "JPL's orbit of Itokawa (solution 140), delivered to the project, 2002-11 to 2006-08."
+  },
+  {
+   "name": "itokawa_1989_2010",
+   "file": "itokawa_1989_2010.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/data/spk/itokawa_1989_2010.bsp",
+   "bytes": 488448,
+   "sha256": "fcc983cfd76bb0cb414e3bb3cb4707153e3741d6b91193f6e4795372510674a6",
+   "accessed": "2026-12-25",
+   "note": "Itokawa's path from Horizons as used in operations, 1989 to 2010."
+  }
+ ]
+}

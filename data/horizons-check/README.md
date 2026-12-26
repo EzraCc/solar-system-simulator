@@ -30,6 +30,7 @@ One folder per craft:
 | OSIRIS-REx / OSIRIS-APEX | 1.11 million | 50 | 2,574 km | 160 | all 12 published burns found, most within 1% of their size; planned from 2025-01-27 |
 | Hayabusa2 | 118,824 in JAXA's files, 107,393 of Horizons' | 16 (Horizons: 352 over 5 km) | 0.8 km (Horizons: 846,300 km) | 423 | all 18 published burns found, in JAXA's reconstructions, which replace Horizons' path to 2023-09-05 |
 | Deep Space 1 | 78,845 integrator records | 27 | 44,250 km | 297 | 22 of the jumps are in the archive's own list; 5 are not; ion thrust in 11 spans |
+| Hayabusa | 12,080 of Horizons' | 4 | 443,700 km | 3 | Horizons has only 2009-01-26 to the end, and all but the last 4.3 days are plans; no public file has the rest |
 
 - **New Horizons:** Horizons serves old predictions for three stretches that the navigation team has since reconstructed: 2006 (up to
   1,159 km off), 2007-03-19 to 2012-05-01 (up to 198 km), and 2019-12-14 to 2021-10-01 (up to 4,760 km). That is where its two large jumps
@@ -92,6 +93,15 @@ One folder per craft:
     same asteroid orbit at 310 km), but not around the Sun: seen from JPL's present orbit of Braille, the radio path passes at 102 km and the
     optical one at 340 km. So we keep Horizons' path, and take flyby distances from the optical files. At Borrelly they give 2,171.4 km.
   - The last correction before Braille (1999-07-28 22:25) isn't in the radio path.
+- **Hayabusa:** Horizons serves 2009-01-26 to 2010-06-13 only, from four files that aren't public. Its page says older ones
+  (2004 to 2007) are "available on request". The archives (NAIF and JAXA's) hold the stay at Itokawa only, relative to the asteroid,
+  2005-09-10 to 2005-11-22. So the way out and the first half of the way back have no published path.
+  - Two of the four files are plans (`plans` in `files.json`). The first, to 2009-12-04 06:00, thrusts straight through the two weeks of
+    November 2009 without a working engine, and ends 443,700 km from the second. The second, to 2010-06-09 06:04, has none
+    of the corrections of April and May 2010, and would hit Earth from 2010-03-20 on, when JAXA's own orbit still passed at about
+    46,000 km. It ends 1,757 km from the third.
+  - Tracking starts 2010-06-09 06:04, 4.3 days before the end. How far the plans are from the path flown can't be known in between.
+  - The three steps without a jump, 2010-06-10 to 06-13, are 0.2 m/s or less; one spans the last hours before Earth, where rows an hour apart are too coarse.
 - **Parker's planet changes:** Horizons' copy jumps by 0.12 to 0.17 km at 13 changes of centre near Venus and at launch, for the
   same reason (`horizonsPlanetJumps`).
 - **Lucy, Parker, BepiColombo:** every jump in the files Horizons uses sits where two pieces or records meet, so nothing is interpolated
