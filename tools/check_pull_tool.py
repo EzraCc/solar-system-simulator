@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""pull_horizons.py's own bookkeeping, offline: encounters found from a track, fix ids after a re-pull, and the spot check.
+"""pull_horizons.py's own bookkeeping, offline: encounters found from a track, fix ids after a re-pull, and the spot check;
+and fit_small_body_fixes.py's stays at a body, on made-up ones.
 
     tools/.venv/bin/python tools/check_pull_tool.py
 """
@@ -7,9 +8,12 @@ import datetime as dt
 import os
 import sys
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clean_record as cr  # noqa: E402
+import fit_small_body_fixes as fs  # noqa: E402
 import horizons_fit as hf  # noqa: E402
 import planet_encounters as pe  # noqa: E402
 import pull_horizons as ph  # noqa: E402
@@ -145,8 +149,70 @@ def stays():
           "the legs around it name the body, and no leg spans the stay")
 
 
+def body_stays():
+    """What belongs to a stay, and a stay at a body only Horizons has, by a craft with no checked record."""
+    at = lambda kind, start, end=None, body="rock": {"body": body, "kind": kind, "start": start, **({"end": end} if end else {})}  # noqa: E731
+    whole = at("orbit", "2005-09-12", "2007-04-25")
+    inside = [at("landing", "2005-11-19"), at("release", "2005-11-12"), at("observation", "2005-10-01", "2005-10-09"), at("landing", "2007-04-25")]
+
+    def refused(*more):
+        try:
+            fs.split_stays([whole, *more])
+        except SystemExit as e:
+            return more[-1]["start"] in str(e)
+        return False
+    check(fs.split_stays([*inside, whole, at("flyby", "2004-01-01", body="other")]) == {"rock": whole},
+          "landings, releases, and sightings between a stay's start and end belong to it")
+    check(refused(at("flyby", "2005-09-11")) and refused(inside[0], at("ground", "2007-04-20", "2007-05-01")) and refused(at("orbit", "2008-01-01", "2008-02-01")),
+          "a meeting, or part of one, outside the stay is refused by name")
+
+    class Made(dict):
+        """Horizons rows at any time asked for: a two-body path about the Sun from (p, v) at t0, swung by `swing` AU."""
+        def __init__(self, p, v, t0, swing):
+            super().__init__()
+            self.of = lambda t: [q[0] for q in hf.propagate(np.array(p), np.array(v), np.array([t - t0]), fs.GM_SUN)]
+            self.t0, self.swing = t0, swing
+
+        def __contains__(self, t):
+            return True
+
+        def __getitem__(self, t):
+            (p, v), u = self.of(t), (t - self.t0) / 40
+            return p + self.swing * np.sin(u), v + self.swing / 40 * np.cos(u)
+
+    start, end = hf.utc("2005-09-12"), hf.utc("2007-04-25")
+    t0, said, was = hf.tdb_jd(start), [], (fs.local_states, fs.fetch, fs.log)
+    fs.log = lambda *a: said.append(" ".join(map(str, a)))
+    try:
+        made = Made([1.2, 0.3, 0.02], [-0.003, 0.0145, 0.0003], t0, 3e-5)
+        fs.local_states = lambda hid: (made, [])
+        fs.fetch = None                             # nothing may be asked for
+        w, rows, r, _ = fs.stay("no_such_craft", "Rock", start, end, 60, False, "1;", [])
+        jd = np.array([q[0] for q in rows])
+        off = max(np.linalg.norm(np.array(q[1:4]) - made[hf.tdb_jd(hf.EPOCH + dt.timedelta(days=q[0] - fs.J2000))][0]) for q in rows) * hf.AU_KM
+        check(4 < len(rows) < 60 and 0.1 < r["maxRatio"] <= 1 and off < 0.01,
+              f"a body from Horizons: {len(rows)} fixes hold the stay within 1e-5 r ({r['maxRatio']:.2f} of it), each at its own time (UT)")
+        day = fs.J2000 + np.array([w["from"], *w["stay"], w["to"]]) - hf.jd_utc(start)
+        check(-60.3 < day[0] <= -60 and day[1] == 0 and 60 <= day[3] - day[2] < 60.3 and abs(jd[0] - fs.J2000 - w["from"]) < 1e-6
+              and abs(jd[-1] - fs.J2000 - w["to"]) < 1e-6, "its window runs from 60 days before arrival to 60 after departure, a fix at each end")
+        check(all(any("no distance from a checked record" in q and f"on the way {s}:" in q and "1e-05 r" in q for q in said) for s in ("in", "out")),
+              "a craft with no checked record: the bound is 1e-5 r on the way in and out, and the log says so")
+        earth = run_engine_js("""async (t) => { const E = await import('/engine/index.js'); const s = E.computeStateVector(E.PLANET_ELEMENTS.Earth, t);
+          return [s.pos, s.vel]; }""", t0 - fs.J2000)
+        near = Made(np.array(earth[0]) + [0, 0, 1e5 / hf.AU_KM], np.array(earth[1]) + [0, 0, 5 * 86400 / hf.AU_KM], t0, 0)
+        fs.local_states = lambda hid: (near, [])
+        ts = fs.horizons_stay("1;", start - dt.timedelta(days=20), start + dt.timedelta(days=20), [])[0]
+        gap = lambda d: np.diff(ts)[np.searchsorted(ts, t0 + d)] * 1440  # noqa: E731
+        check([round(gap(d)) for d in (-15, 3, 0.2, 15)] == [360, 60, 5, 360], "a body that passes Earth is sampled hourly near it and every 5 minutes close in")
+    finally:
+        fs.local_states, fs.fetch, fs.log = was
+    check(not cr.has_files("no_such_craft") and not cr.has_files("hayabusa") and cr.has_files("dawn"),
+          "a craft with no check, or with no public file, has no record to measure from")
+
+
 encounters()
 stays()
+body_stays()
 burns()
 clean()
 ids()

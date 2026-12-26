@@ -43,6 +43,16 @@ def checked(craft, folder=None):
         return json.load(f)
 
 
+def has_files(craft):
+    """Whether a checked record of the craft can be read from files: False with no check, and where Horizons alone has its
+    path (none of Hayabusa's files is public)."""
+    if not checked(craft) or not os.path.exists(manifest_path(craft)):
+        return False
+    with open(manifest_path(craft)) as f:
+        man = json.load(f)
+    return bool(man.get("cleaned")) or any(e.get("url") and e.get("horizonsStart") for e in man["files"])
+
+
 def in_use(flags):
     """The events and stretches of the path we use: the served files up to where the reconstructions take over, then those."""
     z = flags.get("cleaned")
