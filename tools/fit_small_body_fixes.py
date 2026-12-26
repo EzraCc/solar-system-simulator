@@ -98,8 +98,12 @@ def log(*a):
 
 
 # ------------------------------------------------------------------ bodies
+def src_line(text, at):
+    return text[at:text.index("\n", at)]
+
+
 def small_bodies():
-    """SMALL_BODIES keys -> {name, targetOfFlights} from engine/bodies.js."""
+    """SMALL_BODIES keys -> {name, types, targetOfFlights} from engine/bodies.js."""
     src = open(os.path.join(ROOT, "engine", "bodies.js")).read()
     blk = src[src.index("export const SMALL_BODIES"):]
     out = {}
@@ -109,7 +113,8 @@ def small_bodies():
         nxt = re.search(r"^  '?[\w-]+'?: \{", tail, re.M)
         body = tail[:nxt.start()] if nxt else tail
         tf = re.search(r"targetOfFlights: \[([^\]]*)\]", body)
-        out[key] = {"name": name, "targetOfFlights": re.findall(r"'([^']+)'", tf.group(1)) if tf else []}
+        ty = re.search(r"types: \[([^\]]*)\]", src_line(blk, m.start(2)))
+        out[key] = {"name": name, "types": re.findall(r"'([^']+)'", ty.group(1)) if ty else [], "targetOfFlights": re.findall(r"'([^']+)'", tf.group(1)) if tf else []}
     return out
 
 
@@ -422,12 +427,56 @@ def truth_daily(hid, d0, d1, texts):
     return np.array(ok), np.array([have[t][0] for t in ok]), used
 
 
-def check_show(key, hid, fixes, w, texts, own=None):
+def mission_push(flight, name, until=3.0, step=20.0):
+    """A comet's push from its own gas, as the mission's path of it holds it: A1, A2, A3 of the standard law (engine/push.js,
+    'water-ice'; AU/day^2), least squares over `step`-day flights with the Sun, planets, and Moon wherever the comet is
+    within `until` AU. Returns the fixes file's `push`, or None where it moves the comet less than 10 km in every step."""
+    import check_body_data as cb
+    import clean_record
+    et = np.arange(-1000, 5000, step) * 86400.0
+    _, P, V = clean_record.asteroid_states(flight, name, et)
+    X, rows, miss, used = np.hstack([P * AU_KM, V * AU_KM / 86400]), [], [], []
+    for i in range(len(et) - 1):
+        if np.isnan(X[i:i + 2]).any() or np.linalg.norm(P[i]) > until:
+            continue
+        end = [cb.fly(X[i], et[i], et[i + 1], 80, g)[:3] for g in (None, (1e-9, 0, 0), (0, 1e-9, 0), (0, 0, 1e-9))]
+        rows.append(np.stack([(q - end[0]) / 1e-9 for q in end[1:]], axis=1))
+        miss.append(X[i + 1, :3] - end[0])
+        used.append(i)
+    if not rows or max(map(np.linalg.norm, miss)) < 10:
+        return None
+    a = np.linalg.lstsq(np.concatenate(rows), np.concatenate(miss), rcond=None)[0]
+    left = max(float(np.linalg.norm(m - r @ a)) for r, m in zip(rows, miss))
+    log(f"{name}: its own gas pushes it: A1 {a[0]:.3e}, A2 {a[1]:.3e}, A3 {a[2]:.1e} AU/day^2; {step:.0f}-day flights miss by "
+        f"{max(map(np.linalg.norm, miss)):,.0f} km without it, {left:.1f} with it")
+    return {"accel": [float(f"{q:.3e}") if abs(q) > 5e-12 else 0.0 for q in a], "sun": "water-ice",
+            "how": f"fitted to the mission's path of the comet within {until:g} AU of the Sun, {hf.iso(C_utc(et[used[0]]))[:10]} to "
+                   f"{hf.iso(C_utc(et[used[-1] + 1]))[:10]}, in {step:.0f}-day flights: {max(map(np.linalg.norm, miss)):.0f} km off without it, {left:.1f} with it",
+            "law": "Marsden, Sekanina, and Yeomans 1973, AJ 78, 211"}
+
+
+def C_utc(et):
+    return hf.dt_of_jd_utc(J2000 + et / 86400)
+
+
+def horizons_push(text):
+    """The same from a Horizons header (A1, A2, A3, DT; the law's constants must be the standard ones), or None."""
+    v = {k: float(m.group(1)) for k in ("A1", "A2", "A3", "DT", "ALN", "NK", "NM", "NN", "R0")
+         if (m := re.search(rf"\b{k}=\s*([-+.\dE]+)", text))}
+    if not any(v.get(k) for k in ("A1", "A2", "A3")):
+        return None
+    if any(abs(v.get(k, 0) / q - 1) > 1e-6 for k, q in (("ALN", 0.1112620426), ("NK", 4.6142), ("NM", 2.15), ("NN", 5.093), ("R0", 2.808))):
+        raise SystemExit(f"a gas law other than the standard one ({v}): add it to engine/push.js's `sun` form by hand")
+    return {"accel": [v.get(k, 0.0) for k in ("A1", "A2", "A3")], "sun": "water-ice", **({"delay": v["DT"]} if v.get("DT") else {}),
+            "how": "JPL Horizons' own terms for this orbit", "law": "Marsden, Sekanina, and Yeomans 1973, AJ 78, 211"}
+
+
+def check_show(key, hid, fixes, w, texts, own=None, push=None):
     """Integrate from the window's outer fixes to the show edges (the
     engine's own code, headless) and cut the interval where it passes
     SHOW_REL x r of Horizons. Returns (show, maxRatio, maxKm, used).
     own: (flight, name) where the fixes come from the mission's path of the body: the span is measured against that file, not
-    Horizons, and cut where the file ends. (Borrelly's holds the push of its own gas, which the engine doesn't fly.)"""
+    Horizons, and cut where the file ends. push: the body's own (a comet's gas)."""
     inside = [f for f in fixes if w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6]
     lo, hi = inside[0], inside[-1]
     show = list(w["show"])
@@ -444,10 +493,10 @@ def check_show(key, hid, fixes, w, texts, own=None):
     res = run_engine_js("""async (a) => {
       const E = await import('/engine/index.js');
       const side = (f, t1, ts) => { if (!ts.length) return [];
-        const g = E.integrateSmallBody(f[0] - 2451545, f.slice(1, 4), f.slice(4), t1);
+        const g = E.integrateSmallBody(f[0] - 2451545, f.slice(1, 4), f.slice(4), t1, a.push);
         return ts.map((t) => E.hermiteSample(g, t).pos); };
       return {before: side(a.lo, a.s0, a.tb), after: side(a.hi, a.s1, a.ta)}; }""",
-        {"lo": lo, "hi": hi, "s0": show[0], "s1": show[1],
+        {"push": push, "lo": lo, "hi": hi, "s0": show[0], "s1": show[1],
          "tb": [float(t) for t in tu if t < lo[0] - J2000], "ta": [float(t) for t in tu if t > hi[0] - J2000]})
     worst, worst_km = 0.0, 0.0
     for name, sel, sign in (("before", tu < lo[0] - J2000, -1), ("after", tu > hi[0] - J2000, 1)):
@@ -664,6 +713,10 @@ def main():
             sources_out[-1], sid = src, src["id"]
         bodies_out[key] = {"source": sid, "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
                            "fixes": sorted(fix_idx), "windows": windows}
+        if "comet" in sb[key].get("types", []):
+            push = mission_push(args.flight, key.capitalize()) if own else next(filter(None, map(horizons_push, blobs)), None)
+            if push:
+                bodies_out[key] = {"push": push, **bodies_out[key]}
     # show interval: previous to next flight event, checked against Horizons
     events = flight_events(flight)
     for k, b in bodies_out.items():
@@ -678,7 +731,8 @@ def main():
                 w["show"][1] = min([e for e in events if e > w["stay"][1]], default=w["to"])
                 w["show"] = [min(w["show"][0], w["from"]), max(w["show"][1], w["to"])]
             w["show"], ratio, km, used = check_show(k, hid, sorted(b["fixes"]), w, show_texts.setdefault(k, []),
-                                                  own=(args.flight, k.capitalize()) if w["event"] != "stay" and in_mission_file(args.flight, k.capitalize()) else None)
+                                                  own=(args.flight, k.capitalize()) if w["event"] != "stay" and in_mission_file(args.flight, k.capitalize()) else None,
+                                                  push=b.get("push"))
             r.update({"show": w["show"], "showMaxRatio": ratio, "showMaxKm": km})
             src = next(x for x in sources_out if x["id"] == b["source"])
             src["archived"] = sorted(set(src.get("archived", [])) | set(used))
@@ -728,7 +782,7 @@ def main():
                 keep_w = [w for w in prev["windows"] if w["flight"] != args.flight]
                 keep_f = [f for f in prev["fixes"] if not any(w["from"] - 1e-6 <= f[0] - J2000 <= w["to"] + 1e-6
                                                                 for w in prev["windows"] if w["flight"] == args.flight)]
-                b = {**b, "fixes": sorted(keep_f + b["fixes"]), "windows": keep_w + b["windows"]}
+                b = {**({"push": prev["push"]} if prev.get("push") else {}), **b, "fixes": sorted(keep_f + b["fixes"]), "windows": keep_w + b["windows"]}
             data["bodies"][k] = b
         data["sources"] = [s for s in data["sources"] if s["id"] not in {x["id"] for x in sources_out}] + sources_out
         data["calculated"][args.flight] = {"engine": hf.engine_version(), "tool": f"fit_small_body_fixes.py@{head}" + ("+dirty" if dirty else ""),

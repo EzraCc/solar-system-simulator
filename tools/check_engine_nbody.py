@@ -111,7 +111,7 @@ sys.path.insert(0, HERE)
 from check_planets_horizons import run_engine_js  # noqa: E402
 
 JS = r"""async () => {
-  const N = await import('/engine/nbody.js');
+  const N = { ...await import('/engine/nbody.js'), ...await import('/engine/push.js') };
   const out = [];
   const check = (name, ok, detail) => out.push({ name, ok: !!ok, detail });
   const K = 2.9591220828559115e-4; // GM_sun, AU^3/day^2
@@ -944,6 +944,71 @@ JS = r"""async () => {
     check('kicks: RTN kick equals the same dv by hand; back returns the start; chained runs equal one; off; mass steps by the rocket equation',
           errHand < 1e-12 && errBack < 1e-11 && errChain < 1e-12 && offRun < 1e-16 && stepOk,
           `vs hand ${errHand.toExponential(1)} AU, back ${errBack.toExponential(1)}, chained ${errChain.toExponential(1)}, off ${offRun}, ${dvMs.toFixed(1)} m/s at Isp 300 s: ${(4000 - N.scheduleAt(ms, 31)).toFixed(1)} kg`);
+  }
+  // push.js: the sun law, on/off, rhythm, spin, and a stream
+  {
+    const st = N.elementsToState(K, { a: 3.6, e: 0.62, i: 0.5, Om: 0.3, w: 1.1, M: -0.35 }), A = [6.87e-9, -1.22e-9, 4e-10];
+    const mk = (push, p = {}) => N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel, push, ...p }] });
+    const run = (sys, opts = {}) => N.bodyState(N.integrate(sys, 900, { tol: 1e-13, ...opts }), 'c').pos;
+    const g = (r) => 0.1112620426 * (r / 2.808) ** -2.15 * (1 + (r / 2.808) ** 5.093) ** -4.6142;
+    const ref = (t, x, v, o) => {
+      const r = [0, 1, 2].map((j) => x[3 + j] - x[j]), u = [0, 1, 2].map((j) => v[3 + j] - v[j]), rn = Math.hypot(...r), f = g(rn);
+      const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h);
+      const R = r.map((q) => q / rn), W = h.map((q) => q / hn), T = [W[1] * R[2] - W[2] * R[1], W[2] * R[0] - W[0] * R[2], W[0] * R[1] - W[1] * R[0]];
+      for (let j = 0; j < 3; j++) o[3 + j] += f * (A[0] * R[j] + A[1] * T[j] + A[2] * W[j]);
+    };
+    const term = { accel: A, sun: 'water-ice' }, mine = run(mk(term)), none = run(mk(undefined)), indep = run(mk(undefined), { forces: [ref] });
+    const there = N.integrate(mk(term), 900, { tol: 1e-13 }), back = N.bodyState(N.integrate(there, 0, { tol: 1e-13 }), 'c').pos;
+    const off = run(mk(term), { off: ['push'] });
+    const newtons = run(mk({ forceN: A.map((q) => q * 149597870700 / 86400 ** 2 * 500), massKg: 500, sun: 'water-ice' }));
+    let refuses = 0;
+    for (const f of [() => N.integrate(mk(term), 9, { method: 'wh', step: 1 }), () => mk({ accel: A, from: 'nobody' }), () => mk({ accel: A, forceN: A, massKg: 1 }),
+      () => mk({ accel: A, on: [[5, 3]] }), () => mk({ flow: { kgS: 1, speedMs: 1, areaM2: 1, massKg: 1 }, rhythm: { period: 1, terms: [[2]] } })]) try { f(); } catch (err) { refuses++; }
+    check("push: a comet's own gas (the standard law) equals an independent force; newtons on a mass the same; back again; off equals none; bad input refused",
+          N.sunFactor('water-ice', 1).toFixed(6) === '1.000000' && dist(mine, indep) < 1e-11 && dist(newtons, mine) < 1e-11 && dist(mine, none) > 1e-6 && dist(back, st.pos) < 1e-10 && dist(off, none) === 0 && refuses === 5,
+          `at 1 AU ${N.sunFactor('water-ice', 1).toFixed(6)}, vs independent ${dist(mine, indep).toExponential(1)} AU (it moves the comet ${(dist(mine, none) * 1.496e8).toFixed(0)} km in 900 d), back ${dist(back, st.pos).toExponential(1)}, refused ${refuses} of 5`);
+    // delay: the law reads the distance that much earlier
+    const e = (delay) => N.pushEntries({ accel: [1, 0, 0], sun: 'water-ice', delay }, 1, () => -1)[0];
+    const now = mk(undefined), was = N.integrate(now, -30, { tol: 1e-13 }), rWas = Math.hypot(...N.bodyState(was, 'c', 'S').pos);
+    const late = Math.hypot(...N.pushVector(e(30), now.x, now.v, 0, K));
+    check('push: with a delay, the strength is that of the distance 30 days earlier', Math.abs(late / g(rWas) - 1) < 1e-10, (late / g(rWas) - 1).toExponential(1));
+  }
+  {
+    const far = { name: 'S', gm: 1e-30 }, a = [3e-6, -1e-6, 2e-6], u0 = 1e-3;   // no pull to speak of: exact answers
+    const mk = (p) => N.makeSystem({ star: far, particles: [{ name: 'c', pos: [1, 0, 0], vel: [0, u0, 0], ...p }] });
+    const at = (sys, t, opts = {}) => N.bodyState(N.integrate(sys, t, { tol: 1e-13, h0: 7, ...opts }), 'c').pos;
+    const on = { accel: a, frame: 'inertial', on: [[10, 30]] }, kick = { frame: 'inertial', kicks: [{ t: 20, dv: [1e-4, 0, 0] }] };
+    const exact = (k) => [0, 1, 2].map((j) => (j === 0 ? 1 + 25 * 1e-4 * k : 0) + (j === 1 ? u0 * 45 : 0) + a[j] * (200 + 20 * 15));
+    const errOn = dist(at(mk({ push: on }), 45), exact(0)), errBoth = dist(at(mk({ push: on, thrust: kick }), 45), exact(1)), errOff = dist(at(mk({ push: on, thrust: kick }), 45, { off: ['thrust'] }), exact(0));
+    check('push: on for a while, exactly; beside an engine kick; the kick off, the push stays', errOn < 1e-14 && errBoth < 1e-14 && errOff < 1e-14, [errOn, errBoth, errOff].map((q) => q.toExponential(1)).join(', ') + ' AU');
+    // an engine is a push: one burn (newtons on a falling mass, on and off twice) flown by both, about a star that pulls
+    const F = [0.02, 0.09, -0.03], massKg = [[0, 500], [60, 470]], on2 = [[5, 20], [25, 50]];
+    const fly2 = (p) => at(N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: [1, 0, 0], vel: [0, 0.017, 0.001], ...p }] }), 60);
+    const eng = fly2({ thrust: { spans: on2.map(([t0, t1]) => ({ t0, t1, forceN: F })), massKg } }), gas = fly2({ push: { forceN: F, massKg, on: on2 } }), idle = fly2({});
+    check('push and thrust: the same burn by either is the same path', dist(eng, gas) < 1e-14 && dist(eng, idle) > 1e-4, `${dist(eng, gas).toExponential(1)} AU apart (the burn moves it ${(dist(eng, idle) * 1.496e8).toFixed(0)} km)`);
+    // day and night: 1 + 0.8 cos(w t - 90 deg) + 0.3 cos(2 w t), period 0.52 d, twice integrated by hand
+    const P = 0.52, w = 2 * Math.PI / P, t = 40, day = at(mk({ push: { accel: a, frame: 'inertial', rhythm: { period: P, terms: [[0.8, 90], [0.3, 0]] } } }), t);
+    const s = t * t / 2 + 0.8 * (t / w - Math.sin(w * t) / (w * w)) + 0.3 * (1 - Math.cos(2 * w * t)) / (4 * w * w);
+    const want = [0, 1, 2].map((j) => (j === 0 ? 1 : 0) + (j === 1 ? u0 * t : 0) + a[j] * s);
+    check('push: a rhythm (two harmonics of a 12.5 h day) equals the integral by hand', dist(day, want) < 1e-12, `${dist(day, want).toExponential(1)} AU of ${(dist(want, [1, u0 * t, 0])).toExponential(1)}`);
+    // spin: hovering over a turning source, and moving over it, see the same jet
+    const src = { at: () => ({ pos: [1, 0, 0], vel: [0, 0, 0] }) }, spin = { period: 0.52, epoch: 3, pole: [0.3, -0.2, 0.9], terms: [[0.7, 40], [0.2, 100]] };
+    const e = N.pushEntries({ accel: [1, 0, 0], from: src, falloff: { r0: 1e-6 }, spin }, 1, () => -1)[0], { X, Y } = e.spin;
+    const put = (lon, d) => { const c = Math.cos(lon * Math.PI / 180), q = Math.sin(lon * Math.PI / 180); return Float64Array.from([0, 0, 0, ...[0, 1, 2].map((j) => (j === 0 ? 1 : 0) + d * (c * X[j] + q * Y[j]))]); };
+    const mag = (lon, tt, d = 1e-6) => Math.hypot(...N.pushVector(e, put(lon, d), new Float64Array(6), tt, 1));
+    let same = 0; for (let l = 0; l < 360; l += 30) same = Math.max(same, Math.abs(mag(l, 3) - mag(0, 3 - 0.52 * l / 360)));
+    const peak = 1 + 0.7 + 0.2 * Math.cos(2 * (40 - 100) * Math.PI / 180);
+    check('push: spin: the jet passes a hovering craft as a moving craft passes the jet; four times weaker at twice the distance', same < 1e-9 && Math.abs(mag(40, 3) / peak - 1) < 1e-9 && Math.abs(mag(40, 3, 2e-6) * 4 / peak - 1) < 1e-9, `difference ${same.toExponential(1)}, over the jet ${mag(40, 3).toFixed(4)} (by hand ${peak.toFixed(4)})`);
+    // a stream met at 16.6 km/s, 2,171 km off, starting days away with week-long steps: the pass isn't stepped over
+    const AU = 149597870700, V = 16600 * 86400 / AU, b = 2171e3 / AU, kgS = 1000, U = 1, area = 17, m = 389;
+    const flow = { flow: { kgS, speedMs: U, areaM2: area, massKg: m }, from: src };
+    const fly = N.integrate(N.makeSystem({ star: far, particles: [{ name: 'c', pos: [1 + b, -5 * V, 0], vel: [0, V, 0], push: flow }] }), 10, { tol: 1e-12, h0: 7 });
+    const lost = (V - N.bodyState(fly, 'c', 'S').vel[1]) * AU / 86400, hand = area / m * kgS / (4 * Math.PI * U) * 16600 * Math.PI / 2171e3;
+    check('push: a stream brakes a fast flyby by the amount worked out by hand, from week-long steps', Math.abs(lost / hand - 1) < 2e-3, `${lost.toExponential(4)} m/s, by hand ${hand.toExponential(4)}, ${fly.stats.steps} steps`);
+    // hovering in it: blown outward by 1/2 cd A rho u^2 / m
+    const h = N.pushEntries({ flow: { kgS, speedMs: 700, areaM2: area, massKg: m }, from: src }, 1, () => -1)[0], q = N.pushVector(h, Float64Array.from([0, 0, 0, 1 + 1e5 / AU, 0, 0]), new Float64Array(6), 0, 1);
+    const out1 = q[0] * AU / 86400 ** 2, hover = area / m * kgS / (4 * Math.PI * 1e10 * 700) * 700 * 700;
+    check('push: a hovering craft is blown outward by the same stream', Math.abs(out1 / hover - 1) < 1e-6 && q[1] === 0, `${out1.toExponential(3)} m/s2, by hand ${hover.toExponential(3)}`);
   }
   return out;
 }"""

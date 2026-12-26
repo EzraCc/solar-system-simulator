@@ -273,14 +273,12 @@ PULLS = [(1, 22031.868551), (2, 324858.592), (399, 398600.435507), (301, 4902.80
          (6, 37940584.8418), (7, 5794556.4), (8, 6836527.10058), (9, 975.5)]
 
 
-# A comet's push from its own gas (Marsden's standard law: A1 away from the Sun, A2 along the motion, AU/day^2), as the path its
-# waypoints come from holds it. Borrelly: Deep Space 1's optical file, 2001-09 to 11, constant within 1%; JPL's present
-# orbit (K283/1) has 3.14e-9 and -6.0e-10. Without it the comet's 60-day steps miss by 820 km.
-GAS = {"borrelly": (6.83e-9, -1.26e-9)}
 
 
 def fly(st, t0, t1, steps=240, gas=None):
-    """A free body about the Sun with the planets' and the Moon's pull (DE440), and a comet's own push (gas), RK4. km, km/s, ET seconds."""
+    """A free body about the Sun with the planets' and the Moon's pull (DE440), RK4. km, km/s, ET seconds.
+    gas: a comet's push from its own gas, [A1, A2, A3] in AU/day^2 (away from the Sun, along the motion, out of the plane) by
+    the standard law (engine/push.js, 'water-ice'). Without it Borrelly's 60-day steps miss by 820 km."""
     h = (t1 - t0) / steps
     tab = {i: jpl(i, 10, t0 + h / 2 * np.arange(2 * steps + 1))[:, :3] for i, _ in PULLS}
 
@@ -289,7 +287,8 @@ def fly(st, t0, t1, steps=240, gas=None):
         if gas:
             q = np.linalg.norm(r) / AU / 2.808
             out, n = r / np.linalg.norm(r), np.cross(r, v)
-            a = a + 0.1112620426 * q ** -2.15 * (1 + q ** 5.093) ** -4.6142 * AU / DAY ** 2 * (gas[0] * out + gas[1] * np.cross(n / np.linalg.norm(n), out))
+            n = n / np.linalg.norm(n)
+            a = a + 0.1112620426 * q ** -2.15 * (1 + q ** 5.093) ** -4.6142 * AU / DAY ** 2 * (gas[0] * out + gas[1] * np.cross(n, out) + gas[2] * n)
         for i, gm in PULLS:
             p = tab[i][k]; d = p - r
             a = a + gm * (d / np.linalg.norm(d) ** 3 - p / np.linalg.norm(p) ** 3)
@@ -317,7 +316,7 @@ def check_small(item):
         if len(k) < 2:
             flags.append({"body": name, "kind": "window-without-waypoints", "at": utc(w["from"] + J2000)})
         for i, j in zip(k[:-1], k[1:]):
-            km = float(np.linalg.norm(fly(st[i], et[i], et[j], gas=GAS.get(name))[:3] - st[j, :3]))
+            km = float(np.linalg.norm(fly(st[i], et[i], et[j], gas=(b.get("push") or {}).get("accel"))[:3] - st[j, :3]))
             worst = max(worst, (km, utc(a[i, 0])))
             if km > SMALL_KM:
                 flags.append({"body": name, "kind": "waypoint-step", "at": utc(a[i, 0]), "km": round(km, 1), "days": round(float((et[j] - et[i]) / DAY), 2)})

@@ -216,7 +216,7 @@ def planet_chunks_for(t0, t1):
 
 def small_body_parts(src):
     """data/bodies/small_body_fixes.json split by flight: {flight: {body:
-    {fixes, windows}}}, each flight's windows and the fixes inside them
+    {fixes, windows, push}}}, each flight's windows and the fixes inside them
     (engine smallbodyfixes.js). A flight's bodies matter only while it is
     shown, so they ride in its path file (fetched then; no request of
     their own, no bytes for flights never opened); a body two flights met
@@ -228,6 +228,8 @@ def small_body_parts(src):
             part = parts.setdefault(wnd["flight"], {}).setdefault(name, {"fixes": [], "windows": []})
             part["fixes"] = sorted({r[0]: r for r in part["fixes"] + fx}.values())
             part["windows"].append(wnd)
+            if b.get("push"):   # a comet's own gas: what the engine flies, without the notes
+                part["push"] = {k: v for k, v in b["push"].items() if k in ("accel", "sun", "delay")}
     return parts
 
 
