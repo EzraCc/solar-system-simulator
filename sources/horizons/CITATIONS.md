@@ -39,7 +39,7 @@ Table rebuilt 2026-12-25 by `tools/source_store.py --citations` (dates are file 
 
 | Folder | Written by | Files | Size | First accessed | Last accessed |
 |---|---|---:|---:|---|---|
-| `arc_fit/` | ? | 851 | 281.2 MB | 2026-12-19 | 2026-12-25 |
+| `arc_fit/` | ? | 855 | 284.1 MB | 2026-12-19 | 2026-12-26 |
 | `bepicolombo_audit/` | ? | 11 | 0.1 MB | 2026-12-20 | 2026-12-22 |
 | `build_heliosphere_path/` | build_heliosphere_path.py (outer-craft vectors) | 5 | 0.2 MB | 2026-11-28 | 2026-11-29 |
 | `build_solar_orbit/` | build_solar_orbit.py, build_solar_orbit_h.py (heliocentric craft) | 9 | 0.0 MB | 2026-11-27 | 2026-11-29 |

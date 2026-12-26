@@ -16,8 +16,9 @@ Update the row in the same pull request that finishes a step.
 | OSIRIS-REx | audited | 2026-12-23 | 2026-12-23 | 2026-12-24 | 2026-12-24 | [audit](osiris_rex.md), [flight data](../../data/flights/osiris_rex.json), [data check](../../data/horizons-check/osiris_rex/) |
 | Hayabusa2 | audited | 2026-12-24 | 2026-12-24 | 2026-12-24 | 2026-12-24 | [audit](hayabusa2.md), [flight data](../../data/flights/hayabusa2.json), [data check](../../data/horizons-check/hayabusa2/) |
 | Deep Space 1 | audited | 2026-12-25 | 2026-12-25 | 2026-12-25 | 2026-12-25 | [audit](deep_space_1.md), [flight data](../../data/flights/deep_space_1.json), [data check](../../data/horizons-check/deep_space_1/) |
+| Hayabusa | data check done | 2026-12-25 | 2026-12-25 |  |  | [flight data](../../data/flights/hayabusa.json), [data check](../../data/horizons-check/hayabusa/) |
 
-**Next:** to be chosen.
+**Next:** Hayabusa's path. Only 2009-01-26 on is in Horizons, and most of that is a plan.
 
 - **Pulled:** the trajectory files behind the Horizons record were fetched.
 - **Cleaned:** the data check is done ([what it found](../../data/horizons-check/README.md)).

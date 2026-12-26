@@ -1,0 +1,20 @@
+{
+ "craft": "hayabusa",
+ "horizonsId": "-130",
+ "record": "four files end to end (090126-100613-ISAS-SPK.V0.1, reftraj_091204-100613-ISAS, 100609-100613-ISAS-SPK, 100613-100613-ISAS-SPK)",
+ "horizonsRevised": "2010-06-12",
+ "tool": "tools/horizons_data_check.py v6",
+ "timeScale": "UTC",
+ "trackedThrough": "2010-06-12",
+ "files": [],
+ "events": [],
+ "stretches": [],
+ "listedWithNoStep": [],
+ "overlaps": [],
+ "gravityPasses": [],
+ "continuousThrust": [],
+ "rowFaults": [],
+ "horizonsOnly": [
+  {"from": "2009-01-26T05:00:00", "to": "2010-06-13T13:00:00", "joins": ["2009-12-04T06:00:00", "2010-06-09T06:04:00", "2010-06-13T00:00:00"], "names": ["090126-100613-ISAS-SPK.V0.1", "reftraj_091204-100613-ISAS", "100609-100613-ISAS-SPK", "100613-100613-ISAS-SPK"], "rowsEveryS": 3600, "plans": [{"name": "090126-100613-ISAS-SPK.V0.1", "from": "2009-01-26T04:20:48Z", "to": "2009-12-04T06:00:00Z", "why": "A plan made about 2009-01-26, before the engines were lit again: it thrusts at full level through 2009-11-04 to 11-19, when JAXA had no engine it could use, and ends 443,700 km from the next file."}, {"name": "reftraj_091204-100613-ISAS", "from": "2009-12-04T06:00:00Z", "to": "2010-06-09T06:04:00Z", "why": "A reference path made about 2009-12-04: it has none of the corrections TCM-0 to TCM-2 of April and May 2010 (2.07, 3.39, and 5.07 m/s), and is aimed at the landing from 2010-03-20 on, while JAXA's own orbit then passed Earth at about 46,000 km (20,000 km on 2010-03-29). It ends 1,757 km from the tracked file."}], "rows": 12080, "medianStepH": 1.0, "smallestFlagged": {"km": 0.5, "ms": 0.012}, "events": [{"flags": ["file-join", "solution-jump"], "from": "2009-12-04T05:58:54Z", "to": "2009-12-04T06:58:54Z", "missKm": 443800.0, "gapKm": 443700.0, "dvMs": 44.18}, {"flags": ["file-join", "solution-jump"], "from": "2010-06-09T03:58:54Z", "to": "2010-06-09T06:58:54Z", "missKm": 1753.0, "gapKm": 1753.0, "dvMs": 2.876}, {"flags": ["solution-jump"], "from": "2010-06-10T11:58:54Z", "to": "2010-06-10T15:58:54Z", "missKm": 0.8528, "gapKm": 0.8528, "dvMs": 0.04897}, {"flags": ["step"], "from": "2010-06-10T17:58:54Z", "to": "2010-06-10T18:58:54Z", "missKm": 0.1095, "gapKm": 1.353e-06, "dvMs": 0.06333}, {"flags": ["step"], "from": "2010-06-10T21:58:54Z", "to": "2010-06-10T22:58:54Z", "missKm": 0.03322, "gapKm": 1.5e-05, "dvMs": 0.01746}, {"flags": ["file-join", "solution-jump"], "from": "2010-06-12T23:58:54Z", "to": "2010-06-13T00:58:54Z", "missKm": 2.721, "gapKm": 2.705, "dvMs": 0.004396}, {"flags": ["step"], "from": "2010-06-13T09:58:54Z", "to": "2010-06-13T12:58:54Z", "missKm": 1.423, "gapKm": 0.2349, "dvMs": 0.2033}]}
+ ]
+}
