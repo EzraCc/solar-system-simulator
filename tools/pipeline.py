@@ -10,13 +10,23 @@ The reviewer starts fresh on purpose. Agent definitions: .claude/agents/mission.
     pipeline.py run hayabusa text                a branch of base
     pipeline.py run hayabusa path --note "..."   the same, with something extra to say
     pipeline.py run hayabusa base --again        go on in the job's own session (after a stop or a review)
-    pipeline.py report MISSION JOB KIND "TEXT"   used by the agents; KIND: coordinator, engine, review
+    pipeline.py report MISSION JOB KIND "TEXT"   used by the agents; KIND: coordinator, review
     pipeline.py online -- tools/X.py ...         run a tool that may ask Horizons: one at a time, all missions
     pipeline.py offline -- tools/X.py ...        run a tool with the network blocked
 
-Everything is in staging/pipeline/ (not in git): LOG.md (all reports), ENGINE.md (engine problems, for the user at
-once), REVIEW.md (for the user at the end), and a folder per mission. A job may start when the jobs it needs say
-"done" in their done.json, so an interrupted run goes on from the files.
+Mission agents touch their mission's data and nothing else. The project is read-only to them (`sandbox`: the system
+refuses the write, whatever tool they use), except their job's folder and the source archives. What they need changed
+in the engine, the tools, the app, or shared data, they ask for:
+
+    pipeline.py request MISSION JOB AREA "TEXT"  used by the agents; AREA: engine, ui, data. --blocks "what waits"
+    pipeline.py requests [--all]                 the open ones
+    pipeline.py decide R001 build "why"          the coordinator's answer: build, elevate (to the user), decline, merged
+    pipeline.py build R001                       a dedicated agent (.claude/agents/engine.md, ui.md) makes the change in
+                                                 a worktree of its own, one per area at a time; nothing is committed
+
+Everything is in staging/pipeline/ (not in git): LOG.md (all reports), ELEVATED.md (requests for the user to decide, at
+once), REVIEW.md (for the user at the end), REQUESTS.jsonl, and a folder per mission and per request built. A job may
+start when the jobs it needs say "done" in their done.json, so an interrupted run goes on from the files.
 """
 import argparse
 import contextlib
@@ -24,11 +34,13 @@ import datetime as dt
 import fcntl
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import uuid
 
-from source_store import _main_checkout
+from source_store import HORIZONS, PDFS, SOURCES, _main_checkout
 
 ROOT = _main_checkout()
 PIPE = os.environ.get("SS_PIPELINE_DIR") or os.path.join(ROOT, "staging", "pipeline")
@@ -45,13 +57,24 @@ Later jobs branch from this session, so read here whatever text, bodies, and pat
 Checklist sections 1, 2, 5, and 6. Write `text.json`: the flight file's text fields (name, aka, destinationLabel, rocket, payload, status, agencies, craft, launch, statusDetail, ids, summary, goals, goalsSource, route, routeSource, findings, surprises, milestones, chapters, story, timeline, dataSources), with source ids from base/sources.json. A new source goes in `sources.json` in your folder.
 Then run `tools/audit_text.py check staging/pipeline/MISSION/text/text.json --sources staging/pipeline/MISSION/base/sources.json staging/pipeline/MISSION/text/sources.json` (leave the second out if you have none) and put right what it finds. modelNote is written later, by the path job."""),
     "bodies": dict(agent="mission", needs=["base"], base="base", task="""\
-Checklist section 3, "Bodies" and "Small bodies". List every body the craft met or observed in `bodies.json` (key, how, when, distance, source ids, whether the app draws it: `engine/bodies.js`). For asteroids and comets: `tools/fit_small_body_fixes.py MISSION --out FOLDER/small_body_fixes.json --json FOLDER/small_body_report.json`. For planets: `tools/planet_encounters.py MISSION`; list the waypoints that are missing in done.json, the coordinator adds them."""),
+Checklist section 3, "Bodies" and "Small bodies". List every body the craft met or observed in `bodies.json` (key, how, when, distance, source ids, whether the app draws it: `engine/bodies.js`). For asteroids and comets: `tools/fit_small_body_fixes.py MISSION --out FOLDER/small_body_fixes.json --json FOLDER/small_body_report.json`. For planets: `tools/planet_encounters.py MISSION`; if waypoints are missing, file one `data` request that lists them."""),
     "path": dict(agent="mission", needs=["base", "bodies"], base="bodies", task="""\
 Checklist section 3. Place the path from the checked record: `tools/pull_horizons.py MISSION --coast --bound event --out FOLDER/MISSION.json --json FOLDER/report.json`, with bodies/small_body_fixes.json if there is one. Engine thrust first, if the craft has it: tools/thrust_fit.py, thrust_model.py, thrust_refit.py, one piece per orbit solution, split and joined with `tools/thrust_pieces.py`. Stretches marked missing: `tools/anchor_path.py`, with the published distances from events.json as checks. Write `path.md`: the worst legs against the limit, forces with published values beside ours, each check and its miss, the modelNote text, and what isn't done."""),
     "review": dict(agent="reviewer", needs=["base", "text", "bodies", "path"], base=None, task="""\
 Read base/sources.json, base/events.json, text/text.json, bodies/bodies.json, path/path.md, path/report.json, and the staged flight file in path/."""),
 }
 STATES = ("done", "blocked", "failed")
+
+# Who changes what a mission agent may not. owns: the paths its agent may change; None: the coordinator does it by hand.
+AREAS = {
+    "engine": dict(agent="engine", owns=("engine/", "tools/", "docs/fit-reports/")),
+    "ui": dict(agent="ui", owns=("v2/index.html", "v2/sw.js", "v2/src/", "v2/dev/", "tools/check_v2_")),
+    "data": None,        # shared by missions: planet and small-body fixes, the catalog, credits
+}
+ANSWERS = {"build": "to be built", "elevate": "with the user", "decline": "declined", "merged": "merged"}
+CLOSED = ("decline", "merged")
+SHARED_FILES = ("LOG.md", "REVIEW.md", "REQUESTS.jsonl", "log.lock", "horizons.lock")      # every agent adds to these
+INSIDE = "SS_PIPELINE_AGENT"       # set for every agent: who it is
 
 
 def now():
@@ -103,14 +126,104 @@ def session_of(mission, job):
 
 
 def report(mission, job, kind, text):
-    tag = {"coordinator": "[COORDINATOR]", "engine": "[YOU] engine:", "review": "[YOU]"}[kind]
+    tag = {"coordinator": "[COORDINATOR]", "elevate": "[YOU] decide:", "review": "[YOU]"}[kind]
     line = f"- {now()} {tag} {mission}/{job}: {' '.join(text.split())}"
     append("LOG.md", line)
-    if kind == "engine":
-        append("ENGINE.md", line)
+    if kind == "elevate":
+        append("ELEVATED.md", line)
     if kind == "review":
         append("REVIEW.md", line)
     print(line)
+
+
+def coordinator_only(what):
+    if os.environ.get(INSIDE):
+        raise SystemExit(f"{what} is the coordinator's; you are {os.environ[INSIDE]}. Use `request` or `report`.")
+
+
+def requests():
+    """{id: request}, each with its latest answer. The file is only ever added to."""
+    out = {}
+    with contextlib.suppress(OSError), open(os.path.join(PIPE, "REQUESTS.jsonl")) as f:
+        for line in f:
+            with contextlib.suppress(ValueError):
+                e = json.loads(line)
+                if "area" in e:
+                    out[e["id"]] = dict(e, answer=None, why=None)
+                elif e.get("id") in out:
+                    out[e["id"]].update(answer=e["answer"], why=e["why"])
+    return out
+
+
+def request(mission, job, area, text, blocks=None):
+    text = " ".join(text.split())
+    with locked("log"):
+        rid = f"R{len(requests()) + 1:03d}"
+        with open(os.path.join(PIPE, "REQUESTS.jsonl"), "a") as f:
+            f.write(json.dumps({"id": rid, "at": now(), "mission": mission, "job": job, "area": area, "text": text, "blocks": blocks}) + "\n")
+    report(mission, job, "coordinator", f"request {rid} ({area}): {text}" + (f" WAITING FOR IT: {blocks}" if blocks else ""))
+    return rid
+
+
+def get_request(rid):
+    q = requests().get(rid)
+    if not q:
+        raise SystemExit(f"no request {rid}")
+    return q
+
+
+def decide(rid, answer, why):
+    coordinator_only("deciding a request")
+    q = get_request(rid)
+    if answer == "build" and not AREAS[q["area"]]:
+        raise SystemExit(f"{rid} is about shared data: no agent for that, the coordinator makes the change")
+    with locked("log"):
+        with open(os.path.join(PIPE, "REQUESTS.jsonl"), "a") as f:
+            f.write(json.dumps({"id": rid, "at": now(), "answer": answer, "why": why}) + "\n")
+    report(q["mission"], q["job"], "elevate" if answer == "elevate" else "coordinator",
+           f"{rid} ({q['area']}) {ANSWERS[answer]}: {why}" + (f" Asked for: {q['text']}" if answer == "elevate" else ""))
+
+
+def list_requests(everything=False):
+    for rid, q in requests().items():
+        if everything or q["answer"] not in CLOSED:
+            print(f"{rid} {q['area']:7}{ANSWERS.get(q['answer'], 'NEW'):14}{q['mission']}/{q['job']}: {q['text']}"
+                  + (f" [waiting: {q['blocks']}]" if q["blocks"] else ""))
+
+
+def sandbox(cmd, who, writable, cwd=ROOT):
+    """`cmd` with the whole project read-only but for `writable`. The kernel enforces it, for every program the agent
+    starts. No sandbox, no run."""
+    if not shutil.which("bwrap"):
+        raise SystemExit("bwrap (bubblewrap) isn't installed: agents don't run without it, it keeps them out of the engine and the app")
+    os.makedirs(PIPE, exist_ok=True)
+    out = ["bwrap", "--dev-bind", "/", "/", "--ro-bind", ROOT, ROOT, "--ro-bind", PIPE, PIPE]
+    for d in (HORIZONS, PDFS, os.path.join(SOURCES, "naif"), os.path.join(ROOT, "tools", ".cache"), *writable):
+        os.makedirs(d, exist_ok=True)
+        out += ["--bind", d, d]
+    for name in SHARED_FILES:
+        path = os.path.join(PIPE, name)
+        open(path, "a").close()
+        out += ["--bind", path, path]
+    for d in (HORIZONS, PDFS, os.path.join(SOURCES, "naif")):       # tracked, and shared by all missions
+        path = os.path.join(d, "CITATIONS.md")
+        if os.path.exists(path):
+            out += ["--ro-bind", path, path]
+    return out + ["--die-with-parent", "--setenv", INSIDE, who, "--chdir", cwd, *cmd]
+
+
+def may_write(mission, job):
+    """What one job may write, beside the shared archives and logs."""
+    out = [folder(mission, job)]
+    if job == "base":        # the tools keep a mission's list of trajectory files here; no other mission uses the folder
+        out.append(os.path.join(ROOT, "data", "horizons-check", mission))
+    return out
+
+
+def code_version():
+    """What every mission works with, as it is now, uncommitted changes included: it must not change under a running job."""
+    r = subprocess.run("git rev-parse HEAD:engine HEAD:tools HEAD:data/bodies; git diff HEAD -- engine tools data/bodies", shell=True, cwd=ROOT, capture_output=True, text=True)
+    return r.stdout
 
 
 def prompt(mission, job, note, again):
@@ -126,12 +239,14 @@ def prompt(mission, job, note, again):
     return text + (f"\n\nAlso: {note}" if note else "")
 
 
+def claude(agent, name, model=None):
+    return ["claude", "-p", "--agent", agent, "--output-format", "json", "--strict-mcp-config",
+            "--permission-mode", "auto", "--permission-prompts", "none", "--name", name] + (["--model", model] if model else [])
+
+
 def command(mission, job, sid, again, model=None):
     j = JOBS[job]
-    cmd = ["claude", "-p", "--agent", j["agent"], "--output-format", "json", "--strict-mcp-config",
-           "--permission-mode", "auto", "--permission-prompts", "none", "--name", f"{mission}-{job}"]
-    if model:
-        cmd += ["--model", model]
+    cmd = claude(j["agent"], f"{mission}-{job}", model)
     if again:
         return cmd + ["--resume", sid]
     if j["base"]:
@@ -140,12 +255,6 @@ def command(mission, job, sid, again, model=None):
             raise SystemExit(f"{mission}/{j['base']} has no session to branch from")
         cmd += ["--resume", parent, "--fork-session"]
     return cmd + ["--session-id", sid]
-
-
-def outside_changes():
-    """Tracked or new files outside the ignored folders: jobs must not make any."""
-    r = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True)
-    return set(r.stdout.splitlines())
 
 
 def usage_row(mission, job, out, sid, seconds, parent=None):
@@ -162,7 +271,35 @@ def usage_row(mission, job, out, sid, seconds, parent=None):
             "denied": [d.get("tool_name") for d in out.get("permission_denials") or []]}
 
 
+def launch(mission, job, cmd, text, sid, parent=None, cwd=ROOT):
+    """Run one agent to its end; write its usage and last message. Returns (row, state, what to say of it)."""
+    here = folder(mission, job)
+    done = os.path.join(here, "done.json")
+    if os.path.exists(done):
+        os.replace(done, os.path.join(here, "done.previous.json"))
+    t0 = dt.datetime.now()
+    r = subprocess.run(cmd, input=text, cwd=cwd, capture_output=True, text=True)
+    try:
+        out = json.loads(r.stdout)
+    except ValueError:
+        out = {"is_error": True, "result": (r.stderr or r.stdout)[-2000:]}
+    row = usage_row(mission, job, out, sid, (dt.datetime.now() - t0).total_seconds(), parent)
+    with locked("usage"):
+        rows = sessions(mission) + [row]
+        with open(os.path.join(folder(mission), "usage.json"), "w") as f:
+            json.dump(rows, f, indent=1)
+    with open(os.path.join(here, "last-message.md"), "w") as f:
+        f.write(str(out.get("result") or "") + "\n")
+    print(out.get("result") or "")
+    s = state(mission, job)
+    say = f"ended: {s or 'no done.json'}, {row['seconds']} s, {row['turns']} turns, ${row['costUsd'] or 0:.2f}"
+    if row["denied"]:
+        say += f"; refused: {', '.join(map(str, row['denied']))}"
+    return row, s, say
+
+
 def run(mission, job, note=None, again=False, model=None):
+    coordinator_only("starting a job")
     if not os.path.exists(os.path.join(folder(mission), "brief.md")):
         raise SystemExit(f"no brief: pipeline.py new {mission}, then fill in {folder(mission)}/brief.md")
     missing = [n for n in JOBS[job]["needs"] if state(mission, n) != "done"]
@@ -181,34 +318,68 @@ def run(mission, job, note=None, again=False, model=None):
         if not sid:
             raise SystemExit(f"{mission}/{job} has no session to go on with")
         parent = sid if again else JOBS[job]["base"] and session_of(mission, JOBS[job]["base"])
-        cmd = command(mission, job, sid, again, model)
-        done = os.path.join(here, "done.json")
-        if os.path.exists(done):
-            os.replace(done, os.path.join(here, "done.previous.json"))
+        cmd = sandbox(command(mission, job, sid, again, model), f"{mission}/{job}", may_write(mission, job))
         report(mission, job, "coordinator", "started" + (" again" if again else ""))
-        before, t0 = outside_changes(), dt.datetime.now()
-        r = subprocess.run(cmd, input=prompt(mission, job, note, again), cwd=ROOT, capture_output=True, text=True)
-        try:
-            out = json.loads(r.stdout)
-        except ValueError:
-            out = {"is_error": True, "result": (r.stderr or r.stdout)[-2000:]}
-        row = usage_row(mission, job, out, sid, (dt.datetime.now() - t0).total_seconds(), parent)
-        with locked("usage"):
-            rows = sessions(mission) + [row]
-            with open(os.path.join(folder(mission), "usage.json"), "w") as f:
-                json.dump(rows, f, indent=1)
-        with open(os.path.join(here, "last-message.md"), "w") as f:
-            f.write(str(out.get("result") or "") + "\n")
-        s = state(mission, job)
-        text = f"ended: {s or 'no done.json'}, {row['seconds']} s, {row['turns']} turns, ${row['costUsd'] or 0:.2f}"
-        if row["denied"]:
-            text += f"; refused: {', '.join(map(str, row['denied']))}"
-        new = outside_changes() - before
-        if new:
-            text += f"; CHANGED OUTSIDE ITS FOLDER (this job or one beside it): {', '.join(sorted(x[3:] for x in new))}"
-        report(mission, job, "coordinator", text)
-        print(out.get("result") or "")
+        code = code_version()
+        row, s, say = launch(mission, job, cmd, prompt(mission, job, note, again), sid, parent)
+        if code_version() != code:
+            say += "; THE ENGINE, TOOLS, OR SHARED BODIES CHANGED WHILE IT RAN (not by it): its results may mix two versions, run it again"
+        report(mission, job, "coordinator", say)
         return 0 if row["ok"] and s == "done" else 1
+
+
+def changed_in(tree):
+    """Files changed or added in a request's worktree (links to the main checkout's archives left out)."""
+    r = subprocess.run(["git", "status", "--porcelain", "-z", "--no-renames", "-uall"], cwd=tree, capture_output=True, text=True, check=True)
+    return sorted(x[3:] for x in r.stdout.split("\0") if x and not os.path.islink(os.path.join(tree, x[3:])))
+
+
+def make_tree(rid, tree, start="origin/main"):
+    """A worktree on a branch of its own, with the main checkout's Python and held data linked in."""
+    branch = f"agents/{rid.lower()}"
+    subprocess.run(["git", "worktree", "add", "-q", "-b", branch, tree, start], cwd=ROOT, check=True)
+    os.symlink(os.path.join(ROOT, "tools", ".venv"), os.path.join(tree, "tools", ".venv"))
+    cache = os.path.join(tree, "tools", ".cache")
+    os.makedirs(cache)
+    held = os.path.join(ROOT, "tools", ".cache")
+    for name in os.listdir(held) if os.path.isdir(held) else []:
+        if name not in ("checks", "candidate"):         # written by every run: each tree has its own
+            os.symlink(os.path.join(held, name), os.path.join(cache, name))
+    return branch
+
+
+def build(rid, note=None, again=False, model=None):
+    coordinator_only("building a request")
+    q = get_request(rid)
+    if q["answer"] != "build":
+        raise SystemExit(f"{rid} is {ANSWERS.get(q['answer'], 'not decided')}: pipeline.py decide {rid} build \"why\" first")
+    area, key = AREAS[q["area"]], os.path.join("requests", rid)
+    here, tree = folder(key, "build"), os.path.join(folder(key), "tree")
+    os.makedirs(here, exist_ok=True)
+    with open(os.path.join(PIPE, f"build-{q['area']}.lock"), "a") as hold:
+        try:
+            fcntl.flock(hold, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise SystemExit(f"another {q['area']} request is being built: one at a time")
+        sid = session_of(key, "build") if again else str(uuid.uuid4())
+        if not sid:
+            raise SystemExit(f"{rid} has no session to go on with")
+        if not again and os.path.exists(tree):
+            raise SystemExit(f"{tree} exists; --again goes on with it")
+        if not again:
+            subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, check=True)
+            make_tree(rid, tree)
+        cmd = claude(area["agent"], f"{rid}-{q['area']}", model) + (["--resume", sid] if again else ["--session-id", sid])
+        text = (f"Request {rid}, from {q['mission']}/{q['job']}: {q['text']}\nThe coordinator says: {q['why']}\n"
+                f"Work in this folder, a worktree of its own: {tree}\nYour report goes in: {here}\n")
+        text += ("Go on with it. " if again else "") + (f"Also: {note}" if note else "")
+        report(q["mission"], q["job"], "coordinator", f"{rid}: the {q['area']} agent started" + (" again" if again else ""))
+        row, s, say = launch(key, "build", sandbox(cmd, f"{rid}/{q['area']}", [here, tree], tree), text, sid, sid if again else None, tree)
+        out = [x for x in changed_in(tree) if not x.startswith(area["owns"])]
+        if out:
+            say += f"; OUTSIDE ITS AREA: {', '.join(out)}"
+        report(q["mission"], q["job"], "coordinator", f"{rid}: the {q['area']} agent {say}")
+        return 0 if row["ok"] and s == "done" and not out else 1
 
 
 def status(mission=None):
@@ -229,9 +400,13 @@ def status(mission=None):
             extra = (f"  runs {len(mine)}  {n('seconds') / 60:.0f} min  new {n('input') + n('cacheWrite'):,}  "
                      f"reused {n('cacheRead'):,}  written {n('output'):,}  ${n('costUsd'):.2f}") if mine else ""
             print(f"  {job:8}{s:9}{extra}")
+    if any(q["answer"] not in CLOSED for q in requests().values()):
+        print("requests")
+        list_requests()
 
 
 def new(mission):
+    coordinator_only("a new mission")
     os.makedirs(folder(mission), exist_ok=True)
     path = os.path.join(folder(mission), "brief.md")
     if os.path.exists(path):
@@ -288,15 +463,42 @@ def main():
     a = sub.add_parser("report")
     a.add_argument("mission")
     a.add_argument("job", choices=JOBS)
-    a.add_argument("kind", choices=("coordinator", "engine", "review"))
+    a.add_argument("kind", choices=("coordinator", "review"))
     a.add_argument("text")
+    a = sub.add_parser("request")
+    a.add_argument("mission")
+    a.add_argument("job", choices=JOBS)
+    a.add_argument("area", choices=AREAS)
+    a.add_argument("text")
+    a.add_argument("--blocks", help="the part of the job that can't go on without it")
+    a = sub.add_parser("requests")
+    a.add_argument("--all", action="store_true")
+    a = sub.add_parser("decide")
+    a.add_argument("id")
+    a.add_argument("answer", choices=ANSWERS)
+    a.add_argument("why")
+    a = sub.add_parser("build")
+    a.add_argument("id")
+    a.add_argument("--note")
+    a.add_argument("--again", action="store_true")
+    a.add_argument("--model")
     a = p.parse_args()
+    if not re.fullmatch(r"[a-z0-9_]+", getattr(a, "mission", None) or "x"):
+        raise SystemExit("a mission's name is its flight id: small letters, digits, and _")
     if a.cmd == "new":
         new(a.mission)
     elif a.cmd == "status":
         status(a.mission)
     elif a.cmd == "report":
         report(a.mission, a.job, a.kind, a.text)
+    elif a.cmd == "request":
+        request(a.mission, a.job, a.area, a.text, a.blocks)
+    elif a.cmd == "requests":
+        list_requests(a.all)
+    elif a.cmd == "decide":
+        decide(a.id, a.answer, a.why)
+    elif a.cmd == "build":
+        sys.exit(build(a.id, a.note, a.again, a.model))
     else:
         sys.exit(run(a.mission, a.job, a.note, a.again, a.model))
 

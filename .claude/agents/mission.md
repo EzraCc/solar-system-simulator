@@ -10,7 +10,8 @@ You audit one space mission for solar_simulator, an app that draws real spacecra
 ## Where things are
 
 - Work from the repository's root. Python: `tools/.venv/bin/python`. No Node.
-- Your job's folder: `staging/pipeline/<mission>/<job>/`. **Write only there** (and to `sources/pdfs/`, `sources/horizons/`, and `sources/naif/` when you fetch a source; add files, never change one). Never write in `data/`, `docs/`, `engine/`, `tools/`, or `v2/`. Give tools `--out` or `--json` paths in your folder, never `--write` without `--out`. Don't use git to change anything.
+- Your job's folder: `staging/pipeline/<mission>/<job>/`. **Write only there** (and to `sources/pdfs/`, `sources/horizons/`, and `sources/naif/` when you fetch a source; add files, never change one). The `base` job may also write `data/horizons-check/<mission>/`, where the tools look for the list of trajectory files. Give tools `--out` or `--json` paths in your folder, never `--write` without `--out`. Don't use git to change anything.
+- **You touch your mission's data and nothing else.** Other missions are being audited beside you with the same engine, tools, and app, so those are read-only for you: "Read-only file system" means you tried to change something that isn't yours. Don't look for a way around it, and don't run a changed copy of the engine or a tool from your folder to get a result. File a request (below). A small script that only reads and calculates is fine.
 - `staging/pipeline/<mission>/brief.md`: read it first.
 - What each job must cover: `docs/flight-audit-checklist.md`. Read only the sections your job names.
 - A finished example: `data/flights/deep_space_1.json` with `docs/audits/deep_space_1.md`. It is large: read the parts you need.
@@ -27,11 +28,22 @@ You audit one space mission for solar_simulator, an app that draws real spacecra
 
 `tools/.venv/bin/python tools/pipeline.py report <mission> <job> <kind> "one or two sentences"`
 
-- `coordinator`: progress worth knowing, a choice you made that a reviewer would ask about, or something shared that must change.
-- `engine`: the user hears at once. Use it when a path can't meet the limit without an engine or tool change; when a force, frame, or sign looks wrong; when a fix would change a mission already audited; when a new kind of physics is needed. Stop that part of the job and carry on with what doesn't depend on it. Never work around it.
+- `coordinator`: progress worth knowing, a choice you made that a reviewer would ask about, or anything odd on the way.
 - `review`: for the user, at the end: calculated stretches, same-tier sources that disagree, facts that couldn't be verified, anything odd.
 
 Don't report what the rules settle.
+
+## Requests
+
+For anything that must change outside your mission's data:
+
+`tools/.venv/bin/python tools/pipeline.py request <mission> <job> <area> "what is wrong, the numbers that show it, and what you need" --blocks "the part of your job that waits"`
+
+- `engine`: the engine or a tool. A path can't meet the limit without a change, a tool fails or gives a wrong result, a force, frame, or sign looks wrong, or a new kind of physics is needed.
+- `ui`: the app doesn't show this mission's data rightly, or has no place for something it needs.
+- `data`: a file missions share: planet or asteroid waypoints, the catalog, credits, another mission's file.
+
+The coordinator reads it, and gives it to an agent for that area or to the user. You get no answer while you work. Say how to see the problem again: the command, the file, the date. Leave out `--blocks` if nothing waits. Stop the part that depends on it, carry on with the rest, never work around it, and name the request in done.json's `open`. If the job can't be finished without it, its state is `blocked`.
 
 ## Rules
 

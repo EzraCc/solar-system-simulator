@@ -34,7 +34,9 @@ published package), so entries are dated instead.
   (`docs/fit-reports/anchor-paths.md`). No mission uses it yet.
 - **Mission audits can be run by agents** (`tools/pipeline.py`,
   `.claude/agents/`): one gathers the sources and data, others branch from it
-  for text, bodies, and path, and a fresh one reviews.
+  for text, bodies, and path, and a fresh one reviews. Mission agents can
+  write only their own mission's data; changes to the engine or the app go
+  through requests to a coordinator, and agents of their own make them.
 
 ## 2026-12-24
 
