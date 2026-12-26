@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Checks tools/anchor_path.py: the flyby geometry on made-up numbers, then New Horizons from three anchors (launch,
-Jupiter, Pluto) against its Horizons fixes, which the solver never sees. Results of the wider test, with an ion craft:
+Jupiter, Pluto) against its Horizons fixes, which the solver never sees; the times it writes (New Horizons passes three
+leap seconds) and each leg flown whole from them; and a made-up ion craft raising its orbit: the least thrust must be the
+same from any start and whatever the engine's most. Results of the wider test, with real ion craft:
 docs/fit-reports/anchor-paths.md.
 
     tools/.venv/bin/python tools/check_anchor_path.py
@@ -8,8 +10,10 @@ docs/fit-reports/anchor-paths.md.
 import contextlib
 import io
 import json
+import math
 import os
 import sys
+import types
 
 import numpy as np
 
@@ -23,6 +27,53 @@ NH = {"physical": {"mass": [{"t": "2006-01-19T19:00:00Z", "kg": 478.1, "kind": "
                   {"id": "a3", "kind": "flyby", "t": "2015-07-14T11:49:00Z", "body": "Pluto", "distanceKm": 13670, "marginKm": 100, "marginS": 60}],
       "burns": [{"t": "2006-01-30T19:00:00Z", "sizeMs": 18}]}
 LIMIT = 0.001          # of the distance from the Sun; 0.0003 when this was written
+
+
+def ring(r, f):
+    """On a circle about the Sun, AU and AU/day."""
+    v = 0.01720209895 / math.sqrt(r)
+    return {"pos": [r * math.cos(f), r * math.sin(f), 0.0], "vel": [-v * math.sin(f), v * math.cos(f), 0.0]}
+
+
+def ion(most):
+    return {"physical": {"mass": [{"t": "2010-01-01T00:00:00Z", "kg": 500, "kind": "known"}]},
+            "anchors": [{"id": "a1", "kind": "state", "t": "2010-01-01T00:00:00Z", **ring(1.2, 0)}, {"id": "a2", "kind": "state", "t": "2011-02-05T00:00:00Z", **ring(1.25, 5.0)}],
+            "engine": {"isp": 3000, "on": [{"from": "2010-01-11T00:00:00Z", "to": "2011-01-26T00:00:00Z", "maxMn": most, "days": 30}]},
+            "checks": [{"t": "2010-07-20T00:00:00Z", "ionSpeedMs": 300}, {"t": "2011-02-05T00:00:00Z", "xenonKg": 10}]}
+
+
+def choice(ok):
+    """A total misses about as much on either loop (the least thrust falls short); a distance is what tells them apart."""
+    end = lambda name, au, cost, *misses: {"name": name, "ok": True, "cost": cost, "path": np.full((3, 3), au), "checks": [{"missShare": q} for q in misses]}  # noqa: E731
+    wrong, half, right = end("wrong loop", 0.5, 1.0, -0.48, 0.31), end("right, not all the way down", 0.9, 1.3, -0.49, 0.01), end("right", 0.9001, 1.2, -0.50, 0.01)
+    got = ap.choose([wrong, half, right])["name"]
+    ok(f"the checks together choose the loop, then the least of the same path: {got}", got == "right")
+
+
+def least_thrust(ok):
+    first = None
+    for most in (45, 60):                                          # neither binds: the least needs 37.5 mN at most
+        P = ap.Path(ion(most), 5)
+        if first is None:                                          # full thrust along the path: the rocket equation, whole and half way
+            x = np.tile([0, 1.0, 0], P.size // 3)
+            ve = 3000 * ap.G0
+            half, whole = [most / 1000 * d * ap.DAY / ve for d in (190, 380)]
+            got = P.check_misses(x)
+            ok("published totals: speed change up to a date, xenon used", abs(got[0]["ours"] - ve * math.log(500 / (500 - half))) < 0.5
+               and abs(got[1]["ours"] - whole) < 0.01 and abs(got[1]["missShare"] - (whole / 10 - 1)) < 1e-3)
+        for name, push in (("from rest", [0, 0, 0]), ("from full thrust ahead", [0, 1, 0]), ("from full thrust sideways", [0, 0, -0.9])):
+            P.phys = json.loads(json.dumps(P.doc["physical"]))
+            x, r = P.solve(np.tile(np.array(push, float), P.size // 3), 40, lambda *_: None)
+            path, ms = P.track(x, np.linspace(P.anchors[0].t, P.anchors[-1].t, 60))[:, :3], P.used(x)[0]
+            first = first or (path, ms)
+            far = np.linalg.norm(path - first[0], axis=1).max() * ap.AU_KM
+            ok(f"least thrust, at most {most} mN, {name}: {ms:.1f} m/s, {far:,.0f} km from the first answer",
+               P.settled and P.meets(r) and far < 1000 and abs(ms - first[1]) < 0.5)
+        P.pool.shutdown()
+    P = ap.Path(ion(25), 5)                                        # where it does bind: a limit, not a wall it sticks to
+    x, r = P.solve(np.zeros(P.size), 40, lambda *_: None)
+    ok(f"least thrust, at most 25 mN: meets, at {P.most_thrust(x):.2%} of it, and takes more than with no limit", P.meets(r) and P.most_thrust(x) < 1.001 and P.used(x)[0] > first[1])
+    P.pool.shutdown()
 
 
 def main():
@@ -48,6 +99,12 @@ def main():
     P.use(ks)
     x, r = P.solve(x0, 40, lambda *_: None)
     ok(f"New Horizons: the halves meet ({P.meet(r)[0]:.0f} km)", P.meet(r)[0] < 1000)
+    ok("the times it writes are the ones it was given, past three leap seconds", [P.iso(a.t) for a in P.anchors] == [a.a["t"] for a in P.anchors])
+    a, i = P.anchors[1], P.at[1]                                   # as main() settles a flyby's time
+    a.shift = round(x[i + 5] * 60) / ap.DAY
+    x, r = P.solve(x, 12, lambda *_: None)
+    whole = ap.report(P, x, r, types.SimpleNamespace(against=None), "check")
+    ok(f"each leg flown whole from the written file reaches its far end ({', '.join(str(q) for q in whole['legsMissKm'])} km)", whole["met"])
     with open(os.path.join(ap.ck.ROOT, "data", "flights", "new_horizons.json")) as f:
         F = json.load(f)
     c = F["fixColumns"]
@@ -59,6 +116,8 @@ def main():
     ok(f"New Horizons: {keep.sum()} Horizons fixes it never saw, at worst {miss.max() * ap.AU_KM:,.0f} km off, {share.max():.3%} of the distance from the Sun", keep.sum() > 8 and share.max() < LIMIT)
     with contextlib.redirect_stdout(io.StringIO()):
         P.pool.shutdown()
+    choice(ok)
+    least_thrust(ok)
     print(f"{len(bad)} failed" if bad else "all passed")
     return 1 if bad else 0
 
