@@ -332,7 +332,10 @@ def part2(craft):
                 miss.append((c["from"], c["gapKm"], q))
         ok(not miss, f"{craft}: all {len(known['positionJumps']['cases'])} known position jumps found {miss}")
     if not spans:           # no file behind the record is public: the served rows were checked by themselves, and against the reconstructions
-        ok(all(q["rows"] for q in r["cleaned"]["served"]), f"{craft}: Horizons' rows compared with the reconstructions in every year")
+        if "cleaned" in r:
+            ok(all(q["rows"] for q in r["cleaned"]["served"]), f"{craft}: Horizons' rows compared with the reconstructions in every year")
+        else:               # nor is any reconstruction (Hayabusa): only the served rows can be tested
+            ok(all(z["rows"] and "events" in z for z in r["horizonsOnly"]), f"{craft}: Horizons' rows held and checked by themselves")
     elif os.path.isdir(os.path.join(C.source_store.HORIZONS, "fit_horizons_path")):
         h = C.compare_horizons(spans, r, r["horizonsId"])
         ok(h["rows"] and h["worstKm"] < 0.002, f"{craft}: {h['rows']} held Horizons rows are the files' own values (worst {h['worstKm'] * 1000:.1f} m)")
