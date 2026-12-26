@@ -448,7 +448,7 @@ def main():
         log(f"  a push the first fit had missed: {t} UTC+69 s, {dv} m/s")
     arcs = sorted([a for m in models for a in m.arcs], key=lambda a: a["on"][0][0])
     kicks = sorted([q for m in models for q in m.kicks], key=lambda q: q["t"])
-    peak = max(abs(tm.poly_val(a["mag"], t - a["tRef"])) * (tm.power_cap(tm.R_OF(t)) if tm.POWER else 1) for a in arcs for iv in a["on"] for t in iv)
+    peak = max((abs(tm.poly_val(a["mag"], t - a["tRef"])) * (tm.power_cap(tm.R_OF(t)) if tm.POWER else 1) for a in arcs for iv in a["on"] for t in iv), default=0.0)
     log(f"{len(arcs)} arcs, {len(kicks)} kicks; most thrust {peak:.0f} mN; xenon {used['xenon']:.1f} kg, chemical {used['chemical']:.1f} kg; {rows[-1]['kg']:.1f} kg at the end")
     cmd = "tools/.venv/bin/python tools/thrust_refit.py " + " ".join(sys.argv[1:])
     thrust = {"frame": "rtn", **({"power": T["power"]} if tm.POWER else {}),

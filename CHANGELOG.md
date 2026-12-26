@@ -26,6 +26,17 @@ published package), so entries are dated instead.
   Horizons has its path only from January 2009, and nearly all of that is
   plans made beforehand: one ends 443,700 km from the next. Only the last 4.3
   days come from tracking. No public file has the way out to Itokawa.
+- **Paths for missions with no trajectory data** (`tools/anchor_path.py`). The
+  craft is placed where it met a planet or asteroid, from the body's real
+  position and the published distance, and our physics fills in between.
+  Tested with the real data hidden: New Horizons comes out within 0.03% of its
+  distance from the Sun, Hayabusa2 (ion engine) within 7%
+  (`docs/fit-reports/anchor-paths.md`). No mission uses it yet.
+- **Mission audits can be run by agents** (`tools/pipeline.py`,
+  `.claude/agents/`): one gathers the sources and data, others branch from it
+  for text, bodies, and path, and a fresh one reviews. Mission agents can
+  write only their own mission's data; changes to the engine or the app go
+  through requests to a coordinator, and agents of their own make them.
 
 ## 2026-12-24
 

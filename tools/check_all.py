@@ -35,6 +35,8 @@ QUICK = {
     "check_horizons_data": "Horizons data check: made-up cases, committed flags, held Horizons rows",
     "check_pull_tool": "Horizons tool: encounters found, fix ids",
     "check_body_data": "planets, moons, asteroids: held rows and waypoints against JPL's files",
+    "check_anchor_path": "calculated paths: New Horizons from three anchors, against its fixes",
+    "check_pipeline": "mission-audit runner, text tool, thrust pieces",
     "check_frames": "frame and sign conventions",
     "check_v2_core": "engine smoke test",
     "check_subcraft": "sub-craft paths",
