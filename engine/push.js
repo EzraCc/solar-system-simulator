@@ -48,8 +48,10 @@
 // out a rhythm that is short beside the orbit when only the path over
 // months matters: it averages to nothing and costs steps.
 // Off per run with off: ['push']; rkf78 only.
+// Shared with `thrust` (nbody.js; engine 0.37.1): the axes, a force over its
+// mass, the on/off spans and their edges, and the power law of distance.
 
-import { keplerDrift, scheduleAt } from './nbody.js';
+import { forceMass, keplerDrift, massAt, powerLimit, rtnAbout, scheduleAt, spanIndex } from './nbody.js';
 
 export const WATER_ICE = { alpha: 0.1112620426, r0: 2.808, m: 2.15, n: 5.093, k: 4.6142 };
 const GM_TO_SI = (149597870700 ** 3) / (86400 * 86400), ACC_TO_SI = 149597870700 / (86400 * 86400);
@@ -59,13 +61,17 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const n = Math.hypot(...a); return n > 0 ? a.map((q) => q / n) : null; };
 
+// (r/r0)^-power: an engine's power limit without its cap.
+const powerLaw = (L) => ({ f1: 1, fmax: Infinity, n: L.power ?? 2, rRef: L.r0 });
+
 // The strength at distance r from the star.
 export function sunFactor(law, r) {
   if (law == null) return 1;
   const L = law === 'water-ice' ? WATER_ICE : law;
   if (L.table) return scheduleAt(L.table, r);
+  if (L.alpha == null) return powerLimit(powerLaw(L), r);
   const q = r / L.r0;
-  return L.alpha != null ? L.alpha * Math.pow(q, -L.m) * Math.pow(1 + Math.pow(q, L.n), -L.k) : Math.pow(q, -L.power);
+  return L.alpha * Math.pow(q, -L.m) * Math.pow(1 + Math.pow(q, L.n), -L.k);
 }
 
 function checkSun(law) {
@@ -98,21 +104,21 @@ export function pushEntries(spec, k, index, units = {}) {
     e.near = !!e.at || e.src !== 0;
     checkSun(e.sun);
     if (!Number.isFinite(e.delay) || (e.delay && e.near)) bad('delay is a number of days, for a push from the star');
-    const mass = (m) => { if (!(m > 0) && !(Array.isArray(m) && m.length && m.every((q) => q[1] > 0))) bad('massKg is a number or a schedule'); return m; };
     if (p.accel) e.a = p.accel.slice();
-    else if (p.forceN) { e.a = p.forceN.map((q) => q / accToSI); e.mass = mass(p.massKg); }
+    else if (p.forceN) { e.a = p.forceN.map((q) => q / accToSI); e.mass = forceMass(p.massKg, 'push'); }
     else {
       const f = p.flow;
       if (!(f.kgS >= 0) || !(f.speedMs > 0) || !(f.areaM2 > 0) || !((f.cd ?? 2) > 0)) bad('flow needs kgS, speedMs, areaM2 and massKg');
       if (p.falloff || p.frame) bad('flow has its own falloff and direction');
-      e.flow = { kgS: f.kgS, u: f.speedMs, half: 0.5 * (f.cd ?? 2) * f.areaM2 }; e.mass = mass(f.massKg);
+      e.flow = { kgS: f.kgS, u: f.speedMs, half: 0.5 * (f.cd ?? 2) * f.areaM2 }; e.mass = forceMass(f.massKg, 'push');
     }
     if (p.falloff) {
       if (!(p.falloff.r0 > 0) || !Number.isFinite(p.falloff.power ?? 2)) bad('falloff is {r0, power}');
-      e.fall = { r0: p.falloff.r0, power: p.falloff.power ?? 2 };
+      e.fall = powerLaw(p.falloff);
     }
-    e.on = p.on || null;
-    if (e.on && (!Array.isArray(e.on) || e.on.some(([a, b], i) => !(b > a) || (i && a < e.on[i - 1][1])))) bad('on is [[t0, t1], ...] in time order, not overlapping');
+    const on = p.on || [];
+    if (!Array.isArray(on) || on.some(([a, b], i) => !(b > a) || (i && a < on[i - 1][1]))) bad('on is [[t0, t1], ...] in time order, not overlapping');
+    e.always = !p.on; e.t0 = on.map((q) => q[0]); e.t1 = on.map((q) => q[1]);
     e.rhythm = harmonics(p.rhythm, 'rhythm', p.flow);
     e.spin = harmonics(p.spin, 'spin', p.flow);
     if (e.spin) {
@@ -124,8 +130,6 @@ export function pushEntries(spec, k, index, units = {}) {
     return e;
   });
 }
-
-export function pushEdges(entries) { return entries.flatMap((e) => (e.on ? e.on.flat() : [])); }
 
 // The particle's state about a term's source, and the source's distance from the star.
 function about(e, x, v, t) {
@@ -140,26 +144,25 @@ function about(e, x, v, t) {
 
 // One term's acceleration on its particle, system units. tSpan: a time inside the step, which names the `on` span.
 export function pushVector(e, x, v, t, gm0, tSpan = t) {
-  if (e.on && !e.on.some(([a, b]) => tSpan >= a && tSpan < b)) return null;
+  if (!e.always && spanIndex(e, tSpan) < 0) return null;
   const { d, w, rSun } = about(e, x, v, t), dist = Math.hypot(...d);
   let f = 1;
   if (e.sun) f *= sunFactor(e.sun, e.delay ? Math.hypot(...keplerDrift(gm0, d, w, -e.delay).pos) : rSun);
-  if (e.fall) f *= Math.pow(dist / e.fall.r0, -e.fall.power);
+  if (e.fall) f *= powerLimit(e.fall, dist);
   if (e.rhythm) { const a = e.rhythm.w * (t - e.rhythm.epoch); f *= e.rhythm.terms.reduce((s, [amp, ph], i) => s + amp * Math.cos((i + 1) * a - ph), 1); }
   if (e.spin) {
     const lon = Math.atan2(dot(d, e.spin.Y), dot(d, e.spin.X)) - e.spin.w * (t - e.spin.epoch);
     f *= e.spin.terms.reduce((s, [amp, l], i) => s + amp * Math.cos((i + 1) * (lon - l)), 1);
   }
-  if (e.mass != null) f /= scheduleAt(e.mass, t);
+  f /= massAt(e, t);
   if (e.flow) {   // drag: 1/2 cd A rho |w| w, w the stream's velocity past the craft (m/s), rho = kgS / (4 pi d^2 u)
     const dm = dist * e.L, s = d.map((c, j) => e.flow.u * c / dist - w[j] * e.L / e.T);
     const c = f * e.flow.half * e.flow.kgS / (4 * Math.PI * dm * dm * e.flow.u) * Math.hypot(...s) / e.accToSI;
     return s.map((q) => c * q);
   }
   if (!e.rtn) return e.a.map((q) => f * q);
-  const R = d.map((c) => c / dist), N = unit(cross(d, w));
-  if (!N) return R.map((c) => f * e.a[0] * c);   // no motion across the line to the source: only R is defined
-  const T = cross(N, R);
+  const { R, T, N } = rtnAbout(...d, ...w);
+  if (!Number.isFinite(N[0])) return R.map((c) => f * e.a[0] * c);   // no motion across the line to the source: only R is defined
   return [0, 1, 2].map((j) => f * (e.a[0] * R[j] + e.a[1] * T[j] + e.a[2] * N[j]));
 }
 

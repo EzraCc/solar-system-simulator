@@ -981,6 +981,11 @@ JS = r"""async () => {
     const exact = (k) => [0, 1, 2].map((j) => (j === 0 ? 1 + 25 * 1e-4 * k : 0) + (j === 1 ? u0 * 45 : 0) + a[j] * (200 + 20 * 15));
     const errOn = dist(at(mk({ push: on }), 45), exact(0)), errBoth = dist(at(mk({ push: on, thrust: kick }), 45), exact(1)), errOff = dist(at(mk({ push: on, thrust: kick }), 45, { off: ['thrust'] }), exact(0));
     check('push: on for a while, exactly; beside an engine kick; the kick off, the push stays', errOn < 1e-14 && errBoth < 1e-14 && errOff < 1e-14, [errOn, errBoth, errOff].map((q) => q.toExponential(1)).join(', ') + ' AU');
+    // an engine is a push: one burn (newtons on a falling mass, on and off twice) flown by both, about a star that pulls
+    const F = [0.02, 0.09, -0.03], massKg = [[0, 500], [60, 470]], on2 = [[5, 20], [25, 50]];
+    const fly2 = (p) => at(N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: [1, 0, 0], vel: [0, 0.017, 0.001], ...p }] }), 60);
+    const eng = fly2({ thrust: { spans: on2.map(([t0, t1]) => ({ t0, t1, forceN: F })), massKg } }), gas = fly2({ push: { forceN: F, massKg, on: on2 } }), idle = fly2({});
+    check('push and thrust: the same burn by either is the same path', dist(eng, gas) < 1e-14 && dist(eng, idle) > 1e-4, `${dist(eng, gas).toExponential(1)} AU apart (the burn moves it ${(dist(eng, idle) * 1.496e8).toFixed(0)} km)`);
     // day and night: 1 + 0.8 cos(w t - 90 deg) + 0.3 cos(2 w t), period 0.52 d, twice integrated by hand
     const P = 0.52, w = 2 * Math.PI / P, t = 40, day = at(mk({ push: { accel: a, frame: 'inertial', rhythm: { period: P, terms: [[0.8, 90], [0.3, 0]] } } }), t);
     const s = t * t / 2 + 0.8 * (t / w - Math.sin(w * t) / (w * w)) + 0.3 * (1 - Math.cos(2 * w * t)) / (4 * w * w);

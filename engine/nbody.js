@@ -108,7 +108,7 @@
 // conservation, a two-body system against Kepler, the integrators against
 // each other, and the order of convergence.
 
-import { pushEntries, pushEdges, pushAccelerations, pushMaxStep } from './push.js';
+import { pushEntries, pushAccelerations, pushMaxStep } from './push.js';
 
 export const C_AU_PER_DAY = 299792.458 * 86400 / 149597870.7;
 
@@ -232,7 +232,7 @@ export function makeSystem(def) {
     f.host = q;
   }
   const sys = { t: def.epoch || 0, names, gm, x, v, nMassive, c: def.c || C_AU_PER_DAY, zonal, rings, figures, tides, srp, thermal, thrust, push,
-    thrustEdges: thrustEdges(thrust), pushEdges: pushEdges(push) };
+    thrustEdges: spanEdges(thrust), pushEdges: spanEdges(push) };
   if (frame === 'star') toBarycentric(sys);
   return sys;
 }
@@ -536,9 +536,10 @@ export function srpBetaAt(srp, star, t, units = {}, r = 1) {
   return e.unit ? e.unit * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : e.beta;
 }
 // The particle's RTN axes about the star (R outward, N along r x v, T = N x R).
-function rtnAxes(x, v, q) {
-  const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2], r = Math.hypot(rx, ry, rz);
-  const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
+function rtnAxes(x, v, q) { return rtnAbout(x[q] - x[0], x[q + 1] - x[1], x[q + 2] - x[2], v[q] - v[0], v[q + 1] - v[1], v[q + 2] - v[2]); }
+// The same from a position and velocity about any source (push.js); N and T are NaN with no motion across the line to it.
+export function rtnAbout(rx, ry, rz, ux, uy, uz) {
+  const r = Math.hypot(rx, ry, rz);
   let nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux;
   const nn = Math.hypot(nx, ny, nz);
   nx /= nn; ny /= nn; nz /= nn;
@@ -699,6 +700,13 @@ function spanForm(s) {
   if (L) return L.forceN || L.powerN ? 'force' : L.acc ? 'acc' : null;
   return s.forceN ? 'force' : s.acc ? 'acc' : null;
 }
+// The mass a force pushes on (thrust, push): kg, or a schedule of them; and what to divide by at t (1: an acceleration already).
+export function forceMass(m, what) {
+  if (isSchedule(m)) return checkSchedule(m, what + ' massKg');
+  if (!(m > 0)) throw new Error('nbody ' + what + ': the force form needs massKg');
+  return m;
+}
+export function massAt(e, t) { return e.mass == null ? 1 : scheduleAt(e.mass, t); }
 function thrustEntry(th, units = {}, epoch = 0) {
   const frame = th.frame || 'rtn';
   if (frame !== 'rtn' && frame !== 'inertial') throw new Error("nbody thrust: frame is 'rtn' or 'inertial', not " + frame);
@@ -743,9 +751,7 @@ function thrustEntry(th, units = {}, epoch = 0) {
     if (th.isp != null) {
       if (isSchedule(th.massKg)) throw new Error('nbody thrust: with isp, massKg is the mass at massAt (a number); the engine works out the rest');
       e.mass = thrustMassSchedule(th, { units, epoch });
-    } else if (isSchedule(th.massKg)) e.mass = checkSchedule(th.massKg, 'thrust massKg');
-    else if (th.massKg > 0) e.mass = th.massKg;
-    else throw new Error('nbody thrust: the force form needs massKg');
+    } else e.mass = forceMass(th.massKg, 'thrust');
   }
   return e;
 }
@@ -829,49 +835,39 @@ export function thrustMassSchedule(th, opts = {}) {
   });
   return out;
 }
-// The span index holding t (-1 between spans).
-function thrustSpanAt(e, t) {
+// The index of the span of e ({t0, t1}: thrust, push) holding t (-1 between spans).
+export function spanIndex(e, t) {
   let lo = 0, hi = e.t0.length - 1;
   if (hi < 0 || t < e.t0[0] || t >= e.t1[hi]) return -1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (e.t0[mid] <= t) lo = mid; else hi = mid - 1; }
   return t < e.t1[lo] ? lo : -1;
 }
-// Every span edge and kick of the system's thrust, sorted (the integrator stops at each).
-function thrustEdges(thrust) {
+// Every span edge and kick of a list of thrusts or pushes, sorted (the integrator stops at each).
+function spanEdges(entries) {
   const s = new Set();
-  for (const e of thrust) { for (let i = 0; i < e.t0.length; i++) { s.add(e.t0[i]); s.add(e.t1[i]); } for (const t of e.kt) s.add(t); }
+  for (const e of entries) { for (let i = 0; i < e.t0.length; i++) { s.add(e.t0[i]); s.add(e.t1[i]); } for (const t of e.kt || []) s.add(t); }
   return Float64Array.from([...s].sort((p, q) => p - q));
 }
 // The thrust acceleration of a particle's `thrust` at t, in its frame
 // (rtn or inertial; system units): for reports and checks. r: the craft's
 // distance from the star (needed by a powerN law).
 export function thrustAt(th, t, units = {}, epoch = 0, r = null) {
-  const e = thrustEntry(th, units, epoch), i = thrustSpanAt(e, t);
+  const e = thrustEntry(th, units, epoch), i = spanIndex(e, t);
   if (i < 0) return [0, 0, 0];
   if (e.law[i] && e.law[i].pw && !(r > 0)) throw new Error('nbody thrust: thrustAt on a powerN law needs r');
-  const m = e.mass == null ? 1 : scheduleAt(e.mass, t);
+  const m = massAt(e, t);
   return spanVector(e, i, t, r).map((q) => q / m);
-}
-// The frame's unit vectors (rows) for particle q's state in x, v.
-function frameRows(x, v, q) {
-  const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2], r = Math.hypot(rx, ry, rz);
-  const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
-  let nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux;
-  const nn = Math.hypot(nx, ny, nz);
-  nx /= nn; ny /= nn; nz /= nn;
-  const Rx = rx / r, Ry = ry / r, Rz = rz / r;
-  return [[Rx, Ry, Rz], [ny * Rz - nz * Ry, nz * Rx - nx * Rz, nx * Ry - ny * Rx], [nx, ny, nz]];   // R, T = N x R, N
 }
 function thrustAccelerations(sys, x, v, out, t) {
   const tSpan = sys.tStepMid ?? t;   // a step never straddles an edge: its middle names the span
   for (const e of sys.thrust) {
-    const i = thrustSpanAt(e, tSpan);
+    const i = spanIndex(e, tSpan);
     if (i < 0) continue;
-    const m = e.mass == null ? 1 : scheduleAt(e.mass, t), q = 3 * e.k;
+    const m = massAt(e, t), q = 3 * e.k;
     const r = e.law[i] && e.law[i].pw ? Math.hypot(x[q] - x[0], x[q + 1] - x[1], x[q + 2] - x[2]) : 0;
     const [a1, a2, a3] = spanVector(e, i, t, r).map((c) => c / m);
     if (!e.rtn) { out[q] += a1; out[q + 1] += a2; out[q + 2] += a3; continue; }
-    const [R, T, N] = frameRows(x, v, q);
+    const { R, T, N } = rtnAxes(x, v, q);
     for (let j = 0; j < 3; j++) out[q + j] += a1 * R[j] + a2 * T[j] + a3 * N[j];
   }
 }
@@ -883,13 +879,13 @@ function applyKicks(s, t, sign) {
     const q = 3 * e.k, dv = e.kdv[i];
     if (!e.rtn) { for (let j = 0; j < 3; j++) s.v[q + j] += sign * dv[j]; continue; }
     if (sign > 0) {
-      const F = frameRows(s.x, s.v, q);
-      for (let j = 0; j < 3; j++) s.v[q + j] += dv[0] * F[0][j] + dv[1] * F[1][j] + dv[2] * F[2][j];
+      const { R, T, N } = rtnAxes(s.x, s.v, q);
+      for (let j = 0; j < 3; j++) s.v[q + j] += dv[0] * R[j] + dv[1] * T[j] + dv[2] * N[j];
     } else {   // the frame is the one before the kick: solve v_before = v_after - dv(frame of v_before)
       const after = [s.v[q], s.v[q + 1], s.v[q + 2]];
       for (let it = 0; it < 6; it++) {
-        const F = frameRows(s.x, s.v, q);
-        for (let j = 0; j < 3; j++) s.v[q + j] = after[j] - (dv[0] * F[0][j] + dv[1] * F[1][j] + dv[2] * F[2][j]);
+        const { R, T, N } = rtnAxes(s.x, s.v, q);
+        for (let j = 0; j < 3; j++) s.v[q + j] = after[j] - (dv[0] * R[j] + dv[1] * T[j] + dv[2] * N[j]);
       }
     }
   }
