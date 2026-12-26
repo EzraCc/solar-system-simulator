@@ -6,10 +6,16 @@ published package), so entries are dated instead.
 
 ## 2026-12-25
 
+- **Deep Space 1 audited.** Its path is flown with physics from the navigation
+  team's own file, with three years of ion thrust fitted to the record. It
+  used to be 11 plain curves. New text, chapters, and story.
+- **Comet Borrelly and asteroid Braille are where Deep Space 1 met them.**
+  Borrelly's place comes from the mission's own file: today's orbit of the
+  comet does not reach back to 2001.
 - **Deep Space 1's Horizons record checked** (`data/horizons-check/deep_space_1/`).
   It is the navigation team's final file, 25 orbit solutions end to end. The
   check finds all 22 jumps its archive lists, and 5 more it doesn't, the
-  largest 5,861 km on 2001-05-23. No drawn path changes yet.
+  largest 5,861 km on 2001-05-23.
 
 ## 2026-12-24
 
