@@ -5,7 +5,7 @@ Craft: type 1 (integrator records), 5 (two-body arcs between rows), 9 (Lagrange)
 
 tools/spk_type13.py reads the file structure; this adds nothing to the
 format, only speed and access to the stored rows. Times are seconds past
-J2000 TDB, km and km/s, equatorial J2000 (NAIF SPK Required Reading).
+J2000 TDB, km and km/s, equatorial J2000 (NAIF SPK Required Reading). Type 1 in the older DE-118 frame is turned to J2000.
 """
 import os
 import sys
@@ -20,6 +20,18 @@ from spk_type13 import SPK  # noqa: E402
 def words(spk, a, b):
     """1-based inclusive double-precision addresses, as an array."""
     return np.frombuffer(spk.data, spk.order + "f8", b - a + 1, (a - 1) * 8).astype(float)
+
+
+def turned(axis, arcsec):
+    """Matrix giving a vector's components in axes turned by the angle about axis 2 (y) or 3 (z): SPICE's [angle]_axis."""
+    c, s = np.cos(np.radians(arcsec / 3600)), np.sin(np.radians(arcsec / 3600))
+    return np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]] if axis == 3 else [[c, 0, -s], [0, 1, 0], [s, 0, c]])
+
+
+# Frame 4, DE-118 (JPL's planet files of the 1980s, equator of B1950), from J2000: three turns to B1950, then one to DE-118's
+# own equinox. As in NAIF's toolkit, pxform("J2000", "DE-118"), to rounding (check_horizons_data.py compares)
+J2000_TO_DE118 = turned(3, 0.53155) @ turned(3, 1152.84248596724) @ turned(2, -1002.26108439117) @ turned(3, 1153.04066200330)
+J2000_FRAME, DE118_FRAME = 1, 4
 
 
 class RawTrack:
@@ -46,7 +58,7 @@ class RawTrack:
         self.segs = []          # (epochs, states [n,6], window[, evaluator]), by start time
         self.pieces = []        # (start, end, centre, evaluate(et))
         for s in segs:
-            if s["type"] not in (1, 5, 9, 13, 19) or s["frame"] != 1:
+            if s["type"] not in (1, 5, 9, 13, 19) or s["frame"] not in ((J2000_FRAME, DE118_FRAME) if s["type"] == 1 else (J2000_FRAME,)):
                 raise SystemExit(f"spk_arrays: {path}: segment type {s['type']}, frame {s['frame']}")
             {1: self._records, 5: self._arcs, 9: self._rows, 13: self._rows, 19: self._packed}[s["type"]](spk, s)
         self.start = np.array([p[0] for p in self.pieces])
@@ -117,7 +129,10 @@ class RawTrack:
 
         def record(et, right=False):
             k = np.clip(np.searchsorted(ep, et, side="right" if right else "left"), 0, n - 1)
-            return integrator_state(rec[k], et)
+            out = integrator_state(rec[k], et)
+            if s["frame"] == DE118_FRAME:       # row vectors: x @ M is M's inverse (its transpose) times x
+                out = np.hstack([out[:, :3] @ J2000_TO_DE118, out[:, 3:] @ J2000_TO_DE118])
+            return out
         self._piece(s["et0"], s["et1"], s["centre"], record, ep)
 
     def _arcs(self, spk, s):
@@ -166,7 +181,8 @@ class Centres:
     """States of the bodies a file's segments are relative to, from the Sun."""
 
     PLANET = {199: "Mercury", 299: "Venus", 399: "Earth", 301: "Moon", 4: "Mars", 499: "Mars"}
-    SYSTEM = {5: "Jupiter", 9: "Pluto"}         # a system's centre of mass, whether or not its bodies are apart
+    SYSTEM = {5: "Jupiter", 6: "Saturn", 7: "Uranus", 8: "Neptune", 9: "Pluto"}      # a system's centre of
+                                                    # mass, whether or not its bodies are apart
 
     def __init__(self, spk, planets):
         self.spk, self.planets, self.seg = spk, planets, {}
@@ -344,6 +360,8 @@ class Planets:
                 continue                            # a craft's file can carry its own planets: skip the craft and the moons
             if s["type"] != 2:
                 raise SystemExit(f"spk_arrays: {path}: type {s['type']} not supported")
+            if s["frame"] != J2000_FRAME:
+                raise SystemExit(f"spk_arrays: {path}: planets in frame {s['frame']} not supported")
             self.seg[s["target"]] = chebyshev_table(spk, s)
         self.small = {}         # asteroids from their own files: {name: (NAIF id, [(from, to, table) relative to the Sun])}
 
