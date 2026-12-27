@@ -330,6 +330,8 @@ export function getFlightDestinations(key) {
       // too (Pioneer 10/11 and Voyager 1/2 fly their planets on such legs,
       // so they listed only Earth; schema-2 Cassini reaches Saturn this way).
       else if (leg.type === 'planetocentric') { rawKeys.add(leg.primaryBody); }
+      // and a stay at an asteroid or comet (Hayabusa at Itokawa).
+      else if (leg.type === 'loiter' && SMALL_BODIES[leg.location]) { rawKeys.add(leg.location); }
     });
   } else {
     rawKeys.add(raw.launchBody);

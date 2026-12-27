@@ -1082,13 +1082,12 @@ def held_index(paths):
     return INDEX
 
 
-def held_rows(target, revised):
-    """(times ET, states km, km/s, equatorial) of every Sun-centred table we hold for the target, fetched since the
-    record's revision date."""
+def held_tables(target, revised):
+    """Every Sun-centred table we hold for the target, fetched since the record's revision date: (path, response,
+    [(time as printed, whether it is UT, the row's six numbers as received: AU, AU/day, ecliptic J2000)])."""
     paths = [p for d in ("arc_fit", "event_points", "extend_path", "fit_horizons_path", "pull_horizons_psp", "bepicolombo_audit")
              for p in glob.glob(os.path.join(source_store.HORIZONS, d, "*.txt"))]
     ours = [p for p in paths if held_index(paths).get(os.path.relpath(p, source_store.HORIZONS)) == target]
-    rows = {}
     for p in ours:
         with open(p) as f:
             s = f.read()
@@ -1100,12 +1099,22 @@ def held_rows(target, revised):
         if not ran or dt.datetime.strptime(" ".join(ran.groups()), "%b %d %Y").date().isoformat() < revised:
             continue
         ut = " UT" in re.search("Start time.*", head).group(0)
+        out = []
         for line in s.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines():
             q = [z.strip() for z in line.split(",")]
             c = q[1].replace("A.D. ", "")
             d = dt.datetime.strptime(c[:20], "%Y-%b-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)
-            et = (d - J2000).total_seconds() + (float("0" + c[20:]) if len(c) > 20 else 0) + (hf.tdb_minus_utc_s(d) if ut else 0)
-            rows[round(et, 3)] = (et, [float(z) for z in q[2:8]])
+            out.append((d + dt.timedelta(seconds=float("0" + c[20:]) if len(c) > 20 else 0), ut, [float(z) for z in q[2:8]]))
+        yield p, s, out
+
+
+def held_rows(target, revised):
+    """(times ET, states km, km/s, equatorial) of held_tables, in time order."""
+    rows = {}
+    for _, _, table in held_tables(target, revised):
+        for d, ut, x in table:
+            et = (d - J2000).total_seconds() + (hf.tdb_minus_utc_s(d) if ut else 0)
+            rows[round(et, 3)] = (et, x)
     et = np.array([rows[k][0] for k in sorted(rows)])
     x = np.array([rows[k][1] for k in sorted(rows)]) * AU_KM
     x[:, 3:] /= 86400

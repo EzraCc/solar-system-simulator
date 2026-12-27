@@ -5,8 +5,10 @@ and fit_small_body_fixes.py's stays at a body, on made-up ones.
     tools/.venv/bin/python tools/check_pull_tool.py
 """
 import datetime as dt
+import json
 import os
 import sys
+import tempfile
 
 import numpy as np
 
@@ -210,6 +212,83 @@ def body_stays():
           "a craft with no check, or with no public file, has no record to measure from")
 
 
+def plans():
+    """A mission's own plan (--plan), its breaks and predicted stretches, held rows, and a record that ends coming down."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "plan.json")
+
+        def read(plan):
+            with open(path, "w") as f:
+                json.dump(plan, f)
+            try:
+                return ph.plan_for("no_such_craft", path)
+            except SystemExit as e:
+                return str(e)
+        plain = lambda x: json.loads(json.dumps(x))  # noqa: E731
+        check(all(read(p) == {**plain(p), "cruise": {"zones": {}, **plain(p["cruise"])}} for p in ph.PLANS.values() if p.get("cruise")),
+              "every entry of PLANS is also a valid plan file")
+        c = {"start": "2020-01-01T00:00:00Z", "stop": "2020-03-01T00:00:00Z"}
+        bad = [{"target": "-1", "cruise": {**c, "brakes": []}}, {"target": "-1", "cruise": {"start": c["start"]}}, {"cruise": c},
+               {"target": "-1", "cruise": {**c, "launch": c["start"]}}]
+        check(all(isinstance(read(p), str) for p in bad), "a plan with an unknown key, no stop, no target, or half a launch is refused")
+        check(isinstance(read({"target": "-1", "cruise": c}), dict), "a plan needs no launch")
+    # a made-up record, hourly, that jumps 50,000 km after its hour 100
+    U, mu = dt.timezone.utc, hf.GM_KM3_S2["Sun"] * hf.SEC_PER_DAY ** 2 / hf.AU_KM ** 3
+    ds = [dt.datetime(2020, 1, 1, tzinfo=U) + dt.timedelta(hours=k) for k in range(200)]
+    jd = np.array([hf.jd_utc(d) for d in ds])
+    pos, vel = (np.array(q) for q in hf.propagate(np.array([1.1, 0, 0]), np.array([0, 0.0165, 0.001]), jd - jd[0], mu))
+    pos[101:, 1] += 5e4 / hf.AU_KM
+    c = {"breaks": [{"t": hf.iso(ds[100] + dt.timedelta(minutes=50)), "why": "w"}], "predicted": [[hf.iso(ds[0]), hf.iso(ds[100] + dt.timedelta(minutes=50))]]}
+    b = ph.find_breaks(c, ds, jd, pos, vel)
+    check([(q["i0"], q["i1"]) for q in b] == [(100, 101)] and abs(b[0]["km"] - 5e4) < 100, f"a plan's break is found in the record itself ({b[0]['km']:,.0f} km)")
+    spans = ph.predicted_spans(c, b)
+    check([ph.fix_kind(ds[k], None, spans) for k in (0, 100, 101)] == ["predicted", "predicted", "tracked"], "the plan's predicted stretch ends at the break")
+    try:
+        ph.find_breaks({"breaks": [{"t": hf.iso(ds[50])}]}, ds, jd, pos, vel)
+        check(False, "a break where the record has no jump is refused")
+    except SystemExit:
+        check(True, "a break where the record has no jump is refused")
+    ph.BREAKS[:] = b
+    check(ph.on_jump([q[:2] for q in ph.all_jumps("no_such_craft")], jd[100], jd[101]) and not ph.on_jump([q[:2] for q in ph.all_jumps("no_such_craft")], jd[50], jd[51]),
+          "no burn may stand at a plan's break")
+    ph.BREAKS.clear()
+
+    # held rows: as received, on TDB; steps no finer than they are
+    t0 = dt.datetime(2009, 1, 26, 4, 25, tzinfo=U)
+    table = [(t0 + dt.timedelta(hours=k), False, [1.0 + k, 0.0, 0.0, 0.0, 0.01, 0.0]) for k in range(48)]
+    was, asked = (cr.C.held_tables, cr.checked, cr.manifest_path, hf.Pull.fetch), []
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "t.txt")
+        for name, x in (("t.txt", "head $$SOE"), ("files.json", json.dumps({"horizonsId": -130, "horizonsRevised": "x", "trackedThrough": "2010-01-01"}))):
+            with open(os.path.join(folder, name), "w") as f:
+                f.write(x)
+        cr.C.held_tables, cr.checked, cr.manifest_path = lambda *a: [(path, "head $$SOE", table)], lambda *a: {}, lambda *a: os.path.join(folder, "files.json")
+        hf.Pull.fetch = lambda self, a, b, step: asked.append(step)
+        try:
+            p = cr.HeldPull("no_such_craft", "-130")
+            a, z = t0, t0 + dt.timedelta(hours=47)
+            p.fetch(a, z, "6 h")
+            ts, _, x, _ = p.arrays()
+            check(len(ts) == 48 and not asked and abs((a - ts[0]).total_seconds() - 66.18) < 0.02 and list(x[:3, 0]) == [1, 2, 3],
+                  "held Horizons rows answer a 6-hour request, each at its own UTC (TDB less 66.18 s) and as received")
+            p.fetch(a, z, "10 m")
+            check(asked == ["10 m"], "a finer step than we hold is asked for as usual")
+        finally:
+            cr.C.held_tables, cr.checked, cr.manifest_path, hf.Pull.fetch = was
+
+    # coming down on Earth: the record ends 20,000 km from it
+    ts = [9000 + k / 4 for k in range(40)]
+    e = run_engine_js("""async (ts) => { const E = await import('/engine/index.js');
+      E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
+      return ts.map((t) => E.computeStateVector(E.PLANET_ELEMENTS.Earth, t).pos); }""", ts)
+    down = [[q[0], q[1], q[2] + (2e4 + 5 * 86400 * (ts[-1] - t)) / hf.AU_KM] for t, q in zip(ts, e)]
+    i = pe.arrival(ts, down)
+    near = (down[i][2] - e[i][2]) * hf.AU_KM
+    check(0 < i < 39 and near < 2.7e6 and (down[i - 1][2] - e[i - 1][2]) * hf.AU_KM > 2.5e6, f"a record that ends coming down: inside Earth's 1% sphere from {near:,.0f} km on")
+    check(pe.arrival(ts[:i], down[:i]) == i, "a record that ends outside every planet's: nothing left out")
+
+
+plans()
 encounters()
 stays()
 body_stays()

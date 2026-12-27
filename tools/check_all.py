@@ -37,6 +37,7 @@ QUICK = {
     "check_body_data": "planets, moons, asteroids: held rows and waypoints against JPL's files",
     "check_anchor_path": "calculated paths: New Horizons from three anchors, against its fixes",
     "check_pipeline": "mission-audit runner, text tool, thrust pieces",
+    "check_assemble_flight": "one flight file from calculated stretches, stays, and Horizons stretches",
     "check_frames": "frame and sign conventions",
     "check_v2_core": "engine smoke test",
     "check_subcraft": "sub-craft paths",

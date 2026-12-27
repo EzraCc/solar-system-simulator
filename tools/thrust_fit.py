@@ -174,11 +174,12 @@ def git_head():
         return None
 
 
-def record(craft, start, stop):
-    """The craft's daily states from its checked record, without the plan's stays at a body, and a header like Horizons'."""
+def record(craft, start, stop, plan=None):
+    """The craft's daily states from its checked record, without the plan's stays at a body, and a header like Horizons'.
+    plan: the mission's own plan file (pull_horizons.py --plan)."""
     import clean_record
     import pull_horizons as ph
-    jd, pos, vel = clean_record.daily(craft, start, stop, ph.stay_gaps(ph.PLANS[craft]["cruise"]))
+    jd, pos, vel = clean_record.daily(craft, start, stop, ph.stay_gaps(ph.plan_for(craft, plan)["cruise"]))
     with open(clean_record.manifest_path(craft)) as f:
         man = json.load(f)
     return jd, pos, vel, {"revised": man["horizonsRevised"], "fitLine": f"checked record, tracked through {man['trackedThrough']}"}
@@ -224,6 +225,7 @@ def main():
     ap.add_argument("--planets", metavar="START,STOP", help="dates of a planet table already in the archive that covers the craft's "
                     "(default: the craft's own, which asks Horizons for a new one)")
     ap.add_argument("--checked", action="store_true", help="read the craft from its checked record (tools/clean_record.py), not Horizons")
+    ap.add_argument("--plan", metavar="FILE", help="with --checked: the mission's own plan, as pull_horizons.py takes it (default: its entry in PLANS)")
     ap.add_argument("--validate", action="store_true", help="integrate each span with the derived thrust and compare")
     ap.add_argument("--json", help="write the result here")
     ap.add_argument("--physical", metavar="FILE", help="write the flight's physical block (thrust rows, mass points) here")
@@ -234,7 +236,7 @@ def main():
 
     target = af.IDS[args.flight]["id"]
     if args.checked:
-        jd, hpos, hvel, hd = record(args.flight, args.start, args.stop)
+        jd, hpos, hvel, hd = record(args.flight, args.start, args.stop, args.plan)
     else:
         jd, hpos, hvel, text = af.vectors(target, args.start, args.stop, header=True, centre="500@10")
         hd = af.craft_header(text)
@@ -356,7 +358,7 @@ def main():
                   "maxThrustN": args.max_thrust_n, "minDvMs": args.min_dv, "ionOff": args.ion_off,
                   "minIonN": args.min_ion_n, "smallDays": args.small_days,
                   **({"smallBodies": args.small_bodies.split(",")} if args.small_bodies else {}),
-                  **({"checked": True} if args.checked else {}), **({"planets": args.planets} if args.planets else {}), "sphere": args.sphere,
+                  **({"checked": True} if args.checked else {}), **({"plan": args.plan} if args.plan else {}), **({"planets": args.planets} if args.planets else {}), "sphere": args.sphere,
                   "frame": "rtn (R from the Sun, T = N x R, N along r x v), middle of each day",
                   "iterations": args.iterations},
         "summary": {"ionDays": len(ion_days), "spans": len(spans), "ionDvMs": round(dv_ion, 1),

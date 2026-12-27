@@ -117,6 +117,31 @@ def closest_passes(t, pos, apart_days=3.0):
     return sorted(out, key=lambda e: e["i"])
 
 
+ARRIVE_JS = r"""async ({ t, pos }) => {
+  const E = await import('/engine/index.js');
+  E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
+  const GM = { Mercury: 22031.9, Venus: 324858.6, Earth: 403503.2, Mars: 42828.4, ...E.GM_SYSTEM_KM3_S2 };
+  let first = t.length;
+  for (const n of Object.keys(GM)) {
+    if (n === 'Pluto') continue;
+    let i = t.length;
+    while (i > 0) {
+      const p = pos[i - 1], q = E.computeStateVector(E.PLANET_ELEMENTS[n], t[i - 1]).pos;
+      if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 10 * Math.sqrt(GM[n] / E.GM_SUN_KM3_S2) * Math.hypot(...p)) break;
+      i--;
+    }
+    first = Math.min(first, i);
+  }
+  return first;
+}"""
+
+
+def arrival(t, pos):
+    """The first sample of the track's last stretch inside a planet's 1% sphere (its pull over 1% of the Sun's), if the
+    track ends in one: a craft coming down, whose closest approach is past the record's end. len(t) if it doesn't."""
+    return run_engine_js(ARRIVE_JS, {"t": [float(x) for x in t], "pos": [[float(x) for x in p] for p in pos]})
+
+
 def days(iso):
     """An ISO date or time (UTC) as days since J2000, or None."""
     if not isinstance(iso, str):
