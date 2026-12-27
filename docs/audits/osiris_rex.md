@@ -29,7 +29,7 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
 - **Two planned coasts are over it:** 2025-09-23 to 2027-03-16 (1,778 km, 1.07 of the bound) and 2027-03-16 to 2029-01-01 (4,548 km, 2.10). They are predictions, so they get no extra fixes.
 - **Jumps:** the path breaks at the three above. No burn is flown across one.
 - **Bennu and Apophis:** the craft follows the asteroid while it is there. The last three days before each arrival, and the day after leaving Bennu, are plain connecting curves.
-- Bennu has 17 fixes and Apophis 43, from the mission's own files, at most 1,373 and 1,432 km off (0.69 and 0.95 of the bound). Apophis needs more because its own pass of Earth bends its orbit. Bennu is shown from 246 days before the stay to 2 days after it, and Apophis from 2028-12-08; both are hidden outside those dates.
+- Bennu has 17 fixes and Apophis 43, from the mission's own files, at most 1,373 and 1,432 km off (0.69 and 0.95 of the bound). Apophis needs more because its own pass of Earth bends its orbit. Bennu is shown from Earth's flyby in September 2017 to the capsule's return in September 2023, and Apophis from 2029-04-05, just before it passes Earth, to the end of the stay (engine 0.39.1); both are hidden outside those dates.
 - **Earth:** four more waypoints for its flybys in `data/bodies/planet_fixes.json` (2023, 2025, 2027, 2029). No existing waypoint changed.
 
 ## Found on the way
