@@ -43,6 +43,20 @@ def ion(most):
             "checks": [{"t": "2010-07-20T00:00:00Z", "ionSpeedMs": 300}, {"t": "2011-02-05T00:00:00Z", "xenonKg": 10}]}
 
 
+def from_the_pad(ok):
+    """A launch anchor with a pad, on a pad at the pole of made-up axes: the guess leaves from the published place and direction,
+    and a path from elsewhere is told by how much, in margins."""
+    q = {"azimuthDeg": 90.2, "azimuthMarginDeg": 2, "downrangeDeg": 12, "downrangeMarginDeg": 4}
+    a = ap.Anchor({"id": "a", "kind": "launch", "distanceKm": 6578, "pad": q}, 0.0, {"p": [[1, 0, 0]] * 3, "gm": ap.GM_SUN / 332946.05 / ap.AU_KM ** 3 * ap.DAY ** 2})
+    a.pad = tuple(np.array(v, float) for v in ([0.6, 0, 0.8], [0, 1, 0], [-0.8, 0, 0.6]))
+    x = a.from_pad(3.8)
+    down, az, turn = a.launch_angles(x)
+    ok(f"from the pad: {down:.3f} degrees downrange, azimuth {az:.3f}, turned by {turn:.3f}, {np.linalg.norm(x[:3]):.3f} km/s",
+       abs(down - 12) < 1e-6 and abs(az - 90.2) < 1e-6 and abs(turn) < 1e-6 and abs(np.linalg.norm(x[:3]) - 3.8) < 1e-9 and max(map(abs, a.pad_misses(x))) < 1e-6)
+    a.a = {**a.a, "pad": {**q, "azimuthDeg": 86.2, "downrangeDeg": 20}}
+    ok("a pad's miss is counted in its margins, with its sign", np.allclose(a.pad_misses(x), [-2, 2, 0], atol=1e-6))
+
+
 def choice(ok):
     """A total misses about as much on either loop (the least thrust falls short); a distance is what tells them apart."""
     end = lambda name, au, cost, *misses: {"name": name, "ok": True, "cost": cost, "path": np.full((3, 3), au),
@@ -150,6 +164,7 @@ def main():
     ok(f"New Horizons: {keep.sum()} Horizons fixes it never saw, at worst {miss.max() * ap.AU_KM:,.0f} km off, {share.max():.3%} of the distance from the Sun", keep.sum() > 8 and share.max() < LIMIT)
     with contextlib.redirect_stdout(io.StringIO()):
         P.pool.shutdown()
+    from_the_pad(ok)
     choice(ok)
     least_thrust(ok)
     facts(ok)

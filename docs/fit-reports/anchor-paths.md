@@ -15,7 +15,7 @@
 - **Without a fitted total, never quote the calculated thrust as the craft's.** It is the least thrust squared times time that does the job. Real craft are steered for other reasons too and use more: Hayabusa2 used 23.7 kg of xenon to Ryugu, the calculated path 18.4; Hayabusa's engines gave [1,400 m/s for 22 kg on the two-year way out](https://www.jstage.jst.go.jp/article/jsts/22/1/22_1_1/_article), the calculated path 785 m/s. It isn't a strict lower bound either: a made-up craft that takes 897 m/s this way can get there on about 700 with fewer, harder pushes.
 - **Two paths can meet the same anchors.** In its first year Hayabusa2 left Earth and came back a year later. It could have done that ahead of Earth or behind it: both fit, 129 million km apart, and least thrust alone picks the wrong one. One distance from the Sun, rounded to 0.01 AU, picks the right one (here taken from the record, as a published figure would give it). So the tool lists every other path that fits, and published facts are gathered as checks.
 - **Published facts are distances or totals** (ion speed change, or xenon used, from launch to a date). Each is held back as a check, or fitted if the input says so: see below. The distances choose between paths, then the totals.
-- **What is not covered:** launch is flown from its closest point to Earth, without the parking orbit; the margins of the anchors are allowed for, not carried through to a margin for each day.
+- **What is not covered:** a launch with a real parking orbit (a direct one is: see "Launch from the pad"); the margins of the anchors are allowed for, not carried through to a margin for each day.
 
 ## Fitting published facts
 
@@ -78,3 +78,27 @@ It has no record here, only published figures. Fitted to its total (1,400 m/s, m
 - **A push under 0.01 mN was left out of the file.** Fitted paths have more of them, and one left out put the written leg 1,441 km off at the next flyby. Now all are written.
 
 Repeat the New Horizons part against its Horizons fixes, and the least thrust and the fitted facts on a made-up ion craft: `tools/check_anchor_path.py` (about a minute, in `tools/check_all.py`).
+
+## Launch from the pad (2026-12-27)
+
+A launch anchor alone lets the solver leave Earth in any direction. Hayabusa's came out over 12.5 N 85.1 E, 200 km up at the liftoff second, where no rocket from Japan could be. With `pad` in the anchor, the path must leave from the launch site in the published direction; only the speed is free.
+
+**Hayabusa went straight out, with no parking orbit:**
+- Liftoff 04:29:25 UTC. The fourth stage was separated at 350 s, and its later steps put the craft on its way between the planets. Goldstone heard it 23 minutes after liftoff ([ISAS](https://www.isas.jaxa.jp/j/japan_s_history/chapter09/06/03.shtml), and ISAS News 266).
+- Launch direction 90.2 degrees, due east ([secondary source](https://www.wdic.org/w/SCI/%CE%9C-%E2%85%A4%E3%83%AD%E3%82%B1%E3%83%83%E3%83%885%E5%8F%B7%E6%A9%9F)).
+- The physics agrees. On the way out it rises over Goldstone's horizon at about 20 minutes. In a 200 km orbit it would have been over 20 degrees below it.
+- One tracker's note of May 2003 says it was "probably" in Earth orbit before the fourth stage fired, and that the third stage may not have been. A few minutes between two stages is not a parking orbit in the sense used here.
+
+**Assumed:** injection 450 s after liftoff (separation at 350 s, then a burn of about 90 s), 12 degrees downrange (margin 4), 200 km up.
+
+| | Free direction | From the pad | Published |
+|---|---:|---:|---:|
+| Start over | 12.5 N 85.1 E | 12.4 degrees east of the pad | |
+| Speed leaving Earth, km/s | 2.95 | 3.01 | |
+| Ion speed change, m/s (fitted) | 1,389 | 1,389 | 1,400 |
+| Distances fitted | within 0.3% | within 0.4% | |
+| Earth, 2003-07-05 (held back) | 0.121 AU | 0.122 AU | "0.1 AU in early July" |
+| Moon, 2004-05-17 (held back) | +3.5% | +6.7% | 340,000 km |
+| Earth, 2005-08-23 (held back) | +1.6% | +1.6% | 330 million km |
+
+So the pad makes the start right, and hardly changes the rest of the path. **Not explained:** the first orbit given as 0.860 x 1.138 AU (NASA SP-2018-4041) needs 3.8 km/s from this pad, not 3.0. That would take the craft still farther from Earth by July 2003, against the mission's own distances.
