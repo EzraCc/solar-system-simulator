@@ -22,6 +22,7 @@ import {
   GM_SUN_AU3_DAY2, HELIO_CUTOFF_AU, DAYS_PER_CENTURY, D2R, AU_KM, getNbodyLeg, nbodyLegState,
 } from '../../../engine/index.js';
 import { legSamples, sliceSamples, slidingGrids } from './pathcache.js'; // v2
+import { splitByPlanned, strokePlanned } from './planned.js'; // v2
 
 // v2: per-frame bindings (v1 closure globals).
 let ctx = null, cam = null, worldToScreen = null, rotateWorld = null;
@@ -625,13 +626,18 @@ export function drawMultiLegArcs(flightKey, opts) {
     // Unplanned silences are dashed too (unplannedSilences).
     splitBySilence(flightKey, drawStart, drawEnd).forEach(([a, b, silent]) => {
       const dashed = leg.estimate || silent;
-      if (dashed) ctx.setLineDash(ESTIMATE_DASH);
-      const pts = drawFn(a, b);
-      if (dashed) ctx.setLineDash([]);
-      if (pts && pts.length) {
-        if (dashed) pts.estimate = true; // the hover glow dashes it too
-        segments.push(pts);
-      }
+      // v2: the rest is cut again at the planned spans' edges (planned.js),
+      // dotted inside; a calculated stretch keeps its dash.
+      (dashed ? [[a, b, false]] : splitByPlanned(flightKey, a, b)).forEach(([c, d, planned]) => {
+        if (dashed) ctx.setLineDash(ESTIMATE_DASH);
+        const pts = strokePlanned(ctx, planned, () => drawFn(c, d));
+        if (dashed) ctx.setLineDash([]);
+        if (pts && pts.length) {
+          if (dashed) pts.estimate = true; // the hover glow dashes it too
+          if (planned) pts.planned = true; // and dots this one
+          segments.push(pts);
+        }
+      });
     });
     ctx.globalAlpha = 1.0;
   });

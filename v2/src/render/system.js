@@ -40,6 +40,7 @@ import {
   subcraftInSystem, subcraftStateKm, subcraftPathKm, // v2 (engine 0.13.0): sub-craft (engine/subcraft.js)
 } from '../../../engine/index.js';
 import { slidingGrids } from './pathcache.js'; // v2
+import { isPlannedAt, splitSamples, setDotted, DOT_DASH, PLANNED_FADE } from './planned.js'; // v2
 // v2: orbit lines kept between frames (pathcache.js): per moon its next
 // period, per fitted orbiter its current revolution.
 const _moonGrid = slidingGrids(), _orbiterGrid = slidingGrids();
@@ -469,20 +470,32 @@ export function drawSystemFrame(c, camera, opts) {
     layers.clear();
   };
   const styleAlpha = (style) => { const m = style.match(/,\s*([\d.]+)\)$/); return m ? Number(m[1]) : 1; };
-  const strokePath = (pts, style, lw, layered) => {
+  // v2: `planned` draws the stretch fainter and dotted (planned.js). Which
+  // passes it gets below still goes by the unfaded opacity (`base`).
+  const strokePath = (pts, style, lw, layered, planned) => {
     if (pts.length < 2) return;
+    const base = styleAlpha(style);
+    if (planned) style = style.replace(/,\s*[\d.]+\)$/, `,${+(base * PLANNED_FADE).toFixed(3)})`);
     const g = layered ? layerFor(styleAlpha(style)) : ctx;
+    g.save();
     g.beginPath();
     g.moveTo(pts[0][0], pts[0][1]);
     for (let k = 1; k < pts.length; k++) g.lineTo(pts[k][0], pts[k][1]);
     g.strokeStyle = layered ? style.replace(/,\s*[\d.]+\)$/, ",1)") : style;
-    g.lineWidth = lw; g.stroke();
+    g.lineWidth = lw;
+    if (planned) setDotted(g);
+    const width = g.lineWidth;
+    g.stroke();
+    g.restore();
     const rr = (jr + 3) * (jr + 3);
+    let along = 0; // px from the start, so a re-stroked segment keeps its dots' places
     for (let k = 1; k < pts.length; k++) {
       const p = pts[k - 1], q = pts[k];
+      const from = along;
+      if (planned) along += Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (p[2] >= jz || q[2] >= jz) continue;
       const dp = (p[0] - jx) ** 2 + (p[1] - jy) ** 2, dq = (q[0] - jx) ** 2 + (q[1] - jy) ** 2;
-      if (dp < rr || dq < rr) frontSegs.push([p[0], p[1], q[0], q[1], style, lw]);
+      if (dp < rr || dq < rr) frontSegs.push([p[0], p[1], q[0], q[1], style, width, base, planned ? from : null]);
     }
   };
 
@@ -571,10 +584,16 @@ export function drawSystemFrame(c, camera, opts) {
     const selected = tour.key === selectedFlightKey; // v2
     const dim = dimOf(tour.key); // v2
     if (!active && !showAll && !selected) return;
+    // v2: [t, x, y, z] samples stroked, cut at the planned spans' edges.
+    const strokeTimed = (list, alpha, lw, layered) => splitSamples(tour.key, list).map((run) => {
+      const pts = run.pts.map((p) => svProject([p[1], p[2], p[3]]));
+      strokePath(pts, hexWithAlpha(tour.color, alpha), lw, layered, run.planned);
+      if (run.planned) pts.planned = true;
+      return pts;
+    });
     if (!active || !svCurrentOrbitOnly) {
-      const pts = tour.pts.map((p) => svProject([p[1], p[2], p[3]]));
-      strokePath(pts, hexWithAlpha(tour.color, (active ? 0.10 : selected ? 0.22 : 0.06) * dim), 1, true);
-      paths.push({ name: tour.name, flightKey: tour.key, color: tour.color, segments: [pts] }); // v2
+      const segments = strokeTimed(tour.pts, (active ? 0.10 : selected ? 0.22 : 0.06) * dim, 1, true);
+      paths.push({ name: tour.name, flightKey: tour.key, color: tour.color, segments }); // v2
     }
     if (!active) return;
     const [wa, wb] = svCurrentOrbitOnly ? tourCurrentOrbitWindow(tour, t) : [t - WINDOW, t + WINDOW];
@@ -584,15 +603,13 @@ export function drawSystemFrame(c, camera, opts) {
       const off = tourOffsetKm(tour, t);
       // The upcoming stretch starts at the spacecraft itself, not at the
       // next sample after it -- otherwise the gap ahead is never drawn.
-      if (off && a === t) pts.push(svProject(off));
+      if (off && a === t) pts.push([t, ...off]);
       // v2: binary search for the window instead of scanning the whole tour
       for (let k = tourIndexAt(tour.pts, a); k < tour.pts.length && tour.pts[k][0] <= b; k++) {
-        const p = tour.pts[k];
-        pts.push(svProject([p[1], p[2], p[3]]));
+        pts.push(tour.pts[k]);
       }
-      if (off && b === t) pts.push(svProject(off));
-      strokePath(pts, hexWithAlpha(tour.color, alpha * dim), lw);
-      segs.push(pts);
+      if (off && b === t) pts.push([t, ...off]);
+      segs.push(...strokeTimed(pts, alpha * dim, lw));
     });
     paths.push({ name: tour.name, flightKey: tour.key, color: tour.color, segments: segs }); // v2
     // Flyby markers near the current time.
@@ -639,10 +656,14 @@ export function drawSystemFrame(c, camera, opts) {
       const name = sc.shortName || sc.name || sc.key; // v2: the craft's short label
       const landedMs = sc.landed ? Date.parse(sc.landed.t) : Infinity;
       if (st.phase !== 'landed' || dateFromDaysSinceJ2000(t).getTime() < landedMs + 86400000) {
-        const pts = subcraftPathKm(tour.key, sc.key).filter((p) => p[0] <= t).map((p) => svProject([p[1], p[2], p[3]]));
-        pts.push(svProject(st.offsetKm));
-        strokePath(pts, hexWithAlpha(tour.color, 0.8 * dim), 1.2);
-        paths.push({ name, flightKey: tour.key, color: tour.color, segments: [pts] });
+        const list = subcraftPathKm(tour.key, sc.key).filter((p) => p[0] <= t).concat([[t, ...st.offsetKm]]);
+        const segments = splitSamples(tour.key, list).map((run) => {
+          const pts = run.pts.map((p) => svProject([p[1], p[2], p[3]]));
+          strokePath(pts, hexWithAlpha(tour.color, 0.8 * dim), 1.2, false, run.planned);
+          if (run.planned) pts.planned = true;
+          return pts;
+        });
+        paths.push({ name, flightKey: tour.key, color: tour.color, segments });
       }
       const [sx, sy, rz] = svProject(st.offsetKm);
       hits.push({ x: sx, y: sy, r: 10, rz, kind: "flight", key: tour.key, bodyR: 3 });
@@ -686,7 +707,9 @@ export function drawSystemFrame(c, camera, opts) {
     // v2 (engine 0.22.0): a calculated track (Mio from the separation
     // state, not fitted to tracking) is dashed, as calculated paths are.
     if (orb.calculated) { ctx.save(); ctx.setLineDash([5, 4]); }
-    strokePath(pts, hexWithAlpha(orb.color, 0.6 * dim), 1.2);
+    const planned = !orb.calculated && isPlannedAt(orb.key, t); // v2: the ring is this date's orbit
+    strokePath(pts, hexWithAlpha(orb.color, 0.6 * dim), 1.2, false, planned);
+    if (planned) pts.planned = true;
     if (orb.calculated) { ctx.restore(); pts.estimate = true; }
     paths.push({ name: orb.name, flightKey: orb.key, color: orb.color, segments: [pts] }); // v2
     const pos = orbiterOffsetKm(ph, t);
@@ -724,8 +747,10 @@ export function drawSystemFrame(c, camera, opts) {
   // (alpha >= 0.6) get a thin dark halo so they read against the
   // planet's bright face.
   const segAlpha = styleAlpha;
-  frontSegs.forEach(([x0, y0, x1, y1, style, lw]) => {
-    if (segAlpha(style) < 0.6) return;
+  const dots = (g, from) => { g.setLineDash(from === null ? [] : DOT_DASH); g.lineDashOffset = from || 0; }; // v2
+  frontSegs.forEach(([x0, y0, x1, y1, style, lw, base, from]) => {
+    if (base < 0.6) return;
+    dots(ctx, from);
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
     ctx.strokeStyle = "rgba(5,8,16,0.45)"; ctx.lineWidth = lw + 2; ctx.stroke();
   });
@@ -735,14 +760,16 @@ export function drawSystemFrame(c, camera, opts) {
   // solid wedge across the disc.
   // Faint-but-visible ones (moon orbits) go through layers too, so an
   // edge-on stack of them doesn't become a bright bar across the planet.
-  frontSegs.forEach(([x0, y0, x1, y1, style, lw]) => {
+  frontSegs.forEach(([x0, y0, x1, y1, style, lw, base, from]) => {
     const a = segAlpha(style);
-    if (a < 0.3) return;
-    const g = a < 0.6 ? layerFor(a) : ctx;
+    if (base < 0.3) return;
+    const g = base < 0.6 ? layerFor(a) : ctx;
     g.lineCap = "round";
+    dots(g, from);
     g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
-    g.strokeStyle = a < 0.6 ? style.replace(/,\s*[\d.]+\)$/, ",1)") : style;
+    g.strokeStyle = base < 0.6 ? style.replace(/,\s*[\d.]+\)$/, ",1)") : style;
     g.lineWidth = lw; g.stroke();
+    dots(g, null);
   });
   ctx.restore();
   compositeLayers();
@@ -1073,25 +1100,23 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
       q.estimate = true;
       segs.push(q);
     }
-    if (key === selectedFlightKey) {
-      runs(-Infinity, Infinity).forEach((run) => {
-        const q = project(run);
-        strokePath(q, hexWithAlpha(color, 0.22 * dim), 1, true);
-        segs.push(q);
-      });
-    }
+    const stroke = (list, alpha, lw, layered) => splitSamples(key, list).forEach((part) => { // v2: planned.js
+      const q = project(part.pts);
+      strokePath(q, hexWithAlpha(color, alpha * dim), lw, layered, part.planned);
+      if (part.planned) q.planned = true;
+      segs.push(q);
+    });
+    if (key === selectedFlightKey) runs(-Infinity, Infinity).forEach((run) => stroke(run, 0.22, 1, true));
     if (pos) {
       // Past stretch bright, the stretch ahead dimmer (v1's tour styling).
       [[t - EARTH_WINDOW_DAYS, t, 0.95, 1.6], [t, t + EARTH_WINDOW_DAYS, 0.45, 1.2]].forEach(([a, b, alpha, lw]) => {
         runs(a, b).forEach((run) => {
-          const q = project(run);
           // The stretch touching now ends / starts at the craft itself.
           if (earthStateAt(key, t) === 'leg') {
-            if (b === t && run[run.length - 1][0] >= t - 0.5) q.push(svProject(pos));
-            if (a === t && run[0][0] <= t + 0.5) q.unshift(svProject(pos));
+            if (b === t && run[run.length - 1][0] >= t - 0.5) run.push([t, ...pos]);
+            if (a === t && run[0][0] <= t + 0.5) run.unshift([t, ...pos]);
           }
-          strokePath(q, hexWithAlpha(color, alpha * dim), lw);
-          segs.push(q);
+          stroke(run, alpha, lw);
         });
       });
     }
