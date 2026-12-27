@@ -43,7 +43,9 @@ TOL_AU = 1e-9
 # end of 2031 and 6.4 km in December 2024 (2026-12-23); this check's own dates see 21.5 km.
 # OSIRIS-REx's coast from its 2025 flyby of Earth, 3,443 km up: the same rounding alone gives 11.9 km by March 2027, and
 # this check sees 11.9 km (2026-12-24).
-COAST_TOL_KM = {"bepicolombo": 30.0, "lucy": 30.0, "osiris_rex": 15.0}
+# Hayabusa's calculated way out starts 200 km above Earth: the same rounding alone gives 10.9 km in October 2003, and this
+# check sees 10.8 km (2026-12-27).
+COAST_TOL_KM = {"hayabusa": 15.0, "bepicolombo": 30.0, "lucy": 30.0, "osiris_rex": 15.0}
 
 JS = """async (only) => {
   const E = await import('/engine/index.js');
