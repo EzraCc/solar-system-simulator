@@ -19,6 +19,7 @@
 // v1 code kept with its comments; changes are marked "v2:".
 import * as E from '../../../engine/index.js';
 import { startupPos } from '../data/startup.js';
+import { splitByPlanned, strokePlanned, PLANNED_GLOW_DASH } from './planned.js';
 import {
   getRaw, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
@@ -437,16 +438,22 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
         const flight = getSolvedFlight(key);
         const estimate = !!getRaw(key).estimate; // whole arc is a projection (see ESTIMATE_DASH)
         if (estimate) ctx.setLineDash(ESTIMATE_DASH);
+        let ws = flight.launchDays, we = flight.arrivalDays;
         if (selected) {
           ctx.globalAlpha = 1;
-          segments = [drawFlightArc(flight)];
         } else {
-          const ws = Math.max(flight.launchDays, daysSinceEpoch - TRAJECTORY_WINDOW_DAYS);
-          const we = Math.min(flight.arrivalDays, daysSinceEpoch + TRAJECTORY_WINDOW_DAYS);
+          ws = Math.max(ws, daysSinceEpoch - TRAJECTORY_WINDOW_DAYS);
+          we = Math.min(we, daysSinceEpoch + TRAJECTORY_WINDOW_DAYS);
           ctx.globalAlpha = 0.55 * dim;
-          segments = [drawFlightArc(flight, ws, we)];
-          ctx.globalAlpha = 1;
         }
+        // v2: cut at the planned spans' edges (planned.js); a calculated
+        // arc keeps its dash.
+        segments = (estimate ? [[ws, we, false]] : splitByPlanned(key, ws, we)).map(([a, b, planned]) => {
+          const pts = strokePlanned(ctx, planned, () => drawFlightArc(flight, a, b));
+          if (pts && planned) pts.planned = true;
+          return pts;
+        });
+        ctx.globalAlpha = 1;
         if (estimate) {
           ctx.setLineDash([]);
           segments.forEach((pts) => { if (pts) pts.estimate = true; });
@@ -852,7 +859,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
           if (!seg) continue;
           // A calculated (dashed) path glows dashed too, so hovering doesn't
           // make an estimate look like a measured path.
-          ctx.setLineDash(seg.estimate ? [12, 9] : []);
+          ctx.setLineDash(seg.estimate ? [12, 9] : seg.planned ? PLANNED_GLOW_DASH : []);
+          ctx.lineCap = seg.planned ? 'round' : 'butt'; // planned: dots, not dashes
           ctx.beginPath();
           seg.forEach(([x, y], k) => { if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
           ctx.stroke();

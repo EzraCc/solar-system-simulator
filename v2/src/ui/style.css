@@ -188,6 +188,7 @@ a { color: var(--accent); }
 .phase.orbit { color: #8ce99a; border-color: #2f5a3a; }
 .phase.cruise { color: #a5d8ff; border-color: #2c4a6b; }
 .phase.deep { color: #e599f7; border-color: #553a63; }
+.phase.planned { white-space: normal; text-align: right; border-radius: 12px; } /* wraps: "planned" is never cut off */
 .empty { color: var(--fg-2); padding: 12px 0; }
 .link-list { padding-left: 1.1em; }
 .link-list li { min-height: var(--tap); display: list-item; line-height: var(--tap); }
@@ -697,6 +698,7 @@ a { color: var(--accent); }
 .key-line { flex: none; width: 28px; height: 0; margin-top: 9px; border-top: 3px solid #f06595; border-radius: 2px; }
 .key-line.solid { border-top-color: #4dabf7; }
 .key-line.dashed { border-top: 2px dashed #ff922b; }
+.key-line.dotted { border-top: 3px dotted #4dabf7; opacity: 0.75; }
 .key-diamond { flex: none; width: 9px; height: 9px; margin: 5px 3px 0; transform: rotate(45deg); background: #9fb4d8; }
 .key-diamond.ts { background: #e0a050; }
 .key-diamond.hp { background: #5ab0ff; }

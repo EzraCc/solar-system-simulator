@@ -15,6 +15,7 @@ import {
   resolveLockedMoonElements, systemPrimaryForBodyName, hasPart, onFlightChange,
   daysSinceJ2000, parseFlightDate, HELIO_CROSSINGS, flightColor,
 } from '../../../engine/index.js';
+import { isPlannedAt } from '../render/planned.js';
 import { get, set, subscribe } from '../state.js';
 import { formatDate, noteDateChosen } from './router.js';
 import { layout, onLayoutChange } from './layout.js';
@@ -245,6 +246,7 @@ export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
   const app = document.getElementById('app');
 
   let key = null, chs = [], cur = null, range = [0, 1];
+  let planned = false; // the date is inside a planned span (render/planned.js)
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   function jump(i) {
@@ -360,13 +362,18 @@ export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
         }
       }
       cap.hidden = i === null;
-      if (i !== null) { cap.textContent = chs[i].caption; cap.dataset.ch = i; }
+      if (i !== null) { cap.dataset.ch = i; }
       prev.disabled = i === null || (i === 0 && t <= chs[0].at + 1);
       next.disabled = i !== null && i >= chs.length - 1;
       // The playhead follows into the next chapter: keep state.chapter in
       // step (the router replaces, not pushes, for this).
       if (s.chapter !== i) set({ chapter: i });
+      force = true;
     }
+    // The caption says "Planned" first while the date is inside a span.
+    const inSpan = isPlannedAt(key, t);
+    if (i !== null && (force || inSpan !== planned)) cap.textContent = (inSpan ? 'Planned · ' : '') + chs[i].caption;
+    planned = inSpan;
   }
 
   rebuild();

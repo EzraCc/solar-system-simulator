@@ -13,6 +13,7 @@ import {
   helioRadiusFrac, helioCircle, helioShape, helioSurfacePoint,
 } from '../../../engine/index.js';
 import { hexWithAlpha, ESTIMATE_DASH } from './draw.js';
+import { plannedSpans, isPlannedAt, splitSamples, setDotted, PLANNED_FADE } from './planned.js';
 
 // v1 openHelioView: scale = 0.40 x the short side, panY -20.
 export function defaultHelioScale(w, h) { return Math.min(w, h) * 0.40; }
@@ -56,12 +57,13 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
   // or leave the visible area.
   const labels = [];
   const project = (p) => helioProject(cam, p);
-  function helioStroke(points, color, alpha, width, dash) {
+  function helioStroke(points, color, alpha, width, dash, planned) {
     if (points.length < 2) return;
     ctx.save();
-    ctx.strokeStyle = hexWithAlpha(color, alpha);
+    ctx.strokeStyle = hexWithAlpha(color, planned ? alpha * PLANNED_FADE : alpha);
     ctx.lineWidth = width;
     ctx.setLineDash(dash || []);
+    if (planned) setDotted(ctx); // v2: a planned stretch (planned.js)
     ctx.beginPath();
     points.forEach((p, i) => { const [x, y] = project(p); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
     ctx.stroke();
@@ -179,14 +181,16 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
     const raw = getRaw(key);
     if (pathPending(raw)) return; // v2: the inner path needs the legs (requested)
     const color = flightColor(key), hp = helioPathPoints(key);
-    const inner = helioInnerPath(key).map((x) => x[1]);
-    helioStroke(inner, color, 0.35, 1);
+    const innerAt = helioInnerPath(key);
+    const inner = innerAt.map((x) => x[1]);
+    splitSamples(key, innerAt.map(([u, q]) => [u, q[0], q[1], q[2]])).forEach((r) =>
+      helioStroke(r.pts.map((q) => [q[1], q[2], q[3]]), color, 0.35, 1, null, r.planned));
     const tm = daysSinceJ2000(parseFlightDate(hp.measuredUntil));
     // Solid where tracked; dashed after measuredUntil and during
     // unplanned silences (cut exactly at their edges).
     const t0 = hp._t[0], t1 = hp._t[hp._t.length - 1];
     const samples = hp.points.map((p, i) => [hp._t[i], [p[1], p[2], p[3]]]);
-    unplannedSilences(key).concat([[tm, tm]]).forEach(([a, b]) => [a, b].forEach((x) => {
+    unplannedSilences(key).concat([[tm, tm]], plannedSpans(key)).forEach(([a, b]) => [a, b].forEach((x) => {
       if (x > t0 && x < t1) { const q = helioPositionAt(key, x); if (q) samples.push([x, q]); }
     }));
     samples.sort((u, v) => u[0] - v[0]);
@@ -194,12 +198,13 @@ export function drawHelioFrame(ctx, cam, t, { selectedFlightKey = null } = {}) {
     for (let i = 1; i < samples.length; i++) {
       const mid = (samples[i - 1][0] + samples[i][0]) / 2;
       const dash = mid > tm || isSilentAt(key, mid);
+      const planned = !dash && isPlannedAt(key, mid); // calculated keeps its dash
       const cur = runs[runs.length - 1];
-      if (!cur || cur.dash !== dash) runs.push({ dash, pts: [samples[i - 1][1], samples[i][1]] });
+      if (!cur || cur.dash !== dash || cur.planned !== planned) runs.push({ dash, planned, pts: [samples[i - 1][1], samples[i][1]] });
       else cur.pts.push(samples[i][1]);
     }
     if (inner.length && runs.length) runs[0].pts.unshift(inner[inner.length - 1]);
-    runs.forEach((r) => (r.dash ? helioStroke(r.pts, color, 0.75, 1.4, ESTIMATE_DASH) : helioStroke(r.pts, color, 0.95, 1.6)));
+    runs.forEach((r) => (r.dash ? helioStroke(r.pts, color, 0.75, 1.4, ESTIMATE_DASH) : helioStroke(r.pts, color, 0.95, 1.6, null, r.planned)));
     let p = helioPositionAt(key, t);
     if (!p && t <= hp._t[0]) {
       const { launchDays } = getFlightDates(key);
