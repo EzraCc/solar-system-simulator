@@ -60,6 +60,7 @@ POS_KM, VEL_MMS = 10.0, 10.0      # residual scales
 PRIOR_STEPS = 10.0                # the prior, in thrust_model.Model.vector's steps (1 mN, 0.1 deg, 0.01 d, 0.01 m/s)
 SPAN_GAP = 2.0                    # days without thrust that part two spans
 TIMING_S, SHAPE_KM = 60.0, 1000.0
+SAME = 1.0 / 86400                # days: thrust files hold whole seconds, so an edge this near an anchor is at it
 
 RUN_JS = r"""
 async (a) => {
@@ -118,8 +119,8 @@ def of_bound(P, pos, vel):
 def load_models(thrust):
     """physical.thrust -> spans [(first, last, Model)], parted where nothing fires for SPAN_GAP days."""
     j = lambda s: float(af.parse_utc_to_tdb_jd(s.rstrip("Z").replace("T", " ")))  # noqa: E731
-    items = [(j(a["on"][0][0]), j(a["on"][-1][1]), "arc",
-              {"tRef": j(a["tRef"]), "on": [[j(p), j(q)] for p, q in a["on"]], "mag": list(a["throttle"] if "throttle" in a else a["thrustMn"]),
+    items = [(min(j(p) for p, _ in a["on"]), max(j(q) for _, q in a["on"]), "arc",
+              {"tRef": j(a["tRef"]), "on": sorted([j(p), j(q)] for p, q in a["on"]), "mag": list(a["throttle"] if "throttle" in a else a["thrustMn"]),
                "alpha": list(a["alphaDeg"]), "beta": list(a["betaDeg"])}) for a in thrust.get("arcs", [])]
     items += [(j(q["t"]), j(q["t"]), "kick", {"t": j(q["t"]), "dv": list(q["dvMs"]), "kind": q.get("kind"), "free": bool(q.get("free"))}) for q in thrust.get("kicks", [])]
     spans = []
@@ -128,7 +129,7 @@ def load_models(thrust):
             spans.append([a, b, [], []])
         spans[-1][1] = max(spans[-1][1], b)
         spans[-1][2 if what == "arc" else 3].append(x)
-    return [(a, b, tm.Model(arcs, kicks)) for a, b, arcs, kicks in spans]
+    return [(a, b, tm.Model(arcs, kicks)) for a, b, arcs, kicks in spans]        # intervals in time order
 
 
 def join(models):
@@ -253,7 +254,7 @@ def stretch(job):
             r, km = of_bound(P[0], pos[idx], vel[idx])
             rows.append({"from": af.jd_iso(a), "to": af.jd_iso(b), "ofBound": round(float(r.max()), 3), "maxKm": round(float(km.max()), 1), "knots": knots, "found": found})
             state = (float(jd[idx][-1]), P[0][-1], V[0][-1])
-            done.append(m1)
+            done.append(tm.in_order(m1))
         out["after"] = ratio_of(done, 0, start, whole)
         out["spans"] = rows
         return out, done
@@ -292,6 +293,11 @@ def fit_area(pool, phys, gaps, byr):
     return [[r, round(float(x), 2)] for (r, _), x in zip(byr, a + d)], rows
 
 
+def at_midnight(d):
+    """0h UTC, or 0h TDB: the grid of a record read from held rows."""
+    return any(abs((q - dt.timedelta(hours=12)).timestamp() % 86400 - 43200) < 0.01 for q in (d, d + dt.timedelta(seconds=hf.tdb_minus_utc_s(d))))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("flight")
@@ -305,6 +311,7 @@ def main():
     ap.add_argument("--start", help="first anchor, UTC (default: 3 days after the plan's start)")
     ap.add_argument("--checked", action="store_true", help="read the record from the mission's checked files (tools/clean_record.py), "
                                                                   "between --start and --stop even outside the plan")
+    ap.add_argument("--plan", metavar="FILE", help="the mission's own plan, as pull_horizons.py takes it (default: its entry in PLANS)")
     ap.add_argument("--small-bodies", metavar="KEY,KEY", help="asteroids that pull on the craft (vesta,ceres), placed a fix a day from the mission's files (with --checked)")
     ap.add_argument("--stop", help="last anchor, UTC (default: the plan's end); needed where the thrust model ends sooner")
     ap.add_argument("--short-kick-isp", type=float, help="short kicks take xenon at this Isp (s): a craft with no chemical engine, as thrust_model.py")
@@ -326,23 +333,26 @@ def main():
     tm.SHORT_ISP = args.short_kick_isp
 
     # Horizons, as pull_horizons.py samples it (archived responses): 6-hourly, and the anchors' own states
-    plan = ph.PLANS[args.flight]
+    plan = ph.plan_for(args.flight, args.plan)
     cruise = dict(plan["cruise"])
     if args.checked:        # the mission's own files hold any stretch: a second cruise past the plan's end too
         cruise.update({k: v for k, v in (("start", args.start), ("stop", args.stop)) if v})
+        a, b = hf.utc(cruise["start"]), hf.utc(cruise["stop"])
+        cruise["breaks"] = [x for x in cruise.get("breaks", []) if a < hf.utc(x["t"]) < b]      # a piece ends at a break: the jump isn't in it
     pull, zones, t_h = ph.cruise_truth(cruise, plan["target"], True, args.flight if args.checked else None)
     ds, _, pos, vel = pull.arrays(until=min(t_h, hf.utc(args.stop)) if args.stop else t_h)
     cas = ph.closest_approaches(ds, pos, zones, vel)
     t0 = hf.utc(args.start) if args.start else next(d for d in ds if (d - ds[0]).days >= 3 and d.hour % 6 == 0 and d.minute == 0)
+    t0 = min(ds, key=lambda d: abs(d - t0)) if min(abs(d - t0) for d in ds) < dt.timedelta(seconds=90) else t0       # rows held on TDB
     anchors = [t0] + [c["tGrid"] for c in cas if t0 < c["tGrid"] < ds[-1]] + [ds[-1]]
-    keep = [i for i, d in enumerate(ds) if d in anchors or (d >= t0 and d.hour == 0 and d.minute == 0 and d.second == 0)]
+    keep = [i for i, d in enumerate(ds) if d in anchors or (d >= t0 and at_midnight(d))]
     jd = np.array([hf.tdb_jd(ds[i]) for i in keep]); pos, vel = pos[keep], vel[keep]
     dist = np.linalg.norm(pos, axis=1)
     tm.R_OF = lambda j: float(np.interp(j, jd, dist))
     for k in args.kick:
         T["kicks"].append({"t": k, "dvMs": [0.0, 0.0, 0.0], "kind": "chemical", "free": True})
     firing = load_models(T)
-    anchors = [d for d in anchors if not any(a < hf.tdb_jd(d) < b for a, b, _ in firing)]     # a distant pass under thrust
+    anchors = [d for d in anchors if not any(a + SAME < hf.tdb_jd(d) < b - SAME for a, b, _ in firing)]     # a distant pass under thrust
     aj = [hf.tdb_jd(d) for d in anchors]
     log(f"{args.flight}: {len(aj) - 1} stretches, anchors " + ", ".join(f"{d:%Y-%m-%d}" for d in anchors))
 
@@ -405,7 +415,7 @@ def main():
             sel = (jd >= a - 1e-9) & (jd <= b + 1e-9)
             mine = [s for s in models if a <= s[0] < b]
             for s in mine:
-                if s[1] > b:
+                if s[1] > b + SAME:
                     raise SystemExit(f"thrust from {af.jd_iso(s[0])} runs through the anchor at {af.jd_iso(b)}")
             out.append((p, (jd[sel], pos[sel], vel[sel]), mine, {"flyOnly": fly_only, "iters": args.iters, "knots": args.knots, "refine": args.refine,
                                                                           "power": tm.POWER, "shortIsp": tm.SHORT_ISP, "small": small}))

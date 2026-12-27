@@ -443,6 +443,11 @@ tools/.venv/bin/python tools/pull_horizons.py cassini --part tour-measure      #
 tools/.venv/bin/python tools/check_schema2.py cassini
 ```
 
+A mission that has no entry in `PLANS` brings its own plan as a JSON file: `--plan FILE` (also for `thrust_fit.py`, `thrust_refit.py`, and as
+`"plan"` in a `thrust_pieces.py` plan). It can mark stretches as planned (`predicted`) and give the record's breaks, where no burn and no leg may
+stand. `--draft FILE` writes a trial copy from uncommitted code; its stamp ends in `-dirty`, which `check_schema2.py` refuses. Both are described at
+the top of `pull_horizons.py`.
+
 For a craft whose record has been checked (`data/horizons-check/<craft>/`), `--coast` reads the path from the
 mission's own files through `clean_record.py`, never across a flagged jump, and asks Horizons only for the dates no
 file covers (`--served` reads Horizons' rows as before). At a position jump there is no burn: the path breaks there
@@ -495,7 +500,9 @@ it and cost under a cent before doing any work; a fresh start on the same files 
 
 The tools it uses, each also usable by hand:
 
+- `assemble_flight.py`: one flight file from its pieces in time order: calculated stretches (`anchor_path.py`), stays at a body, and Horizons
+  stretches (`pull_horizons.py`), each with its own mass, sunlight, and thrust; stops at an overlap, and at a gap or jump nobody declared.
 - `audit_text.py`: checks a mission's text (sources, dates, facts told twice) and puts it into the flight file.
 - `thrust_pieces.py`: ion thrust fitted one orbit solution at a time, then joined with one mass history.
 - `anchor_path.py`: a calculated path for a craft with no trajectory data (`docs/fit-reports/anchor-paths.md`).
-- `check_pipeline.py`, `check_anchor_path.py`: their tests, in `check_all.py`.
+- `check_pipeline.py`, `check_anchor_path.py`, `check_assemble_flight.py`: their tests, in `check_all.py`.

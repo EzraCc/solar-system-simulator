@@ -225,6 +225,9 @@ def pieces():
         ok("days left out aren't flown", rows[1][3] == 1)
     finally:
         tp.solutions = real
+    # a craft with no public file has its jumps in the part checked on Horizons' rows alone
+    q = tp.solutions({"craft": "hayabusa", "from": "2009-01-27T00:00:00Z", "to": "2010-06-08T00:00:00Z", "jumpKm": 250})
+    ok("Hayabusa's thrust parts at the jump of 4 December 2009", [str(x)[:10] for x in (q[0][1], q[-1][0])] == ["2009-12-04"] * 2 and len(q) == 2)
 
 
 if __name__ == "__main__":

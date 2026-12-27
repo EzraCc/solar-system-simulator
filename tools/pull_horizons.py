@@ -38,6 +38,20 @@ The speed bound is relaxed inside planet zones, around burns and at launch
 (where the velocity turns faster than any sparse fix chain can follow); the
 position and timing bounds apply everywhere.
 
+## A mission's own plan (--plan FILE)
+
+The plan is one entry of PLANS as JSON: {"target": "-130", "sourceNote": "...", "cruise": {...}}. A new mission brings its
+own, so it needs no change here. Beside what PLANS shows, `cruise` takes:
+
+    "predicted": [["2009-01-26T04:20Z", "2009-12-04T06:00Z"], ...]   the record is a plan there, though in the past
+    "breaks": [{"t": "2009-12-04T06:00Z", "why": "..."}, ...]        the record jumps there: a fix either side, and between
+                                                                     them no burn, no coast, and no leg at all
+
+A break is looked for in the record itself, within an hour of its date (headers give dates in TDB): the step two-body
+motion misses by most. None there stops the run. The end of a predicted stretch at a break is the break. The jumps the
+data check flagged are used as ever, in the plan or not. Without `launch` the plan starts in mid-flight: no launch leg.
+A checked craft with no public file is read from the Horizons rows we hold (clean_record.HeldPull).
+
 ## Coast placement (--coast, --physical FILE)
 
 Fixes at events only (launch, ends, kernel seams, flyby zones and their
@@ -92,7 +106,8 @@ left to it. --kick-isp adds the mass step at each kick to physical.mass.
 
 --write refuses to run when engine/ or tools/ has uncommitted changes, and
 records the HEAD commit in calculated.tool (data/README.md: code first,
-then data, in separate commits).
+then data, in separate commits). --draft FILE writes a trial copy from uncommitted code: its stamp ends in -dirty,
+which tools/check_schema2.py refuses, so it can't pass for data.
 
 ## Incremental pulls (D2)
 
@@ -538,6 +553,67 @@ def log(*a):
     print(*a, file=sys.stderr)
 
 
+PLAN_KEYS = {"target", "cache", "sourceNote", "speedRelaxedIn", "cruise", "subcraft", "tour"}
+CRUISE_KEYS = {"launchBody", "launch", "launchSrc", "start", "stop", "zones", "passes", "handover", "burnsAt", "anchorsAt", "perihelia",
+               "predicted", "breaks", "stays", "arrive"}
+
+
+def plan_for(flight, path=None):
+    """The flight's plan: the mission's own file (--plan), or its entry in PLANS."""
+    if not path:
+        if flight not in PLANS:
+            raise SystemExit(f"no plan for {flight!r} in PLANS, and no --plan FILE")
+        return PLANS[flight]
+    with open(path, encoding="utf-8") as f:
+        plan = json.load(f)
+    c = plan.get("cruise", {})
+    odd = sorted(set(plan) - PLAN_KEYS) + sorted(f"cruise.{k}" for k in set(c) - CRUISE_KEYS)
+    if odd:
+        raise SystemExit(f"{path}: unknown {', '.join(odd)}")
+    if not plan.get("target") or c and not (c.get("start") and c.get("stop")):
+        raise SystemExit(f"{path}: a plan needs target, and its cruise start and stop")
+    if bool(c.get("launch")) != bool(c.get("launchBody")):
+        raise SystemExit(f"{path}: launch and launchBody go together")
+    if c:
+        c.setdefault("zones", {})
+    return plan
+
+
+NEAR_BREAK_H = 1.0       # a break's date is a header's, in TDB and to the hour or minute: the jump is looked for this near
+BREAKS = []              # the plan's breaks as found in the record: {"i0", "i1", "from", "to", "km", "ms", "why"}
+
+
+def find_breaks(c, ds, jd, pos, vel):
+    """Each of the plan's breaks as the pair of samples either side of the jump."""
+    mu = hf.GM_KM3_S2["Sun"] * hf.SEC_PER_DAY ** 2 / hf.AU_KM ** 3
+    out = []
+    for b in c.get("breaks", []):
+        t = hf.jd_utc(hf.utc(b["t"]))
+        near = [i for i in range(len(jd) - 1) if jd[i + 1] >= t - NEAR_BREAK_H / 24 and jd[i] <= t + NEAR_BREAK_H / 24]
+        steps = []
+        for i in near:
+            p, v = hf.propagate(pos[i], vel[i], [jd[i + 1] - jd[i]], mu)
+            steps.append((float(np.linalg.norm(pos[i + 1] - p[0])) * hf.AU_KM, float(np.linalg.norm(vel[i + 1] - v[0])) * hf.AU_KM / hf.SEC_PER_DAY * 1000, i))
+        km, ms, i = max(steps, default=(0, 0, 0))
+        rest = max([q[0] for q in steps if q[2] != i], default=0)
+        if km < 1 or km < 10 * rest:
+            raise SystemExit(f"pull_horizons: the plan has a break at {b['t']}, and the record has no jump within {NEAR_BREAK_H:g} h of it "
+                             f"(largest step {km:,.3f} km)")
+        out.append({"i0": i, "i1": i + 1, "from": ds[i], "to": ds[i + 1], "km": km, "ms": ms, "t": hf.utc(b["t"]), "why": b.get("why", "")})
+    return out
+
+
+def predicted_spans(c, breaks):
+    """The plan's predicted stretches; an edge at a break is the first sample after it."""
+    at = lambda t: next((b["to"] for b in breaks if abs(b["t"] - t) <= dt.timedelta(hours=NEAR_BREAK_H)), t)  # noqa: E731
+    return [(at(hf.utc(a)), at(hf.utc(b))) for a, b in c.get("predicted", [])]
+
+
+def all_jumps(flight):
+    """clean_record.jumps, and the plan's own breaks."""
+    return sorted(cr.jumps(flight) + [(hf.jd_utc(b["from"]), hf.jd_utc(b["to"]), b["km"], b["ms"]) for b in BREAKS])
+
+
 # ------------------------------------------------------------------ truth
 def daily_planet(body, t0, t1):
     p = hf.Pull(hf.HZ_BODY[body], "500@10", "AU-D")
@@ -564,13 +640,14 @@ def cruise_truth(plan, target, auto=False, craft=None):
     craft: read it from the mission's checked files (tools/clean_record.py), Horizons only where they end."""
     c = plan
     t0, t1 = hf.utc(c["start"]), hf.utc(c["stop"])
-    pull = cr.CleanPull(craft, target) if craft else hf.Pull(target, "500@10", "AU-D")
-    log(f"{'Checked files' if craft else 'Horizons'} {target}: 6 h {t0:%Y-%m-%d} .. {t1:%Y-%m-%d} (UTC)")
-    g0 = dt.datetime(t0.year, t0.month, t0.day, tzinfo=UTC) + dt.timedelta(hours=12)
+    pull = cr.record_pull(craft, target) if craft else hf.Pull(target, "500@10", "AU-D")
+    log(f"{'Horizons' if not craft else 'Held Horizons rows' if isinstance(pull, cr.HeldPull) else 'Checked files'} {target}: 6 h {t0:%Y-%m-%d} .. {t1:%Y-%m-%d} (UTC)")
+    g0 = dt.datetime(t0.year, t0.month, t0.day, tzinfo=UTC) + dt.timedelta(hours=12) if c.get("launch") else t0
     fetch_chunked(pull, g0, t1, "6 h", 366)
     # Launch: 2-minute for 6 h, 10-minute for 3 days (Earth escape).
-    pull.fetch(t0, t0 + dt.timedelta(hours=6), "2 m")
-    pull.fetch(t0, t0 + dt.timedelta(days=3), "10 m")
+    if c.get("launch"):
+        pull.fetch(t0, t0 + dt.timedelta(hours=6), "2 m")
+        pull.fetch(t0, t0 + dt.timedelta(days=3), "10 m")
     ds, jd, pos, _ = pull.arrays()
     ho = c.get("handover")
     t_h = t1
@@ -586,11 +663,15 @@ def cruise_truth(plan, target, auto=False, craft=None):
     # "passes" (user, 2026-12-22): a body's closest approach found and refined as a zone's is (its fix,
     # the gravity_assist marker, the encounter bound nearby), but coasts run through it: where one
     # misses near the body, the pull adds fixes.
+    broken = {i for b in find_breaks(c, *pull.arrays(until=t_h)) for i in (b["i0"], b["i1"])}
     if auto:
         for e in pe.closest_passes([hf.engine_days(d) for d in ds], pos):
             if ho and e["body"] == ho["body"]:
                 continue          # flown in that planet's own frame from the handover on
             t = ds[e["i"]]
+            if e["i"] in broken:          # a jump away from a body the craft is closing on: no closest approach
+                log(f"  no {e['body']} encounter {t:%Y-%m-%d %H:%M}: the record's break is there")
+                continue
             if t < t0 + dt.timedelta(days=3):
                 continue          # the launch itself (its own window below)
             log(f"  found {e['body']} {t:%Y-%m-%d}: {e['km']:,.0f} km (counts within {e['radiusKm']:,.0f} km)")
@@ -648,7 +729,7 @@ def cruise_truth(plan, target, auto=False, craft=None):
     for a, b in stay_gaps(c):
         for k in [k for k, row in pull.rows.items() if a < row[0] < b]:
             del pull.rows[k]
-            if craft:
+            if hasattr(pull, "from_file"):
                 pull.from_file.discard(k)
     zones = [z for z in zones if not any(a < z["caGuess"] < b for a, b in stay_gaps(c))]
     return pull, zones, t_h
@@ -730,7 +811,7 @@ def cruise(args, plan, flight):
     for z in zones:
         if not z["pass"]:
             zone_mask |= np.array([z["d0"] <= d <= z["d1"] for d in ds])
-    launch_win = np.array([d <= hf.utc(c["start"]) + dt.timedelta(days=3) for d in ds])
+    launch_win = np.array([bool(c.get("launch")) and d <= hf.utc(c["start"]) + dt.timedelta(days=3) for d in ds])
 
     # The burn detector knows the Sun's pull only, so a planet's reads as a burn (Parker at Venus: two real
     # burns fitted days off, one invented). It skips the days around each automatic flyby, which the coast still
@@ -740,12 +821,16 @@ def cruise(args, plan, flight):
         for ca in cas if auto else []:
             if not ca["bound"]:
                 m |= np.array([ca["zone"]["d0"] <= d <= ca["zone"]["d1"] for d in ds])
+        if auto and not c.get("handover"):          # the record ends coming down on a planet
+            m[pe.arrival([hf.engine_days(d) for d in ds], pos):] = True
         return m
     burn_mask = zone_mask | flyby_mask()
 
     # Burns in Horizons' own track (outside zones and launch).
-    seams = [s for s in pull.seams() if not any(a < s < b for a, b in stay_gaps(c))]
-    seams_jd = [hf.jd_utc(s) for s in seams]
+    seams = [s for s in pull.seams() if not any(a < s < b for a, b in stay_gaps(c))
+             and not any(abs(s - hf.utc(b["t"])) <= dt.timedelta(hours=NEAR_BREAK_H) for b in c.get("breaks", []))]      # the same join
+    BREAKS[:] = find_breaks(c, ds, jd, pos, vel)
+    seams_jd = [hf.jd_utc(s) for s in seams + [b["from"] for b in BREAKS]]
     quiet = ~(burn_mask | launch_win)
     near_dist = np.where(zone_mask, 0.0, 1.0)
     burns, floor_ms, thr_ms = hf.detect_burns(jd, pos, vel, quiet, args.burn_min_ms, seams_jd, burn_mask)
@@ -762,7 +847,7 @@ def cruise(args, plan, flight):
         for z in zones:
             if not z["pass"]:
                 zone_mask |= np.array([z["d0"] <= d <= z["d1"] for d in ds])
-        launch_win = np.array([d <= hf.utc(c["start"]) + dt.timedelta(days=3) for d in ds])
+        launch_win = np.array([bool(c.get("launch")) and d <= hf.utc(c["start"]) + dt.timedelta(days=3) for d in ds])
         cas = closest_approaches(ds, pos, zones, vel)
         burn_mask = zone_mask | flyby_mask()
         quiet = ~(burn_mask | launch_win)
@@ -770,6 +855,7 @@ def cruise(args, plan, flight):
         burns, floor_ms, thr_ms = hf.detect_burns(jd, pos, vel, quiet, args.burn_min_ms, seams_jd, burn_mask)
         big = [b for b in burns if b["kind"] == "impulsive" and b["dv_ms"] >= args.burn_anchor_ms]
 
+    BREAKS[:] = find_breaks(c, ds, jd, pos, vel)       # their samples' places, now that no more are fetched
     idx_of = {d: i for i, d in enumerate(ds)}
     speed_on = ~(zone_mask | launch_win)
     if bounds.mode == "event":       # distance to the zone's body at each zone sample (inf elsewhere)
@@ -781,7 +867,7 @@ def cruise(args, plan, flight):
                 q = np.array([np.interp(tr.t[i], pt, ppos[:, j]) for j in range(3)]) * hf.AU_KM
                 enc[i] = min(enc[i], float(np.linalg.norm(tr.p[i] - q)))
         tr.enc_km = enc
-    anchors = {0: "launch", tr.n - 1: "end"}
+    anchors = {0: "launch" if c.get("launch") else "start", tr.n - 1: "end"}
     why = {}
     for s in seams:
         if not (ds[0] < s < ds[-1]):
@@ -825,6 +911,11 @@ def cruise(args, plan, flight):
             raise SystemExit(f"pull_horizons: samples left inside the stay {a:%Y-%m-%d} .. {b:%Y-%m-%d}")
         anchors[i0], anchors[i1] = "arrival", "departure"
         seam_fix.append((i0, i1))
+    # The plan's breaks: the same (build_cruise_flight leaves the leg between the two out).
+    for b in BREAKS:
+        anchors[b["i0"]] = anchors[b["i1"]] = "seam"
+        speed_on[b["i0"]:b["i1"] + 1] = False
+        seam_fix.append((b["i0"], b["i1"]))
     burn_fix = []
     kicks, kick_fail = [], []
     use_kicks = getattr(args, "coast", False) and getattr(args, "kicks", True)
@@ -923,7 +1014,7 @@ def cruise(args, plan, flight):
 
     # the record's position jumps as sample pairs either side (the data check), for coasts that miss
     jump_at = []
-    for j0, j1, km, ms in cr.jumps(args.flight) if coast else []:
+    for j0, j1, km, ms in all_jumps(args.flight) if coast else []:
         i0, i1 = int(np.searchsorted(jd, j0 + 1e-9, "right")) - 1, int(np.searchsorted(jd, j1 - 1e-9))
         if j0 == j1:
             i0, i1 = int(np.searchsorted(jd, j0 - 1e-9)) - 1, int(np.searchsorted(jd, j0 - 1e-9))
@@ -1147,7 +1238,7 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         sys.exit("pull_horizons: kicks are fitted in the rtn frame; physical.thrust.frame is " + th0["frame"])
     if th0:     # kicks a previous run of this tool fitted are fitted again; others (another tool's) are kept
         th0["kicks"] = [q for q in th0.get("kicks", []) if "timeFrom" not in q]
-        off = kicks_on_jumps(th0["kicks"], cr.jumps(args.flight))
+        off = kicks_on_jumps(th0["kicks"], all_jumps(args.flight))
         if off:             # a thrust model fitted to the served record: the break carries that step now
             th0["kicks"] = [q for q in th0["kicks"] if q["t"] not in off]
             th0["how"] = th0.get("how", "") + "; kicks on position jumps of the record taken out: " + ", ".join(off)
@@ -1211,7 +1302,8 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         bad[s0:max(s1, s0 + 1)] = True
     for x in cands:
         bad[x["i0"]:max(x["i1"], x["i0"] + 1)] = True
-    jumps, jump_steps = record_jumps(args.flight), cr.jumps(args.flight)
+    jump_steps = all_jumps(args.flight)
+    jumps = [q[:2] for q in jump_steps]
     for a, b in jumps:          # nothing is fitted or checked across a position jump
         bad[max(0, int(np.searchsorted(jd, a, "right")) - 1):min(n - 1, idx(b))] = True
     listed = ck.read_list(args.kick_list) if getattr(args, "kick_list", None) else []
@@ -1486,14 +1578,18 @@ def build_cruise_flight(flight, plan, tr, pts, ds, legs_after, anchors, ids=None
     pos_au = lambda i: [float(x) for x in (tr.p[i] / hf.AU_KM)]
     raw = PULL_ROWS.get("cruise")
     first = pts[0]
-    legs.append({"type": "lambert", "fromBody": c["launchBody"],
-                 "toBody": {"fixedPos": raw_pos(raw, ds[first]), "fix": ids[first]},
-                 "departDate": c["launch"], "arrivalDate": hf.iso(ds[first])})
+    if c.get("launch"):
+        legs.append({"type": "lambert", "fromBody": c["launchBody"],
+                     "toBody": {"fixedPos": raw_pos(raw, ds[first]), "fix": ids[first]},
+                     "departDate": c["launch"], "arrivalDate": hf.iso(ds[first])})
     ca_at = {ca["idx"]: ca for ca in (cas or []) if ca["idx"] > 0}
     stays = {hf.utc(s["last"]): s for s in c.get("stays", [])}
     fixed = lambda i: {"fixedPos": raw_pos(raw, ds[i]), "fix": ids[i]}  # noqa: E731
     end = lambda i, body, t: {"type": "lambert", "fromBody": fixed(i), "toBody": body, "departDate": hf.iso(ds[i]), "arrivalDate": t}  # noqa: E731
+    broken = {(b["from"], b["to"]) for b in BREAKS}
     for a, b in zip(pts, pts[1:]):
+        if (ds[a], ds[b]) in broken:
+            continue
         if ds[a] in stays:       # to the body, a gap in which the engine holds the craft at it, and away again
             s = stays[ds[a]]
             legs += [end(a, s["body"], s["arrive"]),
@@ -1601,7 +1697,7 @@ def engine_errors(key, cand, tr, bounds, speed_on, pts):
         pick = lambda a: float(a[sel][np.argmax(np.abs(a[sel]))])
         lg_ = cand["legs"][li]
         is_coast = lg_.get("model") == "nbody"
-        legs.append({"leg": li, "kind": "launch" if li == 0 else ("coast" if is_coast else "fix"), "n": int(m.sum()),
+        legs.append({"leg": li, "kind": "launch" if li == 0 and isinstance(lg_["fromBody"], str) else ("coast" if is_coast else "fix"), "n": int(m.sum()),
                      "maxKm": float(e["tot"][sel].max()), "radialKm": pick(e["radial"]), "alongKm": pick(e["along"]),
                      "crossKm": pick(e["cross"]), "timingS": pick(e["timing"]), "speedMs": pick(e["dspeed"]) * 1000,
                      "dvMs": float(e["dv"][sel].max() * 1000), "maxRel": float((e["tot"][sel] / tr.r[idx][sel]).max()),
@@ -1835,6 +1931,7 @@ def tour_measure(args, plan, flight):
 def source_block(sid, pull, centre):
     hdr = pull.header or {}
     q = hf.vector_query(pull.target, pull.centre, hf.utc("2000-01-01"), hf.utc("2000-01-02"), "1 h", pull.units)
+    q["TIME_TYPE"] = getattr(pull, "time_type", q["TIME_TYPE"])
     for k in ("START_TIME", "STOP_TIME", "STEP_SIZE", "OBJ_DATA", "CSV_FORMAT"):
         q.pop(k, None)
     blk = {"id": sid, "type": "horizons", "target": pull.target.strip("'"), "revision": hdr.get("revised"),
@@ -1900,6 +1997,9 @@ def implied_dv(track, pts):
     vin = {}
     vout = {}
     for a, b in zip(pts, pts[1:]):
+        if (a, b) in {(q["i0"], q["i1"]) for q in BREAKS}:
+            vout[a], vin[b] = track.v[a], track.v[b]        # no arc between: nothing implied by the jump
+            continue
         v1, v2, _, _ = track.arc(a, b)
         vout[a] = v1
         vin[b] = v2
@@ -1914,6 +2014,9 @@ def main():
     ap.add_argument("--part", choices=["cruise", "subcraft", "tour-measure", "all"], default="all")
     ap.add_argument("--report", action="store_true", help="print the report only (default)")
     ap.add_argument("--write", action="store_true", help="write the flight file (refuses a dirty engine/ or tools/)")
+    ap.add_argument("--draft", metavar="FILE", help="write a trial copy here from uncommitted code, outside data/ (its stamp ends in -dirty: "
+                    "check_schema2.py refuses it)")
+    ap.add_argument("--plan", metavar="FILE", help="the mission's own plan: one entry of PLANS as JSON (see above)")
     ap.add_argument("--rel-vel", type=float, default=1e-3)
     ap.add_argument("--burn-min-ms", type=float, default=0.05)
     ap.add_argument("--burn-anchor-ms", type=float, default=1.0)
@@ -1978,16 +2081,20 @@ def main():
         PHYSICAL.update(doc.get("physical", doc))
         log(f"craft properties for coast legs from {args.physical}: {', '.join(sorted(PHYSICAL))}")
     h1.REFRESH[0] = args.refresh
-    plan = PLANS.get(args.flight)
-    if not plan:
-        sys.exit(f"no plan for {args.flight!r} in PLANS")
+    plan = plan_for(args.flight, args.plan)
+    if args.draft and (args.write or os.path.realpath(args.draft).startswith(os.path.join(os.path.realpath(ROOT), "data") + os.sep)):
+        ap.error("--draft goes without --write, and never into data/")
     if PHYSICAL.get("smallBodies") or plan.get("cruise", {}).get("stays"):
         h1.SMALL_BODY_FIXES = "/" + os.path.relpath(os.path.abspath(args.small_body_fixes), ROOT).replace(os.sep, "/")
     if plan.get("cache"):
         h1.CACHE = horizons_dir(plan["cache"])      # archive folder for this plan's responses
     args.checked = args.checked and args.coast and cr.checked(args.flight) is not None
+    from_files = args.checked and cr.has_files(args.flight)
     head, dirty = hf.git_head_and_clean()
-    if args.write and dirty:
+    if args.draft:
+        head += "-dirty" if dirty else ""
+        args.write, args.out = True, args.draft
+    if args.write and dirty and not args.draft:
         sys.exit("refusing --write: uncommitted changes under engine/ or tools/:\n  " + "\n  ".join(dirty))
     path = os.path.join(ROOT, "data", "flights", args.flight + ".json")
     with open(path, encoding="utf-8") as f:
@@ -2024,19 +2131,19 @@ def main():
         fsid = f"spk{plan['target']}-sun-{now:%Y-%m-%d}"
         ids = {i: fix_id("f", n + 1) for n, i in enumerate(pts)}
         cand = build_cruise_flight(flight, plan, tr, pts, R["ds"], flight["legs"][tour_start(flight, plan):],
-                                   R["why"], ids, cas=R["cas"], sid=fsid if args.checked else sid, coast=R["coast"])
+                                   R["why"], ids, cas=R["cas"], sid=fsid if from_files else sid, coast=R["coast"])
         # Re-verify the exact legs written (ids/raw positions) with the engine.
         res = engine_errors(args.flight, cand, tr, R["bounds"], R["speedOn"], pts)
         R["engine"] = res
         src = source_block(sid, pull, "Sun")
         if plan.get("sourceNote"):
             src["note"] = plan["sourceNote"]
-        sid_of = lambda d: fsid if args.checked and pull.is_file(d) else sid
-        blocks = ([pull.file_source(fsid)] if args.checked else []) + ([src] if pull.texts else [])
+        sid_of = lambda d: fsid if from_files and pull.is_file(d) else sid
+        blocks = ([pull.file_source(fsid)] if from_files else []) + ([src] if pull.texts else [])
         sources = [s for s in sources if s.get("id") not in (sid, fsid)] + blocks
         kf = (PHYSICAL.get("thrust") or {}).get("kickFit")
         if kf is not None:
-            kf.update(source=fsid if args.checked else sid, commit=head)
+            kf.update(source=fsid if from_files else sid, commit=head)
         if R["kicks"] or R["kickFail"]:
             dvs = sorted(math.hypot(*q["dvMs"]) for q in R["kicks"])
             report["kicks"] = {
@@ -2062,7 +2169,7 @@ def main():
         # (Lucy: "Data fit through 2026-Nov-22, prediction thereafter").
         fit_thru = (pull.header or {}).get("fitThrough")
         fit_end = hf.utc(fit_thru) + dt.timedelta(days=1) if fit_thru else None
-        spans = [(hf.utc(a), hf.utc(b)) for a, b in plan["cruise"].get("predicted", [])]
+        spans = predicted_spans(plan["cruise"], BREAKS)
         for i in pts:
             kind = fix_kind(R["ds"][i], fit_end, spans)
             f = make_fix(ids[i], pull, R["ds"][i], sid_of(R["ds"][i]), kind)
@@ -2093,6 +2200,11 @@ def main():
                 for k, v in sorted(R["provisional"].items())]
             if R["predictedMiss"]:
                 calc["predictedCoastMisses"] = R["predictedMiss"]
+        if BREAKS:
+            at = {b[k]: b["i" + n] for b in BREAKS for k, n in (("from", "0"), ("to", "1"))}
+            calc["breaks"] = [{"fixes": [ids[at[b["from"]]], ids[at[b["to"]]]], "from": hf.iso(b["from"]), "to": hf.iso(b["to"]),
+                               "km": round(b["km"], 1), "ms": round(b["ms"], 3), "why": b["why"]} for b in BREAKS]
+        if R["coast"] or R["provisional"]:
             report["coast"] = {"legs": len(R["coast"]), "provisional": len(R["provisional"]), "fixes": len(pts),
                                "predictedMisses": len(R["predictedMiss"]), "bound": make_bounds(args).as_json()}
         if A is None:
@@ -2258,7 +2370,7 @@ def main():
         mine = lambda fid: fid[0] in {"cruise": "fs", "subcraft": "h"}.get(args.part, "fsh")
         have = {f["id"] for f in merged}
         kept_rows = [r for r in was.get("fixes", []) if r[0] in have and r[0] not in calc_fixes and not mine(r[0])]
-        carried = {k: was[k] for k in ("legColumns", "legs", "provisional", "predictedCoastMisses") if k in was} if "cruise" not in parts else {}
+        carried = {k: was[k] for k in ("legColumns", "legs", "provisional", "predictedCoastMisses", "breaks") if k in was} if "cruise" not in parts else {}
         if "cruise" not in parts:
             calc_burns = was.get("burns", [])
         out["calculated"] = {
@@ -2273,7 +2385,7 @@ def main():
             "fixColumns": ["id", "why", "horizonDays"],
             "fixes": [[fid, c["why"], c["horizonDays"]] for fid, c in calc_fixes.items()] + kept_rows,
             "burns": calc_burns,
-            **carried, **{k: calc[k] for k in ("legColumns", "legs", "provisional", "predictedCoastMisses") if k in calc}}
+            **carried, **{k: calc[k] for k in ("legColumns", "legs", "provisional", "predictedCoastMisses", "breaks") if k in calc}}
         # Sub-craft paths go on their craft[] entry (created minimal if absent;
         # names, agencies, events and the landed state are curated there).
         for ck, path_legs in sub_paths.items():
