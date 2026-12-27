@@ -38,6 +38,7 @@ QUICK = {
     "check_anchor_path": "calculated paths: New Horizons from three anchors, against its fixes",
     "check_pipeline": "mission-audit runner, text tool, thrust pieces",
     "check_assemble_flight": "one flight file from calculated stretches, stays, and Horizons stretches",
+    "check_planned_spans": "which stretches the app draws as planned",
     "check_frames": "frame and sign conventions",
     "check_v2_core": "engine smoke test",
     "check_subcraft": "sub-craft paths",

@@ -152,6 +152,36 @@ def parse_utc(s):
     return d.astimezone(dt.timezone.utc)
 
 
+def planned_spans(raw):
+    """[[from, to], ...]: when the drawn path follows a plan and not tracking. A leg is planned when it ends on a
+    fix of kind 'predicted' (or starts on one and ends on none). Where tracking stops inside such a leg, at the end of
+    its source's fitThrough day, the plan starts there. Legs that meet are one span; calculated legs are left out."""
+    cols = raw.get("fixColumns")
+    if not cols or "kind" not in cols:
+        return []
+    fixes = {f["id"]: f for f in (dict(zip(cols, row)) for row in raw["fixes"])}
+    through = {s["id"]: s.get("fitThrough") for s in raw.get("sources", [])}
+    out = []
+    for leg in raw.get("legs", []):
+        a, b = (fixes.get(leg[k].get("fix")) if isinstance(leg.get(k), dict) else None for k in ("fromBody", "toBody"))
+        end = b or a
+        if leg.get("estimate") or not end or end["kind"] != "predicted":
+            continue
+        t0, t1 = leg["departDate"], leg["arrivalDate"]
+        last = through.get(end["source"])
+        if last and not (a and a["kind"] == "predicted"):
+            stop = (parse_utc(last) + dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            if parse_utc(stop) == parse_utc(t1):
+                continue            # tracked all the way to the first planned fix
+            if parse_utc(t0) < parse_utc(stop) < parse_utc(t1):
+                t0 = stop
+        if out and parse_utc(out[-1][1]) == parse_utc(t0):
+            out[-1][1] = t1
+        else:
+            out.append([t0, t1])
+    return out
+
+
 class Writer:
     """Collects output files (relative path -> bytes) with hashed names."""
 
@@ -470,6 +500,9 @@ def build(derived_override=None, run_derive=True):
         tl = [{k: e[k] for k in ("body", "kind", "start", "end", "ongoing") if k in e}
               for e in (raw.get("timeline") or [])]
         record["timeline"] = tl  # [] = info has no timeline (rows needn't wait)
+        planned = planned_spans(raw)
+        if planned:
+            record["planned"] = planned  # drawn as a plan, not as tracked; from the fixes' kind, which stays in prov
         files = {}
 
         # tier 0b + tier 2 legs

@@ -68,6 +68,9 @@ def burns():
     sp = [(d(2014, 9, 28, tzinfo=U), d(2016, 8, 30, tzinfo=U))]
     check([ph.fix_kind(d(y, 1, 1, tzinfo=U), None, sp) for y in (2014, 2015, 2017)] == ["tracked", "predicted", "tracked"]
           and ph.fix_kind(d(2017, 1, 1, tzinfo=U), d(2016, 1, 1, tzinfo=U), []) == "predicted", "predicted stretches and the fit-through date")
+    two = [(d(2014, 6, 1, tzinfo=U), d(2016, 6, 1, tzinfo=U)), (d(2016, 9, 1, tzinfo=U), d(2018, 1, 1, tzinfo=U))]
+    check([ph.fix_kind(d(y, m, 1, tzinfo=U), d(2014, 6, 1, tzinfo=U), two) for y, m in ((2014, 1), (2015, 1), (2016, 7), (2017, 1), (2019, 1))]
+          == ["tracked", "predicted", "tracked", "predicted", "predicted"], "tracking between two predicted stretches, after the fit-through date")
 
 
 def fix(fid, day, x=1.0, **kw):
