@@ -22,6 +22,18 @@ Fifth mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 | §6 chapters | six in the file: APL, Jupiter, the ice giants from afar, Pluto, Kuiper Belt neighbors, Arrokoth |
 | §8 provenance | 47 sources, every citation resolves |
 
+## Launch
+
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | 22.3 | 26.7 |
+| Leaves, after liftoff | 32.4 to 44.3 (Centaur from 32.4, third stage 42.9 to 44.3) | 36.7 |
+
+- **Source:** planned times for a launch on 17 January (it flew on the 19th), NASA launch press kit, p. 30 (`sources/pdfs/nh-nasa-2006-launch-press-kit.pdf`). Separation at 47.4.
+- **Result:** The same kind of launch; our instant falls inside the burns.
+
 ## Physics
 
 **Placed again 2026-12-23 from the checked files** (`pull_horizons.py`, engine 0.31.0; the live file). The path is read from the navigation team's reconstructions (`data/horizons-check/new_horizons/`), not Horizons' rows, until 2025-04-18. **27 fixes, 19 coasts, 18 burns, 6 midway fixes**, every leg within the bound (worst two-body leg 0.99 of it on day one, worst coast 0.93). The same 18 burns come out of the reconstructions, 86.5 m/s in all.

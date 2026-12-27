@@ -9,6 +9,18 @@
 | Record | The navigation team's radio solutions (NAIF, the file Horizons serves as -30), 1998-10-24 to 2001-12-18; tracking ends 2001-12-15 |
 | Data check | `data/horizons-check/deep_space_1/`: 27 jumps between solutions, up to 44,250 km |
 
+## Launch
+
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | 35.7 | 40.5 |
+| Leaves, after liftoff | 46.2 to 49.7 (second stage 46.2 to 47.1, third stage 48.6 to 49.7) | 50.5 |
+
+- **Source:** planned times, NASA launch press kit of October 1998, pp. 14 and 15, https://www.jpl.nasa.gov/news/press_kits/ds1launch.pdf. Separation at 53.4, which matches the 13:01 UTC that NSSDCA gives for the third-stage burn.
+- **Result:** The same kind of launch; we leave about a minute after the last burn.
+
 ## Path
 
 54 fixes, 32 coasts. 13 of the fixes are midway ones.

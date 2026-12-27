@@ -17,13 +17,26 @@ Fourth mission of the full audit (docs/flight-audit-checklist.md; format: docs/a
 | Section | State |
 |---|---|
 | §1 identity | aka, COSPAR 2018-080A (repo catalog), Horizons -121, agencies with roles, five craft: the stack (primary, ends at the separation), transfer module, MPO, Mio, sunshield. |
-| §2 launch | 2018-10-20 01:45:28 UTC (ESA fact sheet), Ariane 5 ECA, Kourou. Parking orbit and departure burn: not published in what was read. |
+| §2 launch | 2018-10-20 01:45:28 UTC (ESA fact sheet), Ariane 5 ECA, Kourou. No parking orbit: see "Launch" below. |
 | §3 physics | done, below. |
 | §3 bodies | Earth, Venus, and Mercury, nine gravity assists. No small bodies. |
 | §4, §7 | deferred (first pass). |
 | §5 narrative | summary, goals, route, findings (5), surprises (3), modelNote, milestones, story; `significance` and `statusNote` moved to `history`. |
 | §6 chapters | 9 gravity assists, orbit insertion, separation, descent to the science orbits (a prediction). |
 | §8 provenance | Horizons source blocks with kernel, revision, fit-through, and sha256; `calculated` stamped. |
+
+## Launch
+
+It went **straight out**, with no parking orbit. Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | none | 7.9 |
+| Leaves, after liftoff | 24.6 (upper stage fires once, 8.8 to 24.6) | 17.9 |
+| Height when it leaves | 1,449 km | 200 km |
+
+- **Source:** planned times, Arianespace launch kit for flight VA245, http://www.arianespace.com/wp-content/uploads/2018/10/VA245-launchkit-EN.pdf (read as the Internet Archive copy of 2018-10-21). Separation at 26.8.
+- **Result:** **The wrong kind of launch.** We show a wait in orbit that never happened, and leave about 7 minutes early. Not fixed here: the engine flies a climb without a parking orbit only for calculated paths. The `launch.note` in the flight file still says this is not published; correct it with the fix.
 
 ## Physics
 
