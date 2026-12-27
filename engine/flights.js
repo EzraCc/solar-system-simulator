@@ -24,7 +24,8 @@ export function isMultiLeg(raw) { return Array.isArray(raw.legs); }
 
 // v2 (engine 0.38.0): a flight with no trajectory data starts at a calculated
 // launch waypoint (calculated.waypoints[] of kind 'launch', data/README.md):
-// { id, body, ... }, or null. The app has it as raw.launchWaypoint, on the
+// { id, body, liftoff, ... }, or null. The waypoint is the injection; liftoff
+// was minutes before. The app has it as raw.launchWaypoint, on the
 // index record (tools/build_v2_data.py), because `calculated` isn't loaded
 // with the path. Null too if the first leg doesn't start there.
 export function launchWaypoint(raw) {
@@ -64,7 +65,7 @@ export function flightEndpoints(raw) {
   // first transfer leg, same as getFlightDates' window.
   const firstLeg = raw.legs.find((l) => l.departDate) || first;
   return {
-    launchBody: legOrigin(raw, first), launchDate: firstLeg.departDate,
+    launchBody: legOrigin(raw, first), launchDate: (launchWaypoint(raw) || {}).liftoff || firstLeg.departDate,
     destinationBody: last.toBody, arrival: last.arrivalDate
   };
 }

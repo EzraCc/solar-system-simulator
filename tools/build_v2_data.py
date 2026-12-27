@@ -183,14 +183,14 @@ def planned_spans(raw):
 
 
 def launch_waypoint(raw):
-    """{id, body} of the calculated launch waypoint the first leg starts at, or None: the engine's departure and
+    """{id, body, liftoff} of the calculated launch waypoint the first leg starts at, or None: the engine's departure and
     timeline need to know it is a launch, and `calculated` stays in the provenance file."""
     first = next((leg for leg in raw.get("legs") or [] if leg.get("type") != "gravity_assist"), None)
     start = first.get("fromBody") if first and first.get("type") == "lambert" else None
     wp = start.get("wp") if isinstance(start, dict) else None
     for w in (raw.get("calculated") or {}).get("waypoints") or []:
         if wp and w["id"] == wp and w.get("kind") == "launch" and w.get("body"):
-            return {"id": wp, "body": w["body"]}
+            return {"id": wp, "body": w["body"], **({"liftoff": w["liftoff"]} if w.get("liftoff") else {})}
     return None
 
 
