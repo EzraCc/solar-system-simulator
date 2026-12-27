@@ -22,6 +22,7 @@ TMP = tempfile.TemporaryDirectory()
 os.environ["SS_PIPELINE_DIR"] = TMP.name
 os.environ.pop("SS_PIPELINE_AGENT", None)       # the engine and UI agents run this check too
 import audit_text  # noqa: E402
+import launch_report  # noqa: E402
 import pipeline as P  # noqa: E402
 import thrust_pieces as tp  # noqa: E402
 
@@ -65,6 +66,11 @@ def runner():
     ok("a branch resumes the base and forks it", c[c.index("--resume") + 1] == "B" and "--fork-session" in c and c[c.index("--session-id") + 1] == "NEW")
     c = P.command("m", "review", "NEW", False)
     ok("the reviewer starts fresh, as the reviewer", "--resume" not in c and c[c.index("--agent") + 1] == "reviewer")
+    c = P.command("live", "verify", "NEW", False)
+    ok("a live mission is verified fresh, by the reviewer, with no audit jobs before it", "--resume" not in c and c[c.index("--agent") + 1] == "reviewer" and not P.JOBS["verify"]["needs"])
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        P.status("m")
+    ok("a verify job shows only once it has run", "verify" not in out.getvalue() and "review" in out.getvalue())
     ok("no job may skip permission checks", not any("dangerously" in x or "bypass" in x for x in c))
     row = P.usage_row("m", "text", {"total_cost_usd": 1.25, "usage": {}}, "NEW", 1, "B")
     ok("a branch's cost leaves out its parent's", row["costUsd"] == 0.25 and row["totalUsd"] == 1.25)
@@ -87,6 +93,10 @@ def runner():
     with open(script, "w") as f:
         f.write("import urllib.request as u\nu.urlopen('https://ssd.jpl.nasa.gov/')\n")
     r = subprocess.run([sys.executable, os.path.join(HERE, "pipeline.py"), "offline", "--", script], capture_output=True, text=True)
+    w = lambda m: {"waitMin": m}  # noqa: E731
+    psp = launch_report.report(["psp"])["psp"]                    # audited: its file's agencies have roles
+    ok(f"the launch report has the app's launch site: {psp['site']}", "Canaveral" in psp["site"] and 15 < psp["waitMin"] < 30)
+    ok("a wait of nearly a whole turn is called out, a short one isn't", launch_report.near_turn(w(78)) and not launch_report.near_turn(w(25)) and not launch_report.near_turn(None))
     ok("offline blocks the network, and says so", r.returncode != 0 and "OFFLINE" in r.stderr)
 
 

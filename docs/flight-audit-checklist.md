@@ -54,7 +54,8 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 - [ ] **Launch site and pad** (`data/catalog/launch_sites.json`; site case given, not assumed).
 - [ ] Rocket: family, variant and upper stage, normalized (planned rockets catalog, phase 7); launch provider.
 - [ ] Mass at launch (wet / dry), with propellant if published.
-- [ ] Parking orbit (altitude, inclination) and departure-burn time where published; this replaces the launch model's defaults.
+- [ ] **How it left Earth** (maintainer, 2026-12-27: a wait in orbit that nobody checked is a beginner's error). Find out from a source whether it went straight out or by way of a parking orbit (a circle around Earth, then another burn), how long it coasted, and when it was injected. Put it beside what the app shows: `tools/launch_report.py <flight>`. The engine's default is a 200 km parking orbit until the craft is at the right point to leave, which can be a whole turn that never happened. A coast that no source supports isn't accepted: file an engine request with the published times.
+- [ ] Parking orbit altitude and inclination where published.
 
 ## 3. Trajectory and physics: when and where the craft is
 **Source states**

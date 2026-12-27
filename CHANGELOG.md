@@ -6,6 +6,11 @@ published package), so entries are dated instead.
 
 ## 2026-12-27
 
+- **Audited missions can be checked again** (`tools/pipeline.py`, job
+  `verify`). A fresh reviewer tests the live file against its sources, starting
+  with the launch. Every audit from now on also checks how the craft really
+  left Earth, straight out or by way of a parking orbit, against what the app
+  shows (`tools/launch_report.py`).
 - **Calculated flights leave from their launch site** (engine 0.38.0). A
   flight with no path data used to begin 200 km up, over the wrong part of the
   world, at the minute of liftoff. Its path is now solved to leave from the
