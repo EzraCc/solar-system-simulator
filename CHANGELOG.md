@@ -18,6 +18,13 @@ published package), so entries are dated instead.
   written to the nearest second, leap seconds included, and a published speed
   change or amount of xenon can be listed as a check.
 
+- **A mission can be put together from different kinds of path**
+  (`tools/assemble_flight.py`): calculated stretches, a stay at an asteroid,
+  and Horizons stretches, each with its own mass and thrust. It stops at any
+  gap or jump that nobody declared. A new mission now brings its own plan as a
+  file (`--plan`), which can mark stretches as planned and name the places
+  where the record jumps. Needed for Hayabusa, whose record starts in 2009.
+
 ## 2026-12-25
 
 - **Comets are pushed by their own gas** (engine 0.37.0). Ice turning to gas on

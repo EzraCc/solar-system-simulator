@@ -356,6 +356,13 @@ class Fitter:
                 "growsFromJd": float(self.jd[i0 + 1 + k_start]), "endVelMissMmS": round(dvmiss, 1)}
 
 
+def in_order(m):
+    """The model with each arc's intervals, and the arcs, in time order: a fit can move an interval past its neighbours."""
+    out = Model(sorted([dict(a, on=sorted(a["on"])) for a in m.arcs], key=lambda a: a["on"][0][0]), m.kicks)
+    out.window = m.window
+    return out
+
+
 def split_worst(m, t):
     """Split the arc whose on-time holds (or is nearest) t at the middle of its on-time: a new
     steering knot, both halves starting from the old law."""
@@ -486,7 +493,7 @@ def main():
         return af.srp_beta(cr, area, m) if cr else 0.0
 
     target = af.IDS[args.flight]["id"]
-    jd, hpos, hvel = tf.record(args.flight, start, stop)[:3] if M.get("checked") else af.vectors(target, start, stop, centre="500@10")
+    jd, hpos, hvel = tf.record(args.flight, start, stop, M.get("plan"))[:3] if M.get("checked") else af.vectors(target, start, stop, centre="500@10")
     model = af.Model(*(M["planets"].split(",") if M.get("planets") else (af.jd_iso(jd[0])[:10], af.jd_iso(jd[-1] + 1)[:10])))
     sun = np.array([model.states["Sun"][round(j, 6)][0] for j in jd]); sunv = np.array([model.states["Sun"][round(j, 6)][1] for j in jd])
     pos, vel = hpos + sun, hvel + sunv
@@ -575,6 +582,7 @@ def main():
             # the better fit; kicks on a near tie (fewer numbers)
             cands.sort(key=lambda c: c[2] * (0.9 if c[0] == "kick" else 1.0))
             kind, m, cost = cands[0]
+            m = in_order(m)
             chk = F.check(i0, i1, m, mass)
             nums = m.numbers()
             run_mass, pts, used = advance_mass(m, mass, isp, args.isp_chem)

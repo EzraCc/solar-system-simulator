@@ -15,7 +15,8 @@ plan.json: {"craft": "deep_space_1", "from", "to": UTC, "jumpKm": 250,
   "chemical": [[UTC, kg left], ...],                   published amounts; straight lines between (leave out if none)
   "srp": {"cr", "areaM2"}, "maxMn": 92,
   "leaveOut": [{"from", "to", "why"}],                 days whose fitted push is an error of the record: not flown
-  "addArcs": [an arc for such days, with "why"], "engineRange"?: free text for the report}
+  "addArcs": [an arc for such days, with "why"], "engineRange"?: free text for the report,
+  "plan"?: the mission's own plan file (pull_horizons.py --plan)}
 """
 import argparse
 import concurrent.futures as cf
@@ -46,7 +47,9 @@ def solutions(plan, events=None):
     """[(from, to)]: the stretches between jumps of jumpKm or more, over a day long."""
     if events is None:
         with open(os.path.join(ROOT, "data", "horizons-check", plan["craft"], "flags.json")) as f:
-            events = json.load(f)["events"]
+            flags = json.load(f)
+        # a craft with no public file has all its jumps in the part checked on Horizons' rows alone
+        events = flags["events"] + ([] if flags["files"] else [e for z in flags.get("horizonsOnly", []) for e in z.get("events", [])])
     a, b = when(plan["from"]), when(plan["to"])
     edges = [a]
     for e in sorted(events, key=lambda e: e["from"]):
@@ -114,7 +117,7 @@ def fit(plan, folder, only, side_by_side):
             return r, "no thrust"
         # a piece that holds days left out is fitted up to them
         stop = min([when(x["from"]) for x in plan.get("leaveOut", []) if a < when(x["from"]) < b] + [b])
-        q = subprocess.run([sys.executable, os.path.join(HERE, "pipeline.py"), "offline", "--", os.path.join(HERE, "thrust_refit.py"), plan["craft"], "--checked",
+        q = subprocess.run([sys.executable, os.path.join(HERE, "pipeline.py"), "offline", "--", os.path.join(HERE, "thrust_refit.py"), plan["craft"], "--checked", *(["--plan", plan["plan"]] if plan.get("plan") else []),
                             "--physical", os.path.join(folder, f"in-{n:02d}.json"), "--srp", f"{srp['cr']},{srp['areaM2']}", "--start", a.strftime(ISO),
                             "--stop", stop.strftime(ISO), "--jobs", "2", "--out", os.path.join(folder, f"refit-{n:02d}.json")], cwd=ROOT, capture_output=True, text=True)
         with open(os.path.join(folder, f"refit-{n:02d}.log"), "w") as f:

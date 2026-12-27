@@ -8,6 +8,8 @@ an old plan (files.json: "cleaned"). There is no value inside a flagged step: a 
 Where no public file covers a time (later predictions), the Horizons row is used, as before.
 
     CleanPull(craft, target, centre, units)     a horizons_fit.Pull whose rows come from those files
+    HeldPull(craft, target)                     the same for a craft with no public file: the Horizons rows the check read
+    record_pull(craft, target)                  whichever of the two the craft has
     jumps(craft)                                the position jumps, for the path to break at
     burns(craft)                                the burns the check found
     asteroid_fixes(craft, body, dates)          where an asteroid was, from the mission's file
@@ -138,7 +140,7 @@ def daily(craft, start, stop, skip=()):
     network). Days inside a flagged step, days with neither, and those inside `skip` ([(from, to)] UTC) are left out."""
     t0, t1 = (dt.datetime.fromisoformat(s[:10]) for s in (start, stop))
     et = np.array([(t0 - dt.datetime(2000, 1, 1, 12)).total_seconds() + 86400.0 * k for k in range((t1 - t0).days + 1)])
-    pull = CleanPull(craft, "0")
+    pull = CleanPull(craft, "0") if has_files(craft) else HeldPull(craft, "0")
     x = pull.states(et)
     # A file's own row inside a burn's step is good (what can't be used there is the interpolation); inside a jump it isn't.
     broken = [(C.et_of(hf.utc(e["from"])), C.et_of(hf.utc(e["to"]))) for e in in_use(pull.flags)[0]
@@ -302,3 +304,64 @@ class CleanPull(hf.Pull):
                 "how": "states of the mission's own files, interpolated only inside the stretches the check left unflagged "
                        "(tools/clean_record.py); turned from equatorial to ecliptic J2000 (84381.448 arcseconds), km to AU",
                 "fetched": hf.iso(self.fetched), "rows": len(keys), "sha256": hashlib.sha256(text.encode()).hexdigest()}
+
+
+class HeldPull(hf.Pull):
+    """A Pull for a checked craft with no public file (Hayabusa): the Horizons rows we hold, the ones the check read, as
+    received. They answer a request for steps no finer than they are; a finer one is asked for as usual."""
+    time_type = "TDB"           # what the held tables were asked in (source_block)
+
+    def __init__(self, craft, target, centre="500@10", units="AU-D"):
+        super().__init__(target, centre, units)
+        if (centre, units) != ("500@10", "AU-D"):
+            raise SystemExit("clean_record: Sun-centred AU and AU/day only")
+        with open(manifest_path(craft)) as f:
+            self.man = json.load(f)
+        self.flags, self.craft, self.held, self.used = checked(craft), craft, {}, {}
+        for path, text, table in sorted(C.held_tables(int(self.man["horizonsId"]), self.man["horizonsRevised"]), key=lambda q: q[0]):
+            for d, ut, x in table:
+                t = d if ut else d - dt.timedelta(seconds=hf.tdb_minus_utc_s(d - dt.timedelta(seconds=69)))
+                if any(x):                  # all zeros: a hole in Horizons' record
+                    self.held.setdefault(round((t - hf.EPOCH).total_seconds() * 1000), (t, x, path, text))
+        if not self.held:
+            raise SystemExit(f"clean_record: no Horizons rows of {craft} held since {self.man['horizonsRevised']}")
+        self.keys = np.array(sorted(self.held))
+
+    def fetch(self, start, stop, step):
+        n, unit = step.split()
+        ms = int(n) * {"h": 3600, "d": 86400, "m": 60}[unit[0]] * 1000
+        a, b = (round((d - hf.EPOCH).total_seconds() * 1000) for d in (start, stop))
+        k = self.keys[(self.keys >= a - 100000) & (self.keys <= b)]       # a table on TDB runs 64 to 69 s ahead of UTC
+        edge = lambda d, own: abs(d) <= ms + 100000 or own                 # noqa: E731  short of the asked end only where the record ends
+        if not len(k) or (len(k) > 1 and np.diff(k).max() > ms + 1) or not edge(k[0] - a, k[0] == self.keys[0]) or not edge(b - k[-1], k[-1] == self.keys[-1]):
+            return super().fetch(start, stop, step)
+        before = len(self.rows)
+        for q in k:
+            t, x, path, text = self.held[int(q)]
+            self.rows.setdefault(int(q), (t, hf.jd_utc(t), x[:3], x[3:]))
+            if path not in self.used:
+                self.used[path] = text
+                self.texts.append(text)
+                got = dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc).replace(microsecond=0)
+                self.fetched = got if self.fetched is None else max(self.fetched, got)
+        self.header_text = self.header_text or self.texts[0].split("$$SOE")[0]
+        self.header = {**(self.header or {}), "revised": self.man["horizonsRevised"], "fitThrough": self.man["trackedThrough"]}
+        return len(self.rows) - before
+
+    def states(self, et):
+        """No file has a state (daily() takes the held rows)."""
+        return np.full((len(et), 6), np.nan)
+
+    def covered(self, et):
+        return np.zeros(len(et), bool)
+
+    def kernels(self):
+        return [n for z in self.man.get("servedOnly", []) for n in z.get("names", [])] or super().kernels()
+
+    def seams(self):
+        """Where one file takes over from the next: the joins the check lists (TDB, as Horizons' header gives them)."""
+        return [hf.utc_of_tdb_jd(hf.jd_utc(hf.utc(t))) for z in self.man.get("servedOnly", []) for t in z.get("joins", [])] or super().seams()
+
+
+def record_pull(craft, target):
+    return CleanPull(craft, target) if has_files(craft) else HeldPull(craft, target)

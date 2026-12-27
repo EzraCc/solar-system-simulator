@@ -16,7 +16,8 @@ calculated), checks:
     the fix's t (as an instant);
   - every `fixedPos` endpoint in a schema-2 flight names a fix (the rule:
     measured points are fixes; calculated ones use `wp` into
-    calculated.waypoints);
+    calculated.waypoints), and one that names a waypoint has its position,
+    velocity and date;
   - calculated.fixes rows (under calculated.fixColumns) name fixes;
     calculated.legs rows (under legColumns) name lambert/planetocentric
     legs; calculated.burns name fixes; calculated has engine, tool
@@ -26,7 +27,8 @@ calculated), checks:
   - any `src`/`source` id named in events (milestones[].source,
     craft[].events[].source, timeline[].source) resolves;
   - coast legs (engine 0.18.0, `model: "nbody"`): both ends carry
-    fixedPos, fixedVel (equal to the fix's vel) and a fix; join is blend
+    fixedPos, fixedVel (equal to the fix's vel) and a fix (or a calculated
+    waypoint); join is blend
     or forward; no thrust list on a leg; physical.mass points have t, kg > 0;
     physical.thrust rows [from, to, dv1, dv2, dv3] in order, or arcs (laws:
     tRef, on intervals not overlapping, thrustMn (or throttle with
@@ -136,6 +138,7 @@ def check(key, raw):
         s = src_by.get(fix.get("source"), {})
         return (s.get("frame") or raw.get("frame") or {}).get("centre", "Sun")
 
+    way_by = {w.get("id"): w for w in (raw.get("calculated") or {}).get("waypoints", [])}
     all_legs = [(f"leg {i}", leg) for i, leg in enumerate(raw.get("legs", []))]
     for c in raw.get("craft", []):
         all_legs += [(f"craft {c.get('key')} path {i}", leg) for i, leg in enumerate(c.get("path", []))]
@@ -148,8 +151,23 @@ def check(key, raw):
             if pkey is None:
                 continue
             fid = ep.get("fix")
+            if fid is None and pkey == "fixedPos" and "wp" in ep:
+                w = way_by.get(ep["wp"])
+                if w is None:
+                    errs.append(f"{i} {end}: waypoint {ep['wp']!r} not found")
+                    continue
+                if ep["fixedPos"] != w.get("pos"):
+                    errs.append(f"{i} {end}: fixedPos != waypoints[{ep['wp']}].pos")
+                if "fixedVel" in ep and ep["fixedVel"] != w.get("vel"):
+                    errs.append(f"{i} {end}: fixedVel != waypoints[{ep['wp']}].vel")
+                try:
+                    if hf.utc(leg[dkey]) != hf.utc(w["t"]):
+                        errs.append(f"{i} {end}: {dkey} {leg[dkey]} != waypoint {ep['wp']} t {w['t']}")
+                except (KeyError, ValueError) as e:
+                    errs.append(f"{i} {end}: bad date ({e})")
+                continue
             if fid is None:
-                if pkey == "fixedPos" and "wp" not in ep:
+                if pkey == "fixedPos":
                     errs.append(f"{i} {end}: fixedPos without a fix (or wp) reference")
                 continue
             f = fix_by.get(fid)
@@ -178,8 +196,8 @@ def check(key, raw):
             continue
         for end in ("fromBody", "toBody"):
             ep = leg.get(end)
-            if not (isinstance(ep, dict) and "fixedPos" in ep and is_vec(ep.get("fixedVel")) and ep.get("fix")):
-                errs.append(f"{i} {end}: an nbody leg needs fixedPos, fixedVel and a fix")
+            if not (isinstance(ep, dict) and "fixedPos" in ep and is_vec(ep.get("fixedVel")) and (ep.get("fix") or ep.get("wp"))):
+                errs.append(f"{i} {end}: an nbody leg needs fixedPos, fixedVel and a fix (or a calculated waypoint)")
         if leg.get("join", "blend") not in ("blend", "forward"):
             errs.append(f"{i}: join must be blend or forward")
         if leg.get("thrust"):
