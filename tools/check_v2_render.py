@@ -358,10 +358,16 @@ CHUNK_EQ_JS = """async () => {
 
 
 def planet_fix_checks(page, check):
-    rt = page.evaluate("""() => ({ asked: window.__RT__.partsLog.filter((r) => r.part === 'planets').map((r) => r.years),
-                                   info: window.__RT__.engine.planetFixesInfo().chunks })""")
-    check(rt["info"]["loaded"] == ["2000"] and rt["asked"] == [["2000"]],
-          f"the view asked for and got only the planet chunk covering its date ±365 d (2004-07-01: asked {rt['asked']}, loaded {rt['info']['loaded']} of {len(rt['info']['declared'])})")
+    # a loaded flight with coasts brings the chunks they are flown on (index coastPlanets: Hayabusa's reach 2010)
+    rt = page.evaluate("""async () => {
+      const E = window.__RT__.engine, get = async (f) => (await fetch('/v2/data/' + f)).json();
+      const index = await get((await get('manifest.json')).index);
+      return { asked: window.__RT__.partsLog.filter((r) => r.part === 'planets').map((r) => r.years),
+               coasts: index.order.filter((k) => index.flights[k].coastPlanets && E.getRaw(k) && !E.pathPending(E.getRaw(k))).flatMap((k) => index.flights[k].coastPlanets),
+               info: E.planetFixesInfo().chunks }; }""")
+    want = sorted({"2000", *rt["coasts"]})
+    check(sorted(rt["info"]["loaded"]) == want and rt["asked"] == [["2000"]],
+          f"the view asked for only the planet chunk covering its date ±365 d, and only its flights' coasts brought others (2004-07-01: asked {rt['asked']}, loaded {rt['info']['loaded']}, wanted {want}, of {len(rt['info']['declared'])})")
     # The Horizons dates below fall in other decades: load them like the app would.
     page.evaluate("async () => { await window.__RT__.loader.loadPlanetFixes(['1980', '2010']); }")
     d = page.evaluate(PLANET_FIX_JS, SATURN_HZ)
