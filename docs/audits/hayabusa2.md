@@ -9,6 +9,18 @@
 | Record | JAXA's reconstructed path (NAIF), 2014-12-03 to 2023-09-05; Horizons (-37) for a day at the 2020 Earth pass and after September 2023 |
 | Data check | `data/horizons-check/hayabusa2/`: Horizons' own path is up to 895,000 km from JAXA's |
 
+## Launch
+
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | 88.1 | 80.4 |
+| Leaves, after liftoff | 99.4 to 103.5 | 90.4 |
+
+- **Source:** as flown, quick review by Mitsubishi Heavy Industries, https://www.mhi.com/notice/pdf/notice_20141203.pdf. Separation at 107.4.
+- **Result:** The same kind of launch: the long wait is real, nearly a whole turn. We leave 9 to 13 minutes early.
+
 ## Path
 
 169 fixes, 75 coasts, 1 midway fix (2022-11-23). 46 of the fixes are from JAXA's path, up to 5 September 2023.

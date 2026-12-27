@@ -27,6 +27,11 @@ published package), so entries are dated instead.
   result puts it above NASA's Goldstone station when Goldstone first heard it,
   23 minutes after liftoff. No flight now in the app moves; Hayabusa will be
   the first to use it.
+- **How the 11 audited missions left Earth is checked** against published
+  launch timelines (the "Launch" part of each record in `docs/audits/`). Ten
+  circled Earth first, as the app shows, and leave within about 13 minutes of
+  the real burn. BepiColombo went straight out; the app still shows it waiting
+  in orbit for 8 minutes.
 
 ## 2026-12-26
 

@@ -9,6 +9,18 @@
 | Horizons record | -203, "Dawn", revised 2019-01-03; JPL navigation's final reconstruction, 2007-09-27 to 2018-10-31 |
 | Data check | `data/horizons-check/dawn/`: position jumps between orbit solutions, the largest on the drawn cruises 542 km (2014-09-15) |
 
+## Launch
+
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | 42.6 | 42.5 |
+| Leaves, after liftoff | 51.6 to 57.2 (second stage 51.6 to 54.2, third stage 55.8 to 57.2) | 52.5 |
+
+- **Source:** planned times, NASA press kit of September 2007, https://www.jpl.nasa.gov/news/press_kits/dawn-launch.pdf.
+- **Result:** The same kind of launch, and the same wait.
+
 ## Path
 
 45 fixes, 33 coasts, 2 midway fixes. All fixes are from the tracked record.

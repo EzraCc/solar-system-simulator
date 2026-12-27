@@ -9,6 +9,18 @@
 | Horizons record | -255, "Psyche"; the navigation team's files (JPL), tracked through 2026-11-10, a plan after that, to 2029-02-26 |
 | Data check | `data/horizons-check/psyche/`: 22 position jumps, the largest 31,380 km |
 
+## Launch
+
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | 45.6 | 37.2 |
+| Leaves, after liftoff | 54.0 to 56.2 | 47.2 |
+
+- **Source:** planned times, NASA launch blog, https://science.nasa.gov/blogs/psyche/2023/10/13/key-milestones-for-todays-psyche-launch. Separation at 62.4.
+- **Result:** The same kind of launch. We leave 7 to 9 minutes early.
+
 ## Path
 
 25 fixes, 16 coasts, 0 midway fixes. 22 fixes are tracked, 3 are predicted.

@@ -9,6 +9,18 @@
 | Horizons record | -64, revised 2025-09-18, 46 files; tracked through 2025-01-27, predicted after |
 | Data check | `data/horizons-check/osiris_rex/`: jumps of 1,125, 939, and 2,574 km (2023-10-23, 2024-02-09, 2024-10-09) |
 
+## Launch
+
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | 21.4 | 28.5 |
+| Leaves, after liftoff | 33.8 to 40.6 | 38.5 |
+
+- **Source:** planned times, United Launch Alliance brochure, https://www.ulalaunch.com/docs/default-source/default-document-library/av_osirisrex_mob.pdf. Separation at 55.6.
+- **Result:** The same kind of launch; our instant falls inside the burn.
+
 ## Path
 
 32 fixes, 20 coasts, 1 midway fix (2023-06-23). 27 fixes are from the tracked record and 5 are predicted.

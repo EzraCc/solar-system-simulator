@@ -16,13 +16,25 @@ Third mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 | Section | State |
 |---|---|
 | §1 identity | aka, Horizons -96, agencies with roles, craft, status. COSPAR 2018-065A (NSSDCA, read 2026-12-20). `related[]` empty (nothing sourced). |
-| §2 launch | 2018-08-12 07:31 UTC from the Horizons header; second not published there; the pad name is Horizons' ("Kennedy Space Center Complex 37"), which we read as Cape Canaveral SLC-37. Parking orbit, rocket details: not read. |
+| §2 launch | 2018-08-12 07:31 UTC from the Horizons header; second not published there; the pad name is Horizons' ("Kennedy Space Center Complex 37"), which we read as Cape Canaveral SLC-37. Parking orbit: see "Launch" below. Rocket details: not read. |
 | §3 physics | done, below. |
 | §3 bodies | Venus only (seven assists); the distant Venus pass of 2026-02-02 (1.51 million km) is not a flyby. No small bodies. The Sun is the observed target. |
 | §4, §7 | deferred (first pass). |
 | §5 narrative | summary, goals, route, findings (4), surprises (2), modelNote, milestones, story; `significance` and `statusNote` moved to `history` and removed. |
 | §6 chapters | 7 gravity assists and 3 observation chapters (first encounters, into the corona, the closest passes); perihelia are in `perihelia[]` and the story, not chapters. |
 | §8 provenance | Horizons source block with kernels, revision, fit-through, sha256 of 96 responses; `calculated` stamped; `tools/reproduce.py` does not exist yet. |
+
+## Launch
+
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+
+| Minutes | Published | Ours |
+|---|---|---|
+| Wait in parking orbit | 11.8 | 22.4 |
+| Leaves, after liftoff | 22.4 to 39.0 (second stage 22.4 to 36.6, third stage 37.5 to 39.0) | 32.4 |
+
+- **Source:** planned times, United Launch Alliance brochure, https://www.ulalaunch.com/docs/default-source/launch-booklets/divh_parkersolarprobe_mob.pdf. Separation at 43.3.
+- **Result:** The same kind of launch. The real wait was about 11 minutes shorter, but the burns took 17 minutes, and our single instant falls inside them.
 
 ## Physics
 
