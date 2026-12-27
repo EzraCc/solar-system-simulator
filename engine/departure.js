@@ -19,7 +19,7 @@ import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { computeStateVector, stateVectorToElements } from './kepler.js';
 import { solveLambertUniversal } from './lambert.js';
 import { PLANET_ELEMENTS, PLANET_META } from './bodies.js';
-import { computeFlightPosition, computeGeocentricOffsetKm, geocentricLegElements, getLegBoundaries, getSolvedFlight, isMultiLeg, flightPositionAt } from './flights.js';
+import { computeFlightPosition, computeGeocentricOffsetKm, geocentricLegElements, getLegBoundaries, getSolvedFlight, isMultiLeg, flightPositionAt, launchWaypoint } from './flights.js';
 import { primaryUnitKm, sunPlanetLagrangeKm } from './planetocentric.js';
 import { BODY_ROTATION, iauBodyAxes } from './axes.js';
 
@@ -27,6 +27,8 @@ import { BODY_ROTATION, iauBodyAxes } from './axes.js';
 export const PARKING_ALT_KM = 200;       // typical low parking orbit (Delta II, Atlas V ~185-200 km)
 export const ASCENT_DAYS = 10 / 1440;    // ~10 min of powered flight to orbit
 export const ASCENT_DOWNRANGE_DEG = 17;  // ~15-20 deg downrange at insertion
+// The most one climb to an injection may take, and how far round Earth.
+const MAX_CLIMB_DAYS = 30 / 1440, MAX_CLIMB_DEG = 40;
 // A first known point closer than this to Earth (e.g. Horizons starting a
 // few hours after launch) is hit exactly by an Earth-centred Lambert arc.
 export const NEAR_FIX_KM = 2e6;
@@ -94,6 +96,8 @@ export function resolveLaunchSite(key, table, launchDays) {
 // Earth geocentric_orbit) or a flat flight from Earth. null otherwise
 // (e.g. a path that starts at L2). timeGiven: the date string has a time
 // of day other than 00:00:00 (00:00 placeholders count as date-only).
+// kind 'injection': the first leg starts at a calculated launch waypoint
+// (no trajectory data): the injection, minutes after its `liftoff`.
 function launchInfo(key) {
   const raw = getRaw(key);
   if (!raw) return null;
@@ -107,6 +111,10 @@ function launchInfo(key) {
   const leg = raw.legs[b.index];
   if (b.type === 'geocentric_orbit' && (leg.primaryBody || 'Earth') === 'Earth') {
     return { kind: 'geo', t0: b.dDays, dateStr: leg.departDate, leg, legIndex: b.index, tArr: b.aDays };
+  }
+  const wp = launchWaypoint(raw);
+  if (b.type === 'lambert' && wp && wp.body === 'Earth' && wp.liftoff) {
+    return { kind: 'injection', t0: b.dDays, dateStr: wp.liftoff, tL: daysSinceJ2000(parseFlightDate(wp.liftoff)) };
   }
   if (b.type !== 'lambert' || leg.fromBody !== 'Earth') return null;
   return { kind: 'helio', t0: b.dDays, dateStr: leg.departDate, legIndex: b.index, tArr: b.aDays, toBody: leg.toBody };
@@ -157,7 +165,10 @@ const _depCache = registerCache({});
 // The departure model of a flight, or null (not launched from Earth).
 // opts: {table} (launch_sites.json), {site: {lat, lon, name}}, {launchTime: day}.
 // Returns { key, siteCase, timeCase, site, kind, tL, tI, tDep, tEnd, tCover0,
-//           posKm(t), samples(), handoff, fix, notes }.
+//           posKm(t), samples(), handoff, fix, notes, calculated }.
+// calculated: true (else absent) on a flight with no trajectory data: it
+// climbs from the pad straight to the start of its calculated path (kind
+// 'injection', no parking orbit), and all of it is to be marked calculated.
 export function getDepartureModel(key, opts = {}) {
   const ck = key + ':' + (opts.site ? opts.site.lat + ',' + opts.site.lon : '') + ':' + (opts.launchTime || '') + ':' + (opts.table ? 't' : '');
   if (ck in _depCache) return _depCache[ck];
@@ -171,6 +182,23 @@ export function getDepartureModel(key, opts = {}) {
   const timeGiven = opts.launchTime !== undefined || hasTimeOfDay(info.dateStr);
   const m = { key, site, siteCase: res.siteCase, timeCase: timeGiven ? 'given' : 'inferred', kind: null, notes: [] };
   const dayStart = Math.floor(info.t0 - 0.5) + 0.5; // 00:00 UTC of the launch date
+
+  if (info.kind === 'injection') {
+    // Direct ascent: from the pad at liftoff to where the calculated path
+    // starts, in the time between them. The path was solved to leave from
+    // this pad (tools/anchor_path.py, "pad"), so nothing has to be caught
+    // up and no coast invented. A waypoint further off than one climb can
+    // reach isn't an injection from here: no departure, rather than a wrong one.
+    const tL = info.tL, tI = info.t0, s = earthSurfaceDir(site.lat, site.lon, tL), at = existingKm(key, tI);
+    const ang = at ? Math.acos(Math.max(-1, Math.min(1, dot(s, unit(at))))) : Infinity;
+    if (!(tI > tL && tI - tL < MAX_CLIMB_DAYS && ang < MAX_CLIMB_DEG * D2R)) return (_depCache[ck] = null);
+    Object.assign(m, { kind: 'injection', calculated: true, tL, tI, tDep: tI, tEnd: tI, tCover0: tL, siteDir: s, rIns: norm(at),
+      ascentAngle: ang, ascentAxis: unit(cross(s, unit(at))), insertion: at });
+    m.launchAzimuthDeg = azimuthAt(s, cross(m.ascentAxis, s), tL);
+    m.posKm = (t) => (t < m.tL || t > m.tEnd ? null : ascentPos(m, t));
+    m.samples = () => sampleModel(m, key);
+    return (_depCache[ck] = m);
+  }
 
   if (info.kind === 'geo') {
     // Orbit raising already modelled (Mangalyaan, Aditya-L1): the launch

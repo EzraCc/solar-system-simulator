@@ -489,6 +489,8 @@ they ask for, and the coordinator (the session the maintainer talks to) answers:
 - **To an agent (`build`):** a clear bug with a clear fix. `engine` changes `engine/` and `tools/`, `ui` changes `v2/`. Each
   works in a git worktree (branch `agents/r001`, from `main`), one per area at a time, and commits nothing.
 - **By the coordinator:** `data` requests (files that missions share), one at a time.
+- **An audited mission that is live** is checked by `verify`: `new psp`, a line or two in its brief, then `run psp verify`. A fresh
+  reviewer tests the live file against its sources, the launch first. It needs no other job.
 - **Then:** read the diff in `staging/pipeline/requests/R001/tree`, commit it there, and open a PR. When it is merged:
   `decide R001 merged "PR #N"`, `git worktree remove --force` its folder, and `run MISSION JOB --again --note "R001 is in"`.
 - **Don't change the main checkout's engine, tools, or `data/bodies/` while a job runs** (`status` shows it): no pull, no
@@ -500,6 +502,7 @@ it and cost under a cent before doing any work; a fresh start on the same files 
 
 The tools it uses, each also usable by hand:
 
+- `launch_report.py`: what the app shows from liftoff until the craft leaves Earth, to put beside the published launch.
 - `assemble_flight.py`: one flight file from its pieces in time order: calculated stretches (`anchor_path.py`), stays at a body, and Horizons
   stretches (`pull_horizons.py`), each with its own mass, sunlight, and thrust; stops at an overlap, and at a gap or jump nobody declared.
 - `audit_text.py`: checks a mission's text (sources, dates, facts told twice) and puts it into the flight file.

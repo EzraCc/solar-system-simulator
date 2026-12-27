@@ -9,6 +9,7 @@ The reviewer starts fresh on purpose. Agent definitions: .claude/agents/mission.
     pipeline.py run hayabusa base                start a job and wait for it (several can run side by side)
     pipeline.py run hayabusa text                a branch of base
     pipeline.py run hayabusa path --note "..."   the same, with something extra to say
+    pipeline.py run psp verify                   check a mission that is audited and live (needs only its brief)
     pipeline.py run hayabusa base --again        go on in the job's own session (after a stop or a review)
     pipeline.py report MISSION JOB KIND "TEXT"   used by the agents; KIND: coordinator, review
     pipeline.py online -- tools/X.py ...         run a tool that may ask Horizons: one at a time, all missions
@@ -50,7 +51,7 @@ JOBS = {
     "base": dict(agent="mission", needs=[], base=None, task="""\
 Read the brief, then checklist sections 1, 2, and 3 ("Source states" and "Events").
 1. Find and read the sources. Write `sources.json` (the flight file's `sources` entries: id, type, authors, year, title, venue, doi, url, accessed, tier, read, note; the note says what it supports).
-2. Write `events.json`: every dated event (launch, engine on and off, flybys, arrivals, departures, corrections, failures, end), each with time, precision, distances, bodies, and source ids. Include published facts that can test a path (distance from Earth or the Sun on a date, perihelion, aphelion, speed change).
+2. Write `events.json`: every dated event (launch, and how it left Earth: straight out or by way of a parking orbit, the length of the coast, injection, engine on and off, flybys, arrivals, departures, corrections, failures, end), each with time, precision, distances, bodies, and source ids. Include published facts that can test a path (distance from Earth or the Sun on a date, perihelion, aphelion, speed change).
 3. Path data: skip what the brief says is done. Otherwise `tools/fetch_trajectory_files.py`, then `tools/horizons_data_check.py MISSION --out FOLDER`. Compare the record with events.json: mark each stretch tracked, plan, or missing in `stretches.json`.
 Later jobs branch from this session, so read here whatever text, bodies, and path will all need."""),
     "text": dict(agent="mission", needs=["base"], base="base", task="""\
@@ -62,6 +63,11 @@ Checklist section 3, "Bodies" and "Small bodies". List every body the craft met 
 Checklist section 3. Place the path from the checked record: `tools/pull_horizons.py MISSION --coast --bound event --out FOLDER/MISSION.json --json FOLDER/report.json`, with bodies/small_body_fixes.json if there is one. Engine thrust first, if the craft has it: tools/thrust_fit.py, thrust_model.py, thrust_refit.py, one piece per orbit solution, split and joined with `tools/thrust_pieces.py`. Stretches marked missing: `tools/anchor_path.py`, with the published distances from events.json as checks. Write `path.md`: the worst legs against the limit, forces with published values beside ours, each check and its miss, the modelNote text, and what isn't done."""),
     "review": dict(agent="reviewer", needs=["base", "text", "bodies", "path"], base=None, task="""\
 Read base/sources.json, base/events.json, text/text.json, bodies/bodies.json, path/path.md, path/report.json, and the staged flight file in path/."""),
+    "verify": dict(agent="reviewer", needs=[], base=None, live=True, task="""\
+This mission is audited and live. Check what is live, not staged output: data/flights/MISSION.json, its audit record in docs/audits/, and data/horizons-check/MISSION/. Write in FOLDER where your instructions say review/. The record is what the audit claims, not evidence.
+1. Launch first (checklist section 2). `tools/pipeline.py offline -- tools/launch_report.py MISSION` prints what the app shows from liftoff until the craft leaves Earth. From sources, find how it was really launched: straight out, or by way of a parking orbit, how long it coasted, and when it was injected or separated. List each published time beside ours. A coast that no source supports is a **must**.
+2. Then the checks of your instructions, in their order.
+Each finding also says who fixes it: this mission's data, or a request for the engine or the app. File each request once."""),
 }
 STATES = ("done", "blocked", "failed")
 
@@ -389,6 +395,8 @@ def status(mission=None):
         print(m)
         rows = sessions(m)
         for job, j in JOBS.items():
+            if j.get("live") and not state(m, job) and not any(r["job"] == job for r in rows):
+                continue                                  # not part of an audit: shown once it has run
             s = state(m, job) or ("ready" if all(state(m, n) == "done" for n in j["needs"]) else "waiting")
             with contextlib.suppress(OSError), open(os.path.join(folder(m, job), ".running")) as f:
                 try:
