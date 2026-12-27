@@ -1,7 +1,8 @@
 // departure.js -- physical Earth departures for the Earth system view:
 // launch site -> ascent -> parking orbit -> departure hyperbola (or an
 // Earth-centred Lambert arc to the first near-Earth fix) -> hand-off to the
-// flight's own path. New in v2 (engine 0.3.0, P3.1c); v1 has no counterpart:
+// flight's own path. A rocket that went straight out climbs to the end of its
+// last burn instead (engine 0.39.0). New in v2 (engine 0.3.0, P3.1c); v1 has no counterpart:
 // its flights leave from Earth's centre on the first heliocentric leg.
 //
 // Nothing here changes the flight data or any other engine result: the
@@ -117,7 +118,9 @@ function launchInfo(key) {
     return { kind: 'injection', t0: b.dDays, dateStr: wp.liftoff, tL: daysSinceJ2000(parseFlightDate(wp.liftoff)) };
   }
   if (b.type !== 'lambert' || leg.fromBody !== 'Earth') return null;
-  return { kind: 'helio', t0: b.dDays, dateStr: leg.departDate, legIndex: b.index, tArr: b.aDays, toBody: leg.toBody };
+  const inj = raw.launch && raw.launch.directInjection;
+  return { kind: 'helio', t0: b.dDays, dateStr: leg.departDate, legIndex: b.index, tArr: b.aDays, toBody: leg.toBody,
+    tInj: inj && inj.t ? daysSinceJ2000(parseFlightDate(inj.t)) : null };
 }
 function hasTimeOfDay(s) { return /T\d\d:\d\d/.test(s) && !/T00:00(:00(\.0+)?)?Z?$/.test(s); }
 
@@ -146,8 +149,17 @@ function existingKm(key, t) {
 // while moving ASCENT_DOWNRANGE_DEG downrange along the parking plane,
 // altitude rising fast and downrange growing as f^2 (vertical rise, then
 // pitch-over), over ASCENT_DAYS. Drawn dashed for that reason.
+// A direct ascent (m.rate, below) ends at a known height and speed, and meets
+// both, so the climb runs into the path without a corner: the same rise to
+// the parking altitude in ASCENT_DAYS, then up to the end by a power of the
+// time; the angle by the cubic that starts at rest on the pad.
 function ascentPos(m, t) {
   const f = Math.max(0, Math.min(1, (t - m.tL) / (m.tI - m.tL)));
+  if (m.rate) {
+    const T = m.tI - m.tL, w = m.rate.angle * T, ang = f * f * (3 * m.ascentAngle - w) + f * f * f * (w - 2 * m.ascentAngle);
+    const more = m.rIns - RE() - PARKING_ALT_KM, rise = Math.sin(Math.min(1, f * T / ASCENT_DAYS) * Math.PI / 2);
+    return scale(rot(m.siteDir, m.ascentAxis, ang), RE() + PARKING_ALT_KM * rise + more * f ** (m.rate.up * T / more));
+  }
   const ang = m.ascentAngle * f * f;
   const r = RE() + (m.rIns - RE()) * Math.sin(f * Math.PI / 2);
   return scale(rot(m.siteDir, m.ascentAxis, ang), r);
@@ -160,10 +172,49 @@ function azimuthAt(s, d, t) {
   return Math.atan2(dot(d, east), dot(d, north)) / D2R;
 }
 
+// Straight out, no parking orbit: one climb from the pad to the end of the
+// last burn (info.tInj, published), then the craft's own path. Where that burn
+// ended isn't published, so it is worked back: the Earth-centred arc through
+// the path's first two points near Earth, followed back to that time. null
+// if the path has no such points, or the arc doesn't fit a climb.
+function directAscent(key, info, site) {
+  const tL = info.t0, tI = info.tInj, legs = getRaw(key).legs, pts = [];
+  if (!(tI > tL && tI - tL < MAX_CLIMB_DAYS) || info.legIndex === null) return null;
+  for (let i = info.legIndex; i < legs.length && pts.length < 2; i++) {
+    const l = legs[i];
+    if (l.type !== 'lambert' || !l.toBody || !l.toBody.fixedPos) break;
+    const t = daysSinceJ2000(parseFlightDate(l.arrivalDate)), km = existingKm(key, t);
+    if (!km || norm(km) >= NEAR_FIX_KM) break;
+    if (t >= tI) pts.push({ t, km, kind: 'fix' });
+  }
+  if (pts.length < 2) return null;
+  const [a, b] = pts, L = primaryUnitKm('Earth'), r1 = scale(a.km, 1 / L), z = earthAxes(tL)[2], s = earthSurfaceDir(site.lat, site.lon, tL);
+  for (const shortWay of [true, false]) {
+    let sol;
+    try { sol = solveLambertUniversal(r1, scale(b.km, 1 / L), b.t - a.t, shortWay); } catch { sol = null; }
+    if (!sol || !sol.v1 || !sol.v1.every(Number.isFinite) || dot(cross(r1, sol.v1), z) < 0) continue;   // eastward, like the launch
+    const arc = elementsFromState(a.km, scale(sol.v1, L), a.t);
+    const at = arcPos(arc, tI), rI = norm(at), h = 1 / 86400, up = (norm(arcPos(arc, tI + h)) - norm(arcPos(arc, tI - h))) / (2 * h);
+    let low = Infinity;
+    for (let j = 0; j <= 200; j++) low = Math.min(low, norm(arcPos(arc, tI + (j / 200) * (b.t - tI))));
+    if (low < RE() + PARKING_ALT_KM || up <= 0) continue;
+    const u = unit(at), axis = unit(cross(s, u)), v = scale(add(arcPos(arc, tI + h), arcPos(arc, tI - h), -1), 1 / (2 * h));
+    if (dot(axis, z) < 0) continue;
+    const m = { kind: 'direct', tL, tI, tDep: tI, tEnd: b.t, tArc: b.t, tCover0: tL, siteDir: s, rIns: rI, ascentAxis: axis,
+      ascentAngle: Math.acos(Math.max(-1, Math.min(1, dot(s, u)))), rate: { up, angle: dot(v, cross(axis, u)) / rI },
+      arc, fix: b, handoff: b, insertion: at, injectionKmS: norm(v) / SEC_PER_DAY };
+    m.launchAzimuthDeg = azimuthAt(s, cross(axis, s), tL);
+    if (tI - tL > ASCENT_DAYS && m.rate.angle > 0 && m.rate.angle * (tI - tL) <= 3 * m.ascentAngle) return m;   // the angle only grows
+  }
+  return null;
+}
+
 const _depCache = registerCache({});
 
 // The departure model of a flight, or null (not launched from Earth).
 // opts: {table} (launch_sites.json), {site: {lat, lon, name}}, {launchTime: day}.
+// kind 'direct': launch.directInjection.t in the flight's data says the
+// rocket went straight out and when its last burn ended (no parking orbit).
 // Returns { key, siteCase, timeCase, site, kind, tL, tI, tDep, tEnd, tCover0,
 //           posKm(t), samples(), handoff, fix, notes, calculated }.
 // calculated: true (else absent) on a flight with no trajectory data: it
@@ -225,6 +276,17 @@ export function getDepartureModel(key, opts = {}) {
     m.posKm = (t) => (t < m.tL || t > m.tEnd ? null : ascentPos(m, t));
     m.samples = () => sampleModel(m, key);
     return (_depCache[ck] = m);
+  }
+
+  if (info.tInj) {
+    const d = directAscent(key, info, site);
+    if (d) {
+      Object.assign(m, d);
+      m.posKm = (t) => (t < m.tL || t > m.tEnd ? null : t < m.tI ? ascentPos(m, t) : arcPos(m.arc, t));
+      m.samples = () => sampleModel(m, key);
+      return (_depCache[ck] = m);
+    }
+    m.notes.push('went straight out, but its path has no two points near Earth to follow back to the injection: a parking orbit is shown instead');
   }
 
   // Heliocentric first leg: v-infinity from the engine's solved leg.

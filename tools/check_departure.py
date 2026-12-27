@@ -5,6 +5,9 @@ straight to that waypoint, with no parking orbit, no gap, and no jump, and is ma
 Hayabusa's first leg as tools/anchor_path.py made it from the pad (without the ion thrust), against two facts it was not
 fitted to: it had injected and left when Goldstone heard it 23 minutes after liftoff (JAXA), so it must be above Goldstone's
 horizon then. A waypoint that can't be one climb from the pad gets no departure. Flights from 'Earth' are not marked.
+A tracked flight that went straight out (engine 0.39.0, `launch.directInjection`): BepiColombo climbs to the end of its one
+upper-stage burn and joins its Horizons path, against facts nothing was fitted to: the speed there (ArianeGroup), the height
+at separation, and which tracking stations hear it when (the launch kit).
 (Their departures: tools/check_v2_render.py.)
 
     tools/.venv/bin/python tools/check_departure.py
@@ -28,6 +31,28 @@ FLIGHT = {"key": "made_up", "name": "Made up", "agencies": ["JAXA"], "physical":
           "legs": [{"type": "lambert", "model": "nbody", "estimate": True, "fromBody": START, "toBody": SWINGBY, "departDate": T0, "arrivalDate": T1},
                    {"type": "gravity_assist", "body": "Earth", "date": T1, "periapsisKm": 3725.0, "wp": "w2"}],
           "calculated": {"waypoints": [{"id": "w1", "t": T0, "liftoff": LIFTOFF, "kind": "launch", "body": "Earth"}, {"id": "w2", "t": T1, "kind": "flyby", "body": "Earth"}]}}
+
+# BepiColombo, Ariane flight VA245. Launch kit (Arianespace, September 2018): the burn ends at 24:38, separation at 26:47 and
+# 1,449 km, first signal at each station (min after liftoff). Places of the stations: rounded, from any atlas.
+BEPI = {"t": "2018-10-20T02:10:06Z", "speed": 10.99, "sepMin": 26 + 47 / 60, "sepKm": 1449,
+        "stations": [["Ascension", -7.9, -14.4, 13 + 22 / 60], ["Libreville", 0.4, 9.4, 17 + 46 / 60], ["Malindi", -3.0, 40.2, 21 + 59 / 60]]}
+JS_DIRECT = r"""async ({ fixes, table, flight, short, bepi }) => {
+  const E = await import('/engine/index.js');
+  E.setPlanetFixes(fixes); E.registerFlight('b', flight); E.registerFlight('short', short);
+  const r = (p) => Math.hypot(...p), m = E.getDepartureModel('b', { table }), s = E.getDepartureModel('short', { table });
+  const raw = E.getRaw('b'), at = (min) => m.posKm(m.tL + min / 1440), v = (t, h) => r(m.posKm(t + h).map((q, j) => q - m.posKm(t)[j])) / Math.abs(h) / 86400;
+  const up = (lat, lon, min) => {
+    const g = E.earthSurfaceDir(lat, lon, m.tL + min / 1440), q = at(min).map((x, j) => x - 6371 * g[j]);
+    return Math.asin(q.reduce((n, x, j) => n + x * g[j], 0) / r(q)) * 180 / Math.PI;
+  };
+  const miss = [0, 1].map((i) => { const l = raw.legs[i], t = E.daysSinceJ2000(E.parseFlightDate(l.arrivalDate)), e = E.getBodyPositionAtDays('Earth', t);
+    return r(m.posKm(t).map((q, j) => q - (l.toBody.fixedPos[j] - e[j]) * E.AU_KM)); });
+  let sinks = 0;
+  for (let k = 1; k <= 2000; k++) if (r(m.posKm(m.tL + (k / 2000) * (m.tEnd - m.tL))) < r(m.posKm(m.tL + ((k - 1) / 2000) * (m.tEnd - m.tL)))) sinks++;
+  return { kind: m.kind, marked: 'calculated' in m, pad: { r: r(at(0)), ...E.earthLatLon(at(0), m.tL) }, site: m.site, leaves: (m.tDep - m.tL) * 1440, high: r(m.posKm(m.tI)) - 6371,
+    speeds: [v(m.tI, -1 / 86400), v(m.tI, 1 / 86400)], sep: r(at(bepi.sepMin)) - 6371, miss, sinks, up: bepi.stations.map(([, la, lo, q]) => [up(la, lo, q - 2), up(la, lo, q)]),
+    short: { kind: s.kind, notes: s.notes } };
+}"""
 
 JS = r"""async ({ fixes, flights, site, goldstone, real }) => {
   const E = await import('/engine/index.js');
@@ -59,6 +84,27 @@ JS = r"""async ({ fixes, flights, site, goldstone, real }) => {
   for (const f of real) { E.registerFlight(f.key, f); const m = E.getDepartureModel(f.key, { site }); out[f.key] = { model: !!m, marked: m && 'calculated' in m }; }
   return out;
 }"""
+
+
+def direct(ok, fixes):
+    data = os.path.join(HERE, "..", "data")
+    with open(os.path.join(data, "flights", "bepicolombo.json")) as f:
+        flight = {"key": "b", **json.load(f), "agencies": ["ESA", "JAXA"]}
+    with open(os.path.join(data, "catalog", "launch_sites.json")) as f:
+        table = json.load(f)
+    flight["launch"] = {**flight["launch"], "directInjection": {"t": BEPI["t"]}}
+    short = {**flight, "legs": [flight["legs"][0], {**flight["legs"][7], "fromBody": flight["legs"][0]["toBody"], "departDate": flight["legs"][0]["arrivalDate"], "toBody": "Venus"}]}
+    d = run_engine_js(JS_DIRECT, {"fixes": fixes, "table": table, "flight": flight, "short": short, "bepi": BEPI})
+    p = d["pad"]
+    ok(f"BepiColombo: from the pad ({p['lat']:.2f} N {p['lon']:.2f} E) straight out, no parking orbit; the burn ends {d['leaves']:.2f} min after liftoff, {d['high']:.0f} km up, not marked calculated",
+       d["kind"] == "direct" and not d["marked"] and abs(p["r"] - 6371) < 0.5 and abs(p["lat"] - d["site"]["lat"]) < 0.01 and abs(p["lon"] - d["site"]["lon"]) < 0.01 and abs(d["leaves"] - 24.63) < 0.02)
+    ok(f"  {d['speeds'][1]:.3f} km/s there (published {BEPI['speed']}), the climb arrives at {d['speeds'][0]:.3f}; it never sinks",
+       abs(d["speeds"][1] - BEPI["speed"]) < 0.01 and abs(d["speeds"][0] - d["speeds"][1]) < 0.05 and d["sinks"] == 0)
+    ok(f"  {d['sep']:.0f} km up at separation (published {BEPI['sepKm']}); through both Horizons points ({max(d['miss']):.4f} km off)", abs(d["sep"] - BEPI["sepKm"]) < 25 and max(d["miss"]) < 0.01)
+    for (name, *_), (before, then) in zip(BEPI["stations"], d["up"]):
+        ok(f"  {name} hears it when the kit says: {then:.0f} degrees over the horizon ({before:.0f} two minutes before)", then > 0)
+    ok("  Ascension and Malindi don't hear it two minutes before", d["up"][0][0] < 0 and d["up"][2][0] < 0)
+    ok(f"  one point near Earth is not enough: the parking orbit stays, and a note says so ({d['short']['kind']})", d["short"]["kind"] != "direct" and any("straight out" in n for n in d["short"]["notes"]))
 
 
 def main():
@@ -106,6 +152,7 @@ def main():
     ok("no liftoff time, 97 minutes after it, or another continent's pad: no departure, no error", not any(got[k]["model"] for k in ("no liftoff", "late", "wrong place")))
     for f in real:
         ok(f"{f['key']}, from 'Earth': a departure without the mark", got[f["key"]] == {"model": True, "marked": False})
+    direct(ok, fixes)
     print(f"{len(bad)} failed" if bad else "all passed")
     return 1 if bad else 0
 

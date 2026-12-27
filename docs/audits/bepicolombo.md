@@ -29,15 +29,19 @@ Fourth mission of the full audit (docs/flight-audit-checklist.md; format: docs/a
 
 It went **straight out**, with no parking orbit. Checked 2026-12-27.
 
-| Minutes | Published | Ours |
+| | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | none | 7.9 |
-| Leaves, after liftoff | 24.6 (upper stage fires once, 8.8 to 24.6) | 17.9 |
-| Height at separation, 26.8 | 1,449 km | |
-| Height when it leaves | about 960 km (our tracked path, followed back) | 200 km |
+| Wait in parking orbit | none | none |
+| Leaves, minutes after liftoff | 24.6 (upper stage fires once, 8.8 to 24.6) | 24.6 (given) |
+| Speed when it leaves | 10.99 km/s | 10.99 km/s |
+| Height when it leaves | | 963 km |
+| Height at separation, 26.8 minutes | 1,449 km | 1,459 km |
+| First signal at Ascension, Libreville, and Malindi | 13.4, 17.8, and 22.0 minutes | 2, 7, and 1 degrees above the horizon then |
 
-- **Source:** planned times, Arianespace launch kit for flight VA245, http://www.arianespace.com/wp-content/uploads/2018/10/VA245-launchkit-EN.pdf (read as the Internet Archive copy of 2018-10-21). Separation at 26.8.
-- **Result:** **The wrong kind of launch.** We show a wait in orbit that never happened, and leave about 7 minutes early. Not fixed here: the engine flies a climb without a parking orbit only for calculated paths. The `launch.note` in the flight file still says this is not published; correct it with the fix.
+- **Sources:** planned times, Arianespace launch kit for flight VA245, http://www.arianespace.com/wp-content/uploads/2018/10/VA245-launchkit-EN.pdf (read as the Internet Archive copy of 2018-10-21); speed, ArianeGroup, https://www.ariane.group/en/news/ariane-5-fusee-unique-missions-emblematiques-bepicolombo-2/.
+- **How ours is made** (engine 0.39.0): the tracked path from 02:14 UTC is followed back to the published end of the burn. Only that time was given; the speed, height, and stations are checks. The climb before it is an estimate, drawn dashed.
+- **Until 2026-12-27** the app showed 8 minutes in a parking orbit that never happened, and a departure at 17.9 minutes.
+- **The kit's 1,449 km** is called the height "at orbital injection", but it fits the separation, two minutes after the burn.
 
 ## Physics
 

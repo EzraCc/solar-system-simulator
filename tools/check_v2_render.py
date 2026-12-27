@@ -132,7 +132,8 @@ def earth_case(page, w, h, name, craft, where, zoom_out, check, shots):
 # Earth departures (P3.1c): flight, expected model kind, expected site case,
 # expected time case. Kinds: geo (ends where geocentric_orbit legs start),
 # lpoint (arc to Sun-Earth L1/L2, held there to the leg's arrival), fix
-# (arc through a near-Earth first fix), soi (arc to the path at the SOI).
+# (arc through a near-Earth first fix), soi (arc to the path at the SOI),
+# direct (one climb to a published injection, no parking orbit).
 DEPARTURE_CASES = [
     ("aditya_l1", "geo", "assumed", "inferred"),
     ("mom_mangalyaan", "geo", "assumed", "inferred"),
@@ -143,10 +144,12 @@ DEPARTURE_CASES = [
     ("mariner_4", "soi", "given", "given"),
     ("kepler", "fix", "given", "given"),
     ("genesis", "fix", "assumed", "inferred"),
+    ("bepicolombo", "direct", "assumed", "given"),
 ]
 # Screenshots of launches: name, v2 query (svkm = km per px).
 DEPARTURE_SHOTS = [
     ("dep-psp-launch", "date=2018-08-12T13:40Z&flight=psp&scope=system:Earth&svkm=40"),
+    ("dep-bepicolombo-launch", "date=2018-10-20T02:12Z&flight=bepicolombo&scope=system:Earth&svkm=60"),
     ("dep-roman-launch", "date=2026-08-30T16:40Z&flight=roman&scope=system:Earth&svkm=40"),
     ("dep-roman-to-l2", "date=2026-09-25&flight=roman&scope=system:Earth&svkm=3000"),
     ("dep-mariner4-parking", "date=1964-11-28T14:40Z&flight=mariner_4&scope=system:Earth&svkm=30"),
@@ -231,7 +234,7 @@ def departure_checks(page, check):
         check(r["ascJoin"] < 0.01 and r["maxStep"] < 0.01, f"{key} continuous: ascent joins the coast ({r['ascJoin']:.4f} km); drawn line within {r['maxStep']:.4f} r of the model")
         if r["jumpEnd"] is not None:
             check(r["jumpEnd"] < 1, f"{key} continuous at the hand-off ({r['jumpEnd']:.4f} km)")
-        if kind == "fix":
+        if kind in ("fix", "direct"):
             check(r["fixMiss"] is not None and r["fixMiss"] < 1, f"{key} passes through its first near-Earth fix ({r['fixMiss']} km off, fix at {r['fixR']:.0f} km)")
         v = d["view"][key]
         check(v["ascent"] > 2 and v["first"] and v["craftMiss"] < 1e-6, f"{key}: the Earth view draws the dashed ascent and the model's path, and the craft follows it ({v})")
