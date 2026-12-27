@@ -156,6 +156,44 @@ DEPARTURE_SHOTS = [
     ("dep-mom-ascent", "date=2013-11-05T13:42Z&flight=mom_mangalyaan&scope=system:Earth&svkm=10"),
     ("dep-genesis-fix", "date=2001-08-20&flight=genesis&scope=system:Earth&svkm=2500"),
 ]
+# What the Earth view strokes bright in a craft's colour (phone size; the
+# selected flight's faint whole path is on layers of its own): name, v2 query,
+# flight, calculated. Calculated: every stroke dashed. Tracked: solid but the
+# climb. Either way the line runs unbroken from the pad to the craft.
+LINE_CASES = [
+    ("line-hayabusa-climbed", "date=2003-05-09T05:00Z&flight=hayabusa&scope=system:Earth&svkm=60", "hayabusa", True),
+    ("line-hayabusa-out", "date=2003-05-11&flight=hayabusa&scope=system:Earth&svkm=3000", "hayabusa", True),
+    ("line-mariner4-out", "date=1964-11-29&flight=mariner_4&scope=system:Earth&svkm=3000", "mariner_4", True),
+    ("line-juno-out", "date=2011-08-07&flight=juno&scope=system:Earth&svkm=3000", "juno", False),
+]
+LINE_JS = """async (k) => {
+  const P = CanvasRenderingContext2D.prototype, stroke = P.stroke, seen = [];
+  const hex = __RT__.engine.flightColor(k).toLowerCase();
+  const rgb = 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ') + ',';
+  P.stroke = function (...a) {
+    const c = String(this.strokeStyle);
+    if (this.canvas.id === 'scene' && (c === hex || c.startsWith(rgb))) seen.push(this.getLineDash().join(' '));
+    return stroke.apply(this, a);
+  };
+  await __RT__.settle();
+  P.stroke = stroke;
+  const segs = (__RT__.view.renderedPaths.find((p) => p.flightKey === k) || { segments: [] }).segments;
+  const m = __RT__.bodyAt(k), near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
+  // Segments joined end to end, from the climb (the first).
+  const reached = new Set(segs.length ? [0] : []);
+  for (let grew = true; grew;) {
+    grew = false;
+    segs.forEach((s, i) => {
+      if (reached.has(i)) return;
+      for (const j of reached) {
+        if ([s[0], s[s.length - 1]].some((a) => [segs[j][0], segs[j][segs[j].length - 1]].some((b) => near(a, b)))) { reached.add(i); grew = true; return; }
+      }
+    });
+  }
+  const atCraft = segs.some((s, i) => reached.has(i) && [s[0], s[s.length - 1]].some((a) => near(a, [m.x, m.y])));
+  const solid = [...reached].filter((i) => !segs[i].estimate).length;
+  return { dashes: [...new Set(seen)], reached: reached.size, atCraft, solid };
+}"""
 DEPARTURE_JS = """async (cases) => {
   const E = __RT__.engine, S = await import('../src/render/system.js');
   const table = await (await fetch('../../data/catalog/launch_sites.json')).json();
@@ -210,8 +248,35 @@ DEPARTURE_JS = """async (cases) => {
     const c = S.earthCraftKm(k, m.tL + 0.3 * (m.tEnd - m.tL)), mp = m.posKm(m.tL + 0.3 * (m.tEnd - m.tL));
     view[k] = { ascent: ep.ascent ? ep.ascent.length : 0, first: !!ep.pts[0] && ep.pts[0][0] - m.tI > -1e-9 && ep.pts[0][0] - m.tI < (m.kind === 'geo' ? 1 / 24 : 1e-9), craftMiss: d3(c, mp) };
   }
+  // Every departure's line in the Earth view: it runs on into the flight's own
+  // path, and it is marked calculated exactly where the Solar System view
+  // dashes (an `estimate` leg or flight) or the departure itself is calculated.
+  const breaks = [], marks = [];
+  let calcFlights = 0;
+  for (const k of all) {
+    const m = S.departureOf(k);
+    if (!m) continue;
+    const raw = E.getRaw(k), multi = E.isMultiLeg(raw), ep = S.earthPath(k).pts, end = m.posKm(m.tEnd);
+    const bs = multi ? E.getLegBoundaries(k).filter((b) => b.type === 'lambert' || b.type === 'geocentric_orbit') : [];
+    const goesOn = multi ? bs.some((b) => b.dDays <= m.tEnd && b.aDays > m.tEnd + 1e-3) : E.getFlightDates(k).arrivalDays > m.tEnd + 1e-3;
+    const j = ep.findIndex((p) => p && Math.abs(p[0] - m.tEnd) < 1e-9 && d3(p.slice(1), end) < 1);
+    if (goesOn && !(j >= 0 && ep[j + 1])) breaks.push(k);
+    const inLeg = (t) => multi ? E.getLegBoundaries(k).some((b) => raw.legs[b.index].estimate && t >= b.dDays && t <= b.aDays) : !!raw.estimate;
+    let n = 0, wrong = 0;
+    for (let i = 1; i < ep.length; i++) {
+      const p = ep[i - 1], q = ep[i];
+      if (!p || !q) continue;
+      const t = (p[0] + q[0]) / 2;
+      const want = inLeg(t) || (!!m.calculated && t >= m.tL && t <= m.tEnd);
+      if (want) n++;
+      // (a departure that starts before its calculated first leg counts with it)
+      if (!!q.calc !== want && !(q.calc && inLeg(m.tEnd) && t < m.tEnd)) wrong++;
+    }
+    if (n) calcFlights++;
+    if (wrong) marks.push(k + ' ' + wrong);
+  }
   S.setLaunchSites(null);
-  return { counts, kinds, none, errors, per, view, total: all.length };
+  return { counts, kinds, none, errors, per, view, breaks, marks, calcFlights, total: all.length };
 }"""
 
 
@@ -221,6 +286,8 @@ def departure_checks(page, check):
     print(f"  departure cases over {d['total']} flights: {d['counts']}; kinds {d['kinds']}; none {d['none']}")
     check(not d["errors"], f"every departure starts on the surface, stays above it, meets its hand-off and fix ({d['errors'][:4]})")
     check(sum(d["counts"].values()) + len(d["none"]) == d["total"], "every flight counted once")
+    check(not d["breaks"], f"the Earth view's line runs from every departure into the flight's path (breaks: {d['breaks'][:6]}, {len(d['breaks'])})")
+    check(d["calcFlights"] > 20 and not d["marks"], f"the Earth view marks calculated stretches as the Solar System view does ({d['calcFlights']} flights have some; wrong: {d['marks'][:6]})")
     for key, kind, site_case, time_case in DEPARTURE_CASES:
         r = d["per"].get(key)
         if not check(r is not None, f"{key} has a departure model"):
@@ -952,9 +1019,34 @@ def main():
                 path = os.path.join(OUT, f"render-{name}.png")
                 page.screenshot(path=path); shots.append(path)
                 key = q2.split("flight=")[1].split("&")[0]
-                n = page.evaluate("(k) => (__RT__.view.renderedPaths.find((p) => p.flightKey === k) || {segments: []}).segments.filter((s) => s.estimate).length", key)
-                check(n == 1, f"{name}: one dashed (estimated) ascent segment in {key}'s drawn path ({n})")
+                n, total, legs = page.evaluate("""(k) => {
+                  const segs = (__RT__.view.renderedPaths.find((p) => p.flightKey === k) || {segments: []}).segments;
+                  return [segs.filter((s) => s.estimate).length, segs.length, (__RT__.engine.getRaw(k).legs || []).filter((l) => l.estimate).length];
+                }""", key)
+                if legs:   # Mariner 4: every leg calculated
+                    check(n == total > 1, f"{name}: the ascent and {key}'s calculated path dashed ({n} of {total} segments)")
+                else:
+                    check(n == 1, f"{name}: one dashed (estimated) ascent segment in {key}'s drawn path ({n})")
                 check(not errs, f"{name}: no console/page errors ({errs[:2]})")
+                page.close()
+            for name, q2, key, calculated in LINE_CASES:
+                page = b.new_page(viewport={"width": 412, "height": 915}, device_scale_factor=1)
+                errs = []
+                page.on("pageerror", lambda e: errs.append(str(e)))
+                page.goto(f"{base}/v2/dev/render-test.html?{q2}")
+                page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+                page.evaluate("window.__RT__.settle()")
+                page.wait_for_timeout(300)
+                r = page.evaluate(LINE_JS, key)
+                path = os.path.join(OUT, f"render-{name}.png")
+                page.screenshot(path=path); shots.append(path)
+                # "6 5" calculated stretches, "4 3" the climb, "" solid.
+                want = {"6 5", "4 3"} if calculated else {"", "4 3"}
+                check(r["dashes"] and set(r["dashes"]) <= want and ("6 5" in r["dashes"]) == calculated,
+                      f"{name}: {key} stroked {'dashed' if calculated else 'solid but for the climb'} (dash patterns {r['dashes']})")
+                check(r["solid"] == 0 if calculated else r["solid"] > 0, f"{name}: the hover glow gets the same styles ({r['solid']} of {r['reached']} segments from the pad solid)")
+                check(r["reached"] > 1 and r["atCraft"], f"{name}: the line runs unbroken from the pad to the craft ({r})")
+                check(not errs, f"{name}: no page errors ({errs[:2]})")
                 page.close()
             b.close()
     finally:

@@ -52,7 +52,7 @@ function tourIndexAt(pts, t) {
   return lo;
 }
 import {
-  hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE, saturnRingQuads,
+  hexWithAlpha, drawBody, drawAtmosphere, LIMB_DARKENING, bodyRingsForShader, SATURN_RINGS, SATURN_POLE, saturnRingQuads, ESTIMATE_DASH,
 } from './draw.js';
 import { SYS_MIN_KM_PER_PX, SYS_MAX_KM_PER_PX } from './camera.js';
 
@@ -472,7 +472,7 @@ export function drawSystemFrame(c, camera, opts) {
   const styleAlpha = (style) => { const m = style.match(/,\s*([\d.]+)\)$/); return m ? Number(m[1]) : 1; };
   // v2: `planned` draws the stretch fainter and dotted (planned.js). Which
   // passes it gets below still goes by the unfaded opacity (`base`).
-  const strokePath = (pts, style, lw, layered, planned) => {
+  const strokePath = (pts, style, lw, layered, planned, calculated) => { // v2: calculated = dashed
     if (pts.length < 2) return;
     const base = styleAlpha(style);
     if (planned) style = style.replace(/,\s*[\d.]+\)$/, `,${+(base * PLANNED_FADE).toFixed(3)})`);
@@ -484,6 +484,8 @@ export function drawSystemFrame(c, camera, opts) {
     g.strokeStyle = layered ? style.replace(/,\s*[\d.]+\)$/, ",1)") : style;
     g.lineWidth = lw;
     if (planned) setDotted(g);
+    if (calculated) g.setLineDash(ESTIMATE_DASH);
+    const dash = planned ? DOT_DASH : calculated ? ESTIMATE_DASH : null;
     const width = g.lineWidth;
     g.stroke();
     g.restore();
@@ -492,10 +494,10 @@ export function drawSystemFrame(c, camera, opts) {
     for (let k = 1; k < pts.length; k++) {
       const p = pts[k - 1], q = pts[k];
       const from = along;
-      if (planned) along += Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (dash) along += Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (p[2] >= jz || q[2] >= jz) continue;
       const dp = (p[0] - jx) ** 2 + (p[1] - jy) ** 2, dq = (q[0] - jx) ** 2 + (q[1] - jy) ** 2;
-      if (dp < rr || dq < rr) frontSegs.push([p[0], p[1], q[0], q[1], style, width, base, planned ? from : null]);
+      if (dp < rr || dq < rr) frontSegs.push([p[0], p[1], q[0], q[1], style, width, base, dash && { dash, from }]);
     }
   };
 
@@ -747,10 +749,10 @@ export function drawSystemFrame(c, camera, opts) {
   // (alpha >= 0.6) get a thin dark halo so they read against the
   // planet's bright face.
   const segAlpha = styleAlpha;
-  const dots = (g, from) => { g.setLineDash(from === null ? [] : DOT_DASH); g.lineDashOffset = from || 0; }; // v2
-  frontSegs.forEach(([x0, y0, x1, y1, style, lw, base, from]) => {
+  const dots = (g, d) => { g.setLineDash(d ? d.dash : []); g.lineDashOffset = d ? d.from : 0; }; // v2
+  frontSegs.forEach(([x0, y0, x1, y1, style, lw, base, d]) => {
     if (base < 0.6) return;
-    dots(ctx, from);
+    dots(ctx, d);
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
     ctx.strokeStyle = "rgba(5,8,16,0.45)"; ctx.lineWidth = lw + 2; ctx.stroke();
   });
@@ -760,12 +762,12 @@ export function drawSystemFrame(c, camera, opts) {
   // solid wedge across the disc.
   // Faint-but-visible ones (moon orbits) go through layers too, so an
   // edge-on stack of them doesn't become a bright bar across the planet.
-  frontSegs.forEach(([x0, y0, x1, y1, style, lw, base, from]) => {
+  frontSegs.forEach(([x0, y0, x1, y1, style, lw, base, d]) => {
     const a = segAlpha(style);
     if (base < 0.3) return;
     const g = base < 0.6 ? layerFor(a) : ctx;
     g.lineCap = "round";
-    dots(g, from);
+    dots(g, d);
     g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
     g.strokeStyle = base < 0.6 ? style.replace(/,\s*[\d.]+\)$/, ",1)") : style;
     g.lineWidth = lw; g.stroke();
@@ -920,6 +922,34 @@ export function earthCraftKm(key, t) {
   return p ? helioToEarthKm(p, t) : null;
 }
 
+// Calculated stretches in days, [[a, b], ...]: what the Solar System view
+// dashes (a leg or a whole flight flagged `estimate`), and the departure of a
+// flight with no trajectory data (engine getDepartureModel `calculated`).
+function calculatedSpans(key, dep) {
+  const raw = getRaw(key);
+  const spans = dep && dep.calculated ? [[dep.tL, dep.tEnd]] : [];
+  if (!isMultiLeg(raw)) return raw.estimate ? [[-Infinity, Infinity]] : spans;
+  getLegBoundaries(key).forEach((b, i) => {
+    // A departure from a calculated first leg can start before the leg does.
+    if (raw.legs[b.index].estimate) spans.push([i === 0 && dep ? Math.min(dep.tL, b.dDays) : b.dDays, b.aDays]);
+  });
+  return spans;
+}
+const isCalculatedAt = (spans, t) => spans.some(([a, b]) => t >= a && t <= b);
+
+// A run of path points cut where calculated stretches begin and end:
+// [{calculated, pts}]. p.calc marks the chord that ends at p (earthPath).
+function splitCalculated(list) {
+  const out = [];
+  for (let i = 1; i < list.length; i++) {
+    const calculated = !!list[i].calc;
+    let cur = out[out.length - 1];
+    if (!cur || cur.calculated !== calculated) out.push((cur = { calculated, pts: [list[i - 1]] }));
+    cur.pts.push(list[i]);
+  }
+  return out;
+}
+
 // A flight's near-Earth path, sampled once per registry version: [t, x, y,
 // z] in km, null between runs. Each lambert / geocentric_orbit leg is
 // stepped (parking orbits every 30 min) and bisected near Earth until the
@@ -976,19 +1006,26 @@ export function earthPath(key) {
   }
   // v2 (P3.1c): from launch to hand-off, the departure model replaces the
   // leg (which starts at Earth's centre); the ascent is kept apart (dashed).
+  // The line runs on from the departure into the flight's own path (the two
+  // meet at tEnd), unless the path itself breaks there.
   const dep = departureOf(key);
   let out = pts, ascent = null;
   if (dep) {
     const sm = dep.samples();
     ascent = sm.ascent.filter(Boolean);
-    const after = pts.filter((p) => p === null || p[0] > dep.tEnd || p[0] < dep.tCover0);
-    const fl = sm.flight.filter(Boolean);
-    while (after.length && after[0] === null) after.shift();
-    // geo: the ascent ends at a perigee pass of the first geocentric leg, so
-    // its own samples carry on from there without a break.
-    out = fl.length ? fl.concat([null], after) : after;
+    // A departure with no arc of its own (geo, injection) ends with the
+    // ascent: the path starts from that point.
+    const fl = sm.flight.filter(Boolean).map((p) => p.slice()); // copies: marked below
+    const head = fl.length ? fl : [[dep.tEnd, ...dep.posKm(dep.tEnd)]];
+    const i = pts.findIndex((p) => p && p[0] > dep.tEnd);
+    out = i < 0 ? head : head.concat(i > 0 && pts[i - 1] ? [] : [null], pts.slice(i));
   }
-  return (_earthPathCache[key] = { v, pts: out, ascent, table: launchTable });
+  const calc = calculatedSpans(key, dep);
+  for (let i = 1; i < out.length; i++) {
+    const p = out[i - 1], q = out[i];
+    if (p && q) q.calc = isCalculatedAt(calc, (p[0] + q[0]) / 2);
+  }
+  return (_earthPathCache[key] = { v, pts: out, ascent, calc, table: launchTable });
 }
 
 function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items, hits, paths, meta, jx, jy }) {
@@ -1076,16 +1113,17 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
   shown.forEach(({ key, raw, pos }) => {
     const color = flightColor(key);
     const dim = dimOf(key);
-    const ep = earthPath(key).pts;
+    const { pts: ep, calc } = earthPath(key);
+    const dep = departureOf(key);
     const project = (list) => list.map((p) => svProject([p[1], p[2], p[3]]));
     const runs = (a, b) => { // [[t,x,y,z]...] runs inside [a, b]
       const out = []; let cur = [];
       for (const p of ep) {
-        if (!p || p[0] < a || p[0] > b) { if (cur.length > 1) out.push(cur); cur = []; continue; }
+        if (!p || p[0] < a || p[0] > b) { if (cur.length) out.push(cur); cur = []; continue; }
         cur.push(p);
       }
-      if (cur.length > 1) out.push(cur);
-      return out;
+      if (cur.length) out.push(cur);
+      return out; // a run of one point draws nothing unless the craft joins it
     };
     const segs = [];
     // v2 (P3.1c): the estimated ascent, dashed (powered flight isn't
@@ -1100,21 +1138,45 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
       q.estimate = true;
       segs.push(q);
     }
-    const stroke = (list, alpha, lw, layered) => splitSamples(key, list).forEach((part) => { // v2: planned.js
-      const q = project(part.pts);
-      strokePath(q, hexWithAlpha(color, alpha * dim), lw, layered, part.planned);
-      if (part.planned) q.planned = true;
-      segs.push(q);
+    // v2: a calculated stretch is dashed, as in the Solar System view; the rest
+    // is cut at the planned spans' edges (planned.js).
+    const stroke = (list, alpha, lw, layered) => splitCalculated(list).forEach(({ calculated, pts }) => {
+      (calculated ? [{ pts }] : splitSamples(key, pts)).forEach((part) => {
+        const q = project(part.pts);
+        strokePath(q, hexWithAlpha(color, alpha * dim), lw, layered, part.planned, calculated);
+        if (calculated) q.estimate = true; // the hover glow dashes it too
+        if (part.planned) q.planned = true;
+        segs.push(q);
+      });
     });
-    if (key === selectedFlightKey) runs(-Infinity, Infinity).forEach((run) => stroke(run, 0.22, 1, true));
+    if (key === selectedFlightKey) {
+      // v2: a calculated stretch drawn brighter below isn't also drawn faint:
+      // two sets of dashes out of step would fill each other's gaps.
+      const inWindow = (p) => Math.abs(p[0] - t) <= EARTH_WINDOW_DAYS;
+      let cur = [];
+      for (let i = 0; i <= ep.length; i++) {
+        const p = ep[i] || null, q = cur[cur.length - 1];
+        const covered = !!(pos && p && q && p.calc && inWindow(p) && inWindow(q));
+        if (!p || covered) { if (cur.length > 1) stroke(cur, 0.22, 1, true); cur = []; }
+        if (p) cur.push(p);
+      }
+    }
     if (pos) {
       // Past stretch bright, the stretch ahead dimmer (v1's tour styling).
       [[t - EARTH_WINDOW_DAYS, t, 0.95, 1.6], [t, t + EARTH_WINDOW_DAYS, 0.45, 1.2]].forEach(([a, b, alpha, lw]) => {
         runs(a, b).forEach((run) => {
-          // The stretch touching now ends / starts at the craft itself.
-          if (earthStateAt(key, t) === 'leg') {
-            if (b === t && run[run.length - 1][0] >= t - 0.5) run.push([t, ...pos]);
-            if (a === t && run[0][0] <= t + 0.5) run.unshift([t, ...pos]);
+          // The stretch touching now ends / starts at the craft itself, however
+          // far apart the samples are there (not across a break in the path,
+          // and not on the climb, which is drawn apart).
+          if (earthStateAt(key, t) === 'leg' && !(dep && t < dep.tI)) {
+            const goesOn = (p, dir) => !!ep[ep.indexOf(p) + dir];
+            const last = run[run.length - 1];
+            if (b === t && (last[0] >= t - 0.5 || goesOn(last, 1))) {
+              const now = [t, ...pos];
+              now.calc = isCalculatedAt(calc, (last[0] + t) / 2);
+              run.push(now);
+            }
+            if (a === t && (run[0][0] <= t + 0.5 || goesOn(run[0], -1))) run.unshift([t, ...pos]);
           }
           stroke(run, alpha, lw);
         });
