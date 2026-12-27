@@ -33,7 +33,8 @@ It went **straight out**, with no parking orbit. Checked 2026-12-27.
 |---|---|---|
 | Wait in parking orbit | none | 7.9 |
 | Leaves, after liftoff | 24.6 (upper stage fires once, 8.8 to 24.6) | 17.9 |
-| Height when it leaves | 1,449 km | 200 km |
+| Height at separation, 26.8 | 1,449 km | |
+| Height when it leaves | about 960 km (our tracked path, followed back) | 200 km |
 
 - **Source:** planned times, Arianespace launch kit for flight VA245, http://www.arianespace.com/wp-content/uploads/2018/10/VA245-launchkit-EN.pdf (read as the Internet Archive copy of 2018-10-21). Separation at 26.8.
 - **Result:** **The wrong kind of launch.** We show a wait in orbit that never happened, and leave about 7 minutes early. Not fixed here: the engine flies a climb without a parking orbit only for calculated paths. The `launch.note` in the flight file still says this is not published; correct it with the fix.
