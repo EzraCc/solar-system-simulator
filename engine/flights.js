@@ -22,6 +22,25 @@ import { helioPositionAt } from './helio.js';
 // destinationBody schema.  Both are supported; the loader branches on this.
 export function isMultiLeg(raw) { return Array.isArray(raw.legs); }
 
+// v2 (engine 0.38.0): a flight with no trajectory data starts at a calculated
+// launch waypoint (calculated.waypoints[] of kind 'launch', data/README.md):
+// { id, body, ... }, or null. The app has it as raw.launchWaypoint, on the
+// index record (tools/build_v2_data.py), because `calculated` isn't loaded
+// with the path. Null too if the first leg doesn't start there.
+export function launchWaypoint(raw) {
+  const first = raw && isMultiLeg(raw) ? raw.legs.find((l) => l.type !== 'gravity_assist') : null;
+  const id = first && first.type === 'lambert' && first.fromBody && first.fromBody.wp;
+  if (!id) return null;
+  const list = raw.launchWaypoint ? [raw.launchWaypoint] : (raw.calculated && raw.calculated.waypoints) || [];
+  return list.find((w) => w.id === id && w.body && (w.kind === 'launch' || w === raw.launchWaypoint)) || null;
+}
+// What a leg starts from, by name where we know it: the launch body for a
+// leg that starts at the launch waypoint, else its fromBody as it is.
+export function legOrigin(raw, leg) {
+  const w = launchWaypoint(raw);
+  return w && leg.fromBody && leg.fromBody.wp === w.id ? w.body : leg.fromBody;
+}
+
 // launchBody/launchDate/destinationBody/arrival for display purposes
 // (locked panel), working for either schema. Flat-schema flights carry
 // these directly; multi-leg flights don't -- their true launch/arrival
@@ -45,7 +64,7 @@ export function flightEndpoints(raw) {
   // first transfer leg, same as getFlightDates' window.
   const firstLeg = raw.legs.find((l) => l.departDate) || first;
   return {
-    launchBody: first.fromBody, launchDate: firstLeg.departDate,
+    launchBody: legOrigin(raw, first), launchDate: firstLeg.departDate,
     destinationBody: last.toBody, arrival: last.arrivalDate
   };
 }
@@ -533,7 +552,7 @@ export function getCurrentOrbitElements(flightKey, daysSinceEpoch) {
         return {
           elements: isNbodyLeg(leg) ? coastElementsAt(flightKey, i, daysSinceEpoch) : getSolvedLeg(flightKey, i).elements,
           centerAU: [0, 0, 0], gmAU3Day2: GM_SUN_AU3_DAY2,
-          legType: 'lambert', legLabel: `${bodyLabel(leg.fromBody)} → ${bodyLabel(leg.toBody)}`,
+          legType: 'lambert', legLabel: `${bodyLabel(legOrigin(raw, leg))} → ${bodyLabel(leg.toBody)}`,
         };
       }
     }

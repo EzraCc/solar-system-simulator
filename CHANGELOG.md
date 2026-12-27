@@ -4,6 +4,16 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-27
+
+- **Calculated flights leave from their launch site** (engine 0.38.0). A
+  flight with no path data used to begin 200 km up, already under way. It now
+  starts on the pad at the minute of liftoff, and joins its calculated path
+  at the edge of Earth's gravity with no gap. The climb and the parking orbit
+  are typical ones, not the real ones, and the engine marks all of it as
+  calculated. No flight now in the app moves; Hayabusa will be the first to
+  use it.
+
 ## 2026-12-26
 
 - **Published facts can shape a calculated path** (`tools/anchor_path.py`).

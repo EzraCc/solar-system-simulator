@@ -19,9 +19,10 @@ import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { computeStateVector, stateVectorToElements } from './kepler.js';
 import { solveLambertUniversal } from './lambert.js';
 import { PLANET_ELEMENTS, PLANET_META } from './bodies.js';
-import { computeFlightPosition, computeGeocentricOffsetKm, geocentricLegElements, getLegBoundaries, getSolvedFlight, isMultiLeg, flightPositionAt } from './flights.js';
+import { computeFlightPosition, computeGeocentricOffsetKm, geocentricLegElements, getLegBoundaries, getSolvedFlight, isMultiLeg, flightPositionAt, launchWaypoint } from './flights.js';
 import { primaryUnitKm, sunPlanetLagrangeKm } from './planetocentric.js';
 import { BODY_ROTATION, iauBodyAxes } from './axes.js';
+import { planetVelocityAtDays } from './velocity.js';
 
 // ---- model constants
 export const PARKING_ALT_KM = 200;       // typical low parking orbit (Delta II, Atlas V ~185-200 km)
@@ -94,6 +95,8 @@ export function resolveLaunchSite(key, table, launchDays) {
 // Earth geocentric_orbit) or a flat flight from Earth. null otherwise
 // (e.g. a path that starts at L2). timeGiven: the date string has a time
 // of day other than 00:00:00 (00:00 placeholders count as date-only).
+// wp: the first leg starts at a calculated launch waypoint (no trajectory
+// data): on the way out already, at the liftoff minute.
 function launchInfo(key) {
   const raw = getRaw(key);
   if (!raw) return null;
@@ -107,6 +110,10 @@ function launchInfo(key) {
   const leg = raw.legs[b.index];
   if (b.type === 'geocentric_orbit' && (leg.primaryBody || 'Earth') === 'Earth') {
     return { kind: 'geo', t0: b.dDays, dateStr: leg.departDate, leg, legIndex: b.index, tArr: b.aDays };
+  }
+  const wp = launchWaypoint(raw);
+  if (b.type === 'lambert' && wp && wp.body === 'Earth' && leg.fromBody.wp === wp.id && leg.fromBody.fixedVel) {
+    return { kind: 'helio', t0: b.dDays, dateStr: leg.departDate, legIndex: b.index, tArr: b.aDays, wp: leg.fromBody };
   }
   if (b.type !== 'lambert' || leg.fromBody !== 'Earth') return null;
   return { kind: 'helio', t0: b.dDays, dateStr: leg.departDate, legIndex: b.index, tArr: b.aDays, toBody: leg.toBody };
@@ -145,6 +152,22 @@ function ascentPos(m, t) {
   return scale(rot(m.siteDir, m.ascentAxis, ang), r);
 }
 
+// Velocity (km/day) relative to Earth of a leg endpoint {fixedPos, fixedVel}.
+function relVelKmDay(end, t) {
+  const e = planetVelocityAtDays('Earth', t);
+  return [0, 1, 2].map((j) => (end.fixedVel[j] - e[j]) * AU_KM);
+}
+// v-infinity (vector, km/day) on the way out of the two-body orbit through
+// r (km), v (km/day): its size from the energy, its direction from the
+// eccentricity vector (towards perigee) turned on by acos(-1/e). Zero for a
+// bound orbit, which has none.
+function asymptoteKmDay(r, v, mu) {
+  const v2 = dot(v, v) - 2 * mu / norm(r);
+  if (!(v2 > 0)) return [0, 0, 0];
+  const h = cross(r, v), ev = add(scale(cross(v, h), 1 / mu), unit(r), -1);
+  return scale(rot(unit(ev), unit(h), Math.acos(-1 / norm(ev))), Math.sqrt(v2));
+}
+
 // Launch azimuth (deg from north, clockwise) of motion dir d at site s.
 function azimuthAt(s, d, t) {
   const z = earthAxes(t)[2];
@@ -157,7 +180,13 @@ const _depCache = registerCache({});
 // The departure model of a flight, or null (not launched from Earth).
 // opts: {table} (launch_sites.json), {site: {lat, lon, name}}, {launchTime: day}.
 // Returns { key, siteCase, timeCase, site, kind, tL, tI, tDep, tEnd, tCover0,
-//           posKm(t), samples(), handoff, fix, notes }.
+//           posKm(t), samples(), handoff, fix, notes, calculated }.
+// calculated: true (else absent) when the flight has no trajectory data and
+// starts at a calculated launch waypoint: all of the departure, posKm and
+// samples() from tL to tEnd, is ours, to be marked so. The waypoint has the
+// time of liftoff but the place of a craft already under way, so the
+// calculated path before tEnd is not where the craft was: the ascent, the
+// parking orbit, and an arc a few minutes behind it catch it up at tEnd.
 export function getDepartureModel(key, opts = {}) {
   const ck = key + ':' + (opts.site ? opts.site.lat + ',' + opts.site.lon : '') + ':' + (opts.launchTime || '') + ':' + (opts.table ? 't' : '');
   if (ck in _depCache) return _depCache[ck];
@@ -170,6 +199,10 @@ export function getDepartureModel(key, opts = {}) {
   const nPark = Math.sqrt(mu / (rp * rp * rp)); // rad/day
   const timeGiven = opts.launchTime !== undefined || hasTimeOfDay(info.dateStr);
   const m = { key, site, siteCase: res.siteCase, timeCase: timeGiven ? 'given' : 'inferred', kind: null, notes: [] };
+  if (info.wp) {
+    m.calculated = true;
+    m.notes.push('calculated from launch to hand-off: the launch waypoint is the outgoing path, not where the craft was at liftoff');
+  }
   const dayStart = Math.floor(info.t0 - 0.5) + 0.5; // 00:00 UTC of the launch date
 
   if (info.kind === 'geo') {
@@ -205,9 +238,12 @@ export function getDepartureModel(key, opts = {}) {
   // Earth, leaving Earth's centre at t0) over its first ~2.4 h, so it
   // follows whichever solution the engine uses (plain Lambert or the
   // gravity-assist chain's).
+  // A launch waypoint is at perigee, where the craft is still slowing down:
+  // there it is the asymptote of the hyperbola through the waypoint.
   const DV = 0.1;
   const x0 = existingKm(key, info.t0), x1 = existingKm(key, info.t0 + DV);
-  const vInf = x0 && x1 ? scale(add(x1, x0, -1), 1 / DV) : [0, 0, 0]; // km/day
+  const vInf = info.wp ? asymptoteKmDay(x0, relVelKmDay(info.wp, info.t0), mu)
+    : x0 && x1 ? scale(add(x1, x0, -1), 1 / DV) : [0, 0, 0]; // km/day
   const vInfMag = norm(vInf);
   if (vInfMag < 0.005 * SEC_PER_DAY) { // < 5 m/s: the leg doesn't leave Earth (degenerate solution)
     m.notes.push(`leg 0 barely leaves Earth (v-infinity ${(vInfMag / SEC_PER_DAY * 1000).toFixed(1)} m/s): no departure modelled`);
@@ -294,7 +330,10 @@ export function getDepartureModel(key, opts = {}) {
   // where the Sun's pull matters, an Earth-only arc through them loops out
   // to ~2 million km and back; the SOI hand-off below suits them better.
   const isL = info.toBody === 'Earth_L1' || info.toBody === 'Earth_L2';
-  const nearFix = (t, km) => (km && t > tDep && norm(km) < NEAR_FIX_KM && norm(km) > 2 * RE() ? { t, km, kind: 'fix' } : null);
+  // A calculated path can come back to Earth a year later (Hayabusa's first
+  // leg ends at its swing-by): only a point on the way out is a fix.
+  const outBy = info.wp ? tDep + tSoi : Infinity;
+  const nearFix = (t, km) => (km && t > tDep && t < outBy && norm(km) < NEAR_FIX_KM && norm(km) > 2 * RE() ? { t, km, kind: 'fix' } : null);
   if (!isL) fix = nearFix(info.tArr, endKm);
   // Fixes during the ascent or the parking orbit (STEREO-A's Horizons record
   // runs back past its launch: a fix 8 minutes in) can't be the hand-off:
@@ -311,7 +350,9 @@ export function getDepartureModel(key, opts = {}) {
   }
   const handoffAt = (td) => {
     if (fix) return fix;
-    const tH = Number.isFinite(info.tArr) ? Math.min(td + tSoi, info.tArr) : td + tSoi;
+    // a calculated path's next legs carry on where a first one shorter than the parking coast stops
+    const last = info.wp && info.tArr <= td ? Infinity : info.tArr;
+    const tH = Number.isFinite(last) ? Math.min(td + tSoi, last) : td + tSoi;
     const km = existingKm(key, tH);
     return km ? { t: tH, km, kind: 'soi' } : null;
   };
