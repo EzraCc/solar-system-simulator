@@ -8,13 +8,65 @@
 | New Horizons, Jupiter to Pluto | flyby times and distances | 42,000 km | 26,000 km | under 0.01% |
 | Hayabusa2, launch to Earth flyby | launch time, flyby time and distance, months with ion thrust | 0.63 million km | 0.32 million km | 0.4% |
 | Hayabusa2, Earth to Ryugu | arrival at Ryugu, months with ion thrust | 14.1 million km | 3.7 million km | 10% |
+| the same, fitted to its published ion speed change | and 1,015 m/s in all | 1.2 million km | 0.65 million km | under 1% |
 
 - **A coasting craft comes out well.** Physics leaves little freedom between two flybys. The side it passed on, which was not given, came out right.
 - **An ion craft can be up to about 10% of its distance from the Sun off, over a long stretch.** The months of thrust are published, the direction and level aren't. This is the size of error to state for such stretches (Hayabusa, for one).
-- **The thrust is the least that does the job, so it is a lower bound.** Real craft are steered for other reasons too and use more: Hayabusa2 used 23.7 kg of xenon to Ryugu, the calculated path 18.4; Hayabusa's engines gave [1,400 m/s for 22 kg on the two-year way out](https://www.jstage.jst.go.jp/article/jsts/22/1/22_1_1/_article), the calculated path 785 m/s for 13.4 kg. Never quote the calculated thrust as the craft's.
+- **Without a fitted total, never quote the calculated thrust as the craft's.** It is the least thrust squared times time that does the job. Real craft are steered for other reasons too and use more: Hayabusa2 used 23.7 kg of xenon to Ryugu, the calculated path 18.4; Hayabusa's engines gave [1,400 m/s for 22 kg on the two-year way out](https://www.jstage.jst.go.jp/article/jsts/22/1/22_1_1/_article), the calculated path 785 m/s. It isn't a strict lower bound either: a made-up craft that takes 897 m/s this way can get there on about 700 with fewer, harder pushes.
 - **Two paths can meet the same anchors.** In its first year Hayabusa2 left Earth and came back a year later. It could have done that ahead of Earth or behind it: both fit, 129 million km apart, and least thrust alone picks the wrong one. One distance from the Sun, rounded to 0.01 AU, picks the right one (here taken from the record, as a published figure would give it). So the tool lists every other path that fits, and published facts are gathered as checks.
-- **Checks are distances or totals:** ion speed change, or xenon used, from launch to a date. None is fitted. All their misses together choose between paths. A total comes out short on every path, so it seldom tells two loops apart; distances do.
+- **Published facts are distances or totals** (ion speed change, or xenon used, from launch to a date). Each is held back as a check, or fitted if the input says so: see below. The distances choose between paths, then the totals.
 - **What is not covered:** launch is flown from its closest point to Earth, without the parking orbit; the margins of the anchors are allowed for, not carried through to a margin for each day.
+
+## Fitting published facts
+
+The rule (maintainer, 2026-12-26): where data is limited, fill in what we can and be honest about it. So a published fact that isn't an anchor may shape the path. It opts in with `"fit": true` and its `margin`; the default stays a check.
+
+- **It pulls as hard as its margin allows, never harder than the anchors.** The halves of the path must meet whatever the facts say.
+- **The margin is how the figure was published**, never what makes a path fit: half its last digit (1,400 m/s: 50; 52 million km: 500,000). A distance on a date with no hour also gets half a day of its change.
+- **The output says for each fact:** fitted or held back, published, ours, and the miss. A fitted fact that can't be reached says NOT REACHED.
+- **Agreement with a fitted fact proves nothing.** Only the facts held back do. Keep some back, and say in the mission's text which were fitted.
+
+### Hayabusa2 against its record, which the solver never saw
+
+All facts are JAXA's own published figures: 1,015 m/s and 24 kg ([June 2018, slide 7](https://www.hayabusa2.jaxa.jp/en/enjoy/material/press/Hayabusa2_Press20180607e.pdf)); the speed change of each period and the distances of 2017-07-10 ([July 2017, slides 4 and 11](https://fanfun.jaxa.jp/jaxatv/files/20170712_hayabusa2.pdf)); the distances of 2017-12-14 ([December 2017, slide 4](https://fanfun.jaxa.jp/jaxatv/files/20171214_hayabusa2.pdf)). Worst and median miss in million km:
+
+| Fitted | Launch to Earth: worst | median | Earth to Ryugu: worst | median |
+|---|---:|---:|---:|---:|
+| nothing | 0.63 | 0.32 | 14.13 | 3.67 |
+| speed change, 1,015 m/s | 0.69 | 0.42 | 1.22 | 0.65 |
+| the same, as if published as 1,000 (margin 50) | 0.59 | 0.39 | 1.65 | 0.63 |
+| speed change by the end of each period | 0.62 | 0.28 | **0.80** | 0.43 |
+| xenon, 24 kg, at the 2,800 s in the input | 0.69 | 0.40 | 5.45 | 1.47 |
+| xenon, 24 kg, at the 2,574 s that JAXA's two totals give | 0.68 | 0.42 | 1.21 | 0.65 |
+| four distances | 2.02 | 1.50 | 1.47 | 0.42 |
+| speed change and four distances | 1.36 | 0.96 | 1.44 | 0.38 |
+| speed change by period and four distances | 1.28 | 0.87 | 1.03 | **0.27** |
+| speed change and three of the record's distances, rounded to 1 million km | 1.60 | 1.14 | 1.12 | 0.64 |
+
+- **Fit a published ion speed change.** It takes most of the error out, even rounded to two digits. The total by the end of each period, where published, is better still.
+- **Fit xenon only where the specific impulse is known for the same stretch.** At a round 2,800 s, 24 kg becomes 1,103 m/s, 9% too much.
+- **Distances help the stretch they are in, and can harm the one before.** The four lie between Earth and Ryugu: the median there gets better, and the first year gets worse, as the least thrust takes the rest of the total away from it.
+- **Several paths cost nearly the same,** so differences of about half a million km between rows mean little.
+- One craft was tested. The size of the gain elsewhere isn't known.
+
+### Hayabusa on the way out
+
+It has no record here, only published figures. Fitted to its total (1,400 m/s, margin 50; 22 kg, margin 0.5; specific impulse 3,200 s) and three distances:
+
+| Published | Nothing fitted | Totals | Totals and three distances | Three distances |
+|---|---:|---:|---:|---:|
+| 1,400 m/s | 785 | 1,388, fitted | 1,389, fitted | 1,525 |
+| 22 kg | 12.6 | 22.1, fitted | 22.1, fitted | 24.2 |
+| 52 million km from Earth, 2003-09-12 | +14% | +15% | +0.2%, fitted | +0.1%, fitted |
+| 75 million km from Earth, 2003-12-26 | +2% | +4% | -0.2%, fitted | -0.1%, fitted |
+| 0.86 AU from the Sun, 2004-02-15 | -1% | -1% | -0.2%, fitted | -0.1%, fitted |
+| 15.0 million km from Earth, 2003-07-05, never used | +49% | +48% | +20% | +20% |
+| 340,000 km from the Moon, 2004-05-17, never used | -8% | -9% | +4% | +6% |
+| 910,000 km from Earth, 2004-05-16, never used | 0% | -1% | +4% | +5% |
+
+- **The totals alone give the right thrust, not a better path.** Together with the distances they do.
+- **The distances alone lead to about the published thrust,** which they were never told: 1,525 m/s and 24 kg.
+- **The wrong loop is ruled out:** with the facts fitted it misses the perihelion by 29%.
 
 ## What changed on 2026-12-26
 
@@ -23,4 +75,6 @@
 - **Hayabusa2 moved both ways.** The first stretch went from 3.0 to 0.63 million km at worst, the second from 9.3 to 14.1. The old path wasn't the least and happened to lie nearer the real one there.
 - **Written times were off by up to 3 seconds:** fractions were cut, and leap seconds between launch and the date were left out. Legs flown whole from the file missed by up to 6,171 km (New Horizons) and 4.25 million km (Hayabusa). Now 13 km at most in these runs, and a leg that misses by over 1,000 km is reported as NOT A PATH.
 
-Repeat the New Horizons part against its Horizons fixes, and the least thrust on a made-up ion craft: `tools/check_anchor_path.py` (about 45 s, in `tools/check_all.py`).
+- **A push under 0.01 mN was left out of the file.** Fitted paths have more of them, and one left out put the written leg 1,441 km off at the next flyby. Now all are written.
+
+Repeat the New Horizons part against its Horizons fixes, and the least thrust and the fitted facts on a made-up ion craft: `tools/check_anchor_path.py` (about a minute, in `tools/check_all.py`).
