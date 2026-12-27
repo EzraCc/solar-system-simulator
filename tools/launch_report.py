@@ -4,7 +4,8 @@ long it waits in a parking orbit, when it leaves, and where it meets its own pat
 
     tools/.venv/bin/python tools/launch_report.py psp stereo_a      one or more flights (keys in data/flights/)
 
-The engine's departure (engine/departure.js) is a model: a 10-minute climb, then a 200 km parking orbit until the craft is
+A flight file with `launch.directInjection.t` (the rocket went straight out; when its last burn ended) climbs to that moment.
+For the rest, the engine's departure (engine/departure.js) is a model: a 10-minute climb, then a 200 km parking orbit until the craft is
 at the point where it has to leave. That wait follows from geometry, not from a source. A wait of nearly a whole turn (about
 88 minutes) usually means the real craft went straight out: the point to leave from lay just behind the end of the climb.
 """
@@ -29,7 +30,7 @@ JS = r"""async ({ planets, small, table, flights }) => {
     E.registerFlight(f.key, f);
     const m = E.getDepartureModel(f.key, { table });
     out[f.key] = m && { kind: m.kind, liftoff: iso(m.tL), timeCase: m.timeCase, site: m.site.name, siteCase: m.siteCase, azimuthDeg: m.launchAzimuthDeg,
-      climbMin: (m.tI - m.tL) * 1440, waitMin: Math.max(0, Math.min(m.tDep, m.tEnd) - m.tI) * 1440, leaves: iso(Math.min(m.tDep, m.tEnd)), leavesMin: (Math.min(m.tDep, m.tEnd) - m.tL) * 1440,
+      climbMin: (m.tI - m.tL) * 1440, waitMin: Math.max(0, Math.min(m.tDep, m.tEnd) - m.tI) * 1440, leaves: iso(Math.min(m.tDep, m.tEnd)), leavesMin: (Math.min(m.tDep, m.tEnd) - m.tL) * 1440, leavesKm: Math.hypot(...m.posKm(Math.min(m.tDep, m.tEnd))) - E.PLANET_META.Earth.radiusKm,
       joins: iso(m.tEnd), joinsHours: (m.tEnd - m.tL) * 24, notes: m.notes };
   }
   return out;
@@ -65,7 +66,7 @@ def main():
             print(f"{k}: no departure from Earth is shown")
             continue
         print(f"{k}: liftoff {r['liftoff']} ({r['timeCase']}), {r['site']} ({r['siteCase']})" + (f", azimuth {r['azimuthDeg']:.0f}" if r.get("azimuthDeg") is not None else ""))
-        print(f"  climb {r['climbMin']:.1f} min, wait in parking orbit {r['waitMin']:.1f} min, leaves at {r['leaves']} ({r['leavesMin']:.1f} min after liftoff)")
+        print(f"  climb {r['climbMin']:.1f} min, wait in parking orbit {r['waitMin']:.1f} min, leaves at {r['leaves']} ({r['leavesMin']:.1f} min after liftoff, {r['leavesKm']:,.0f} km up)")
         print(f"  meets its own path at {r['joins']} ({r['joinsHours']:.2f} h, {r['kind']})" + "".join(f"\n  note: {n}" for n in r["notes"]))
         if near_turn(r):
             print("  LONG WAIT: nearly a whole turn. Did it really coast that long, or go straight out? Find a source.")
