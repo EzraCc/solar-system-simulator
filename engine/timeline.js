@@ -8,7 +8,7 @@ import { getRaw, hasPart, listFlights, onFlightChange, registerCache } from './r
 import { GM_SUN_AU3_DAY2 } from './constants.js';
 import { dateFromDaysSinceJ2000, daysSinceJ2000, parseFlightDate } from './time.js';
 import { MOON_META, PLANET_META, PLANET_ORDER, SMALL_BODIES, SUN_COLOR, resolveLockedMoonElements } from './bodies.js';
-import { flightEndpoints, getFlightDates, isMultiLeg, lastContactDays, pathPending } from './flights.js';
+import { flightEndpoints, getFlightDates, isMultiLeg, lastContactDays, legOrigin, pathPending } from './flights.js';
 import { planetocentricEndpointMoon } from './planetocentric.js';
 import { getGAEvents } from './gravityAssist.js';
 
@@ -324,7 +324,7 @@ export function getFlightDestinations(key) {
   const rawKeys = new Set();
   if (isMultiLeg(raw)) {
     raw.legs.forEach((leg) => {
-      if (leg.type === 'lambert') { rawKeys.add(leg.fromBody); rawKeys.add(leg.toBody); }
+      if (leg.type === 'lambert') { rawKeys.add(legOrigin(raw, leg)); rawKeys.add(leg.toBody); }
       else if (leg.type === 'gravity_assist') { rawKeys.add(leg.body); }
       // A planet the craft orbits or passes on planet-centred legs counts
       // too (Pioneer 10/11 and Voyager 1/2 fly their planets on such legs,
@@ -574,7 +574,7 @@ export function flightProfileItems(flightKey) {
   entries.forEach((entry) => {
     if (entry.kind === 'lambert') {
       const leg = entry.leg;
-      const from = describeLegBody(leg.fromBody);
+      const from = describeLegBody(legOrigin(getRaw(flightKey), leg));
       const to = describeLegBody(leg.toBody);
       const verb = isIon ? "Continuous ion-thrust cruise" : "Coast";
       let text = `${verb} from ${from.name} to ${to.name} (${leg.departDate.slice(0, 10)} &rarr; ${leg.arrivalDate.slice(0, 10)})`;

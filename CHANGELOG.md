@@ -11,6 +11,15 @@ published package), so entries are dated instead.
   with the launch. Every audit from now on also checks how the craft really
   left Earth, straight out or by way of a parking orbit, against what the app
   shows (`tools/launch_report.py`).
+- **Calculated flights leave from their launch site** (engine 0.38.0). A
+  flight with no path data used to begin 200 km up, over the wrong part of the
+  world, at the minute of liftoff. Its path is now solved to leave from the
+  real pad in the published direction (`tools/anchor_path.py`), and the engine
+  draws the climb from the pad to where that path begins, marked calculated.
+  Hayabusa's rocket went straight onto its way out, with no parking orbit. The
+  result puts it above NASA's Goldstone station when Goldstone first heard it,
+  23 minutes after liftoff. No flight now in the app moves; Hayabusa will be
+  the first to use it.
 
 ## 2026-12-26
 

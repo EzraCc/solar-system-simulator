@@ -32,6 +32,9 @@ the totals, then the least thrust; every other path that fits is listed.
 The input file (times UTC, distances from the body's center):
 
     {"physical": {"mass": [{"t", "kg", "kind": "known"}], "srp": {"cr", "areaM2"}},
+     (a launch anchor is the injection, minutes after liftoff. With `"pad": {"liftoff", "lat", "lon", "azimuthDeg",
+      "azimuthMarginDeg", "downrangeDeg", "downrangeMarginDeg"}` the path must leave from that place, flown straight up and out
+      in that direction, no parking orbit: only the speed is then free. Without it the solver picks any direction)
      "anchors": [{"id": "a1", "kind": "launch", "t", "body": "Earth", "distanceKm": 6563},
                  {"id": "a2", "kind": "flyby", "t", "body": "Earth", "distanceKm": 10096, "marginKm": 10, "marginS": 60,
                   "source": "...", "side": "best guess"},
@@ -97,7 +100,9 @@ async (a) => {
   window.__at = at;
   const h = 0.02, utc = [];                                    // TT - UTC at the start of every UTC day: leap seconds
   for (let d = Math.floor(lo) - 1.5; d < hi + 2; d++) { const s = PF.ttMinusUtcSeconds(d); utc.push([d + s / 86400, s]); }
-  return { utc, times: a.times.map(tt), bodies: a.bodies.map(([b, iso]) => {
+  const day = (iso) => E.daysSinceJ2000(E.parseFlightDate(iso));
+  const pads = (a.pads || []).map(([lat, lon, iso]) => [E.earthSurfaceDir(lat, lon, day(iso)), E.earthSurfaceDir(90, 0, day(iso))]);
+  return { utc, pads, times: a.times.map(tt), bodies: a.bodies.map(([b, iso]) => {
     const t = tt(iso), k = names.indexOf(b);
     return { p: [at(b, t - h), at(b, t), at(b, t + h)], gm: k >= 0 ? C.COAST_BODIES[k][1] : 0 };
   }) };
@@ -148,6 +153,10 @@ def _shoot(arg):
     return _ENG.page.evaluate(SHOOT_JS, arg)
 
 
+def hours(iso):
+    return dt.datetime.strptime(iso, ISO).timestamp() / 3600
+
+
 def unit(v):
     return v / np.linalg.norm(v)
 
@@ -161,6 +170,7 @@ class Anchor:
             p = np.array(body["p"])
             self.p, self.v, self.acc = p[1], (p[2] - p[0]) / 0.04, (p[2] - 2 * p[1] + p[0]) / 0.02 ** 2
             self.mu = body["gm"] * AU_KM ** 3 / DAY ** 2          # km^3/s^2
+        self.pad = None                                           # launch site at liftoff: (up, east, north), set by Path
         self.shift = None                                         # the time's shift once settled on a whole second, days
         self.k = None                                             # fixed direction the side angle is measured from
 
@@ -178,6 +188,31 @@ class Anchor:
             w = unit(vin) - s
             side = math.atan2(w @ u2, w @ u1)
         return [*vout, side] + ([0.0, 0.0] if self.kind == "flyby" else [])
+
+    def from_pad(self, speed):
+        """First guess for a launch anchor with a pad: straight out in the published direction, at this speed."""
+        (up, east, north), q = self.pad, self.a["pad"]
+        az, down = math.radians(q["azimuthDeg"]), math.radians(q["downrangeDeg"])
+        ahead = math.sin(az) * east + math.cos(az) * north
+        turn = down + math.acos(-1 / (1 + self.a["distanceKm"] * speed * speed / self.mu))
+        s, p = math.cos(turn) * up + math.sin(turn) * ahead, math.cos(down) * up + math.sin(down) * ahead
+        self.k = np.eye(3)[int(np.argmin(np.abs(s)))]
+        u1, u2 = self.frame(s)
+        return [*(speed * s), math.atan2(p @ u2, p @ u1)]
+
+    def launch_angles(self, x):
+        """(downrange, azimuth, turn sideways on the way) in degrees: where the injection is, seen from the pad."""
+        _, pos, vel = self.state(x)
+        up, east, north = self.pad
+        p, v = unit(pos - self.p), unit(vel - self.v)
+        d = unit(p - (p @ up) * up)
+        on = unit(np.cross(np.cross(up, p), p))                    # straight on along the ground track
+        return tuple(math.degrees(q) for q in (math.atan2(np.linalg.norm(np.cross(up, p)), up @ p), math.atan2(d @ east, d @ north), math.atan2(np.cross(on, v) @ p, on @ v)))
+
+    def pad_misses(self, x):
+        q = self.a["pad"]
+        down, az, turn = self.launch_angles(x)
+        return [(down - q["downrangeDeg"]) / q["downrangeMarginDeg"], ((az - q["azimuthDeg"] + 180) % 360 - 180) / q["azimuthMarginDeg"], turn / q["azimuthMarginDeg"]]
 
     def state(self, x):
         """(TT day, position AU, velocity AU/day) from the unknowns."""
@@ -234,13 +269,19 @@ class Path:
         if doc.get("smallBodyFixes"):
             with open(doc["smallBodyFixes"]) as f:
                 small = json.load(f)
-        self.setup = {"from": first, "to": last, "times": times, "bodies": [[a["body"], a["t"]] for a in A if a.get("body")], "small": small}
+        self.setup = {"from": first, "to": last, "times": times, "bodies": [[a["body"], a["t"]] for a in A if a.get("body")], "small": small,
+                      "pads": [[a["pad"]["lat"], a["pad"]["lon"], a["pad"]["liftoff"]] for a in A if a.get("pad")]}
         with ck.Engine() as eng:
             got = eng.page.evaluate(SETUP_JS, self.setup)
             self.check_bodies = eng.page.evaluate(SETUP_JS, {**self.setup, "bodies": [[c["from"], c["t"]] for c in far]})["bodies"]
         T = iter(got["times"])
         B = iter(got["bodies"])
         self.anchors = [Anchor(a, next(T), next(B) if a.get("body") else None) for a in A]
+        for a, axes in zip([a for a in self.anchors if a.a.get("pad")], got["pads"]):
+            up, pole = np.array(axes[0]), np.array(axes[1])
+            if a.kind != "launch" or a.a.get("body") != "Earth" or not 0 < (hours(a.a["t"]) - hours(a.a["pad"]["liftoff"])) * 60 < 30:
+                raise SystemExit("a pad needs a launch anchor at Earth, up to 30 minutes after liftoff (no parking orbit)")
+            a.pad = (up, unit(np.cross(pole, up)), unit(pole - (pole @ up) * up))
         starts, ends = [next(T) for _ in on], [next(T) for _ in on]
         self.kicks = [(next(T), b) for b in burns]
         self.checks = [(next(T), c) for c in far]
@@ -336,6 +377,7 @@ class Path:
             r += [*(d[:3] * AU_KM / MEET_KM), *(d[3:] * KMS * 1000 / MEET_MS)]
         for a, i in zip(self.anchors, self.at):
             r += [*x[i + 4:i + 6]] if a.kind == "flyby" else []    # margins, one unit each
+            r += a.pad_misses(x[i:i + 4]) if a.pad else []
             if a.n and a.a.get("speedKms"):
                 r += [(float(np.linalg.norm(x[i:i + 3])) - a.a["speedKms"]) / a.a.get("marginKms", 0.1)]
         for i, (a, b, most) in enumerate(self.segs):               # least thrust
@@ -633,7 +675,7 @@ class Path:
             for n, a in enumerate(self.anchors):
                 if a.n:
                     vin, vout = pick[n - 1][1] if n else None, pick[n][0] if n < len(pick) else pick[n - 1][1]
-                    x[self.at[n]:self.at[n] + a.n] = a.start(vin, vout)
+                    x[self.at[n]:self.at[n] + a.n] = a.from_pad(float(np.linalg.norm(vout))) if a.pad else a.start(vin, vout)
             out.append((x, [a.k for a in self.anchors]))
         return out
 
@@ -773,6 +815,9 @@ def report(P, x, r, args, commit):
             w.update(distanceKm=round(float(a.a["distanceKm"] + x[i + 4] * a.a.get("marginKm", 0.01 * a.a["distanceKm"])), 1),
                      publishedKm=a.a["distanceKm"], marginKm=a.a.get("marginKm", 0.01 * a.a["distanceKm"]), marginS=a.a.get("marginS", 60),
                      anchorMargins=round(float(np.abs(x[i + 4:i + 6]).max()), 2))
+        if a.pad:
+            down, az, turn = a.launch_angles(x[i:i + 4])
+            w.update(liftoff=a.a["pad"]["liftoff"], downrangeDeg=round(down, 2), azimuthDeg=round(az, 2), turnDeg=round(turn, 2))
         if a.n:
             w["speedKms"] = round(float(np.linalg.norm(x[i:i + 3])), 3)
         wps.append(w)

@@ -182,6 +182,18 @@ def planned_spans(raw):
     return out
 
 
+def launch_waypoint(raw):
+    """{id, body, liftoff} of the calculated launch waypoint the first leg starts at, or None: the engine's departure and
+    timeline need to know it is a launch, and `calculated` stays in the provenance file."""
+    first = next((leg for leg in raw.get("legs") or [] if leg.get("type") != "gravity_assist"), None)
+    start = first.get("fromBody") if first and first.get("type") == "lambert" else None
+    wp = start.get("wp") if isinstance(start, dict) else None
+    for w in (raw.get("calculated") or {}).get("waypoints") or []:
+        if wp and w["id"] == wp and w.get("kind") == "launch" and w.get("body"):
+            return {"id": wp, "body": w["body"], **({"liftoff": w["liftoff"]} if w.get("liftoff") else {})}
+    return None
+
+
 class Writer:
     """Collects output files (relative path -> bytes) with hashed names."""
 
@@ -503,6 +515,9 @@ def build(derived_override=None, run_derive=True):
         planned = planned_spans(raw)
         if planned:
             record["planned"] = planned  # drawn as a plan, not as tracked; from the fixes' kind, which stays in prov
+        launch = launch_waypoint(raw)
+        if launch:
+            record["launchWaypoint"] = launch   # a calculated flight's start (engine flights.js launchWaypoint)
         files = {}
 
         # tier 0b + tier 2 legs
