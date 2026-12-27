@@ -4,6 +4,14 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-27
+
+- **Audited missions can be checked again** (`tools/pipeline.py`, job
+  `verify`). A fresh reviewer tests the live file against its sources, starting
+  with the launch. Every audit from now on also checks how the craft really
+  left Earth, straight out or by way of a parking orbit, against what the app
+  shows (`tools/launch_report.py`).
+
 ## 2026-12-26
 
 - **Published facts can shape a calculated path** (`tools/anchor_path.py`).
