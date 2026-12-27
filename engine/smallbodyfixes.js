@@ -20,11 +20,11 @@
 //    (engine nbody.js, rkf78; planets on their analytic orbits,
 //    computeStateVectorAnalytic, so every device and the tool's check get
 //    the same numbers), once, the first time a date in that span is drawn;
-//    kept as samples every SMALL_BODY_SAMPLE_DAYS and read by cubic Hermite
-//    interpolation (no per-frame work; ~5 ms per year of span on a
-//    desktop). The tool checks it against Horizons day by day over the
-//    whole interval. On Lucy's targets, 3 years out it is within 0.12-0.81
-//    of 1e-5 r: the analytic planets set that (with Horizons planet fixes
+//    kept as samples (sampleDays: every 16 days from 2 AU out, closer
+//    together nearer the Sun) and read by cubic Hermite interpolation (no
+//    per-frame work; 3-10 ms per year of span on a desktop). The tool
+//    checks it against Horizons day by day over the whole interval. On
+//    Lucy's targets, 3 years out it is within 0.12-0.81 of 1e-5 r: the analytic planets set that (with Horizons planet fixes
 //    it is 0.02-0.13, but 7 times slower and dependent on which planet
 //    chunks have loaded);
 //  - beyond every `show` interval (`hidden`): the app doesn't draw the body.
@@ -61,7 +61,12 @@ import { clearCaches } from './registry.js';
 import { ttMinusUtcSeconds } from './planetfixes.js';
 
 const J2000 = 2451545.0;
-export const SMALL_BODY_SAMPLE_DAYS = 16;   // Hermite error ~5 km at 2 AU (tested 4, 8, 16 d on Lucy's targets)
+// Days between samples at distance r (AU) from the Sun: 16 from 2 AU out, and in step with the orbital rate, r^1.5,
+// nearer (engine 0.39.1). The curve between samples is off by (rate x step)^4 / 384 of r, so this keeps it a small,
+// steady share of the 1e-5 r limit: under 0.08 for our bodies, 0.12 for a made-up comet at 0.3 AU, and 0.15 where
+// Itokawa passes Earth, whose pull the rule doesn't count. 16 days everywhere left it at 3 times the limit near 1 AU.
+export const SMALL_BODY_SAMPLE_DAYS = 16, SMALL_BODY_SAMPLE_AU = 2;
+const sampleDays = (r) => SMALL_BODY_SAMPLE_DAYS * Math.min(1, r / SMALL_BODY_SAMPLE_AU) ** 1.5;
 const GM_MOON_KM3_S2 = 4902.800118;     // DE440; PLANET_ELEMENTS' Earth is the Earth-Moon barycentre
 const KM3S2_TO_AU3D2 = GM_SUN_AU3_DAY2 / GM_SUN_KM3_S2;
 // Exported (engine 0.18.0) for coastlegs.js, which uses the same planets.
@@ -100,17 +105,19 @@ function planetPull(t, x, out, q) {
 }
 
 // Integrate a body from (t0, pos, vel) to t1 with the Sun and planets;
-// samples every SMALL_BODY_SAMPLE_DAYS and at t1, in time order. Exported
+// samples sampleDays apart and at t1, in time order. Exported
 // for tools/fit_small_body_fixes.py's check against Horizons. push: the
 // body's own (a comet's gas), or null.
 export function integrateSmallBody(t0, pos, vel, t1, push = null) {
   const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [{ name: 'b', pos, vel, push }], epoch: t0 });
   const forces = [(t, x, v, out) => planetPull(t, x, out, 3)];
-  const dir = Math.sign(t1 - t0), n = Math.max(1, Math.ceil(Math.abs(t1 - t0) / SMALL_BODY_SAMPLE_DAYS));
+  const dir = Math.sign(t1 - t0);
   const ts = [t0], P = [pos.slice()], V = [vel.slice()];
   let s = sys0;
-  for (let k = 1; k <= n; k++) {
-    const t = k === n ? t1 : t0 + dir * k * SMALL_BODY_SAMPLE_DAYS;
+  for (let t = t0, last = false; !last;) {
+    const h = sampleDays(Math.hypot(...P[P.length - 1]));
+    last = !(Math.abs(t1 - t) > h);       // so a state that isn't a number ends the loop too
+    t = last ? t1 : t + dir * h;
     s = integrate(s, t, { method: 'rkf78', tol: 1e-10, forces });
     ts.push(t); P.push([s.x[3] - s.x[0], s.x[4] - s.x[1], s.x[5] - s.x[2]]); V.push([s.v[3] - s.v[0], s.v[4] - s.v[1], s.v[5] - s.v[2]]);
   }
