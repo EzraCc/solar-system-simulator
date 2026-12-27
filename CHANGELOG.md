@@ -23,8 +23,12 @@ published package), so entries are dated instead.
 - **How the 11 audited missions left Earth is checked** against published
   launch timelines (the "Launch" part of each record in `docs/audits/`). Ten
   circled Earth first, as the app shows, and leave within about 13 minutes of
-  the real burn. BepiColombo went straight out; the app still shows it waiting
-  in orbit for 8 minutes.
+  the real burn. BepiColombo went straight out; the app showed it waiting
+  in orbit for 8 minutes, fixed below.
+- **BepiColombo leaves Earth the way it did** (engine 0.39.0): one climb from
+  Kourou to the end of its rocket's only upper-stage burn, 24.6 minutes after
+  liftoff, then its tracked path. The speed there is the published 10.99 km/s.
+  Any mission can now say its rocket went straight out. No other flight moves.
 
 ## 2026-12-26
 

@@ -1864,6 +1864,7 @@
     "rocket": "Ariane 5 ECA (flight VA245)",
     "provider": "Arianespace",
     "source": ["esa-fact-sheet", "hz-121-sun-2026-12-22"],
+    "directInjection": { "t": "2018-10-20T02:10:06Z", "source": "arianespace-va245-kit" },
     "massKg": {
       "stackAtLaunch": 4100,
       "stackAtLaunchSource": "esa-fact-sheet",
@@ -1879,7 +1880,7 @@
         "note": "not re-readable 2026-12-20; kept as the finer-grained set"
       }
     },
-    "note": "01:45:28 UTC is in ESA's fact sheet ('Launch date: 20 October 2018, 01:45:28 UTC'); the Horizons header says 01:45 UTC. Parking orbit and departure burn: not published in what was read (the Horizons record starts 02:14 UTC, about 29 minutes after lift-off)."
+    "note": "01:45:28 UTC is in ESA's fact sheet ('Launch date: 20 October 2018, 01:45:28 UTC'); the Horizons header says 01:45 UTC. No parking orbit: the upper stage fired once, from 8 min 47 s to 24 min 38 s after lift-off, and the spacecraft separated at 26 min 47 s (planned times, Arianespace launch kit). The Horizons record starts at 02:14 UTC, about 29 minutes after lift-off; followed back to the end of the burn it gives 10.99 km/s, the speed ArianeGroup published."
   },
   "summary": "BepiColombo is Europe's first mission to Mercury, flown jointly with Japan: two orbiters, ESA's Mercury Planetary Orbiter and JAXA's Mio, travelled together on an ion-propelled transfer module. Launched in October 2018, it used nine gravity assists (swing-bys of Earth, Venus twice, and Mercury six times) to slow down enough to be captured, entered orbit around Mercury on 21 November 2026, and released Mio on 9 December 2026.",
   "goals": "Mercury is the least explored of the inner planets, and the only one apart from Earth with a global magnetic field. The two orbiters work as a pair: the planetary orbiter maps the surface and measures the interior, composition, thin atmosphere and polar deposits, while Mio studies the magnetic field and how the solar wind shapes the magnetosphere. A radio-science experiment will also test Einstein's general relativity close to the Sun. It builds on NASA's MESSENGER, with higher-resolution instruments across more wavelengths.",
@@ -3344,6 +3345,18 @@
       "url": "https://sci.esa.int/web/bepicolombo/-/47346-fact-sheet",
       "accessed": "2026-12-20",
       "note": "Read in full: launch 20 October 2018, 01:45:28 UTC, Ariane 5; launch mass 4100 kg; 'the MTM provides up to 290 mN of thrust'; nine gravity assists; MPO 480 x 1500 km 2.3 h; Mio 590 x 11 640 km 9.3 h; MPO 1150 kg and Mio 275 kg in Mercury orbit (the MPO figure here differs from BR-335's 1230 kg, which is a different date and basis)."
+    },
+    {
+      "id": "arianespace-va245-kit",
+      "type": "publication",
+      "tier": "primary",
+      "authors": ["Arianespace"],
+      "year": 2018,
+      "title": "Flight VA245: BepiColombo (launch kit)",
+      "venue": "Arianespace, September 2018",
+      "url": "http://www.arianespace.com/wp-content/uploads/2018/10/VA245-launchkit-EN.pdf",
+      "accessed": "2026-12-27",
+      "note": "Read as the Internet Archive copy of 2018-10-21. Planned times after lift-off: upper stage ignition 8 min 47 s, injection 24 min 38 s, separation 26 min 47 s; first signal at Ascension 13:22, Libreville 17:46, Malindi 21:59. Its 1,449 km and 10,155 m/s 'at orbital injection' match our track at the separation (1,459 km; the speed relative to the turning Earth), not at the end of the burn."
     },
     {
       "id": "esa-br335-2017",
