@@ -6,6 +6,15 @@ published package), so entries are dated instead.
 
 ## 2026-12-27
 
+- **Hayabusa has its whole flight** (`docs/audits/hayabusa.md`). Only its last
+  17 months are in JPL Horizons, and most of that is a plan. The way out to
+  Itokawa and most of the way home are now calculated between published dates
+  and distances, and drawn dashed: from the launch pad in Japan, past Earth in
+  May 2004, to the asteroid and back. The last 51 minutes are flown forward
+  from the last known position, and end about 4 km from the navigators' own
+  solution for the entry. The weakest part is the week before arrival, up to
+  430 km off. New text, checked against its sources, and two more
+  waypoints for Earth.
 - **Audited missions can be checked again** (`tools/pipeline.py`, job
   `verify`). A fresh reviewer tests the live file against its sources, starting
   with the launch. Every audit from now on also checks how the craft really
