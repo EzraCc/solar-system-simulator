@@ -19,8 +19,8 @@
 | 2005-09-12 | 2007-04-25 | drawn at Itokawa's center, though it stayed kilometers to thousands of kilometers away |
 | 2007-04-25 | 2009-01-26 | calculated from Itokawa to the first Horizons position; nothing fitted |
 | 2009-01-26 | 2010-06-13 13:00 | Horizons |
-| 2010-06-13 13:00 | 13:51 | calculated: the last position flown forward, nothing adjusted |
 
+- **The path ends at 13:00 UTC on 2010-06-13**, with the Horizons data. The entry at 13:51 is in the text, not drawn (maintainer, 2026-12-27).
 - **Horizons part:** 10 fixes, every leg inside the bound (60 s along the path, 1,000 km to the side); the worst is 922 km and 39 s. Three fixes are provisional. No burn or leg crosses either jump.
 - **Fitted, so they prove nothing:** 52 and 75 million km from Earth (2003-09-12, 2003-12-26), 0.86 AU from the Sun (2004-02-15), 1,400 m/s and 22 kg of xenon by 2005-08-28, and 40,000 and 1,900 km from Itokawa (2005-07-29, 2005-09-01).
 
@@ -41,7 +41,6 @@
 | Three distances, 2007 and 2008 | 0.2 to 0.8% off | 0.95 to 2.5 AU |
 | Speed change to October 2007 | 1,777 m/s | 1,700 m/s |
 | Xenon, whole mission | 33 kg | 47 kg |
-| Entry, 2010-06-13 13:51:12 | 199.9 km up, 27.37 S 126.42 E | 202.0 km up, 27.36 S 126.39 E: about 4 km apart (JPL's solution, Cassell and others 2011) |
 
 **The last week before Itokawa is braked too gently.** The solver can't use a published speed yet. The misses are inside 1,000 km.
 

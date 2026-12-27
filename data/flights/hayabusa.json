@@ -8,8 +8,8 @@
       "source": "JAXA ISAS, 2005-12-14 (https://www.isas.jaxa.jp/e/snews/2005/1214.shtml): out of ground contact since 9 December; A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 239 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=239): controllers re-established contact on 23 January 2006"
     }
   ],
-  "lastContact": "2010-06-13T13:51Z",
-  "lastContactSource": "A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 239 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=239): released its capsule on 13 June 2010 and burned up entering the atmosphere at 13:51 UT",
+  "lastContact": "2010-06-13T13:00Z",
+  "lastContactSource": "The path ends here, with the JPL Horizons data; the craft burned up at 13:51. A. A. Siddiqi, Beyond Earth (NASA SP-2018-4041), p. 239 (https://www.nasa.gov/sites/default/files/atoms/files/beyond-earth-tagged.pdf#page=239): released its capsule on 13 June 2010 and burned up entering the atmosphere at 13:51 UT",
   "key": "hayabusa",
   "name": "Hayabusa",
   "destinationLabel": "Asteroid Itokawa and back to Earth",
@@ -94,7 +94,7 @@
       "source": ["jaxa-2010-06-14", "siddiqi-2018"]
     }
   ],
-  "modelNote": "No tracking data is public for most of this flight. From launch in May 2003 to Itokawa in September 2005, and from April 2007 to January 2009, the path is calculated and drawn dashed. On the way out it is built from the launch at Uchinoura, the Earth flyby of May 2004, and the arrival. When the craft was put on its way (about seven and a half minutes after liftoff), its height of 200 km then, and the 12 degrees it had traveled around Earth are assumptions. The path was then shaped to fit seven published figures: 52 and 75 million km from Earth on September 12 and December 26, 2003; 0.86 astronomical units from the Sun in February 2004; 1,400 meters per second of speed added by the ion engines and 22 kg of xenon used by August 28, 2005; and 40,000 km from Itokawa on July 29 and 1,900 km on September 1, 2005. Agreeing with those seven proves nothing about the path. The test is what it was not told. Japan reported that the craft was more than 0.1 astronomical units from Earth in early July 2003; the path passes that distance on June 26, about a week early. Distances from Earth, the Moon, and the Sun between May 2004 and May 2008 are off by 0.2 to 6.3 percent. Those for 2010, on the path from Horizons, are off by 0.8 to 4.2 percent; most were published rounded. The last approach to Itokawa is much worse. The path is 2,843 km away on August 28, 2005, where about 3,500 km was published; 1,249 km for 1,000 on September 4; 1,030 km for under 700 on September 5; 652 km for 220 on September 7; 347 km for 70 on September 9; and 206 km for 30 on September 10. The craft braked in steps on dates that were not published, so the dates and sizes of the braking burns here are assumed. They are 0.07, 0.59, 0.20, and 1.72 meters per second. On August 28 the drawn craft closes on Itokawa at about 2.7 meters per second, where about 10 was published. From September 2005 to April 2007 the craft is drawn at Itokawa itself, although it stayed some kilometers to thousands of kilometers away. The engine thrust is calculated, and it is not the thrust as flown: it is near zero from late February through March 2004 and from June to early August 2005, although the engines were reported on. The date the engines restarted after the Earth flyby is an assumption, taken from the plan. The mass at departure from Itokawa, 423 kg, is added up from published figures. No published figure was fitted on the way back. From January 2009 the path follows the Horizons service of NASA's Jet Propulsion Laboratory: a plan until June 9, 2010, tracked positions to June 12, then a prediction to 13:00 Universal Time on June 13. In the plan, two small pushes on June 5 and 6, 2010 (3.9 and 3.3 meters per second) nearly cancel each other. They follow a feature of the planned path and are not maneuvers that Japan reported. The last 51 minutes, to the entry into the atmosphere at 13:51, are calculated from that last position with no adjustment. At 13:51:12 they are about 4 km from the navigation solution of that laboratory, published by Cassell and others (2011).",
+  "modelNote": "No tracking data is public for most of this flight. From launch in May 2003 to Itokawa in September 2005, and from April 2007 to January 2009, the path is calculated and drawn dashed. On the way out it is built from the launch at Uchinoura, the Earth flyby of May 2004, and the arrival. When the craft was put on its way (about seven and a half minutes after liftoff), its height of 200 km then, and the 12 degrees it had traveled around Earth are assumptions. The path was then shaped to fit seven published figures: 52 and 75 million km from Earth on September 12 and December 26, 2003; 0.86 astronomical units from the Sun in February 2004; 1,400 meters per second of speed added by the ion engines and 22 kg of xenon used by August 28, 2005; and 40,000 km from Itokawa on July 29 and 1,900 km on September 1, 2005. Agreeing with those seven proves nothing about the path. The test is what it was not told. Japan reported that the craft was more than 0.1 astronomical units from Earth in early July 2003; the path passes that distance on June 26, about a week early. Distances from Earth, the Moon, and the Sun between May 2004 and May 2008 are off by 0.2 to 6.3 percent. Those for 2010, on the path from Horizons, are off by 0.8 to 4.2 percent; most were published rounded. The last approach to Itokawa is much worse. The path is 2,843 km away on August 28, 2005, where about 3,500 km was published; 1,249 km for 1,000 on September 4; 1,030 km for under 700 on September 5; 652 km for 220 on September 7; 347 km for 70 on September 9; and 206 km for 30 on September 10. The craft braked in steps on dates that were not published, so the dates and sizes of the braking burns here are assumed. They are 0.07, 0.59, 0.20, and 1.72 meters per second. On August 28 the drawn craft closes on Itokawa at about 2.7 meters per second, where about 10 was published. From September 2005 to April 2007 the craft is drawn at Itokawa itself, although it stayed some kilometers to thousands of kilometers away. The engine thrust is calculated, and it is not the thrust as flown: it is near zero from late February through March 2004 and from June to early August 2005, although the engines were reported on. The date the engines restarted after the Earth flyby is an assumption, taken from the plan. The mass at departure from Itokawa, 423 kg, is added up from published figures. No published figure was fitted on the way back. From January 2009 the path follows the Horizons service of NASA's Jet Propulsion Laboratory: a plan until June 9, 2010, tracked positions to June 12, then a prediction to 13:00 Universal Time on June 13. In the plan, two small pushes on June 5 and 6, 2010 (3.9 and 3.3 meters per second) nearly cancel each other. They follow a feature of the planned path and are not maneuvers that Japan reported. The path ends there, less than an hour before the craft entered the atmosphere.",
   "schemaVersion": 2,
   "sources": [
     {
@@ -719,19 +719,6 @@
       "tier": "primary",
       "read": true,
       "note": "Abstract only: over about two years on the way out, 1,400 m/s of speed change, 22 kg of xenon, 25,800 h; about 8 mN and 3,200 s per engine."
-    },
-    {
-      "id": "cassell-2011",
-      "type": "publication",
-      "authors": ["A. M. Cassell", "M. W. Winter", "G. A. Allen Jr.", "J. H. Grinstead", "M. E. Antimisiaris", "J. Albers", "P. Jenniskens"],
-      "year": 2011,
-      "title": "Hayabusa Re-entry: Trajectory Analysis and Observation Mission Design",
-      "venue": "NASA Ames Research Center, NTRS 20110015027",
-      "url": "https://ntrs.nasa.gov/citations/20110015027",
-      "accessed": "2026-12-27",
-      "tier": "navigation",
-      "note": "Table 2, JPL navigation's last solution: 13:51:12.00 UTC, altitude 202.0308 km, latitude -27.3606 (geodetic), longitude 126.3857, inertial speed 12.0348 km/s, flight path angle -12.3501 degrees.",
-      "read": true
     }
   ],
   "legs": [
@@ -917,27 +904,6 @@
       "departDate": "2010-06-12T23:58:53.815391Z",
       "arrivalDate": "2010-06-13T12:59:53.815405Z",
       "join": "blend"
-    },
-    {
-      "type": "lambert",
-      "model": "nbody",
-      "estimate": true,
-      "join": "forward",
-      "fromBody": {
-        "fixedPos": [-0.1366577348881171, -1.006314490030692, 5.088165365378847e-05],
-        "fixedVel": [0.01943828016609874, -0.005550317981642395, -0.0008077314688085203],
-        "wp": "w-last"
-      },
-      "toBody": {
-        "fixedPos": [-0.135927165996, -1.006514669921, 1.8499576e-05],
-        "fixedVel": [0.02334824264222, -0.00440798983297, -0.00088436018279],
-        "wp": "w-entry"
-      },
-      "departDate": "2010-06-13T12:59:53.815405Z",
-      "arrivalDate": "2010-06-13T13:51:00Z",
-      "forces": {
-        "srp": false
-      }
     }
   ],
   "physical": {
@@ -2844,23 +2810,6 @@
         "kind": "state",
         "source": "hz-130",
         "generator": "anchor_path.py@2b2cc9a8d14a"
-      },
-      {
-        "id": "w-last",
-        "t": "2010-06-13T12:59:53.815405Z",
-        "pos": [-0.1366577348881171, -1.006314490030692, 5.088165365378847e-05],
-        "vel": [0.01943828016609874, -0.005550317981642395, -0.0008077314688085203],
-        "kind": "state",
-        "source": "hz-130-sun-2026-12-27",
-        "generator": "engine@0.38.0 (Horizons state copied)"
-      },
-      {
-        "id": "w-entry",
-        "t": "2010-06-13T13:51:00Z",
-        "pos": [-0.135927165996, -1.006514669921, 1.8499576e-05],
-        "vel": [0.02334824264222, -0.00440798983297, -0.00088436018279],
-        "kind": "state",
-        "generator": "engine@0.38.0 (coast from w-last)"
       }
     ],
     "legColumns": ["leg", "maxKm", "timingS", "ratio"],
@@ -3273,13 +3222,6 @@
         "tool": "pull_horizons.py@2b2cc9a8d14a",
         "engine": "0.38.0",
         "generated": "2026-12-27T17:14:42Z"
-      },
-      {
-        "kind": "calculated",
-        "from": "2010-06-13T12:59:53.815405Z",
-        "to": "2010-06-13T13:51:00Z",
-        "legs": [12, 12],
-        "tool": "engine@0.38.0"
       }
     ]
   },
