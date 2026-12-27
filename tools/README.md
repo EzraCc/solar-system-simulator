@@ -504,5 +504,6 @@ The tools it uses, each also usable by hand:
   stretches (`pull_horizons.py`), each with its own mass, sunlight, and thrust; stops at an overlap, and at a gap or jump nobody declared.
 - `audit_text.py`: checks a mission's text (sources, dates, facts told twice) and puts it into the flight file.
 - `thrust_pieces.py`: ion thrust fitted one orbit solution at a time, then joined with one mass history.
-- `anchor_path.py`: a calculated path for a craft with no trajectory data (`docs/fit-reports/anchor-paths.md`).
+- `anchor_path.py`: a calculated path for a craft with no trajectory data (`docs/fit-reports/anchor-paths.md`). A published distance, ion
+  speed change, or amount of xenon is a check, or shapes the path where the input says `"fit": true` with its margin.
 - `check_pipeline.py`, `check_anchor_path.py`, `check_assemble_flight.py`: their tests, in `check_all.py`.
