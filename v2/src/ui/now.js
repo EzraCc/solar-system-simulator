@@ -12,6 +12,7 @@ import { layout } from './layout.js';
 import { selectFlight, exitMission } from './taps.js';
 import { phasesFor, chapterAt } from './chapters.js';
 import { onFlightChange } from '../../../engine/index.js';
+import { isPlannedAt } from '../render/planned.js';
 
 // F8: decade chips are hidden until the decade summary exists (later feature).
 const SHOW_DECADES = false;
@@ -190,7 +191,10 @@ export function mountNow(index) {
   function renderList(s) {
     const t = s.days;
     const act = activeFlights(index, t);
-    for (const a of act) a.phase = rowPhase(a.key, a.rec, t, a.phase);
+    for (const a of act) {
+      a.phase = rowPhase(a.key, a.rec, t, a.phase);
+      if (isPlannedAt(a.key, t)) a.phase = [`${a.phase[0]} · planned`, `${a.phase[1]} planned`]; // render/planned.js
+    }
     const dateStr = formatDate(t);
     const nsig = act.map((a) => a.key + ':' + a.phase[0]).join('|') + '#' + dateStr;
     if (nsig === sig) return;

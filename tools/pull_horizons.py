@@ -1160,9 +1160,13 @@ NOSTEP = []      # burns the engine's coast explains (no step left to fit): repo
 
 
 def fix_kind(d, fit_end, predicted):
-    """'predicted' after the header's fit-through date, or inside a plan's predicted stretch (a record whose header
-    dates its files but gives no fit-through line: STEREO-B's, after contact was lost)."""
-    return "predicted" if (fit_end and d >= fit_end) or any(a <= d < b for a, b in predicted) else "tracked"
+    """'predicted' inside a plan's predicted stretch, or after the header's fit-through date. Up to the end of the last
+    listed stretch the plan's list decides alone, so tracking that came back after that date stays 'tracked' (STEREO-B's
+    2016 recovery, two years after its fit-through date)."""
+    if any(a <= d < b for a, b in predicted):
+        return "predicted"
+    listed = bool(predicted) and d < max(b for _, b in predicted)
+    return "predicted" if fit_end and d >= fit_end and not listed else "tracked"
 
 
 def is_join(kick, seconds):

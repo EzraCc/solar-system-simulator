@@ -6,6 +6,13 @@ published package), so entries are dated instead.
 
 ## 2026-12-26
 
+- **Published facts can shape a calculated path** (`tools/anchor_path.py`).
+  Where a craft has no path data, a published speed change, amount of xenon,
+  or distance can now be fitted, as hard as its published precision allows.
+  Tested on Hayabusa2 against its real path, which the solver never sees: the
+  way to Ryugu is at most 1.2 million km off, where it was 14.1. The output
+  says which facts were fitted and which were held back as checks.
+
 - **A stay at an asteroid can be placed from Horizons alone**
   (`tools/fit_small_body_fixes.py`), with landings inside it. Before, the
   mission had to have its own file of the asteroid, and Hayabusa has none we
@@ -14,7 +21,7 @@ published package), so entries are dated instead.
 - **Calculated ion-engine paths use the least thrust that works**
   (`tools/anchor_path.py`). The solver used to stop with the engine at full
   power: Hayabusa's way to Itokawa needed 2,707 m/s, and now 785. The real
-  craft used 1,400, so a calculated path's thrust is a lower limit. Times are
+  craft used 1,400, so a calculated path's thrust is usually too low. Times are
   written to the nearest second, leap seconds included, and a published speed
   change or amount of xenon can be listed as a check.
 
@@ -24,6 +31,16 @@ published package), so entries are dated instead.
   gap or jump that nobody declared. A new mission now brings its own plan as a
   file (`--plan`), which can mark stretches as planned and name the places
   where the record jumps. Needed for Hayabusa, whose record starts in 2009.
+
+- **Planned stretches look planned** (v2). Where a craft's path follows the
+  mission's published plan and not tracking, the line is fainter and dotted,
+  and the pane says "planned" while the date is in that stretch. Nine flights
+  have one: Deep Space 1, Hayabusa2, Lucy, New Horizons, OSIRIS-REx, Parker,
+  Psyche, STEREO-A, and STEREO-B. The help's map key names the new line.
+
+- **STEREO-B's 2016 recovery counts as tracked.** Two of its path points were
+  marked as planned, though they come from the tracking done after contact
+  returned.
 
 ## 2026-12-25
 

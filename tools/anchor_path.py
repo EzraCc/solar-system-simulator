@@ -10,13 +10,24 @@ halves of every stretch meet in the middle:
   and the time may move within their published margins.
 - ion thrust: a push for each stretch of `days` inside the published on and off dates, the least that does the job
   (thrust squared times time), within the engine's published maximum. Mass goes down with it at the published specific
-  impulse. A real craft uses more: it is steered for other reasons too.
+  impulse. A real craft uses more: it is steered for other reasons too. A fitted total makes it use what was published,
+  spread as evenly as the anchors let it.
 - corrections: a push at a published date, about the published size.
 
-Everything is calculated, and marked so: never a Horizons fix. Published facts that aren't anchors are checks, distances
-and totals (ion speed change or xenon used from launch to a date) alike: the report lists how far the path misses each.
-Where several paths meet the same anchors (a one-year loop can go ahead of Earth or behind it), the checks choose, then
-the least thrust; every other path that fits is listed.
+Everything is calculated, and marked so: never a Horizons fix. Published facts that aren't anchors are distances, and totals
+(ion speed change or xenon used from launch to a date). Each is held back, a check, unless the input says `"fit": true` with
+its `margin` (maintainer, 2026-12-26: where data is limited, fill in what we can and be honest about it):
+
+- **fitted**: the path is shaped by it, pulled as hard as the margin allows. The anchors come first: the halves must meet
+  whatever the facts say, and a distance never pulls harder than the loosest flyby distance. That the path agrees with it
+  proves nothing about the path. One it can't reach is listed as NOT REACHED.
+- **held back**: listed with its miss, and the only evidence of how good the path is. Keep some back.
+
+The margin is how the figure was published, never what makes a path fit: half of its last digit (1,400 m/s to two digits:
+50; 52 million km: 500,000), and for a distance on a date with no hour, half a day of its change as well. A published speed
+change is the better total: xenon also hangs on the specific impulse, which is often a round number.
+Where several paths meet the same anchors (a one-year loop can go ahead of Earth or behind it), the distances choose, then
+the totals, then the least thrust; every other path that fits is listed.
 
 The input file (times UTC, distances from the body's center):
 
@@ -28,8 +39,8 @@ The input file (times UTC, distances from the body's center):
                  {"id": "a4", "kind": "state", "t", "pos": [AU], "vel": [AU/day]}],   where real data begins
      "engine": {"isp": 3000, "on": [{"from", "to", "maxMn": 22, "days": 20}]},
      "burns": [{"t", "sizeMs": 18}],
-     "checks": [{"t", "from": "Earth", "km": 7200000, "source": "..."}, {"t", "from": "Sun", "km": ...},
-                {"t", "ionSpeedMs": 500, "source": "..."}, {"t", "xenonKg": 22, "source": "..."}]}
+     "checks": [{"t", "from": "Earth", "km": 7200000, "source": "..."}, {"t", "from": "Sun", "km": ..., "margin": 500000},
+                {"t", "ionSpeedMs": 1400, "margin": 50, "fit": true, "source": "..."}, {"t", "xenonKg": 22, "source": "..."}]}
 
     tools/.venv/bin/python tools/anchor_path.py staging/pipeline/hayabusa/path/anchors.json --out staging/pipeline/hayabusa/path/anchor_path.json
     ... --against hayabusa2       compare with a checked record that the solver never sees (how good is the method?)
@@ -208,6 +219,8 @@ class Path:
         on, burns = (doc.get("engine") or {}).get("on", []), doc.get("burns", [])
         far, totals = [c for c in doc.get("checks", []) if "km" in c], [c for c in doc.get("checks", []) if "km" not in c]
         for c in doc.get("checks", []):
+            if c.get("fit") and not c.get("margin", 0) > 0:
+                raise SystemExit(f"the check of {c['t']} is to be fitted: it needs its margin, from how the figure was published")
             if not A[0]["t"] < c["t"] <= A[-1]["t"]:
                 raise SystemExit(f"the check of {c['t']} is outside the path, {A[0]['t']} to {A[-1]['t']}")
             if sum(k in c for k in ("km", "ionSpeedMs", "xenonKg")) != 1:
@@ -232,6 +245,12 @@ class Path:
         self.kicks = [(next(T), b) for b in burns]
         self.checks = [(next(T), c) for c in far]
         self.totals = [(next(T), c) for c in totals]              # published speed change or xenon used, from launch to then
+        # published facts the path is fitted to: (TT day, fact, one unit of miss, the Sun's or body's place). A distance never
+        # pulls harder than the loosest flyby distance: the anchors come first
+        floor = max([a["marginKm"] if "marginKm" in a else 0.01 * a["distanceKm"] for a in A if a["kind"] == "flyby"] or [0.0])
+        self.facts = [(t, c, c["margin"], None) for t, c in self.totals if c.get("fit")]
+        self.facts += [(t, c, max(c["margin"], floor), np.array(b["p"][1])) for (t, c), b in zip(self.checks, self.check_bodies) if c.get("fit")]
+        self.pull = False                                         # facts pull only once the halves meet: solve()
         self.segs = []                                            # (from, to, most mN), never across an anchor
         for q, a, b in zip(on, starts, ends):
             cuts = [a] + [x.t for x in self.anchors if a < x.t < b] + [b]
@@ -277,8 +296,26 @@ class Path:
                 mine = set(range(self.at[k], self.at[k + 1]))
                 mine |= {self.seg0 + 3 * i + j for i, (a, b, _) in enumerate(self.segs) if b > lo and a < hi for j in range(3)}
                 mine |= {self.kick0 + 3 * i + j for i, (q, _) in enumerate(self.kicks) if lo < q < hi for j in range(3)}
-                out.append((mine, {"t": t, "pos": p.tolist(), "vel": v.tolist(), "to": [mid], **self.push(x, min(lo, t), max(hi, t))}))
+                see = sorted((q for q in self.seen() if ta <= q <= tb and (q <= mid) == (k == n)), reverse=k != n)
+                out.append((mine, {"t": t, "pos": p.tolist(), "vel": v.tolist(), "to": [*see, mid], **self.push(x, min(lo, t), max(hi, t))}))
         return out
+
+    def seen(self):
+        """The days on which a fitted distance needs the craft's place."""
+        return sorted({t for t, _, _, b in self.facts if b is not None}) if self.pull else []
+
+    def fact_misses(self, x, ends):
+        """Each fitted fact's miss, in its margins: the totals, then the distances."""
+        if not self.pull:
+            return []
+        place = {}
+        for n in range(len(self.anchors) - 1):
+            ta, tb = self.anchors[n].t, self.anchors[n + 1].t
+            for k in (0, 1):
+                see = sorted((q for q in self.seen() if ta <= q <= tb and (q <= (ta + tb) / 2) == (k == 0)), reverse=k == 1)
+                place.update(zip(see, ends[2 * n + k]))
+        return [*self.total_misses(x), *((float(np.linalg.norm(np.array(place[t][:3]) - body)) * AU_KM - c["km"]) / unit_
+                                         for t, c, unit_, body in self.facts if body is not None)]
 
     def shoot(self, shots):
         n = max(1, math.ceil(len(shots) / (3 * self.jobs)))
@@ -290,11 +327,12 @@ class Path:
         return out
 
     def residual(self, x, ends):
-        """Six for each stretch (the halves' miss), then what should be small: margins, thrust, corrections. The engine's
+        """Six for each stretch (the halves' miss), then what should be small: margins, thrust, corrections, and the misses
+        of the facts the path is fitted to, each in its margin. The engine's
         most is not in here: descend() holds it as a limit."""
         r = []
         for n in range(len(self.anchors) - 1):
-            d = np.array(ends[2 * n]) - np.array(ends[2 * n + 1])
+            d = np.array(ends[2 * n][-1]) - np.array(ends[2 * n + 1][-1])
             r += [*(d[:3] * AU_KM / MEET_KM), *(d[3:] * KMS * 1000 / MEET_MS)]
         for a, i in zip(self.anchors, self.at):
             r += [*x[i + 4:i + 6]] if a.kind == "flyby" else []    # margins, one unit each
@@ -304,6 +342,7 @@ class Path:
             r += [*(np.array(x[self.seg0 + 3 * i:self.seg0 + 3 * i + 3]) * math.sqrt((b - a) / 20) * most / THRUST_MN)]
         for i in range(len(self.kicks)):
             r += [*x[self.kick0 + 3 * i:self.kick0 + 3 * i + 3]]
+        r += self.fact_misses(x, ends)
         return np.array(r)
 
     def evaluate(self, x, slopes):
@@ -318,7 +357,7 @@ class Path:
                     if j in mine:
                         tags.append((j, k))
                         jobs.append(s)
-        got = [g[-1] if g else [np.nan] * 6 for g in self.shoot(jobs)]
+        got = [g if g else [[np.nan] * 6] * len(s["to"]) for g, s in zip(self.shoot(jobs), jobs)]
         base = got[:len(H)]
         r = self.residual(x, base)
         if not slopes:
@@ -376,12 +415,43 @@ class Path:
                 break
         return x, r
 
-    def small_step(self, x, r, J, mu, far):
+    def total_misses(self, x, slopes=False):
+        """The misses of the totals the path is fitted to, in their margins, from the thrust alone: no flying. With `slopes`,
+        also a row for each by the unknowns, and the bend of the sum of their squares. A push's size has a corner at zero,
+        where no step finds its way: it is rounded there by a ten-thousandth of the engine's most."""
+        totals = [q for q in self.facts if q[3] is None] if self.pull else []
+        out, rows, bend = np.zeros(len(totals)), np.zeros((len(totals), self.size)), np.zeros((self.size, self.size))
+        e, kg0 = self.doc.get("engine") or {}, (self.phys.get("mass") or [{"kg": math.nan}])[0]["kg"]
+        f = np.reshape(x[self.seg0:self.kick0], (-1, 3))
+        size = np.sqrt((f ** 2).sum(axis=1) + 1e-8)
+        burn = 1 / (e["isp"] * G0) if e.get("isp") else 0.0
+        for k, (t, c, unit_, _) in enumerate(totals):
+            each = np.array([most / 1000 * max(0.0, min(b, t) - a) * DAY for a, b, most in self.segs])      # N s at the engine's most
+            push = size * each
+            kg = kg0 - burn * (np.cumsum(push) - push / 2)
+            out[k] = (push.sum() * burn - c["xenonKg"] if "xenonKg" in c else (push / kg).sum() - c["ionSpeedMs"]) / unit_
+            if slopes:
+                lighter = push / kg ** 2 * burn                    # a push also makes the craft lighter for those after it
+                by = each * (burn if "xenonKg" in c else 1 / kg + lighter / 2 + lighter.sum() - np.cumsum(lighter)) / unit_
+                rows[k, self.seg0:self.kick0] = (by[:, None] * f / size[:, None]).ravel()
+                for i, (v, n, q) in enumerate(zip(f, size, by * max(out[k], 0.0))):
+                    at = slice(self.seg0 + 3 * i, self.seg0 + 3 * i + 3)
+                    bend[at, at] += q * (np.eye(3) / n - np.outer(v, v) / n ** 3)
+        return (out, rows, bend) if slopes else out
+
+    def small_step(self, x, r, J, mu, far, closing=False):
         """The step that makes what should be small least, by the slopes J: the halves meeting exactly, no piece of thrust
         over the engine's most, and no longer than `mu` lets it be. A piece that is over already must come down, by as much
-        as a step that long can: all at once is more than the slopes are good for. A few Newton steps on a small convex
-        problem, no flying."""
-        m = 6 * (len(self.anchors) - 1)
+        as a step that long can: all at once is more than the slopes are good for. A few Newton steps on a small
+        problem, no flying. Fitted totals are taken as they are, not by a slope: a slope is wrong for a push near zero, which
+        adds to the total whichever way it grows, and the path stopped short of the total. `closing`: only meet."""
+        m, n = 6 * (len(self.anchors) - 1), len(self.facts) * self.pull
+        totals = sum(b is None for *_, b in self.facts) if n else 0
+        if closing and n:
+            r, J, totals = r[:m], J[:m], 0
+        else:                                                      # the totals' own rows aren't used
+            keep = np.r_[:len(r) - n, len(r) - n + totals:len(r)]
+            r, J = r[keep], J[keep]
         C, c, S, s0 = J[:m], r[:m], J[m:], r[m:]
         size = np.maximum(np.linalg.norm(C, axis=1), 1e-9)
         C, c = C / size[:, None], c / size
@@ -392,11 +462,15 @@ class Path:
         def worth(d):
             over = np.maximum(np.linalg.norm((x + d)[idx], axis=1) - most, 0) if len(idx) else np.zeros(1)
             q = s0 + S @ d
-            return float(q @ q + damp @ d ** 2 + hard * over @ over)
+            z = self.total_misses(x + d) if totals else np.zeros(1)
+            return float(q @ q + z @ z + damp @ d ** 2 + hard * over @ over)
         d = np.linalg.lstsq(C * far, -c, rcond=None)[0] * far     # meets; every step from here keeps that
         SS, now = S.T @ S, None
         for _ in range(60):
             H, g = SS + np.diag(damp), S.T @ (s0 + S @ d) + damp * d
+            if totals:
+                z, Z, bend = self.total_misses(x + d, True)
+                H, g = H + Z.T @ Z + bend, g + Z.T @ z
             for i, top in zip(idx, most):
                 f = (x + d)[i]
                 n = float(np.linalg.norm(f))
@@ -457,12 +531,13 @@ class Path:
         return x, r
 
     def close(self, x, r, J, far):
-        """Make the halves meet again by the slopes J, moving as little as possible."""
+        """Make the halves meet again by the slopes J, moving as little as possible. Once facts pull, that is
+        all it does: with their pull in it the halves never quite met, and with the least thrust in it a total was lost again."""
         m = 6 * (len(self.anchors) - 1)
         for _ in range(4):
             if not np.isfinite(r).all() or np.linalg.norm(r[:m]) < 0.001:
                 break
-            y = x + self.small_step(x, r, J, 1e3, far)
+            y = x + self.small_step(x, r, J, 1e3, far, closing=True)
             q, _ = self.evaluate(y, False)
             if not np.isfinite(q).all() or np.linalg.norm(q[:m]) >= np.linalg.norm(r[:m]):
                 break
@@ -474,13 +549,19 @@ class Path:
         f = np.linalg.norm(np.reshape(x[self.seg0:self.kick0], (-1, 3)), axis=1)
         return float((np.maximum(f - 1, 0) ** 2).sum())
 
-    def solve(self, x, iters, log):
-        """The halves meet, then the thrust comes down to its least, the craft's mass following it."""
+    def solve(self, x, iters, log, fitted=False):
+        """The halves meet, then the thrust comes down to its least, then the published facts pull, the craft's mass
+        following the thrust. `fitted`: x has the facts in it already, so it doesn't go back to the least thrust first."""
+        self.pull = False
         x, r = self.join(x, iters, log)
         self.settled = False
         if self.meet(r)[0] > 50000:
             return x, r
-        x, r = self.descend(x, r, 3 * iters, log)
+        if not (fitted and self.facts):
+            x, r = self.descend(x, r, 3 * iters, log)
+        if self.facts and self.meets(r):                           # from the least thrust, so the facts start from a path that meets
+            self.pull = True
+            x, r = self.descend(x, self.evaluate(x, False)[0], 3 * iters, log)
         for _ in range(8 if self.segs else 0):
             was = self.used(x)[1]
             self.burn_mass(x)
@@ -492,7 +573,7 @@ class Path:
         return x, r
 
     def cost(self, r):
-        """What should be small, squared and summed: margins, thrust, corrections."""
+        """What should be small, squared and summed: margins, thrust, corrections, misses of fitted facts."""
         q = r[6 * (len(self.anchors) - 1):]
         return float(q @ q)
 
@@ -576,7 +657,8 @@ class Path:
         return dv, kg0 - kg
 
     def check_misses(self, x):
-        """Each published fact beside ours. Never fitted; where several paths meet the anchors, these choose."""
+        """Each published fact beside ours, fitted or held back, and its miss in its margins where it has one. Where several
+        paths meet the anchors, these choose."""
         out = []
         for t, c in self.totals:
             key = "ionSpeedMs" if "ionSpeedMs" in c else "xenonKg"
@@ -586,6 +668,10 @@ class Path:
             for (t, c), q, b in zip(self.checks, self.track(x, [t for t, _ in self.checks]), self.check_bodies):
                 ours = float(np.linalg.norm(q[:3] - np.array(b["p"][1])) * AU_KM)
                 out.append({**c, "oursKm": round(ours), "missKm": round(ours - c["km"]), "missShare": round(ours / c["km"] - 1, 4)})
+        for c in out:
+            c["use"] = "fitted" if c.pop("fit", False) else "held back"
+            if c.get("margin"):
+                c["missMargins"] = round((c["missKm"] if "km" in c else c["miss"]) / c["margin"], 2)
         return out
 
     def best_start(self, tries, log):
@@ -668,11 +754,12 @@ def apart(a, b):
 
 
 def choose(ends):
-    """Of the paths that meet, the one with the smallest misses of the published facts, all of them together: the least
-    thrust falls short of any published total, and by the worst miss alone that would hide a wrong loop. The same path
-    found from several starts: the one that came down furthest."""
-    miss = lambda e: round(math.sqrt(sum(q["missShare"] ** 2 for q in e["checks"])), 2)  # noqa: E731
-    e = min(ends, key=lambda e: (not e["ok"], miss(e), e["cost"]))
+    """Of the paths that meet, the one with the smallest misses of the published distances, all of them together; the totals
+    only where those say the same. A total that isn't fitted, or can't be reached, is missed by much on every loop, and the
+    little it differs would hide the distance that tells them apart. The same path found from several starts: the one that
+    came down furthest."""
+    miss = lambda e, far: round(math.sqrt(sum(q["missShare"] ** 2 for q in e["checks"] if ("km" in q) == far)), 2)  # noqa: E731
+    e = min(ends, key=lambda e: (not e["ok"], miss(e, True), miss(e, False), e["cost"]))
     return min([q for q in ends if q["ok"] and apart(q, e) < SAME_KM] or [e], key=lambda q: q["cost"])
 
 
@@ -684,7 +771,8 @@ def report(P, x, r, args, commit):
              **{k: a.a[k] for k in ("body", "side", "source") if k in a.a}, "generator": f"anchor_path.py@{commit}"}
         if a.kind == "flyby":
             w.update(distanceKm=round(float(a.a["distanceKm"] + x[i + 4] * a.a.get("marginKm", 0.01 * a.a["distanceKm"])), 1),
-                     publishedKm=a.a["distanceKm"], marginKm=a.a.get("marginKm", 0.01 * a.a["distanceKm"]), marginS=a.a.get("marginS", 60))
+                     publishedKm=a.a["distanceKm"], marginKm=a.a.get("marginKm", 0.01 * a.a["distanceKm"]), marginS=a.a.get("marginS", 60),
+                     anchorMargins=round(float(np.abs(x[i + 4:i + 6]).max()), 2))
         if a.n:
             w["speedKms"] = round(float(np.linalg.norm(x[i:i + 3])), 3)
         wps.append(w)
@@ -692,7 +780,7 @@ def report(P, x, r, args, commit):
     for i, (a, b, most) in enumerate(P.segs):
         f = np.array(x[P.seg0 + 3 * i:P.seg0 + 3 * i + 3]) * most
         m = float(np.linalg.norm(f))
-        if m < 0.01:
+        if round(m, 7) == 0:                                      # a push of 0.01 mN left out was 1,300 km by the next flyby
             continue
         arcs.append({"tRef": P.iso(a), "on": [[P.iso(a), P.iso(b)]], "thrustMn": [round(m, 7)],
                      "alphaDeg": [round(math.degrees(math.atan2(f[0], f[1])), 7)], "betaDeg": [round(math.degrees(math.asin(f[2] / m)), 7)]})
@@ -764,9 +852,9 @@ def main():
             m = a.a.get("marginS", 60)
             a.shift = round(x[i + 5] * m) / DAY
             x[i + 5] = a.shift * DAY / m
-    x, r = P.solve(x, 12, lambda *_: None)
+    x, r = P.solve(x, 12, lambda *_: None, fitted=True)
     out = report(P, x, r, args, thrust_fit.git_head())
-    out.update(cost=round(e["cost"], 2), otherPaths=others)
+    out.update(cost=round(P.cost(r), 2), otherPaths=others)
     with open(args.out, "w") as f:
         json.dump(out, f, indent=1)
     P.pool.shutdown()
@@ -782,11 +870,17 @@ def main():
     for w in out["waypoints"]:
         print(f"  {w['id']}: {w['t']} {w['kind']} {w.get('body', '')} {w.get('distanceKm', '')} {w.get('speedKms', '')}")
     for c in out["checks"]:
-        if "km" not in c:
-            key, unit_ = ("ionSpeedMs", "m/s of ion thrust") if "ionSpeedMs" in c else ("xenonKg", "kg of xenon")
-            print(f"  check {c['t'][:10]} since launch: published {c[key]:,} {unit_}, ours {c['ours']:,} ({c['missShare']:+.1%})")
-            continue
-        print(f"  check {c['t'][:10]} from {c['from']}: published {c['km']:,} km, ours {c['oursKm']:,} ({c['missShare']:+.1%})")
+        if "km" in c:
+            what, ours, key, u = f"from {c['from']}", c["oursKm"], "km", "km"
+        else:
+            key, u = ("ionSpeedMs", "m/s of ion thrust") if "ionSpeedMs" in c else ("xenonKg", "kg of xenon")
+            what, ours = "since launch", c["ours"]
+        by = f", {c['missMargins']:+.1f} margins of {c['margin']:,}" if "missMargins" in c else ""
+        print(f"  {c['use']}: {c['t'][:10]} {what}: published {c[key]:,} {u}, ours {ours:,} ({c['missShare']:+.1%}{by})"
+              + (": NOT REACHED, it disagrees with the anchors, the engine, or another fact" if c["use"] == "fitted" and abs(c["missMargins"]) > 1 else ""))
+    for w in out["waypoints"] if P.facts else []:
+        if w.get("anchorMargins", 0) > 1:
+            print(f"  {w['id']}: the solution moves this anchor by {w['anchorMargins']} of its margins: a fitted fact may be wrong, or its margin too small")
     for s in out.get("against", {}).get("stretches", []):
         print(f"  {s['from']} to {s['to']}: at worst {s['worstKm']:,} km off on {s['worstOn']} (median {s['medianKm']:,}); up to {s['alongHours']} h along, {s['offKm']:,} km to the side; {s['shareOfSunDistance']:.2%} of the distance from the Sun")
     sys.exit(0 if out["met"] else 1)

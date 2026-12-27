@@ -1247,6 +1247,112 @@ def run_plain_boot(p, base, ck):
     b.close()
 
 
+# Planned stretches (index `planned`, render/planned.js): the spans are added to
+# the index here, so the check doesn't depend on what the built data carries.
+PLANNED = {"lucy": [["2026-11-23T00:00:00Z", "2033-03-12T00:00:00Z"]],
+           "stereo_b": [["2014-09-28T00:00:00Z", "2016-09-23T00:00:00Z"]],
+           "voyager_2": [["2005-01-01T00:00:00Z", "2015-01-01T00:00:00Z"]]}  # made up: a heliosphere path
+# Every stroke's dash and width, to see what reached the canvas.
+STROKES = """(() => { const p = CanvasRenderingContext2D.prototype, stroke = p.stroke; window.__strokes = [];
+  p.stroke = function (...a) { if (window.__strokes.length < 200000) window.__strokes.push(this.getLineDash().map((v) => +v.toFixed(2)).join(',') + '@' + this.lineWidth); return stroke.apply(this, a); }; })()"""
+
+
+def run_planned(p, base, ck):
+    vp = "plain"
+
+    def with_spans(route):
+        res = route.fetch()
+        if not res.ok:
+            return route.fulfill(response=res)
+        body = res.json()
+        for k, spans in PLANNED.items():
+            body["flights"][k]["planned"] = spans
+        route.fulfill(json=body)
+
+    browser = p.chromium.launch()
+    for opts in ({"viewport": {"width": 412, "height": 915}, "has_touch": True, "is_mobile": True}, {"viewport": {"width": 1280, "height": 800}}):
+        ctx = browser.new_context(**opts)
+        ctx.add_init_script(STROKES)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/data/index.*.json", with_spans)
+
+        def go(q, key):
+            page.goto(f"{base}/v2/?nosw=1&{q}")
+            page.wait_for_function("(k) => window.__v2 && __v2.view.renderedPaths.some((x) => x.flightKey === k)", arg=key, timeout=30000)
+            page.wait_for_timeout(600)
+
+        def segments(key):
+            return page.evaluate("""(k) => { const s = __v2.view.renderedPaths.filter((x) => x.flightKey === k).flatMap((x) => x.segments).filter(Boolean);
+              return { n: s.length, planned: s.filter((q) => q.planned).length, estimate: s.filter((q) => q.estimate).length,
+                       both: s.filter((q) => q.planned && q.estimate).length }; }""", key)
+
+        def dotted():
+            page.evaluate("() => { window.__strokes.length = 0; __v2.setState({ days: __v2.state().days + 1e-6 }); }")
+            page.wait_for_timeout(300)
+            return page.evaluate("window.__strokes.filter((x) => x.startsWith('0.1,4.5@')).length")
+
+        def jump(date):
+            page.evaluate("(d) => __v2.setState({ days: d })", sim_days(date))
+            page.wait_for_timeout(400)
+
+        cap = lambda: page.text_content("#chap-cap") or ""
+        row = lambda: page.text_content('#active-list [data-flight="lucy"] .phase') or ""
+
+        go("date=2028-06-01&flight=lucy", "lucy")
+        page.wait_for_function("document.querySelector('#chap-cap').dataset.ch !== undefined", timeout=15000)
+        if opts.get("is_mobile"):
+            s, n = segments("lucy"), dotted()
+            ck.check(vp, "planned: the selected path has dotted and solid pieces", 0 < s["planned"] < s["n"] and n >= s["planned"], f"{s}, {n} dotted strokes")
+            edges = page.evaluate("""async () => { const m = await import('./src/render/planned.js'), sp = m.plannedSpans('lucy')[0];
+              const runs = m.splitSamples('lucy', [[sp[0] - 2, 0, 0, 0], [sp[0] + 2, 4, 0, 0]]);
+              return { cut: m.splitByPlanned('lucy', sp[0] - 10, sp[0] + 10).map((x) => [x[0] - sp[0], x[1] - sp[0], x[2]]),
+                       runs: runs.map((r) => [r.planned, r.pts.map((q) => q[1])]) }; }""")
+            ck.check(vp, "planned: paths are cut at the span's edge",
+                     edges["cut"] == [[-10, 0, False], [0, 10, True]] and edges["runs"] == [[False, [0, 2]], [True, [2, 4]]], f"{edges}")
+            ck.check(vp, "planned: the pane says so inside a span", cap().startswith("Planned · ") and row().endswith("· planned"), f"{cap()!r} {row()!r}")
+            jump("2025-06-01")
+            ck.check(vp, "planned: ... and not outside it", "Planned" not in cap() and "planned" not in row(), f"{cap()!r} {row()!r}")
+            jump("2028-06-01")
+            ck.check(vp, "planned: ... and again on the way back", cap().startswith("Planned · "), repr(cap()))
+            ck.check(vp, "planned: the map key names the dotted line", page.locator(".help-key .key-line.dotted").count() == 1)
+
+            go("date=2030-12-13&flight=lucy&scope=Earth", "lucy")
+            s, n = segments("lucy"), dotted()
+            ck.check(vp, "planned: the Earth view dots it too", s["planned"] > 0 and n > 0, f"{s}, {n} dotted strokes")
+
+            go("date=2015-06-01&flight=stereo_b", "stereo_b")
+            s = segments("stereo_b")
+            ck.check(vp, "planned: a calculated stretch keeps its dash", s["estimate"] > 0 and s["planned"] > 0 and s["both"] == 0, f"{s}")
+
+            page.goto(f"{base}/v2/?nosw=1&date=2012-06-01&flight=voyager_2&scope=Heliosphere")
+            page.wait_for_function("window.__v2 && __v2.view.renderedBodies.some((b) => b.flightKey === 'voyager_2')", timeout=30000)
+            n = dotted()
+            ck.check(vp, "planned: the heliosphere view dots it too", n > 0, f"{n} dotted strokes")
+        else:
+            # Hover a planned piece where nothing else is drawn near: the glow is dotted.
+            at = page.evaluate("""() => { const c = document.getElementById('scene').getBoundingClientRect();
+              for (const e of __v2.view.renderedPaths.filter((x) => x.flightKey === 'lucy'))
+                for (const s of e.segments.filter((q) => q && q.planned))
+                  for (const [x, y] of s) {
+                    const el = document.elementFromPoint(c.left + x, c.top + y);
+                    const h = el && el.id === 'scene' && __v2.view.pick(x, y, { touch: false })[0];
+                    if (h && h.via === 'path' && h.key === 'lucy') return [c.left + x, c.top + y];
+                  }
+              return null; }""")
+            if at:
+                page.evaluate("window.__strokes.length = 0")
+                page.mouse.move(*at)
+                page.evaluate("__v2.setState({ days: __v2.state().days + 1e-6 })")
+                page.wait_for_timeout(300)
+            glow = page.evaluate("window.__strokes.filter((x) => x === '0.1,11@6').length")
+            ck.check(vp, "planned: the hover glow is dotted", at and glow > 0, f"at {at}, {glow} strokes")
+        ck.check(vp, f"planned: no page errors ({opts['viewport']['width']} wide)", not errors, "; ".join(errors[:2]))
+        ctx.close()
+    browser.close()
+
+
 def run_part(vp, base, root, index):
     """One viewport (or "plain") in its own process and browser. Returns
     (results, boot, printed text). No part depends on another."""
@@ -1256,7 +1362,8 @@ def run_part(vp, base, root, index):
     with contextlib.redirect_stdout(out), sync_playwright() as p:
         if vp == "plain":
             runs = [("", lambda: run_plain_boot(p, base, ck)),
-                    ("small bodies: ", lambda: run_small_bodies(p, base, "plain", {"viewport": {"width": 1280, "height": 800}}, ck))]
+                    ("small bodies: ", lambda: run_small_bodies(p, base, "plain", {"viewport": {"width": 1280, "height": 800}}, ck)),
+                    ("planned: ", lambda: run_planned(p, base, ck))]
         else:
             opts, kind = next((o, k) for v, o, k in VIEWPORTS if v == vp)
             runs = [("", lambda: run_viewport(p, base, vp, opts, kind, index, ck, boot)),

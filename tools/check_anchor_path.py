@@ -2,7 +2,8 @@
 """Checks tools/anchor_path.py: the flyby geometry on made-up numbers, then New Horizons from three anchors (launch,
 Jupiter, Pluto) against its Horizons fixes, which the solver never sees; the times it writes (New Horizons passes three
 leap seconds) and each leg flown whole from them; and a made-up ion craft raising its orbit: the least thrust must be the
-same from any start and whatever the engine's most. Results of the wider test, with real ion craft:
+same from any start and whatever the engine's most; published facts it is fitted to must be reached from any start, and one
+that can't be must be missed, not bend the path off its anchors. Results of the wider test, with real ion craft:
 docs/fit-reports/anchor-paths.md.
 
     tools/.venv/bin/python tools/check_anchor_path.py
@@ -44,10 +45,13 @@ def ion(most):
 
 def choice(ok):
     """A total misses about as much on either loop (the least thrust falls short); a distance is what tells them apart."""
-    end = lambda name, au, cost, *misses: {"name": name, "ok": True, "cost": cost, "path": np.full((3, 3), au), "checks": [{"missShare": q} for q in misses]}  # noqa: E731
+    end = lambda name, au, cost, *misses: {"name": name, "ok": True, "cost": cost, "path": np.full((3, 3), au),
+                                              "checks": [{"missShare": misses[0], "xenonKg": 10}, {"missShare": misses[1], "km": 1e8}]}  # noqa: E731
     wrong, half, right = end("wrong loop", 0.5, 1.0, -0.48, 0.31), end("right, not all the way down", 0.9, 1.3, -0.49, 0.01), end("right", 0.9001, 1.2, -0.50, 0.01)
     got = ap.choose([wrong, half, right])["name"]
     ok(f"the checks together choose the loop, then the least of the same path: {got}", got == "right")
+    got = ap.choose([end("wrong loop", 0.5, 1.0, -0.15, 0.016), end("right", 0.9, 1.2, -0.18, 0.001)])["name"]
+    ok(f"a total that every path misses doesn't hide a distance: {got}", got == "right")
 
 
 def least_thrust(ok):
@@ -73,6 +77,36 @@ def least_thrust(ok):
     P = ap.Path(ion(25), 5)                                        # where it does bind: a limit, not a wall it sticks to
     x, r = P.solve(np.zeros(P.size), 40, lambda *_: None)
     ok(f"least thrust, at most 25 mN: meets, at {P.most_thrust(x):.2%} of it, and takes more than with no limit", P.meets(r) and P.most_thrust(x) < 1.001 and P.used(x)[0] > first[1])
+    P.pool.shutdown()
+
+
+def facts(ok):
+    """Facts far from the least thrust (897 m/s, 188.1 million km from the Sun that day): many margins off. The path
+    stopped short of them when a closing step took part in the pull, and when a total was followed by its slope."""
+    def case(*checks):
+        return {**ion(100), "checks": [{"t": "2010-07-20T00:00:00Z", "from": "Sun", "km": 5e8, "margin": 5e5}, *checks]}
+    total, far = {"t": "2011-02-05T00:00:00Z", "ionSpeedMs": 1300, "margin": 0.5, "fit": True}, {"t": "2010-09-20T00:00:00Z", "from": "Sun", "km": 1.9e8, "margin": 5e4, "fit": True}
+    try:
+        ap.Path(case({k: v for k, v in total.items() if k != "margin"}), 1)
+        ok("a fact to be fitted needs its margin", False)
+    except SystemExit as e:
+        ok(f"a fact to be fitted needs its margin: {e}", "margin" in str(e))
+    P, first = ap.Path(case(total, far), 5), None
+    for name, push in (("from rest", [0, 0, 0]), ("from full thrust sideways", [0, 0, -0.9])):
+        P.phys = json.loads(json.dumps(P.doc["physical"]))
+        x, r = P.solve(np.tile(np.array(push, float), P.size // 3), 40, lambda *_: None)
+        path, got = P.track(x, np.linspace(P.anchors[0].t, P.anchors[-1].t, 60))[:, :3], P.check_misses(x)
+        first = path if first is None else first
+        off = np.linalg.norm(path - first, axis=1).max() * ap.AU_KM
+        fit = [c["missMargins"] for c in got if c["use"] == "fitted"]
+        ok(f"facts to fit, {name}: missed by {', '.join(f'{q:+.2f}' for q in fit)} margins, halves by {P.meet(r)[0]:.1f} km, {off:,.0f} km from the first answer",
+           P.settled and P.meets(r) and len(fit) == 2 and max(map(abs, fit)) < 0.5 and off < 100000)
+        ok("a fact not marked is held back, and doesn't pull", [c["use"] for c in got].count("held back") == 1 and abs([c for c in got if c["use"] == "held back"][0]["missMargins"]) > 100)
+    P.pool.shutdown()
+    P = ap.Path(case({**total, "ionSpeedMs": 700}), 5)             # less than the 897 that gets there
+    x, r = P.solve(np.zeros(P.size), 40, lambda *_: None)
+    ms = P.used(x)[0]
+    ok(f"a total the craft can't get there with: the halves still meet ({P.meet(r)[0]:.1f} km), and it is missed: {ms:.0f} m/s for 200", P.meets(r) and ms > 400)
     P.pool.shutdown()
 
 
@@ -118,6 +152,7 @@ def main():
         P.pool.shutdown()
     choice(ok)
     least_thrust(ok)
+    facts(ok)
     print(f"{len(bad)} failed" if bad else "all passed")
     return 1 if bad else 0
 
