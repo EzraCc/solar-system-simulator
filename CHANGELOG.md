@@ -36,6 +36,10 @@ published package), so entries are dated instead.
   Kourou to the end of its rocket's only upper-stage burn, 24.6 minutes after
   liftoff, then its tracked path. The speed there is the published 10.99 km/s.
   Any mission can now say its rocket went straight out. No other flight moves.
+- **Calculated paths look calculated in the Earth view too** (v2). They are
+  dashed there, as in the Solar System view, and a flight's line now runs
+  unbroken from the launch site into its path and up to the craft. Before, it
+  broke after the departure on 114 of 117 flights. Tracked paths stay solid.
 
 ## 2026-12-26
 
