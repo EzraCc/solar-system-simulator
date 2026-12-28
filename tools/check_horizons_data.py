@@ -263,6 +263,97 @@ def part1_chain():
        "steps at the solutions' own interval are told from burns, published burns and steps before it")
 
 
+def part1_centres():
+    """A craft's path relative to any outer planet's system, and the older DE-118 axes."""
+    import spk_arrays as A
+    pl = A.Planets.__new__(A.Planets)
+    still = lambda x: (0.0, 1e9, np.array([[0.0, 1e9, x, 0.0, 0.0, 0.0, 0.0, 0.0]]))
+    pl.seg, pl.small = {**{k: still(k * 100.0) for k in range(5, 10)}, 10: still(3.0)}, {}
+    got = [A.Centres(None, pl)(k, np.array([50.0]))[0] for k in range(5, 10)]
+    ok(np.allclose(got, [[k * 100 - 3, 0, 0, 0, 0, 0] for k in range(5, 10)]), "a file relative to Jupiter's, Saturn's, Uranus's, Neptune's or Pluto's system is put on that system")
+    # NAIF's toolkit (N67), pxform("DE-118", "J2000"): the first index is J2000's
+    naif = [[9.9992567914061581e-01, -1.1181514973402329e-02, -4.8590038153592703e-03],
+            [1.1181514992482714e-02, 9.9993748453824161e-01, -2.7162594714247041e-05],
+            [4.8590037714515812e-03, -2.7170448043105613e-05, 9.9998819460237420e-01]]
+    ok(np.abs(A.J2000_TO_DE118.T - naif).max() < 1e-15, "DE-118 to J2000: the matrix NAIF's toolkit has")
+
+    class File:
+        def __init__(self, path):
+            self.segments = [{"target": 5, "centre": 0, "type": 2, "frame": 4, "et0": 0.0, "et1": 1.0}]
+    keep, A.SPK = A.SPK, File
+    try:
+        A.Planets("made up")
+        stopped = False
+    except SystemExit:
+        stopped = True
+    finally:
+        A.SPK = keep
+    ok(stopped, "planets in another frame are an error, not read as J2000")
+
+
+def part2_de118():
+    """Voyager 2's design path (type 1, DE-118) against the Horizons rows we hold of the same path: relative to Uranus and
+    Neptune, where no planet's place comes in, and relative to the Sun, where the frame's smallest turn (0.53") is thousands of km."""
+    import glob
+    import spk_arrays as A
+    folder = os.path.join(C.source_store.SOURCES, "naif", "voyager_2")
+    design, moons = os.path.join(folder, "Voyager_2.m05016u.merged.bsp"), {7: (799, "vgr2.ura182.bsp"), 8: (899, "nep097.bsp")}
+    de = os.path.join(C.source_store.SOURCES, "naif", "generic", "de440s.bsp")
+    daily = os.path.join(C.source_store.HORIZONS, "build_voyager", "-32_1977-08-21_1999-01-01_1d.txt")
+    if not all(map(os.path.exists, (design, de, daily, *(os.path.join(folder, f) for _, f in moons.values())))):
+        print("skip DE-118 test: Voyager 2's design file or its Horizons rows not held")
+        return
+    e = np.radians(C.OBLIQUITY_J2000_DEG)
+    ecliptic = np.array([[1, 0, 0], [0, np.cos(e), np.sin(e)], [0, -np.sin(e), np.cos(e)]])        # x @ this: to the equator
+
+    def rows(text):
+        q = [z.split(",") for z in text.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines()]
+        at = [C.dt.datetime.strptime(z[1].strip()[5:25], "%Y-%b-%d %H:%M:%S").replace(tzinfo=C.dt.timezone.utc) for z in q]
+        return np.array([C.et_of(t) for t in at]), np.array([[float(v) for v in z[2:5]] for z in q]) @ ecliptic
+    pieces = A.RawTrack(design, -32, A.Planets(de)).pieces
+    tables = []
+    for p in glob.glob(os.path.join(C.source_store.HORIZONS, "check_horizons", "tour_*.txt")):
+        with open(p) as f:
+            tables.append(f.read())
+    # The planet's own offset from its system's centre comes from a satellite file: at Uranus of the solution Horizons uses to
+    # the metre, at Neptune an older one (Triton moves it by up to 0.25 km). The 0.53" turn is 11 km in the farthest rows.
+    for centre, limit in ((7, 0.001), (8, 0.5)):
+        planet, name = moons[centre]
+        spk = A.SPK(os.path.join(folder, name))
+        offs = [(s["et0"], s["et1"], A.chebyshev_table(spk, s)) for s in spk.segments if s["target"] == planet and s["centre"] == centre]
+        path, n, worst = next(q[3] for q in pieces if q[2] == centre), 0, 0.0
+        for text in tables:
+            head = text.split("$$SOE")[0]
+            if "(-32)" not in head or f"({planet})" not in head or "KM-S" not in head or "Ecliptic of J2000" not in head:
+                continue
+            et, x = rows(text)
+            off = next(A.chebyshev(table, et) for a, b, table in offs if a <= et[0] and et[-1] <= b)
+            n, worst = n + len(et), max(worst, float(np.linalg.norm(path(et)[:, :3] - off - x, axis=1).max()))
+        ok(n and worst < limit, f"DE-118 path about {planet}: {n} held Horizons rows relative to the planet (worst {worst * 1000:.2f} m)")
+    with open(daily) as f:
+        et, x = rows(f.read())
+    x *= C.AU_KM
+    last, n, worst = C.et_of(C.dt.datetime(1989, 8, 29, tzinfo=C.dt.timezone.utc)), 0, 0.0      # Horizons changes files that day
+    for a, b, centre, path, _ in pieces:
+        m = (et > a) & (et < min(b, last))
+        if centre == 10 and m.any():
+            n, worst = n + int(m.sum()), max(worst, float(np.linalg.norm(path(et[m])[:, :3] - x[m], axis=1).max()))
+    ok(n and worst < 0.002, f"DE-118 path about the Sun: {n} held Horizons rows (worst {worst * 1000:.2f} m)")
+    try:
+        import spiceypy as sp
+    except ImportError:
+        return
+    sp.kclear()
+    sp.furnsh(design)
+    worst = 0.0
+    for a, b, centre, path, _ in pieces:
+        et = np.linspace(a + 1, b - 1, 200)
+        ref = np.array([sp.spkgeo(-32, t, "J2000", centre)[0] for t in et])
+        worst = max(worst, float(np.linalg.norm(path(et)[:, :3] - ref[:, :3], axis=1).max()))
+    sp.kclear()
+    ok(worst < 2e-5, f"DE-118 path: all {len(pieces)} pieces read as NAIF's toolkit reads them (worst {worst * 1e5:.2f} cm)")
+
+
 def reader(craft):
     """Our reading of each file against NAIF's own toolkit at 1,500 moments, for every file type we meet."""
     try:
@@ -364,6 +455,8 @@ if __name__ == "__main__":
     part1_apart()
     part1_at_once()
     part1_chain()
+    part1_centres()
+    part2_de118()
     craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
     with ThreadPoolExecutor(5) as pool:
         for c, r in zip(craft, pool.map(lambda c: subprocess.run([sys.executable, __file__, c], capture_output=True, text=True), craft)):
