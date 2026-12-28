@@ -28,7 +28,7 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
 - **Every leg is inside the bound** (60 s along the path, 1,000 km to the side). The worst are at 1.00 of it, just after launch; the worst coast is at 0.99.
 - **From December 2015 to Ryugu is two coasts** under ion thrust, two and a half years, broken once in February 2018.
 - **After September 2023 most fixes sit on breaks.** Horizons joins solutions of about a week each, and they disagree by up to 6,689 km. No burn is flown across a break.
-- **Ryugu:** the craft follows the asteroid while it is there. The three days before arrival and after departure are plain connecting curves. Ryugu has 11 fixes from JAXA's own files, at most 1,480 km off (0.84 of the bound).
+- **Ryugu:** the craft follows the asteroid while it is there. The three days before arrival and after departure are plain connecting curves. Ryugu has 11 fixes from JAXA's own files, at most 1,480 km off (0.84 of the bound). It is shown from Earth's flyby in December 2015 to the capsule's return in December 2020, and Torifune from then to March 2027 (engine 0.39.1).
 - **Torifune:** new in the engine (0.36.0), with 4 fixes, at most 324 km off. It is exact at the flyby.
 - **Earth:** its waypoints already covered both flybys. Refitting changed none.
 

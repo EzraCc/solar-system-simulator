@@ -685,66 +685,6 @@
       "fetchedNow": 0
     },
     {
-      "id": "osiris_rex-bennu-sb-101955-118",
-      "type": "spice",
-      "target": "2101955",
-      "centre": "500@10",
-      "files": [
-        {
-          "name": "sb-101955-118",
-          "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/sb-101955-118.bsp",
-          "sha256": "10d86d940ab7786714c4018ed8a9723474f5aa0855377232d118acedbcbfb02d",
-          "accessed": "2026-12-23"
-        }
-      ],
-      "statesSha256": "76a1eb7175752af43f0c007ec56f226c79a775a9eddfbf3ce25db0c488d3683f",
-      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
-      "archived": [],
-      "fetchedNow": 1
-    },
-    {
-      "id": "osiris_rex-apophis-sb-99942-220",
-      "type": "spice",
-      "target": "2099942",
-      "centre": "500@10",
-      "files": [
-        {
-          "name": "sb-99942-220",
-          "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/sb-99942-220.bsp",
-          "sha256": "03cb455a0752e7c6d22604287cf0ed5efe9a32d2aa6a31d0a4a40742d633aae8",
-          "accessed": "2026-12-23"
-        }
-      ],
-      "statesSha256": "32c58b1be1de92671d9ee0a33f543cb2cc6f1cbb2bd957c7c80786cddd23e675",
-      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
-      "archived": [],
-      "fetchedNow": 1
-    },
-    {
-      "id": "hayabusa2-ryugu-2162173_ryugu_approach_od_v01",
-      "type": "spice",
-      "target": "2162173",
-      "centre": "500@10",
-      "files": [
-        {
-          "name": "2162173_ryugu_approach_od_v01",
-          "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/2162173_ryugu_approach_od_v01.bsp",
-          "sha256": "0b5add342ffc883436c1b022ed378005d163eee96fbfc7855e27061a08d454a8",
-          "accessed": "2026-12-24"
-        },
-        {
-          "name": "2162173_ryugu_hpk_proximity_v01",
-          "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/2162173_ryugu_hpk_proximity_v01.bsp",
-          "sha256": "142974024b9c78a83ea76e02f56532c6b781afe4c6c8ffd53b17f7f9587363b7",
-          "accessed": "2026-12-24"
-        }
-      ],
-      "statesSha256": "a8992265ec241659e2d64fca40b44ca2b7739a20887b7de4dde66affabb8751a",
-      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
-      "archived": ["fit_small_body_fixes/9fd879b0f9264f67833f391fd736b42ea80d72bb.txt"],
-      "fetchedNow": 1
-    },
-    {
       "id": "hz-98943-2026-12-24",
       "type": "horizons",
       "target": "98943;",
@@ -821,6 +761,106 @@
       "archived": ["event_points/61b00aeae1e8105797c20729f174935a5c43b7c4.txt", "fit_small_body_fixes/123562f5f75349872d28dddd3b7de62d92f8e383.txt", "fit_small_body_fixes/61b00aeae1e8105797c20729f174935a5c43b7c4.txt"],
       "fetchedNow": 2,
       "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
+    },
+    {
+      "id": "hayabusa2-ryugu-2162173_ryugu_approach_od_v01",
+      "type": "spice",
+      "target": "2162173",
+      "centre": "500@10",
+      "files": [
+        {
+          "name": "2162173_ryugu_approach_od_v01",
+          "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/2162173_ryugu_approach_od_v01.bsp",
+          "sha256": "0b5add342ffc883436c1b022ed378005d163eee96fbfc7855e27061a08d454a8",
+          "accessed": "2026-12-24"
+        },
+        {
+          "name": "2162173_ryugu_hpk_proximity_v01",
+          "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/spk/2162173_ryugu_hpk_proximity_v01.bsp",
+          "sha256": "142974024b9c78a83ea76e02f56532c6b781afe4c6c8ffd53b17f7f9587363b7",
+          "accessed": "2026-12-24"
+        }
+      ],
+      "statesSha256": "a8992265ec241659e2d64fca40b44ca2b7739a20887b7de4dde66affabb8751a",
+      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
+      "archived": ["event_points/9fd879b0f9264f67833f391fd736b42ea80d72bb.txt", "event_points/dd7f94907995d45ebdd36e0506ac2e15e34a1a51.txt", "fit_small_body_fixes/9fd879b0f9264f67833f391fd736b42ea80d72bb.txt", "fit_small_body_fixes/dd7f94907995d45ebdd36e0506ac2e15e34a1a51.txt"],
+      "fetchedNow": 0
+    },
+    {
+      "id": "hz-98943-2026-12-27",
+      "type": "horizons",
+      "target": "98943;",
+      "centre": "500@10",
+      "solution": "JPL#322",
+      "fetched": "2026-12-27T23:34:11Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "1 h within 3 d, 6 h within 20 d, 1 d to the window edge"
+      },
+      "sha256": "3ba854de047d9b45afbd35ebef0872781eb0d402cea3abacabc7e5251b4c0445",
+      "archived": ["event_points/0fa9a8ccd44608cbd3d1829e1759e62bdf210e93.txt", "event_points/55ae45e1b52ede245de5b219ee8174e7a87c1466.txt", "event_points/9d728f508e4a04474c7b052ebb4a7ad9b3a6ba20.txt", "event_points/a4baec6955551df84e85860d8c35f58c88c825eb.txt", "event_points/abdc01529d2293bfac674e51730fbf0852b0e39b.txt", "event_points/de0c2aca321992a54f71a37c84c70c302238a7e4.txt", "event_points/e8ae85d8d9cbc41f53b7b75d96368456e0aa919c.txt", "fit_small_body_fixes/0fa9a8ccd44608cbd3d1829e1759e62bdf210e93.txt", "fit_small_body_fixes/9d728f508e4a04474c7b052ebb4a7ad9b3a6ba20.txt", "fit_small_body_fixes/abdc01529d2293bfac674e51730fbf0852b0e39b.txt", "fit_small_body_fixes/de0c2aca321992a54f71a37c84c70c302238a7e4.txt", "fit_small_body_fixes/e8ae85d8d9cbc41f53b7b75d96368456e0aa919c.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
+    },
+    {
+      "id": "hz-25143-2026-12-27",
+      "type": "horizons",
+      "target": "25143;",
+      "centre": "500@10",
+      "solution": "JPL#237",
+      "fetched": "2026-12-27T23:34:29Z",
+      "query": {
+        "CENTER": "500@10",
+        "REF_PLANE": "ECLIPTIC",
+        "REF_SYSTEM": "J2000",
+        "VEC_TABLE": "2",
+        "OUT_UNITS": "AU-D",
+        "steps": "6 h over the window, 1 h and 5 min where the body passes Earth"
+      },
+      "sha256": "df4c0a8904775e6aa40b38a2f47e981df7b921698e91c011ed63ecbe7dd1fd21",
+      "archived": ["event_points/61b00aeae1e8105797c20729f174935a5c43b7c4.txt", "fit_small_body_fixes/123562f5f75349872d28dddd3b7de62d92f8e383.txt", "fit_small_body_fixes/61b00aeae1e8105797c20729f174935a5c43b7c4.txt", "fit_small_body_fixes/83f9b14168c26321198ee3fcb0b17784bba48994.txt"],
+      "fetchedNow": 0,
+      "note": "states read from the local archive (sources/horizons/, files listed) first; only missing times fetched; daily states over each show interval check the n-body span"
+    },
+    {
+      "id": "osiris_rex-bennu-sb-101955-118",
+      "type": "spice",
+      "target": "2101955",
+      "centre": "500@10",
+      "files": [
+        {
+          "name": "sb-101955-118",
+          "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/sb-101955-118.bsp",
+          "sha256": "10d86d940ab7786714c4018ed8a9723474f5aa0855377232d118acedbcbfb02d",
+          "accessed": "2026-12-23"
+        }
+      ],
+      "statesSha256": "76a1eb7175752af43f0c007ec56f226c79a775a9eddfbf3ce25db0c488d3683f",
+      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
+      "archived": ["event_points/f811d9bf7b97585fbb81467bf23495748314215e.txt", "fit_small_body_fixes/f811d9bf7b97585fbb81467bf23495748314215e.txt"],
+      "fetchedNow": 0
+    },
+    {
+      "id": "osiris_rex-apophis-sb-99942-220",
+      "type": "spice",
+      "target": "2099942",
+      "centre": "500@10",
+      "files": [
+        {
+          "name": "sb-99942-220",
+          "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/spk/sb-99942-220.bsp",
+          "sha256": "03cb455a0752e7c6d22604287cf0ed5efe9a32d2aa6a31d0a4a40742d633aae8",
+          "accessed": "2026-12-23"
+        }
+      ],
+      "statesSha256": "811d9978faa7e93af18eef8a3d3c5dafb1899be851ddc4c45a66ad69f088d314",
+      "note": "the mission's own path of the body, as the craft's path is read; Horizons' daily states check the n-body span over the show interval",
+      "archived": ["event_points/f395da73bd28d17129584f10be84c13c3db04722.txt", "fit_small_body_fixes/f395da73bd28d17129584f10be84c13c3db04722.txt"],
+      "fetchedNow": 0
     }
   ],
   "bodies": {
@@ -1725,7 +1765,7 @@
           "ca": 6911.20833333,
           "caDistanceKm": null,
           "stay": [6911.20833333, 7800.33333333],
-          "show": [6605.499199, 7862.499199]
+          "show": [6474.202616, 8667.114444]
         }
       ]
     },
@@ -1775,18 +1815,18 @@
         [2462361.5, 0.9704394880399356, -0.2456398989019807, 0.02377519391122646, 0.007242986179189177, 0.016434150713606342, -0.00047200625452624055],
         [2462441.5, 0.7738322358233928, 0.9574069199661898, -0.022044093807053255, -0.009830834462051116, 0.010745500297922341, -0.0005344163290561632],
         [2462517.5, -0.17809300796693137, 1.297988689165795, -0.04890630251622801, -0.01338295512268119, -0.0019998932920771042, -0.00013629829403801074],
-        [2462583.0833333335, -0.9210426169149664, 0.8184410477695259, -0.04337086241458701, -0.007944547052501996, -0.012187048039528784, 0.00031015985403369685]
+        [2462582.5, -0.9163836205160141, 0.8255281306731059, -0.04355062341461954, -0.008029040355641023, -0.012111451863448669, 0.00030616285868778994]
       ],
       "windows": [
         {
           "from": 10686.548611,
-          "to": 11038.083333,
+          "to": 11037.5,
           "flight": "osiris_rex",
           "event": "stay",
           "ca": 10746.54861111,
           "caDistanceKm": null,
-          "stay": [10746.54861111, 11038.08333333],
-          "show": [10570.499199, 11038.099306]
+          "stay": [10746.54861111, 11037.5],
+          "show": [10686.548611, 11037.5]
         }
       ]
     },
@@ -1815,12 +1855,12 @@
           "ca": 6751.52430556,
           "caDistanceKm": null,
           "stay": [6751.52430556, 7255.54513889],
-          "show": [6688.499199, 7264.499199]
+          "show": [5814.922303, 7644.230556]
         }
       ]
     },
     "torifune": {
-      "source": "hz-98943-2026-12-24",
+      "source": "hz-98943-2026-12-27",
       "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
       "fixes": [
         [2461166.999199243, -0.9460548635381273, 0.2135037461118869, 0.08153598764891727, -0.000167559302321511, -0.01792291990719562, -0.000367516451265872],
@@ -1836,7 +1876,7 @@
           "event": "flyby",
           "ca": 9681.89582668,
           "caDistanceKm": 4.2,
-          "show": [9619.499199, 9743.499199]
+          "show": [7644.230556, 9924.25]
         }
       ]
     },
@@ -1889,7 +1929,7 @@
       ]
     },
     "itokawa": {
-      "source": "hz-25143-2026-12-26",
+      "source": "hz-25143-2026-12-27",
       "fixColumns": ["jdUt", "x", "y", "z", "vx", "vy", "vz"],
       "fixes": [
         [2453565.499257132, -0.5472975098823376, 1.301212083591671, 0.02762964784834365, -0.01092125900841136, -0.008736733860007284, 0.0002006548071306779],
@@ -1910,7 +1950,7 @@
           "ca": 2080.54166667,
           "caDistanceKm": null,
           "stay": [2080.54166667, 2670.72916667],
-          "show": [1678.499257, 2732.499246]
+          "show": [1599.765278, 3816.041595]
         }
       ]
     }
@@ -2211,9 +2251,9 @@
       }
     },
     "osiris_rex": {
-      "engine": "0.34.0",
-      "tool": "fit_small_body_fixes.py@63ede6c57d9f+dirty",
-      "generated": "2026-12-24T12:56:46Z",
+      "engine": "0.39.1",
+      "tool": "fit_small_body_fixes.py@3dc6476d72dd",
+      "generated": "2026-12-27T23:34:54Z",
       "windowDays": 60.0,
       "bodies": {
         "bennu@2018-12-03": {
@@ -2231,9 +2271,9 @@
       }
     },
     "hayabusa2": {
-      "engine": "0.36.0",
-      "tool": "fit_small_body_fixes.py@b4d2098e3c72",
-      "generated": "2026-12-24T22:18:57Z",
+      "engine": "0.39.1",
+      "tool": "fit_small_body_fixes.py@3dc6476d72dd",
+      "generated": "2026-12-27T23:34:23Z",
       "windowDays": 60.0,
       "bodies": {
         "ryugu@2018-06-27": {
@@ -2271,9 +2311,9 @@
       }
     },
     "hayabusa": {
-      "engine": "0.37.1",
-      "tool": "fit_small_body_fixes.py@0ec987a40bbc",
-      "generated": "2026-12-26T21:55:29Z",
+      "engine": "0.39.1",
+      "tool": "fit_small_body_fixes.py@3dc6476d72dd",
+      "generated": "2026-12-27T23:34:36Z",
       "windowDays": 60.0,
       "bodies": {
         "itokawa@2005-09-12": {

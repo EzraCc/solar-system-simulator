@@ -100,6 +100,9 @@
      orbiting a planet through its shadow equals an independent force with
      that fraction, and differs from the run without shadow; shadow by
      no body (far away) equals none.
+ 33. Small bodies outside their fixes (smallbodyfixes.js, engine 0.39.1):
+     between samples the curve follows the integration within 0.2 of
+     1e-5 r, from 0.3 AU out; samples are 16 days apart past 2 AU.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -1009,6 +1012,23 @@ JS = r"""async () => {
     const h = N.pushEntries({ flow: { kgS, speedMs: 700, areaM2: area, massKg: m }, from: src }, 1, () => -1)[0], q = N.pushVector(h, Float64Array.from([0, 0, 0, 1 + 1e5 / AU, 0, 0]), new Float64Array(6), 0, 1);
     const out1 = q[0] * AU / 86400 ** 2, hover = area / m * kgS / (4 * Math.PI * 1e10 * 700) * 700 * 700;
     check('push: a hovering craft is blown outward by the same stream', Math.abs(out1 / hover - 1) < 1e-6 && q[1] === 0, `${out1.toExponential(3)} m/s2, by hand ${hover.toExponential(3)}`);
+  }
+  {
+    // asteroids and comets outside their fixes (smallbodyfixes.js): the curve between samples against the integration itself
+    const S = await import('/engine/index.js'), say = [];
+    let worst = 0, far = 0;
+    for (const [q, e] of [[0.3, 0.8], [0.75, 0.2], [0.95, 0.28], [1.36, 0.62], [2.1, 0.1]]) for (const dir of [1, -1]) {
+      const v = Math.sqrt(K * (1 + e) / q), seg = S.integrateSmallBody(9000, [q, 0, 0], [0, v * 0.99, v * Math.sqrt(1 - 0.99 ** 2)], 9000 + dir * 400);
+      let w = 0;
+      for (let k = 0; k + 1 < seg.ts.length; k++) {
+        const t = (seg.ts[k] + seg.ts[k + 1]) / 2, s = S.integrateSmallBody(seg.ts[k], seg.P[k], seg.V[k], t), p = s.P[s.P.length - 1];
+        w = Math.max(w, dist(p, S.hermiteSample(seg, t).pos) / Math.hypot(...p) / 1e-5);
+        if (q > 2) far = Math.max(far, seg.ts[k + 1] - seg.ts[k]);
+      }
+      worst = Math.max(worst, w);
+      if (dir > 0) say.push(`${q} AU ${w.toFixed(3)}`);
+    }
+    check('small bodies: between samples the curve is within 0.2 of 1e-5 r at any distance; 16 days apart past 2 AU', worst < 0.2 && far === S.SMALL_BODY_SAMPLE_DAYS, `closest to the Sun, and worst: ${say.join(', ')}; ${far} d`);
   }
   return out;
 }"""

@@ -6,6 +6,12 @@ published package), so entries are dated instead.
 
 ## 2026-12-27
 
+- **Asteroids near the Sun stay in place for longer** (engine 0.39.1). Outside
+  the dates we hold data for, an asteroid's path is calculated and kept as one
+  point every 16 days. Close to the Sun that was too far apart: the curve
+  between points was up to 9 times over the limit, so Bennu, Ryugu, Torifune,
+  and Itokawa were hidden days after their missions left. The points are now
+  closer together the nearer the asteroid is to the Sun.
 - **Hayabusa has its whole flight** (`docs/audits/hayabusa.md`). Only its last
   17 months are in JPL Horizons, and most of that is a plan. The way out to
   Itokawa and most of the way home are now calculated between published dates
