@@ -279,7 +279,7 @@ def part1_centres():
 
     class File:
         def __init__(self, path):
-            self.segments = [{"target": 5, "centre": 0, "type": 2, "frame": 4, "et0": 0.0, "et1": 1.0}]
+            self.segments = [{"target": 5, "centre": 0, "type": 2, "frame": 17, "et0": 0.0, "et1": 1.0}]
     keep, A.SPK = A.SPK, File
     try:
         A.Planets("made up")
@@ -289,6 +289,125 @@ def part1_centres():
     finally:
         A.SPK = keep
     ok(stopped, "planets in another frame are an error, not read as J2000")
+
+
+def part1_own_planets():
+    """The planets a craft's own file carries: DE-118 axes, and two time segments for each planet."""
+    import spk_arrays as A
+    data, segs = [], []
+    for a, x in ((0.0, 1e6), (100.0, 2e6)):             # Jupiter at x + 10 km/s from the segment's start, the Sun at 0
+        for k in (5, 10):                               # the one record reaches 50 s past the segment on both sides
+            begin = len(data) + 1
+            data += [a + 50, 100.0, *((x + 500, 1000.0) if k == 5 else (0.0, 0.0)), 0.0, 0.0, 0.0, 0.0, a - 50, 200.0, 8.0, 1.0]
+            segs.append({"target": k, "centre": 0, "type": 2, "frame": 4, "et0": a, "et1": a + 100, "begin": begin, "end": len(data)})
+
+    class File:
+        def __init__(self, path):
+            self.segments, self.order, self.data = segs, "<", np.array(data, "<f8").tobytes()
+    keep, A.SPK = A.SPK, File
+    try:
+        pl = A.Planets("made up")
+        p, v = pl.barycentre_from_sun(5, np.array([20.0, 90.0, 120.0, 190.0]))
+        axis = A.J2000_TO_DE118[0]                      # DE-118's x axis in J2000
+        ok(np.allclose(p, np.outer([1e6 + 200, 1e6 + 900, 2e6 + 200, 2e6 + 900], axis), rtol=0, atol=1e-6) and np.allclose(v, np.outer([10.0] * 4, axis)),
+           "planets in DE-118 axes and two time segments: each time read from its own segment, turned to J2000")
+        ok(pl.covers(0.0, 200.0) and not pl.covers(0.0, 210.0), "the segments together are what the planet file covers")
+        try:
+            pl.barycentre_from_sun(5, np.array([20.0, 210.0]))
+            stopped = False
+        except ValueError:
+            stopped = True
+        ok(stopped, "a time in none of the segments is an error")
+        own = segs[2:]                                  # the craft's file: later times only
+        File.__init__ = lambda self, path: vars(self).update(segments=own if path == "own" else [{**s, "frame": 1} for s in segs[:2]], order="<", data=np.array(data, "<f8").tobytes())
+        p, _ = A.Planets("whole", "own").barycentre_from_sun(5, np.array([20.0, 120.0]))
+        ok(np.allclose(p, [[1e6 + 200, 0, 0], (2e6 + 200) * axis], rtol=0, atol=1e-6), "a craft's own planets where it has them, the whole planet file elsewhere")
+    except SystemExit as e:
+        ok(False, f"planets in DE-118 axes and two time segments ({e})")
+    finally:
+        A.SPK = keep
+
+
+def part1_takes_over():
+    """The reconstructions join on to the served file in use where they start, not the last one served."""
+    spans = [{"name": n, "start": a, "end": b} for n, a, b in (("design", 0.0, 100.0), ("later", 100.0, 900.0))]
+    got = [(C.in_use_at(spans, t) or {}).get("name") for t in (50.0, 100.0, 500.0, 0.0)]
+    ok(got == ["design", "design", "later", None], f"the file in use where the reconstructions start {got}")
+    ok(C.in_use_at([], 5.0) is None, "nothing served: no join")
+    seen, keep = [], (C.cleaned_files, C.check_spans, C.planet_jumps)
+    C.cleaned_files = lambda *_: [{"name": "ours", "start": 50.0, "end": 60.0}]
+    C.check_spans = lambda craft, man, ours, jobs, before=None: seen.append(before) or ([{"rows": [0, 0]}], [], [], [], [])
+    C.planet_jumps = lambda *_: []
+    try:
+        C.cleaned_part("none", {"cleaned": {"why": ""}}, spans, 1)
+    finally:
+        C.cleaned_files, C.check_spans, C.planet_jumps = keep
+    ok(seen == [spans[0]], "cleaned_part joins from that file")
+
+
+def part1_positions():
+    """Held Horizons rows that give positions only: read when asked for, never taken for states."""
+    import tempfile
+    text = """Ephemeris / API_USER Fri Nov 27 19:06:00 2026 Pasadena, USA
+Center body name: Sun (10)
+Start time      : A.D. 1979-Jul-05 12:00:00.0000 UT
+Output units    : AU-D
+Output type     : GEOMETRIC cartesian states
+Reference frame : Ecliptic of J2000.0
+$$SOE
+2444060.0, A.D. 1979-Jul-05 12:00:00.0000, -3.0E+00,  0.0E+00,  0.0E+00,
+$$EOE
+"""
+    keep = C.source_store.HORIZONS
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "build_voyager"))
+        with open(os.path.join(d, "build_voyager", "-99_x.txt"), "w") as f:
+            f.write(text)
+        C.source_store.HORIZONS = d
+        try:
+            et, x = C.held_rows(-99, "2022-08-19", positions=True)
+            ok(len(et) == 1 and np.allclose(x[0, :3], [-3 * C.AU_KM, 0, 0]) and np.isnan(x[0, 3:]).all(), "a row with positions only has no velocity")
+            ok(len(C.held_rows(-99, "2022-08-19")[0]) == 0 and len(C.held_rows(-98, "2022-08-19", positions=True)[0]) == 0,
+               "it isn't read where states are asked for, nor for another craft")
+        finally:
+            C.source_store.HORIZONS = keep
+
+
+def part2_own_planets():
+    """Voyager 2's design file on the DE-118 planets it carries: the planets as NAIF's toolkit reads them, no jump where it changes
+    centre, and every held Sun-centred Horizons row of it, near the planets too."""
+    import spk_arrays as A
+    p = os.path.join(C.source_store.SOURCES, "naif", "voyager_2", "Voyager_2.m05016u.merged.bsp")
+    if not os.path.exists(p):
+        print("skip own-planets test: Voyager 2's design file not held")
+        return
+    pl = A.Planets(p)
+    tr = A.RawTrack(p, -32, pl)
+    ends = [(a, k) for a, _, k, _, _ in tr.pieces[1:-1]]                 # the last piece is a different solution, after Horizons leaves the file
+    seams = [float(tr.seam[np.argmin(np.abs(tr.t - a))]) for a, _ in ends]
+    ok(len(seams) == 9 and max(seams) < 1e-5, f"design path: its {len(seams)} centre changes meet on the file's own planets (worst {max(seams) * 1e6:.1f} mm)")
+    et, x = C.held_rows(-32, "2022-08-19", positions=True)
+    m = (et > tr.t[0]) & (et < C.et_of(C.dt.datetime(1989, 8, 29, 7, tzinfo=C.dt.timezone.utc)))
+    if m.any():
+        worst = float(np.linalg.norm(tr.states(et[m])[:, :3] - x[m, :3], axis=1).max())
+        ok(worst < 0.002, f"design path on its own planets: {m.sum()} held Horizons rows, near the planets too (worst {worst * 1000:.2f} m)")
+    else:
+        print("skip design path against Horizons: no rows held")
+    try:
+        import spiceypy as sp
+    except ImportError:
+        return
+    sp.kclear()
+    sp.furnsh(p)
+    worst = 0.0
+    for lo, hi in ((tr.t[0], tr.pieces[-1][0]), (tr.pieces[-1][0], tr.t[-1])):
+        et = np.linspace(lo + 1, hi - 1, 150)
+        for name, number in (("Earth", 399), ("Moon", 301), ("Jupiter", 5), ("Saturn", 6), ("Uranus", 7), ("Neptune", 8)):
+            ref = np.array([sp.spkgeo(number, t, "J2000", 10)[0] for t in et])
+            got = np.hstack(pl.state_from_sun(name, et))
+            worst = max(worst, float(np.linalg.norm(got[:, :3] - ref[:, :3], axis=1).max()), 1e4 * float(np.linalg.norm(got[:, 3:] - ref[:, 3:], axis=1).max()))
+    sp.kclear()
+    ok(worst < 2e-5, f"planets in the design file, both time segments: read as NAIF's toolkit reads them (worst {worst * 1e5:.2f} cm)")
 
 
 def part2_de118():
@@ -368,7 +487,7 @@ def reader(craft):
     if not all(map(os.path.exists, paths)):
         return
     C.add_small(craft, man)
-    de, target = C.de_path(craft, man), int(man["horizonsId"])
+    target = int(man["horizonsId"])
     named = [n for b in man.get("smallBodies", []) for n in C.ephemerides(b)]
     bodies = [local_path(craft, next(e for e in man["files"] if e["name"] == n)) for n in named]
     rng, worst, types = np.random.default_rng(1), 0.0, set()
@@ -376,22 +495,23 @@ def reader(craft):
         de = C.file_planets(craft, man, e)
         tr = C.track_for(p, target, de)
         types |= set(tr.types)
+        de = de if isinstance(de, tuple) else (de,)
         cover = sp.stypes.SPICEDOUBLE_CELL(2000)
-        sp.spkcov(de, 3, cover)         # a prediction can run past its own planet file
+        sp.spkcov(de[0], 3, cover)         # a prediction can run past its own planet file
         end = min(tr.t[-1], sp.wnfetd(cover, sp.wncard(cover) - 1)[1])
         et = np.sort(rng.uniform(tr.t[0] + 1, end - 1, 1500 // len(paths) + 50))
         sp.kclear()
         # The manifest's asteroid orbit wins over the one a file carries, as in our reading; but one that holds a path of the
         # craft too (Deep Space 1's optical file at Borrelly) mustn't cover the path under test, so it goes in first.
-        for q in (de, *(b for b in bodies if b in paths), p, *(b for b in bodies if b not in paths)):
+        for q in (*de, *(b for b in bodies if b in paths), p, *(b for b in bodies if b not in paths)):
             sp.furnsh(q)
         ref = np.array([sp.spkgeo(target, t, "J2000", tr.centre)[0] for t in et])
         worst = max(worst, float(np.nanmax(np.linalg.norm(tr.states(et)[:, :3] - ref[:, :3], axis=1))))
     for b in man.get("smallBodies", []):
-        for _, (a, z, _) in zip(range(6), C.planets_for(de).small[b["name"]][1]):
+        for _, (a, z, _) in zip(range(6), C.planets_for(C.file_planets(craft, man, e)).small[b["name"]][1]):
             et = np.linspace(a + 1, z - 1, 60)
             ref = np.array([sp.spkgeo(b["naifId"], t, "J2000", 10)[0] for t in et])
-            worst = max(worst, float(np.linalg.norm(C.planets_for(de).state_from_sun(b["name"], et)[0] - ref[:, :3], axis=1).max()))
+            worst = max(worst, float(np.linalg.norm(C.planets_for(C.file_planets(craft, man, e)).state_from_sun(b["name"], et)[0] - ref[:, :3], axis=1).max()))
     sp.kclear()
     ok(worst < 2e-5, f"{craft}: file types {sorted(types)} read as NAIF's toolkit reads them (worst {worst * 1e5:.2f} cm)")
 
@@ -456,7 +576,11 @@ if __name__ == "__main__":
     part1_at_once()
     part1_chain()
     part1_centres()
+    part1_own_planets()
+    part1_takes_over()
+    part1_positions()
     part2_de118()
+    part2_own_planets()
     craft = [c for c in sorted(os.listdir(C.CHECKS)) if os.path.exists(os.path.join(C.CHECKS, c, "flags.json"))]
     with ThreadPoolExecutor(5) as pool:
         for c, r in zip(craft, pool.map(lambda c: subprocess.run([sys.executable, __file__, c], capture_output=True, text=True), craft)):
