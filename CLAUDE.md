@@ -5,7 +5,9 @@
 `docs/NOW.md` and `docs/TODO.md` are the user's personal working notes: git-ignored since 2026-12-21 ("They are for me, not anyone else and don't need to be on git"). Keep them up to date locally; never commit them or put their updates in a pull request.
 
 **To-dos (user, 2026-12-29):** `work/` holds one small file per task (git-ignored, the user's). Run
-`tools/.venv/bin/python tools/work.py board` to see what is ready. Never edit the user's task files, start work through
+`tools/.venv/bin/python tools/work.py board` to see what is ready. Sort new tasks and inbox notes
+yourself: find the files they concern in the code and add them with `work.py sort`. Never ask the user to name
+project files (user, 2026-12-29). Never edit the user's task files, start work through
 `pipeline.py build` or `work.py start` so its files are claimed, and close it after the merge. How: `tools/README.md`, "`work.py`".
 
 ## v1 is a deprecated prototype (user, 2026-12-20)

@@ -2,23 +2,20 @@
 """The to-do folder: one small file per task, claims on the files a task changes, and a generated board.
 
     work.py board                      write and print work/BOARD.md: what runs, what is ready, what waits
+    work.py sort NAME --touches a,b    the coordinator's part: which files the task changes (--needs: what comes first)
     work.py start NAME [NAME ...]      claim the tasks' files and make one worktree and branch for them together
     work.py done NAME [NAME ...]       merged or finished: move the task to work/done/, let its files go
     work.py release NAME [NAME ...]    given up: let its files go, the task stays
 
 Engine and UI tasks can go to an agent instead of `start`: pipeline.py build NAME [NAME ...].
 
-work/ is not in git. The user writes the tasks; agents never edit them. A task is work/<folder>/<name>.md: plain text,
-with an optional header closed by a line of three dashes:
+work/ is not in git. The user writes the tasks, in plain words; agents never edit them. A task is any .md or .txt file in
+a folder of work/. The user is never asked which files of the project it concerns: the coordinator finds that out in the
+code and says it with `sort`, which keeps it in work/sorted.json. Without it, engine/ and ui/ tasks take their whole area
+and others don't start. A task may open with `priority: high` (or low) or `hold: which color?` (waits for the user),
+closed by a line of three dashes; nobody has to.
 
-    priority: high                     high, normal (as when left out), or low
-    touches: v2/src/render/, v2/sw.js  files or folders it changes. engine/ and ui/ tasks without it take the whole area
-    needs: R017, moon-labels           tasks or requests that must be done first
-    hold: which color?                 waits for the user's answer
-    ---
-    Moon labels overlap at Saturn on my phone.
-
-work/inbox/ takes notes in any form, to be sorted. A request of the pipeline (R019) is on the board by itself; a file
+work/inbox/ takes notes in any form; the coordinator makes tasks of them, in the user's words. A request of the pipeline (R019) is on the board by itself; a file
 named after it (work/engine/R019.md) gives it a header and notes.
 
 Races: work/claims.json is written by this tool alone, under a lock. A task whose files overlap with a claimed one
@@ -39,7 +36,6 @@ KEPT = ("inbox", "reports", "done")                      # not folders of tasks
 FOLDERS = KEPT + ("ui", "engine", "missions", "data")
 PRIORITIES = ("high", "normal", "low")
 FIELDS = ("priority", "touches", "needs", "hold")
-NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 # Nearly every change adds a line to these: they are no reason to wait, and a conflict means keeping both.
 SHARED = ("CHANGELOG.md", "docs/CREDITS.md", "tools/README.md", "tools/check_all.py")
 
@@ -95,6 +91,32 @@ def parse(text):
     return head, "\n".join(lines[end + 1:]).strip(), bad
 
 
+def sorted_():
+    """What the coordinator found out: {name: {"touches": [...], "needs": [...]}}."""
+    path = os.path.join(WORK, "sorted.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
+def sort(name, touches=None, needs=None):
+    P.coordinator_only("sorting a task")
+    if name not in tasks():
+        raise SystemExit(f"no open task {name}")
+    if wrong := [x for x in touches or [] if x.startswith(("/", "..")) or x == "."]:
+        raise SystemExit(f"paths inside the project, please: {', '.join(wrong)}")
+    with locked():
+        every = sorted_()
+        every.setdefault(name, {}).update({k: v for k, v in (("touches", touches), ("needs", needs)) if v is not None})
+        write(os.path.join(WORK, "sorted.json"), json.dumps(every, indent=1) + "\n")
+
+
+def named(filename):
+    """A task's name from its file's, whatever the user called it: 'Moon labels.md' is Moon-labels."""
+    return re.sub(r"[^A-Za-z0-9_]+", "-", os.path.splitext(filename)[0]).strip("-") or "task"
+
+
 def files():
     """Every task file as (folder, name, path)."""
     out = []
@@ -102,14 +124,14 @@ def files():
         if folder in KEPT or folder.startswith(".") or not os.path.isdir(os.path.join(WORK, folder)):
             continue
         for here, _, names in os.walk(os.path.join(WORK, folder)):
-            out += [(folder, n[:-3], os.path.join(here, n)) for n in sorted(names) if n.endswith(".md") and not n.startswith(".")]
+            out += [(folder, named(n), os.path.join(here, n)) for n in sorted(names) if n.endswith((".md", ".txt")) and not n.startswith(".")]
     return out
 
 
 def tasks():
     """{name: task}: the task files, and the pipeline's open requests."""
     out = {}
-    requests = P.requests()
+    requests, found = P.requests(), sorted_()
     for folder, name, path in files():
         if name in requests and requests[name]["answer"] in P.CLOSED:
             continue
@@ -118,8 +140,6 @@ def tasks():
         t = {"name": name, "folder": folder, "path": path, "body": body, "priority": head.get("priority", "normal").lower(),
              "touches": head.get("touches", []), "needs": head.get("needs", []), "hold": head.get("hold"), "bad": bad,
              "area": folder if P.AREAS.get(folder) else None, "request": None}
-        if not NAME.fullmatch(name):
-            bad.append("name the file with letters, digits, - and _ only")
         if name in out:
             out[name]["bad"].append(f"two tasks have this name, also in {folder}/")
             continue
@@ -133,10 +153,12 @@ def tasks():
         if q["answer"] == "elevate":
             t["hold"] = t["hold"] or q["why"]
     for t in out.values():
+        for k in ("touches", "needs"):
+            t[k] = t[k] or found.get(t["name"], {}).get(k, [])
         if not t["touches"] and t["area"]:
             t["touches"], t["whole"] = list(P.AREAS[t["area"]].get("claims", P.AREAS[t["area"]]["owns"])), True
         if not t["touches"]:
-            t["bad"].append("say which files it changes (touches:)")
+            t["bad"].append("Claude still has to find out what it changes (work.py sort)")
     return out
 
 
@@ -189,7 +211,7 @@ def claim(names, touches, state="working"):
                     raise SystemExit(f"{', '.join(twice)} is under way already, with {lead}")
                 if both := overlap(touches, c["files"]):
                     raise SystemExit(f"{names[0]} waits for {lead}, which has {', '.join(both)} ({c['state']}). "
-                                     "If it changes other files, say which with touches: in its task file")
+                                     "If it changes other files, say which with work.py sort")
         every[names[0]] = {"members": names, "files": touches, "touches": touches, "state": state, "at": P.now()}
         save(every)
 
@@ -253,6 +275,10 @@ def start(names):
 def finish(name):
     """Done: out of the claim, and its file into done/."""
     release(name)
+    with locked():
+        every = sorted_()
+        if every.pop(name, None):
+            write(os.path.join(WORK, "sorted.json"), json.dumps(every, indent=1) + "\n")
     for _, n, path in files():
         if n == name:
             to = os.path.join(WORK, "done", name + ".md")
@@ -278,7 +304,7 @@ def done(names):
 # ---- board
 
 def line(t):
-    text = " ".join((t["body"] or (t["request"] or {}).get("text") or "(empty)").split())
+    text = (t["body"] or (t["request"] or {}).get("text") or "(empty)").splitlines()[0]      # the first line says it, details may follow
     return f"**{t['name']}** ({t['folder']}{', ' + t['priority'] if t['priority'] != 'normal' else ''}): " + (text if len(text) < 160 else text[:157] + "...")
 
 
@@ -293,7 +319,7 @@ def groups(ready):
 
 def board():
     known, held = tasks(), claims()
-    part = {k: [] for k in ("Waiting for you", "Under way", "Ready", "Waiting for files or other tasks", "Needs sorting")}
+    part = {k: [] for k in ("Waiting for you", "Under way", "Ready", "Waiting for files or other tasks", "For Claude to sort")}
     ready = []
     for lead, c in held.items():
         state = c["state"]
@@ -313,9 +339,9 @@ def board():
         if t["hold"]:
             part["Waiting for you"].append(f"{line(t)} — {t['hold']}")
         elif t["bad"]:
-            part["Needs sorting"].append(f"{line(t)} — {'; '.join(t['bad'])}")
+            part["For Claude to sort"].append(f"{line(t)} — {'; '.join(t['bad'])}")
         elif t["request"] and t["request"]["answer"] != "build":
-            part["Needs sorting"].append(f"{line(t)} — not decided: pipeline.py decide {t['name']} ...")
+            part["For Claude to sort"].append(f"{line(t)} — not decided: pipeline.py decide {t['name']} ...")
         elif wait or busy:
             part["Waiting for files or other tasks"].append(line(t) + (f" — needs {', '.join(wait)}" if wait else "")
                                                             + (f" — {', '.join(busy)} has its files" if busy else ""))
@@ -323,7 +349,7 @@ def board():
             ready.append(t)
             part["Ready"].append(line(t))
     box = os.path.join(WORK, "inbox")
-    part["Needs sorting"] += [f"inbox/{n}" for n in sorted(os.listdir(box) if os.path.isdir(box) else []) if not n.startswith(".")]
+    part["For Claude to sort"] += [f"inbox/{n}" for n in sorted(os.listdir(box) if os.path.isdir(box) else []) if not n.startswith(".")]
     out = [f"# Board\n\nWritten by `tools/work.py board`, {P.now()} UTC. Don't edit: change the task files.\n"]
     for k, rows in part.items():
         out.append(f"## {k} ({len(rows)})\n" + "".join(f"- {r}\n" for r in rows))
@@ -341,11 +367,17 @@ def main():
     sub.add_parser("board")
     for c in ("start", "done", "release"):
         sub.add_parser(c).add_argument("names", nargs="+")
+    a = sub.add_parser("sort")
+    a.add_argument("name")
+    a.add_argument("--touches", type=listed)
+    a.add_argument("--needs", type=listed)
     a = p.parse_args()
     if a.cmd == "board":
         print(board())
         return
-    if a.cmd == "start":
+    if a.cmd == "sort":
+        sort(a.name, a.touches, a.needs)
+    elif a.cmd == "start":
         start(a.names)
     elif a.cmd == "done":
         done(a.names)

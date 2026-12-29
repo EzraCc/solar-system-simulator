@@ -205,12 +205,19 @@ def todo_folder():
     part = lambda: {x.split(" (")[0]: x for x in W.board().split("## ")}  # noqa: E731
     b = part()
     ok("the board sorts them", "**one**" in b["Ready"] and "**two**" in b["Ready"] and "which color?" in b["Waiting for you"] and "needs one" in b["Waiting for files or other tasks"]
-       and "say which files" in b["Needs sorting"] and "a thought" in b["Needs sorting"] and "nobody (no such task)" in b["Waiting for files or other tasks"])
+       and "find out what" in b["For Claude to sort"] and "a thought" in b["For Claude to sort"] and "nobody (no such task)" in b["Waiting for files or other tasks"])
     ok("high priority first", b["Ready"].index("**one**") < b["Ready"].index("**two**"))
     ok("tasks on the same files are named together, and only they", "do together: one + two\n" in b["Ready"])
     ok("an open request is on the board by itself, a merged one isn't", "**R001**" in b["Ready"] and "R002" not in "".join(b.values()))
-    for n, why in (("three", "waits for: one"), ("four", "waits for the user"), ("five", "which files"), ("none", "no open task")):
+    for n, why in (("three", "waits for: one"), ("four", "waits for the user"), ("five", "find out what"), ("none", "no open task")):
         ok(f"it doesn't start: {why}", why in (stops(W.start, [n]) or ""))
+    task("data/Six moons, please!", "plain words")
+    stops(W.sort, "Six-moons-please", ["data/x.json"], ["one"])
+    t = W.tasks()["Six-moons-please"]
+    ok("the user names a task as they like, Claude adds the files beside it", t["touches"] == ["data/x.json"] and t["needs"] == ["one"] and not t["bad"]
+       and open(t["path"]).read() == "plain words")
+    stops(W.done, ["Six-moons-please"])
+    ok("what was found out goes when the task is done", "Six-moons-please" not in W.sorted_())
     ok("an agent can't change what it wasn't given", "may not change data/" in (task("ui/seven", "touches: data/x.json\n---\nx") or stops(P.build, ["seven"]) or ""))
     ok("two areas aren't one build", "different agents" in (stops(P.build, ["one", "R001"]) or ""))
 

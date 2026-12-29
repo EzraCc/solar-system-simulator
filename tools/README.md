@@ -465,16 +465,13 @@ stamps `calculated.tool` with the commit.
 
 ## `work.py` — the to-do folder
 
-Tasks are small text files in `work/` (not in git), one each, in folders: `ui/`, `engine/`, `missions/`, `data/`, or any you
-add. `work/inbox/` takes notes in any form. The maintainer writes the tasks and agents never edit them. A header is optional:
+Tasks are small text files in `work/` (not in git), one each, in plain words, in folders: `ui/`, `engine/`, `missions/`,
+`data/`, or any you add. `work/inbox/` takes notes in any form. The maintainer writes them and agents never edit them.
 
-    priority: high                     (high, normal, low)
-    touches: v2/src/render/, v2/sw.js  (what it changes; engine/ and ui/ tasks without it take their whole area)
-    needs: R017, moon-labels           (tasks or requests that come first)
-    hold: which color?                 (waits for the maintainer)
-    ---
-    Moon labels overlap at Saturn on my phone.
+**The maintainer never says which project files a task concerns.** The coordinator reads new tasks and notes, looks in the
+code, and adds it with `sort` (kept in `work/sorted.json`). Notes in the inbox become tasks in the maintainer's own words.
 
+    tools/.venv/bin/python tools/work.py sort moon-labels --touches v2/src/render/ [--needs R017]
     tools/.venv/bin/python tools/work.py board                      # writes work/BOARD.md: under way, ready, waiting
     tools/.venv/bin/python tools/pipeline.py build moon-labels      # an agent does an engine or UI task
     tools/.venv/bin/python tools/work.py start NAME [NAME ...]      # or: a worktree to do it in yourself
@@ -482,7 +479,8 @@ add. `work/inbox/` takes notes in any form. The maintainer writes the tasks and 
 
 - **No races:** starting a task claims its files (`work/claims.json`, one writer, under a lock), and a task that overlaps
   with a claim doesn't start. The claim lasts until the merge; after a build it shrinks to the files that really changed.
-- Requests of the pipeline are on the board by themselves. `work/engine/R019.md` gives one a header and notes, and
+- Requests of the pipeline are on the board by themselves. `work/engine/R019.md` says one in
+  plain words (the board shows a task's first line, so no file names there), and
   `decide R019 merged` closes it. Reports of builds are copied to `work/reports/`.
 - `CHANGELOG.md`, `docs/CREDITS.md`, `tools/README.md`, and `tools/check_all.py` are never a reason to wait: most changes add a
   line there. At a merge conflict keep both.
