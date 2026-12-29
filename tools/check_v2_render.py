@@ -767,7 +767,7 @@ def main():
                     page.screenshot(path=path); shots.append(path)
                     check(not errs and not rt["errors"], f"no console/page errors ({errs[:3]} {rt['errors'][:3]})")
                     st = canvas_stats(page)
-                    check(st["drawn"] > 2000 and st["colours"] > 20, f"canvas not blank (drawn samples {st['drawn']}, colours {st['colours']})")
+                    check(st["drawn"] > 1200 and st["colours"] > 20, f"canvas not blank (drawn samples {st['drawn']}, colours {st['colours']})")
 
                     if chk.get("need"):
                         check(all(k in rt["needLog"] for k in chk["need"]), f"onNeedData fired for {chk['need']}")

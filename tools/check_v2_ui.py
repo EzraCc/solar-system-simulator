@@ -910,20 +910,24 @@ def run_small_bodies(p, base, vp, ctx_opts, ck):
     go("body=Ceres (1)&date=1970-01-01")
     page.wait_for_function("__v2.view.renderedBodies.some((b) => b.smallBodyKey === 'ceres')", timeout=15000)
     ck.check(vp, "a dwarf planet is there at any date", at()["b"] == "Ceres (1)" and drawn() == ["ceres"], f"{drawn()}")
-    # Craft are drawn from the startup file while their paths are held back, then from the paths.
+    # Craft are drawn from the startup file, with no path asked for; from their paths once all paths are switched on.
     held, free = [], []
     page.route("**/data/paths/*", lambda r: r.continue_() if free else held.append(r))
     page.goto(f"{base}/v2/?nosw=1", wait_until="commit")
     marks = "__v2.view.renderedBodies.filter((b) => b.isFlight && !b.ghost && %s).map((b) => b.flightKey)"
     page.wait_for_function("window.__v2 && " + marks % "b.provisional" + ".length > 5", timeout=15000)
     early = page.evaluate(marks % "b.provisional")
+    page.wait_for_timeout(1500)
+    ck.check(vp, "no path is asked for at the start, and none is drawn", not held and page.evaluate("!__v2.view.renderedPaths.some((p) => p.flightKey)"), f"{len(held)} asked")
+    page.evaluate("__v2.setState({ display: 'custom', displayOpts: { flightPaths: true } })")
+    page.wait_for_timeout(500)
     free.append(True)
     for r in held:
         r.continue_()
     # Every one of them, not a count: a craft with no path file (MMX) is real from the start.
     page.wait_for_function("(early) => { const real = " + marks % "!b.provisional" + "; return early.every((k) => real.includes(k)); }", arg=early, timeout=40000)
     real = page.evaluate(marks % "!b.provisional")
-    ck.check(vp, "craft show from the startup file before their paths, then from the paths", set(early) <= set(real) and not page.evaluate(marks % "b.provisional"), f"{len(early)} early: {early}")
+    ck.check(vp, "all active paths on: craft show from the startup file, then from their paths", len(held) > 5 and page.evaluate("__v2.view.renderedPaths.filter((p) => p.flightKey).length > 5") and set(early) <= set(real) and not page.evaluate(marks % "b.provisional"), f"{len(early)} early: {early}")
     ck.check(vp, "small bodies: no page errors", not errors, "; ".join(errors[:2]))
     ctx.browser.close()
 
@@ -1177,7 +1181,7 @@ def run_f20(p, base, vp, ctx_opts, ck):
 
 
 def run_plain_boot(p, base, ck):
-    """/v2/ with no parameters: boots at today, playing; the URL stays as
+    """/v2/ with no parameters: boots at today, paused; the URL stays as
     loaded while playing and while the camera moves (only pane choices write
     it); Share's permalink reproduces the view."""
     print("[plain /v2/]")
@@ -1191,7 +1195,14 @@ def run_plain_boot(p, base, ck):
     d0 = state(page)["days"]
     page.wait_for_timeout(1500)
     s = state(page)
-    ck.check("plain", "boots playing at today", s["playing"] and s["days"] > d0, f"advanced {s['days'] - d0:.2f} d")
+    today = page.evaluate("Date.now() / 86400000 - 10957.5")
+    ck.check("plain", "boots paused at today", not s["playing"] and s["days"] == d0 and abs(s["days"] - today) < 0.01,
+             f"moved {s['days'] - d0:.2f} d, {s['days'] - today:.4f} d from now")
+    drawn = page.evaluate("window.__v2.view.renderedBodies.filter((b) => !b.isFlight && !b.ghost).map((b) => b.name)")
+    ck.check("plain", "the planets are drawn without a tap", {"Sol", "Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"} <= set(drawn), ", ".join(drawn))
+    page.evaluate("window.__v2.setState({ playing: true })")
+    page.wait_for_timeout(1500)
+    ck.check("plain", "play moves the date on", state(page)["days"] > d0)
     ck.check("plain", "URL has no date while playing (only pane choices write it)", url_date(page) is None, page.url)
     n_hist = page.evaluate("history.length")
     u0 = page.url
@@ -1231,6 +1242,8 @@ def run_plain_boot(p, base, ck):
         bad.wait_for_selector(".boot-fail button", timeout=8000)
         ck.check("plain", f"a failed start says so and offers to retry ({vp})", bad.locator(".boot-fail").is_visible())
         bad.close()
+        paths = [u.rsplit("/", 1)[-1] for u in urls if "/data/paths/" in u]
+        ck.check("plain", f"boot fetches no mission paths ({vp})", not paths, ", ".join(paths[:5]))
         ck.check("plain", f"boot fetches no info/ files ({vp})", not info, f"{len(urls)} requests; info: {', '.join(info[:5])}")
         # PL1: planet fixes are lazy: only the chunk(s) around today (±365 d), and
         # those the coasts of the flights on screen are flown on (engine 0.26.0).

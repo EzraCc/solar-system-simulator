@@ -18,10 +18,10 @@
 // into the registry, the view asks for a redraw (engine onFlightChange).
 // v1 code kept with its comments; changes are marked "v2:".
 import * as E from '../../../engine/index.js';
-import { startupPos } from '../data/startup.js';
+import { startupPos, startupCovers } from '../data/startup.js';
 import { splitByPlanned, strokePlanned, PLANNED_GLOW_DASH } from './planned.js';
 import {
-  getRaw, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
+  getRaw, hasFlight, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
   computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, smallBodyTier, isDwarfPlanet, dwarfFixesMissing, getCurrentOrbitElements,
   boundBodyAt, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
@@ -36,7 +36,7 @@ import { createCamera } from './camera.js';
 import { attachGestures } from './gestures.js';
 import {
   visStateFrom, isFlightVisible, isSatelliteVisible, isSmallBodyVisible, isSmallBodyOrbitVisible,
-  TRAJECTORY_WINDOW_DAYS,
+  TRAJECTORY_WINDOW_DAYS, pendingMayBeVisible,
 } from './visibility.js';
 import {
   bindFrame, hexWithAlpha, drawStars, drawBody, bodyScreenRadius, drawOrbitEllipse, drawFlightArc,
@@ -104,7 +104,32 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     needNow = new Set();
     if (out.length) for (const fn of needFns) fn(out);
   }
-  onFlightChange(() => requestRedraw());
+  onFlightChange((key) => {
+    if (key === undefined) worked.clear(); else worked.delete(key); // the engine dropped what it had worked out
+    requestRedraw();
+  });
+
+  // Working out a craft's path can take seconds on a slow phone. One
+  // craft a frame, so that taps are answered in between; the selected craft
+  // doesn't wait. A craft whose turn hasn't come is drawn from the startup file.
+  const worked = new Set(); // keys whose paths are worked out
+  let turnTaken = false, waiting = false;
+  function mayWork(key, vs) {
+    if (worked.has(key)) return true;
+    if (key !== vs.selectedFlightKey) {
+      if (turnTaken) { waiting = true; return false; }
+      turnTaken = true;
+    }
+    worked.add(key);
+    return true;
+  }
+  // Is a craft that isn't selected drawn from the startup file alone? Not when
+  // every path was asked for, or zoomed in so far that the file's rounding shows.
+  const STARTUP_TOL_AU = 0.002, STARTUP_MAX_PX = 2;
+  function fromStartup(key, t, vs) {
+    return key !== vs.selectedFlightKey && !vs.layers.flightPaths && !worked.has(key)
+      && (getRaw(key).files || {}).path && startupCovers(t) && cam.pxPerAU * STARTUP_TOL_AU <= STARTUP_MAX_PX;
+  }
 
   // v2 (P3.1): planet-system data requests, same dedupe and retry as paths:
   // {key, part:'sys', primary} | {key, part:'orbit', primary, years}. The
@@ -118,6 +143,11 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // small-bodies layer, or followed), else around their missions too.
   function smallBodyDrawn(key, body, t, vs) {
     const tier = smallBodyTier(key, t);
+    // Its positions come with its missions' path files: ask for those when the
+    // body itself is asked for (the small-bodies layer, or followed).
+    if (tier === 'hidden' && (vs.lockedBodyName === body.name || (vs.layers && vs.layers.smallBodies))) {
+      for (const f of body.targetOfFlights || []) if (hasFlight(f) && pathPending(getRaw(f)) && pendingMayBeVisible(f, t)) need(f);
+    }
     if (tier !== 'hidden' && tier !== 'general') return true;
     if (!isDwarfPlanet(key) || !(vs.lockedBodyName === body.name || (vs.layers && vs.layers.smallBodies))) return false;
     if (tier === 'hidden' && dwarfFixesMissing()) needPart({ key: '', part: 'dwarfs' });
@@ -407,10 +437,14 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   function drawFlightsPass(daysSinceEpoch, vs, orbitViewMode) {
     const selectedFlightKey = vs.selectedFlightKey;
     listFlights().forEach((key) => {
+      const selected = selectedFlightKey === key;
+      // v2 (user, 2026-12-29): only the selected craft's path, unless the
+      // Display menu asks for all of them.
+      if (!selected && !vs.layers.flightPaths) return;
       if (!isFlightVisible(key, daysSinceEpoch, vs)) return;
       // v2: path not loaded yet: nothing to draw; ask for it.
       if (pathPending(getRaw(key))) { need(key); return; }
-      const selected = selectedFlightKey === key;
+      if (!mayWork(key, vs)) return;
       // v2: mission mode draws every other flight dimmed (ux-plan 3.2).
       const dim = vs.mission && !selected ? MISSION_DIM : 1;
       ctx.strokeStyle = flightColor(key);
@@ -554,8 +588,9 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       const raw = getRaw(key);
       // v2: no legs yet: request the path, and draw the marker from the
       // startup file when it covers the date (data/startup.js).
-      if (pathPending(raw)) {
-        need(key);
+      const startup = fromStartup(key, daysSinceEpoch, vs), pending = pathPending(raw);
+      if (startup || pending || !mayWork(key, vs)) {
+        if (pending && !startup && isFlightVisible(key, daysSinceEpoch, vs)) need(key);
         const p = isFlightVisible(key, daysSinceEpoch, vs) && startupPos(key, daysSinceEpoch);
         if (!p) return;
         const [sx, sy, rz] = worldToScreen(p[0], p[1], p[2]), r = Math.hypot(...p);
@@ -899,6 +934,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     ctx.clearRect(0, 0, cam.viewW, cam.viewH);
     renderedBodies = [];
     renderedPaths = [];
+    turnTaken = false; waiting = false;
     bindFrame(ctx, cam, { days: daysSinceEpoch, selectedFlightKey: vs.selectedFlightKey });
 
     // subtle starfield (static, cheap)
@@ -944,6 +980,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     drawHover();
     flushNeed();
     flushParts();
+    if (waiting) requestRedraw(); // the next craft's turn
   }
 
   // ---- hit testing (v1 click handler 5554-5620 and hitTestPaths 5529)

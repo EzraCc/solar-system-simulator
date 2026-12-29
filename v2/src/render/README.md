@@ -66,6 +66,7 @@ view.destroy();
 ### Display layers (P4a)
 
 - `visibility.js` `layerOptions(state)` follows the same rule as `ui/display.js` `displayOptions(state)`: the preset, or `displayOpts` over Simple when `display === 'custom'`. Render doesn't import the UI, and `check_v2_render.py` compares the two for every preset. `visStateFrom` puts the result in `vs.layers`; redraws happen on `display` and `displayOpts` changes.
+- Paths are asked for only for the selected craft, for all active ones when `flightPaths` is on, and for markers on dates outside the startup file or at a zoom where its rounding shows (`fromStartup` in `solar.js`). They are worked out one craft a frame (`mayWork`), so taps get in between; one craft alone can still take seconds on a slow phone.
 - `orbits`: planet orbit ellipses in the solar view.
 - `labels`: canvas names, in both the solar and system views.
 - `moons` on: every moon and its orbit are shown. Off: v1's rule, a planet's moons only while it or one of them is locked. System views always show their moons, since that's what the view is for.

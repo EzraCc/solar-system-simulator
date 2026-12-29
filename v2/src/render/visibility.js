@@ -18,15 +18,15 @@ import {
 // UI): the preset's values, or displayOpts over Simple when 'custom'.
 // Only the layer keys render uses; check_v2_render.py compares this with
 // displayOptions for every preset so the two can't drift.
-const LAYER_SIMPLE = { orbits: true, labels: true, moons: false, smallBodies: false };
+const LAYER_SIMPLE = { flightPaths: false, orbits: true, labels: true, moons: false, smallBodies: false };
 export const LAYER_PRESETS = {
   simple: LAYER_SIMPLE,
   explorer: { ...LAYER_SIMPLE, moons: true, smallBodies: true },
-  power: { orbits: true, labels: true, moons: true, smallBodies: true },
+  power: { flightPaths: true, orbits: true, labels: true, moons: true, smallBodies: true },
 };
 export function layerOptions(s) {
   const base = s.display === 'custom' && s.displayOpts ? { ...LAYER_SIMPLE, ...s.displayOpts } : (LAYER_PRESETS[s.display] || LAYER_SIMPLE);
-  return { orbits: base.orbits !== false, labels: base.labels !== false, moons: !!base.moons, smallBodies: !!base.smallBodies };
+  return { flightPaths: !!base.flightPaths, orbits: base.orbits !== false, labels: base.labels !== false, moons: !!base.moons, smallBodies: !!base.smallBodies };
 }
 
 export function visStateFrom(s, extra = {}) {

@@ -159,7 +159,7 @@ user-visible text says "phase(s)" (F12).
 
 Read them with `displayOptions(state.get())` from `ui/display.js` (or the same rule: `PRESETS[display]`, or
 `displayOpts` when `display === 'custom'`); re-read when `display`/`displayOpts` change:
-`orbits` (planet orbit ellipses), `labels` (body and craft labels), `moons` (moons and their orbits in the solar
+`flightPaths` (the path of every active craft; off: only the selected one's, and no other path is loaded), `orbits` (planet orbit ellipses), `labels` (body and craft labels), `moons` (moons and their orbits in the solar
 view), `smallBodies` (asteroids/comets/dwarf planets and their orbits). Later: `waypoints` (Data group, disabled in
 the menu now), plus the ux-plan list not in the menu yet (Lagrange points, other flights all/active/selected,
 current-orbit-only, true sizes).
