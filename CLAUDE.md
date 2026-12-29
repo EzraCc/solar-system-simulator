@@ -1,11 +1,14 @@
 # Working notes for Claude Code
 
-**Start here:** read `docs/NOW.md` (one screen: branch map, next actions, open decisions) before opening the plan.
+**Start here (user, 2026-12-29):** run `tools/.venv/bin/python tools/work.py board` to see what is ready, and read
+`work/HANDOFF.md` (what the last session left: open pull requests, what is half done). At the end of a piece of work,
+bring `work/HANDOFF.md` up to date; new to-dos become tasks in `work/`, not lines in it.
 
-`docs/NOW.md` and `docs/TODO.md` are the user's personal working notes: git-ignored since 2026-12-21 ("They are for me, not anyone else and don't need to be on git"). Keep them up to date locally; never commit them or put their updates in a pull request.
+`docs/NOW.md` and `docs/TODO.md` are the archive of the notes used until 2026-12-29: look things up there, don't add to
+them. They and `work/` are the user's own and git-ignored ("They are for me, not anyone else and don't need to be on
+git"): never commit them or put them in a pull request.
 
-**To-dos (user, 2026-12-29):** `work/` holds one small file per task (git-ignored, the user's). Run
-`tools/.venv/bin/python tools/work.py board` to see what is ready. Sort new tasks and inbox notes
+**To-dos:** `work/` holds one small file per task. Sort new tasks and inbox notes
 yourself: find the files they concern in the code and add them with `work.py sort`. Never ask the user to name
 project files (user, 2026-12-29). Never edit the user's task files, start work through
 `pipeline.py build` or `work.py start` so its files are claimed, and close it after the merge. How: `tools/README.md`, "`work.py`".
@@ -70,12 +73,10 @@ thrust) and fetch Horizons for ended craft as needed. Still: don't
 re-poll data we hold, add files only. Restore the rule when the audit
 ends (and say so in the conversation).
 
-## Data pulls — check at the start of each session
+## Data pulls
 
-Run `tools/.venv/bin/python tools/refresh_check.py --todo` (no network).
-It rewrites the data-pull block in `docs/TODO.md` from the log in
-`docs/data-pulls.md`; if the last pull is more than 10 days old, it adds
-a "data pull due" item. Mention it to the user when one is due. Pulls
+The board shows "Data pull due" once the last pull in `docs/data-pulls.md`
+is more than 10 days old. Mention it to the user then, not before. Pulls
 are done by hand (no cron or scheduled routine, per the user,
 2026-11-25); after each one, log it with
 `refresh_check.py --update-baseline --log "what changed" --pr "#N"`.

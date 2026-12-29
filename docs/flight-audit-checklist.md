@@ -1,6 +1,6 @@
 # Flight audit checklist: what to verify for each flight
 
-The plan for the **full audit** (maintainer, 2026-12-11; scope and order set 2026-12-18): a research pass over every flight, after which each flight file is complete and every value is sourced. **This file is the checklist, not the work.** v2 is running and the engine is stable, so the audit is the current mission work (docs/NOW.md).
+The plan for the **full audit** (maintainer, 2026-12-11; scope and order set 2026-12-18): a research pass over every flight, after which each flight file is complete and every value is sourced. **This file is the checklist, not the work.** v2 is running and the engine is stable, so the audit is the current mission work.
 
 ## Scope and order (maintainer, 2026-12-18)
 

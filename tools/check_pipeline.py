@@ -192,7 +192,7 @@ def todo_folder():
     ok("a task's header and text are read", h["touches"] == ["v2/src/a.js", "v2/src/b.js"] and h["needs"] == ["R002"] and body == "Labels: overlap\n---\nmore" and not bad)
     ok("plain text is a task too, a line of dashes in it included", W.parse("Fix this\n---\nand that") == ({}, "Fix this\n---\nand that", []))
     ok("mistakes in a header are said, not swallowed", all(W.parse(x)[2] for x in (
-        "priority: high\nno dashes", "prio: high\n---\nx", "priority: urgent\n---\nx", "touches: /etc\n---\nx", "touches: .\n---\nx")))
+        "priority: high\nno dashes", "prio: high\n---\nx", "priority: urgent\n---\nx", "touches: /etc\n---\nx", "touches: .\n---\nx", "after: soon\n---\nx")))
     ok("a folder overlaps with what is in it, two files don't", W.overlap(["v2/src/"], ["v2/src/a.js"]) == ["v2/src/a.js"] and not W.overlap(["v2/src/a.js"], ["v2/src/b.js"]))
     ok("lists that every change adds to are no reason to wait", not W.overlap(["tools/check_all.py"], ["tools/check_all.py"]))
     task("ui/one", "touches: v2/src/a.js\npriority: high\n---\nOne")
@@ -201,11 +201,17 @@ def todo_folder():
     task("ui/four", "hold: which color?\n---\nFour")
     task("data/five", "Five")
     task("ui/six", "touches: v2/src/d.js\nneeds: nobody\n---\nSix")
+    day = lambda n: (dt.date.today() + dt.timedelta(n)).isoformat()  # noqa: E731
+    task("data/not-yet", f"after: {day(0)}\ntouches: data/y.json\n---\nNot yet")
+    task("data/now", f"after: {day(-1)}\ntouches: data/z.json\n---\nNow")
     task("inbox/a thought", "hm")
     part = lambda: {x.split(" (")[0]: x for x in W.board().split("## ")}  # noqa: E731
     b = part()
     ok("the board sorts them", "**one**" in b["Ready"] and "**two**" in b["Ready"] and "which color?" in b["Waiting for you"] and "needs one" in b["Waiting for files or other tasks"]
        and "find out what" in b["For Claude to sort"] and "a thought" in b["For Claude to sort"] and "nobody (no such task)" in b["Waiting for files or other tasks"])
+    ok("a task with a date is on the board once its day has passed, not before", "**now**" in b["Ready"] and "not-yet" not in "".join(b.values())
+       and "is for after" in (stops(W.start, ["not-yet"]) or ""))
+    ok("a data pull is due after 10 days", all(bool(W.refresh_check.pull_due(max(W.refresh_check.pull_dates()) + dt.timedelta(n))) == due for n, due in ((10, False), (11, True))))
     ok("high priority first", b["Ready"].index("**one**") < b["Ready"].index("**two**"))
     ok("tasks on the same files are named together, and only they", "do together: one + two\n" in b["Ready"])
     ok("an open request is on the board by itself, a merged one isn't", "**R001**" in b["Ready"] and "R002" not in "".join(b.values()))

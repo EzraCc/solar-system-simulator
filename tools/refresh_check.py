@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Read-only report of what in the flight catalog may be out of date.
 
-Run it before a data-refresh pass (by hand or from the weekly scheduled
-routine in docs/TODO.md). It edits nothing except, with
+Run it by hand before a data-refresh pass. It edits nothing except, with
 --update-baseline, its own baseline file.
 
 It checks three things:
@@ -28,13 +27,11 @@ It checks three things:
 
 Output is markdown on stdout (or --out FILE).
 
-Pull log and to-do reminder (no scheduler; pulls are done by hand):
+Pull log and reminder (no scheduler; pulls are done by hand):
   --log "summary" [--pr "#N"]  records a pull in docs/data-pulls.md.
-  --todo                       rewrites the "data pulls" block in
-                               docs/TODO.md: the last pull's date and,
-                               once it's more than DUE_DAYS old, a
-                               "data pull due" item. No network.
-CLAUDE.md asks for --todo at the start of each work session.
+  --due                        says whether the last pull is more than
+                               DUE_DAYS old. No network.
+The board of the to-do folder (tools/work.py) shows a pull that is due.
 
 Per craft (--only key,key), for audits: checks only the named craft, and
 compares each one's Horizons header with the newest Horizons source its own
@@ -50,7 +47,7 @@ Usage:
   tools/.venv/bin/python tools/refresh_check.py --only stereo_a,psp,bepicolombo
   tools/.venv/bin/python tools/refresh_check.py --since 2026-11-17 --out report.md
   tools/.venv/bin/python tools/refresh_check.py --update-baseline --log "what changed" --pr "#12"
-  tools/.venv/bin/python tools/refresh_check.py --todo   # is a pull due?
+  tools/.venv/bin/python tools/refresh_check.py --due    # is a pull due?
 """
 import argparse
 import datetime as dt
@@ -71,7 +68,6 @@ BASELINE = os.path.join(HERE, "horizons_baseline.json")
 API = "https://ssd.jpl.nasa.gov/api/horizons.api"
 UA = "solar-sim-refresh-check/1.0 (educational)"
 PULL_LOG = os.path.join(ROOT, "docs", "data-pulls.md")
-TODO = os.path.join(ROOT, "docs", "TODO.md")
 DUE_DAYS = 10
 
 MONTHS = {m: i for i, m in enumerate(
@@ -206,31 +202,15 @@ def log_pull(today, summary, pr):
         f.write(text)
 
 
-def update_todo(today):
-    """Rewrite the generated block in docs/TODO.md. Returns its text."""
+def pull_due(today):
+    """What to say when a data pull is due, else None. tools/work.py puts it on the board."""
     dates = pull_dates()
-    start, end = "<!-- pulls:start -->", "<!-- pulls:end -->"
-    if dates:
-        last = max(dates)
-        age = (today - last).days
-        lines = [f"**Last data pull: {last.isoformat()}** ({age} day{'s' if age != 1 else ''} ago; "
-                 f"log: `docs/data-pulls.md`)."]
-        if age > DUE_DAYS:
-            lines.append(f"- [ ] **Data pull due.** The last one was {age} days ago (more than {DUE_DAYS}). "
-                         "Follow the steps in `docs/data-pulls.md`, then log it with "
-                         "`refresh_check.py --update-baseline --log ...`.")
-    else:
-        lines = ["- [ ] **Data pull due.** No pull logged yet in `docs/data-pulls.md`."]
-    block = "\n".join(lines)
-    text = open(TODO).read()
-    if start not in text:
-        print("docs/TODO.md has no pulls markers; not updated", file=sys.stderr)
-        return block
-    pre, rest = text.split(start, 1)
-    _, post = rest.split(end, 1)
-    with open(TODO, "w") as f:
-        f.write(pre + start + "\n" + block + "\n" + end + post)
-    return block
+    if not dates:
+        return "**Data pull due.** No pull is logged yet in `docs/data-pulls.md`."
+    age = (today - max(dates)).days
+    if age <= DUE_DAYS:
+        return None
+    return f"**Data pull due.** The last one was {age} days ago ({max(dates).isoformat()}). Steps: `docs/data-pulls.md`."
 
 
 def main():
@@ -245,16 +225,15 @@ def main():
     ap.add_argument("--only", metavar="KEYS",
                     help="comma-separated flight keys: check only these craft (audits), against the baseline "
                          "and against the Horizons source each one's flight file holds")
-    ap.add_argument("--todo", action="store_true",
-                    help="only refresh the data-pull block in docs/TODO.md (no network)")
+    ap.add_argument("--due", action="store_true", help="only say whether a data pull is due (no network)")
     args = ap.parse_args()
 
     today = dt.date.today()
     only = [k.strip() for k in args.only.split(",") if k.strip()] if args.only else None
     if only and args.log:
         ap.error("--log records a catalog-wide pull; a --only check is per craft and isn't logged")
-    if args.todo and not (args.log or args.update_baseline):
-        print(update_todo(today))
+    if args.due and not (args.log or args.update_baseline):
+        print(pull_due(today) or f"No data pull due. The last one: {max(pull_dates()).isoformat()}.")
         return 0
     baseline = json.load(open(BASELINE)) if os.path.exists(BASELINE) else {"date": None, "targets": {}}
     logged = pull_dates()
@@ -381,8 +360,6 @@ def main():
     if args.log:
         log_pull(today, args.log, args.pr)
         print(f"logged pull {today.isoformat()} in docs/data-pulls.md", file=sys.stderr)
-    if args.log or args.todo:
-        update_todo(today)
 
 
 if __name__ == "__main__":
