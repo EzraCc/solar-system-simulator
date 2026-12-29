@@ -13,7 +13,16 @@
    "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/lucy/lucy_spice/spice_kernels/spk/lcy_211016_330313_260731_v3.bsp",
    "bytes": 362532864,
    "sha256": "880c1b0ec13c37abae0c8a4d92e97166c03b84778823ae29be950cab33a7fe74",
-   "accessed": "2026-12-23"
+   "accessed": "2026-12-23",
+   "madeWith": {
+    "planets": "DE440",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's",
+    "from": "measured: where it changes centre its pieces meet to a millimetre on DE440, and miss by 66 m or more on every other table held",
+    "onDE440": {
+     "how": "same"
+    }
+   }
   },
   {
    "name": "de430s",

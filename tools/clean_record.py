@@ -5,6 +5,8 @@ Where the Horizons data check covers a craft (data/horizons-check/<craft>/), its
 public files, the ones Horizons merges, and not from Horizons' responses: interpolated only inside the stretches the
 check left unflagged, so no value comes from across a jump, and with the mission's reconstructions where Horizons serves
 an old plan (files.json: "cleaned"). There is no value inside a flagged step: a time that falls there is left out.
+A file made on an older planet table is moved to DE440's planets first (files.json: "madeWith", tools/planet_tables.py), one that
+isn't fitted to tracking is marked ("approximate"), and a gap left to our own flown path has no rows at all.
 Where no public file covers a time (later predictions), the Horizons row is used, as before.
 
     CleanPull(craft, target, centre, units)     a horizons_fit.Pull whose rows come from those files
@@ -12,6 +14,7 @@ Where no public file covers a time (later predictions), the Horizons row is used
     record_pull(craft, target)                  whichever of the two the craft has
     jumps(craft)                                the position jumps, for the path to break at
     burns(craft)                                the burns the check found
+    calculated_gaps(craft)                      the stretches no file covers that our own flown path fills
     asteroid_fixes(craft, body, dates)          where an asteroid was, from the mission's file
     daily(craft, start, stop, skip)             a state a day, as the thrust tools take them
 
@@ -91,6 +94,10 @@ def jumps(craft, folder=None):
         return []
     out = [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in in_use(flags)[0]
            if {"solution-jump", "arc-join"} & set(e["flags"]) or ("file-join" in e["flags"] and e["gapKm"] > JUMP_KM)]
+    if moved := flags.get("onDE440"):       # files made on older planets: the joins as they are on ours, and the conversion's own steps
+        at = {q["at"] for q in moved["joins"]}
+        out = [q for q in out if not (q[0] == q[1] and q[0] in at)] + [(q["at"], q["at"], q["gapKm"], q["dvMs"]) for q in moved["joins"] if q["gapKm"] > JUMP_KM]
+        out += [(q["at"], q["at"], 0.0, q["leftMs"]) for f in moved["files"] for q in f["changes"] if q["leftMs"]]
     with open(os.path.join(folder or CHECKS, craft, "files.json")) as f:
         if json.load(f).get("pathOn") == "horizons":    # the path breaks where a file passes from one centre to another
             sec, z = dt.timedelta(seconds=1), flags.get("cleaned")
@@ -104,6 +111,17 @@ def jumps(craft, folder=None):
         else:
             out += [(e["from"], e["to"], e["gapKm"], e.get("dvMs") or 0.0) for e in z.get("events", []) if "solution-jump" in e["flags"]]
     return sorted((hf.jd_utc(hf.utc(a)), hf.jd_utc(hf.utc(b)), km, ms) for a, b, km, ms in out)
+
+
+def calculated_gaps(craft, folder=None):
+    """[(from, to)] UTC datetimes files.json leaves to our own flown path ("cleaned": "gaps" with "path": "calculated"): no
+    row is read there, from a file or from Horizons, and no burn is looked for across them."""
+    path = os.path.join(folder or CHECKS, craft, "files.json")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        man = json.load(f)
+    return [(hf.utc(g["from"]), hf.utc(g["to"])) for g in (man.get("cleaned") or {}).get("gaps", []) if g.get("path") == "calculated"]
 
 
 def burns(craft, folder=None, least=0.05):
@@ -148,7 +166,7 @@ def daily(craft, start, stop, skip=()):
     for i in np.where(np.isnan(x[:, 0]) & pull.covered(et))[0]:
         if not any(a - 1 < et[i] < b + 1 for a, b in broken):
             x[i] = pull.own_row(et[i])
-    bare = np.where(~pull.covered(et))[0]
+    bare = np.array([i for i in np.where(~pull.covered(et))[0] if not (has_files(craft) and pull.in_hole(et[i]))], int)
     if len(bare):
         ht, hx = C.held_rows(int(pull.man["horizonsId"]), pull.man["horizonsRevised"])
         for i in bare:
@@ -176,13 +194,7 @@ class CleanPull(hf.Pull):
         if lost:
             raise SystemExit(f"clean_record: {', '.join(lost)} missing (tools/fetch_trajectory_files.py {craft})")
         self.flags, self.craft = checked(craft), craft
-        spans = C.used_files(self.man, craft)
-        if self.man.get("cleaned"):
-            ours = C.cleaned_files(self.man, craft)
-            spans = [s for s in spans if s["start"] < ours[0]["start"]]
-            if spans:
-                spans[-1]["end"] = min(spans[-1]["end"], ours[0]["start"])
-            spans += ours
+        spans = C.path_spans(craft, self.man)
         if self.man.get("pathOn") == "horizons":        # planet-centred parts on Horizons' planets, the ones we draw
             spans = C.on_horizons_planets(craft, spans)[0]
         self.spans = spans
@@ -199,6 +211,7 @@ class CleanPull(hf.Pull):
             else:
                 self.cover.append([q["start"], q["end"]])
         self.from_file, self.left_out, self.rough = set(), set(), set()
+        self.holes = [(C.et_of(a), C.et_of(b)) for a, b in calculated_gaps(craft)]
 
     def covered(self, et):
         return np.any([(et >= a) & (et <= b) for a, b in self.cover], axis=0)
@@ -216,7 +229,8 @@ class CleanPull(hf.Pull):
                 self.header = None                  # let the first response give the real one
             super().fetch(start, stop, step)        # the same request as ever, so the archive answers it
             for k in [k for k in self.rows if k not in held]:
-                if self.covered(np.array([C.et_of(self.rows[k][0])]))[0]:
+                t = C.et_of(self.rows[k][0])
+                if self.covered(np.array([t]))[0] or self.in_hole(t):
                     del self.rows[k]
         if mine.any():
             i = np.where(mine)[0]
@@ -252,7 +266,7 @@ class CleanPull(hf.Pull):
                 if q["track"].centre != 10:
                     x += np.hstack(C.planets_for(q["de"]).state_from_sun(C.CENTRES[q["track"].centre], et[m]))
                 good = ~np.isnan(x[:, 0])
-                out[m[good]] = x[good]
+                out[m[good]] = x[good] + (q["moved"].at(et[m[good]]) if q.get("moved") else 0)
         return out
 
     def own_row(self, et):
@@ -261,17 +275,28 @@ class CleanPull(hf.Pull):
             k = int(np.argmin(np.abs(q["track"].t - et)))
             if q["start"] <= et <= q["end"] and et >= self.up and abs(q["track"].t[k] - et) < 0.01:
                 sun = 0 if q["track"].centre == 10 else np.hstack(C.planets_for(q["de"]).state_from_sun(C.CENTRES[q["track"].centre], np.array([et])))[0]
-                return q["track"].x[k] + sun
+                return q["track"].x[k] + sun + (q["moved"].at([et])[0] if q.get("moved") else 0)
         return np.full(6, np.nan)
 
     def gaps(self):
-        """The parts of the Horizons record no file covers, as UTC datetimes."""
+        """The parts of the Horizons record no file covers, as UTC datetimes. Not those files.json leaves to a calculated path:
+        there Horizons' rows aren't used."""
         far = dt.datetime(2100, 1, 1, tzinfo=dt.timezone.utc)
-        ends = [C.utc(b) for _, b in self.cover]
-        return list(zip(ends, [C.utc(a) for a, _ in self.cover[1:]] + [far]))
+        ends = [b for _, b in self.cover]
+        out = [(a, b) for a, b in zip(ends, [a for a, _ in self.cover[1:]] + [None]) if b is None or not self.in_hole((a + b) / 2)]
+        return [(C.utc(a), far if b is None else C.utc(b)) for a, b in out]
+
+    def in_hole(self, et):
+        return any(a < et < b for a, b in self.holes)
 
     def is_rough(self, d):
         return round((d - hf.EPOCH).total_seconds() * 1000) in self.rough
+
+    def is_approximate(self, d):
+        """Whether a time is read from a file files.json calls approximate: no fit to tracking (Voyager 2's old path)."""
+        t = C.et_of(d)
+        q = next((s for s in reversed(self.spans) if s["start"] <= t <= s["end"]), None)
+        return bool(q and next(e for e in self.man["files"] if e["name"] == q["name"]).get("approximate"))
 
     def is_file(self, d):
         return round((d - hf.EPOCH).total_seconds() * 1000) in self.from_file
@@ -292,7 +317,10 @@ class CleanPull(hf.Pull):
     def file_source(self, sid):
         """The sources[] entry of the rows read from the files."""
         used = {s["name"] for s in self.spans}
-        files = [{"name": e["name"], "url": e["url"], "sha256": e["sha256"], "accessed": e["accessed"]}
+        moved = {s["name"]: {"madeWith": e["madeWith"]["planets"], "movedTo": "DE440, tools/planet_tables.py: the file's states plus the move that "
+                             "keeps the craft where it was from each planet"} for s in self.spans if s.get("moved") for e in self.man["files"] if e["name"] == s["name"]}
+        files = [{"name": e["name"], "url": e["url"], "sha256": e["sha256"], "accessed": e["accessed"], **moved.get(e["name"], {}),
+                  **({"approximate": e["approximate"]} if e.get("approximate") else {})}
                  for e in self.man["files"] if e.get("url") and e["name"] in used]
         planets = next(e for e in self.man["files"] if e.get("shared"))
         keys = sorted(self.from_file)

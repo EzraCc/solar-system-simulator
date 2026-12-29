@@ -58,6 +58,9 @@ The coordinator reads it, and gives it to an agent for that area or to the user.
 **Path**
 - Limit: 60 seconds along the path and 1,000 km off it. Never a share of the distance from the Sun.
 - Check the record before using it: jumps, planned stretches, and dated real events (an engine off when the record thrusts means a plan). A plan stays marked as a plan.
+- Every trajectory file gets a `madeWith` record in `files.json`: planet table, axes, distance scale, and how you know (its comments, or `tools/planet_tables.py measure`). Write "unknown" when nothing shows it, with the worst case in km; above 10 km or with none, file a request. Planets never move to fit a file. A file on an older table is converted by the tools once its record says so; never mix its planet-centered part on one table with its Sun-centered part on another.
+- A gap marked `"path": "calculated"`: end the plan's cruise before it, fly it with `tools/anchor_path.py` (two `state` anchors, `burns`, and `physical.mass`), and join with `tools/assemble_flight.py`. Take the anchor states at the times of the placements' last and first fixes, or the pieces don't meet.
+- If the record shows something moved the craft and no source says what, call it an "unknown force". Never guess a cause.
 - Horizons beats our own calculation. No burn on or beside a position jump. No burn where the record shows none, whatever a report says.
 - Take the placement tool's result as it is; same rule for every mission. No fixes added by hand to make a path look right.
 - Engine thrust is fitted as physics (on and off times, thrust, steering), inside the engine's published limits.

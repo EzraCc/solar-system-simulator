@@ -455,6 +455,13 @@ file covers (`--served` reads Horizons' rows as before). At a position jump ther
 taken out. Burns the check found and the detector missed are fitted too. `area_fit.py` fits a craft's effective area for
 sunlight by distance from the Sun, for craft with no engine arcs (Lucy).
 
+**Files made on an older planet table** (Voyager's, the Pioneers': DE118) are moved to DE440, where our planets are, by
+`planet_tables.py`: each planet-centred stretch keeps its place from the planet, and each Sun-centred one gets the shift
+gravity demands between the two planets' own shifts. `planet_tables.py measure FILE.bsp ID` tells which table a file was made
+with, where the file shows it. The record is `madeWith` in `data/horizons-check/<craft>/files.json` (`check_planet_tables.py`:
+an unknown table passes where the worst case is 10 km or less; the rest are listed by name in `UNSETTLED`).
+`check_handovers.py` measures the drawn jump at every change between Sun and planet, for every flight, against a list of the known ones.
+
 Pulls Horizons on UTC (`TIME_TYPE=UT`), places fixes under the §7.1 bounds
 (forward-horizon seeding, refine, thin, then an engine-verified pass), and
 writes `sources` / `fixes` / legs / `calculated` per `data/README.md`.

@@ -360,6 +360,8 @@ class Planets:
             for s in spk.segments:
                 if not 0 < s["target"] < 1000 or s["centre"] > 10 or s["type"] == 3:
                     continue                        # a craft's file can carry its own planets: skip the craft and the moons
+                if s["target"] > 500 and s["frame"] not in (J2000_FRAME, DE118_FRAME):
+                    continue                        # a moon in axes not read here (Saturn's in Pioneer 11's file): never asked for
                 if s["type"] != 2:
                     raise SystemExit(f"spk_arrays: {path}: type {s['type']} not supported")
                 if s["frame"] not in (J2000_FRAME, DE118_FRAME):
