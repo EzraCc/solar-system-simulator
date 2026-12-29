@@ -6,6 +6,12 @@ published package), so entries are dated instead.
 
 ## 2026-12-29
 
+- **Loading is a launch status check.** Instead of a dark, empty page, the app
+  opens with a mission control list: physics, interface, data, missions,
+  spacecraft, tutorial, and planets. Each one counts its files as they arrive
+  and turns to a green GO when it is really ready; no waits were added. On a
+  slowed-down test phone something is on screen after 0.3 seconds instead of
+  1.3. If a part can't load, it says NO GO, with a button to try again.
 - **The app opens without freezing on a phone.** It used to download the path
   of every active mission at the start and work them all out in one go: on a
   slowed-down test phone the page didn't answer for 10 seconds. Now it opens

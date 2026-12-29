@@ -1,6 +1,6 @@
 // v2 entry point. Boot order (docs/v2-port-plan.md 5.1): manifest -> index
-// -> first paint (HUD, sheet, planets) -> path files of active flights in
-// the background. Kept thin: the shell lives in ui/, the view in render/.
+// -> startup file (a marker per craft) -> first paint (HUD, sheet, planets).
+// Mission paths load when asked for. Kept thin: the shell lives in ui/, the view in render/.
 import * as engine from '../../engine/index.js';
 import * as loader from './data/loader.js';
 import * as state from './state.js';
@@ -27,23 +27,27 @@ import { watchInsets } from './ui/insets.js';
 import { layout } from './ui/layout.js';
 import { mountHints } from './ui/hints.js';
 
+// The launch check on screen while this runs (index.html, inline): each part
+// reports GO here when it is really in. The files count themselves there.
+const boot = window.__boot;
+boot.go('physics', 'ui'); // this line runs only once every module has loaded
+boot.load('missions');
 // The index can't be fetched (offline, or a deploy in progress): say so and
 // offer to try again, instead of a page whose controls do nothing.
 function bootFailed(err) {
   console.warn('v2: the index did not load', err);
-  const box = document.createElement('div');
-  box.className = 'boot-fail';
-  box.setAttribute('role', 'alert');
-  const p = document.createElement('p');
-  p.textContent = 'The mission data didn’t load. Check your connection and try again.';
-  const again = document.createElement('button');
-  again.type = 'button'; again.className = 'btn'; again.textContent = 'Try again';
-  again.addEventListener('click', () => location.reload());
-  box.append(p, again);
-  document.getElementById('app').append(box);
+  boot.fail('data', 'The mission data didn’t load. Check your connection and try again.');
   return new Promise(() => {}); // nothing below can run without the index
 }
 const index = await loader.init().catch(bootFailed);
+boot.go('data', 'missions');
+boot.load('craft');
+let craftIn = false; // or given up on: the view then asks for the paths instead
+loader.loadStartup().then(() => boot.go('craft'), (e) => console.warn('v2: startup file', e))
+  .finally(() => { craftIn = true; requestRedraw(); });
+// Let the lines above reach the screen: what follows keeps a slow phone busy.
+// (A tab in the background gets no frames, hence the timer.)
+await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 100); });
 
 startRouter({ hasFlight: (k) => k in index.flights, missionForBody: missionForSmallBody });
 mountViewer();
@@ -64,6 +68,7 @@ const hints = mountHints();
 for (const id of ['more-tips', 'dm-tips']) hints.bindToggle(document.getElementById(id));
 const help = mountHelp({ hints, closeOthers: (w) => closeOthers(w) });
 closers.help = () => help.close();
+boot.go('tutorial');
 
 // A selected flight's chapters need its path and info (tier 1, by intent).
 function ensure(key) {
@@ -93,8 +98,21 @@ const view = createSolarView(document.getElementById('scene'), {
 view.camera.setFromURL(new URLSearchParams(location.search));
 const camctl = mountCamera(view, index);
 onResize((w, h, dpr) => { view.resize(w, h, dpr); requestRedraw(); });
-onFrame(() => view.render());
-loader.loadStartup().then(requestRedraw, (e) => console.warn('v2: startup file', e));
+// The launch check ends with the first frame that has the bodies and craft in it. A view that
+// is closed, or still fetching its own code, must not keep the app covered.
+let covered = true;
+function uncover() {
+  if (!covered) return;
+  covered = false;
+  boot.done();
+}
+boot.load('planets');
+onFrame(() => {
+  view.render();
+  if (covered && craftIn && view.renderedBodies.length) { boot.go('planets'); uncover(); }
+});
+if (get().viewer === 'closed') uncover();
+setTimeout(uncover, 3000);
 // Share: a permalink to this exact view (selection, date, camera).
 const sharePermalink = () => permalink(view.camera.toURLParams());
 mountShare(sharePermalink);

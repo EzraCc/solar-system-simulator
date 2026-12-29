@@ -340,7 +340,7 @@ Its API:
 - `router.js` keeps state in the URL (`date`, `flight`, `body`, `tab`, `viewer`) with history for Back.
 - The Now tab uses the index `derived.span` / `endpoints` and engine timeline phases for its chips. It needs no path files.
 - No framework; ES modules; CSS custom properties; 44 px targets; `prefers-reduced-motion`.
-- Boot order: manifest → index → first paint (HUD + sheet + canvas with planets) → path files of active flights in the background.
+- Boot order: manifest → index → startup file (a marker per craft) → first paint (HUD + sheet + canvas with planets). Mission paths load when asked for. Until the first paint the launch status check covers the page (inline in `v2/index.html`, `window.__boot`; `main.js` reports to it).
 
 ### 5.2 Work packages
 
