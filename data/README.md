@@ -45,7 +45,8 @@ Schema 2 adds three blocks to a flight file: `sources` and `fixes` (the source l
   "fixes": [
     // t: UTC, the catalog's time scale; tdbJd: the same instant in TDB (Horizons' native
     // scale); x..vz: full precision, as received, in the source's frame; kind: tracked |
-    // predicted (from the source's fitThrough)
+    // predicted (from the source's fitThrough) | approximate (from a file not fitted to
+    // tracking; the legs that end there have `estimate: true` and are drawn dashed)
     ["f042", "2021-11-23T18:00:00Z", 2459542.2508, -0.0484559267, -0.1381960143, 0.0008595079,
      0.01, -0.02, 0.0003, "hz-2026-12-08", "tracked"]
   ],

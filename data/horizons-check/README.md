@@ -8,10 +8,16 @@ One folder per craft:
 
 - `files.json`: the public files behind the Horizons record, with address, size, and SHA-256. `cleaned` names files that replace part of it.
   It also names the planet file (or one per file) and any asteroid whose pull is counted.
+  `madeWith` on each file (and each `servedOnly` stretch) says which JPL planet table it was made with, its axes and distance
+  scale, how we know, and what that means on DE440, where our planets are: `same`, `converted` (`tools/planet_tables.py`),
+  `harmless` with the km, `hung` (New Horizons: the path breaks at each change of center), or `unknown`. `approximate` on a
+  file says why it isn't a fit to tracking. `"path": "calculated"` on a gap: no row is read there; our own flown path fills it.
 - `listed.json`: burns and momentum unloads the mission published.
 - `flags.json`: what the check found. `events` are single steps, `stretches` the runs of raw rows with nothing flagged
   inside, `overlaps` how far apart two files are for the same days. Rows are counted from 0 in each file's time order.
   Times are UTC. Nothing is corrected or smoothed: every flag points at its raw rows.
+  A craft with converted files also has `onDE440`: the changes of center, the small speed step the conversion leaves at each
+  (a break, never a burn), and the joins between files as they are on DE440.
 - `header.json`: corrections to the text of the Horizons object page, with evidence.
 - `known.json`: errors found by other means, which the check must also find.
 
