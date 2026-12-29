@@ -16,7 +16,16 @@
     "hyb2_141209_180605_dsn_v1.V0.1",
     "20[1-2][0-9]*-20[1-2][0-9]*-HYB2.OEM.V0.*"
    ],
-   "rowsEveryS": 3600
+   "rowsEveryS": 3600,
+   "madeWith": {
+    "planets": "unknown",
+    "axes": "J2000 ecliptic, as Horizons serves it",
+    "distanceScale": "unknown",
+    "from": "the files behind these rows aren't public",
+    "onDE440": {
+     "how": "unknown"
+    }
+   }
   }
  ],
  "cleaned": {
@@ -78,7 +87,18 @@
    "note": "Not in Horizons' list. One row a minute, from after the launch.",
    "bytes": 872448,
    "sha256": "8012bacb8411139280909a8b48cd8c15cdeff4ec4e4e39ffaaf465ace6b7fed8",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.17,
+     "where": "399 2014-12-13"
+    }
+   }
   },
   {
    "name": "hyb2_20141203-20180628_0001h_final_ver1",
@@ -89,7 +109,18 @@
    "partTo": "2015-11-23T00:00:00",
    "bytes": 1763328,
    "sha256": "cd6dce6742a32c317a19e633890c2f961f64313d0d0263498b3ca4bfec94082f",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.19,
+     "where": "399 2018-06-12"
+    }
+   }
   },
   {
    "name": "hyb2_20151123-20151213_0001m_final_ver1",
@@ -99,7 +130,18 @@
    "note": "Not in Horizons' list. One row a minute, around the Earth flyby of 2015-12-03.",
    "bytes": 1623040,
    "sha256": "c8f2993790fb5c5972cfe0eb981332769b014ec4eda3e474d09fcd58343fdf60",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.17,
+     "where": "399 2015-12-09"
+    }
+   }
   },
   {
    "name": "hyb2_20141203-20180628_0001h_final_ver1, after the flyby",
@@ -109,7 +151,18 @@
    "note": "Not in Horizons' list. The same file as above, its second part.",
    "bytes": 1763328,
    "sha256": "cd6dce6742a32c317a19e633890c2f961f64313d0d0263498b3ca4bfec94082f",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.19,
+     "where": "399 2018-06-12"
+    }
+   }
   },
   {
    "name": "hyb2_20191107-20201202_0001h_final_ver1",
@@ -119,7 +172,18 @@
    "note": "Not in Horizons' list. One row an hour, from the last days at Ryugu to the approach to Earth.",
    "bytes": 531456,
    "sha256": "da698021616932827f5ab56cc026d6a94d0223f03aa3a34b765cd5b0bfcfb519",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.2,
+     "where": "399 2020-06-12"
+    }
+   }
   },
   {
    "name": "hyb2_20201202-20201210_0001m_final_ver2",
@@ -130,7 +194,18 @@
    "bytes": 710656,
    "sha256": "9359879865f290d7f133ac47aee2126da435fa2e3f9832f54b14d05a5541b3b9",
    "accessed": "2026-12-24",
-   "partTo": "2020-12-05T17:00:00"
+   "partTo": "2020-12-05T17:00:00",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.2,
+     "where": "399 2020-12-10"
+    }
+   }
   },
   {
    "name": "hyb2_20201202-20201210_0001m_final_ver2, after the flyby",
@@ -141,7 +216,18 @@
    "bytes": 710656,
    "sha256": "9359879865f290d7f133ac47aee2126da435fa2e3f9832f54b14d05a5541b3b9",
    "accessed": "2026-12-24",
-   "partFrom": "2020-12-06T22:58:51Z"
+   "partFrom": "2020-12-06T22:58:51Z",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.2,
+     "where": "399 2020-12-10"
+    }
+   }
   },
   {
    "name": "hyb2_20201210-20201230_0001h_final_ver1",
@@ -151,7 +237,18 @@
    "note": "Not in Horizons' list. One row an hour.",
    "bytes": 33792,
    "sha256": "29a40d4bcc3f35cd0b86344bdd33aebdf54e6e9ee829b4f7a45977a3803c40c3",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.2,
+     "where": "399 2020-12-14"
+    }
+   }
   },
   {
    "name": "hyb2_20201230-20210524_0001h_final_ver3",
@@ -161,7 +258,18 @@
    "note": "Not in Horizons' list. One row an hour.",
    "bytes": 202752,
    "sha256": "83ed4e48ed458d62b275c38893e5565a9a74e02abf613ad9c6575ca172b9514d",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.21,
+     "where": "399 2021-05-24"
+    }
+   }
   },
   {
    "name": "hyb2_20210524-20230905_0001h_final_ver1",
@@ -171,7 +279,18 @@
    "note": "Not in Horizons' list. One row an hour. The newest public reconstruction.",
    "bytes": 1128448,
    "sha256": "716df0b4d64821c0a0ec3b6820f355e76f153219e1ab437b15518d7db8bd1ce5",
-   "accessed": "2026-12-24"
+   "accessed": "2026-12-24",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE430 planetary ephemeris.'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.22,
+     "where": "399 2023-06-16"
+    }
+   }
   },
   {
    "name": "de430s",

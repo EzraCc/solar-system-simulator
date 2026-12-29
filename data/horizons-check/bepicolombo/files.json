@@ -12,7 +12,18 @@
    "url": "https://spiftp.esac.esa.int/data/SPICE/BEPICOLOMBO/kernels/spk/bc_mpo_fcp_00253_20181020_20270411_v02.bsp",
    "bytes": 67921920,
    "sha256": "30c277e09fe0b4c7cc260c68b298153b291c8385c973aaee299b789acc7305e4",
-   "accessed": "2026-12-23"
+   "accessed": "2026-12-23",
+   "madeWith": {
+    "planets": "DE432",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +4e-12) times this table's (measured on the inner planets)",
+    "from": "measured: gravity explains the steps at the Earth flyby of 2020-04-10 and the Venus flyby of 2020-10-15 3 times and 2 times better with DE432 than with any other table held (0.19 and 0.18 m; DE430 0.63 and 0.40; DE440 3.6 and 2.7); ESA also ships DE432 with it",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.29,
+     "where": "399 2026-06-24"
+    }
+   }
   },
   {
    "name": "de432s",

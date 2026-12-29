@@ -19,7 +19,18 @@
    "horizonsName": "ds1-final.020114",
    "horizonsStart": "1998-Oct-24",
    "horizonsStop": "2003-Dec-31",
-   "note": "NAIF's archive copy of the file Horizons names (its own comments call it spk.merged.bsp, January 2002): held Horizons rows are its values. The navigation team's best radio solutions, 25 segments, merged. Type 1 records. Tracking to 2001-12-15; a prediction after that."
+   "note": "NAIF's archive copy of the file Horizons names (its own comments call it spk.merged.bsp, January 2002): held Horizons rows are its values. The navigation team's best radio solutions, 25 segments, merged. Type 1 records. Tracking to 2001-12-15; a prediction after that.",
+   "madeWith": {
+    "planets": "DE405",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +3e-11) times this table's (measured on the inner planets)",
+    "from": "its comments: 'This file should be used together with DE405 planetary ephemeris since'",
+    "onDE440": {
+     "how": "harmless",
+     "km": 1.39,
+     "where": "399 2003-06-02"
+    }
+   }
   },
   {
    "name": "ds1_opnav_braille",
@@ -30,7 +41,18 @@
    "bytes": 22528,
    "sha256": "1063100c31f84af003d061944e1138de44a7efd29fe5858f7e5ef67a96aaaead",
    "accessed": "2026-12-25",
-   "note": "Not in Horizons' record. The optical navigation team's path from 1999-07-02 to 1999-07-29 06:00 TDB, with its own orbit of Braille (closest 28.4 km). Right relative to Braille, not around the Sun: both are about 384 km from JPL's present orbit of the asteroid (JPL#87). Use it for distances at the flyby only."
+   "note": "Not in Horizons' record. The optical navigation team's path from 1999-07-02 to 1999-07-29 06:00 TDB, with its own orbit of Braille (closest 28.4 km). Right relative to Braille, not around the Sun: both are about 384 km from JPL's present orbit of the asteroid (JPL#87). Use it for distances at the flyby only.",
+   "madeWith": {
+    "planets": "unknown",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; the table's scale isn't known",
+    "from": "not known: neither its comments nor a change of centre says",
+    "onDE440": {
+     "how": "unknown",
+     "atMostKm": 1.3,
+     "where": "399 1999-07-02"
+    }
+   }
   },
   {
    "name": "ds1_opnav_borrelly",
@@ -41,7 +63,18 @@
    "bytes": 3627008,
    "sha256": "3bbbc79296db9cfe95093aae65cda6cb0170c43fffb17a7f74ea668948b58fe7",
    "accessed": "2026-12-25",
-   "note": "Not in Horizons' record. The optical navigation team's path from 2001-08-24 to 2001-09-24, with its own orbit of Borrelly (closest 2,171.4 km at 22:29:33 UTC). Use it for distances at the flyby only."
+   "note": "Not in Horizons' record. The optical navigation team's path from 2001-08-24 to 2001-09-24, with its own orbit of Borrelly (closest 2,171.4 km at 22:29:33 UTC). Use it for distances at the flyby only.",
+   "madeWith": {
+    "planets": "unknown",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; the table's scale isn't known",
+    "from": "not known: neither its comments nor a change of centre says",
+    "onDE440": {
+     "how": "unknown",
+     "atMostKm": 0.8,
+     "where": "399 2001-09-24"
+    }
+   }
   },
   {
    "name": "de405s",
