@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the mission-audit tools without network or agents: the runner (tools/pipeline.py), the text tool
-(tools/audit_text.py), the thrust pieces (tools/thrust_pieces.py), and that the agent definitions name tools that exist.
+(tools/audit_text.py), the to-do folder (tools/work.py), the thrust pieces (tools/thrust_pieces.py), and that the agent definitions name tools that exist.
 
     tools/.venv/bin/python tools/check_pipeline.py
 """
@@ -20,11 +20,13 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 TMP = tempfile.TemporaryDirectory()
 os.environ["SS_PIPELINE_DIR"] = TMP.name
+os.environ["SS_WORK_DIR"] = os.path.join(TMP.name, "work")
 os.environ.pop("SS_PIPELINE_AGENT", None)       # the engine and UI agents run this check too
 import audit_text  # noqa: E402
 import launch_report  # noqa: E402
 import pipeline as P  # noqa: E402
 import thrust_pieces as tp  # noqa: E402
+import work as W  # noqa: E402
 
 BAD = []
 
@@ -137,11 +139,11 @@ def lock():
 
 def asked():
     quiet = lambda f, *a: stops(f, *a)  # noqa: E731
-    ok("nothing is built before the coordinator says so", "not decided" in (stops(P.build, "R001") or ""))
+    ok("nothing is built before the coordinator says so", "not decided" in (stops(P.build, ["R001"]) or ""))
     quiet(P.decide, "R001", "elevate", "a new force")
     with open(os.path.join(P.PIPE, "ELEVATED.md")) as f:
         last = f.read().splitlines()[-1]
-    ok("an elevated request reaches the user with what was asked", "[YOU]" in last and "9,000 km off" in last and "with the user" in (stops(P.build, "R001") or ""))
+    ok("an elevated request reaches the user with what was asked", "[YOU]" in last and "9,000 km off" in last and "waits for the user" in (stops(P.build, ["R001"]) or ""))
     quiet(P.request, "m", "bodies", "data", "Mars needs a waypoint")
     ok("shared data has no agent: the coordinator does it", "coordinator makes the change" in (stops(P.decide, "R002", "build", "ok") or ""))
     quiet(P.decide, "R002", "merged", "done")
@@ -149,9 +151,10 @@ def asked():
     with contextlib.redirect_stdout(out):
         P.list_requests()
     ok("answered requests leave the open list", "R001" in out.getvalue() and "R002" not in out.getvalue())
-    with P.locked("build-engine"):
-        quiet(P.decide, "R001", "build", "the user said yes")
-        ok("one engine change at a time", "one at a time" in (stops(P.build, "R001") or ""))
+    quiet(P.decide, "R001", "build", "the user said yes")
+    W.claim(["other"], ["engine/bodies.js"])
+    ok("no build while another change has its files", "waits for other" in (stops(P.build, ["R001"]) or ""))
+    W.release("other")
     repo = os.path.join(TMP.name, "repo")
     os.makedirs(os.path.join(repo, "tools"))
     git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, check=True, capture_output=True)  # noqa: E731
@@ -174,6 +177,100 @@ def asked():
         P.ROOT = real
     ok("a request gets its own worktree, and what changes in it is seen", clean and left == ["index.html", "tools/b.py"])
     ok("a change outside the agent's area is caught", [x for x in left if not x.startswith(P.AREAS["engine"]["owns"])] == ["index.html"])
+
+
+def task(path, text):
+    path = os.path.join(W.WORK, path + ".md")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def todo_folder():
+    """The to-do folder (tools/work.py). R001 is an engine request, decided `build`; R002 is merged."""
+    h, body, bad = W.parse("priority: High\ntouches: v2/src/a.js, ./v2/src/b.js\nneeds: R002\n---\nLabels: overlap\n---\nmore")
+    ok("a task's header and text are read", h["touches"] == ["v2/src/a.js", "v2/src/b.js"] and h["needs"] == ["R002"] and body == "Labels: overlap\n---\nmore" and not bad)
+    ok("plain text is a task too, a line of dashes in it included", W.parse("Fix this\n---\nand that") == ({}, "Fix this\n---\nand that", []))
+    ok("mistakes in a header are said, not swallowed", all(W.parse(x)[2] for x in (
+        "priority: high\nno dashes", "prio: high\n---\nx", "priority: urgent\n---\nx", "touches: /etc\n---\nx", "touches: .\n---\nx")))
+    ok("a folder overlaps with what is in it, two files don't", W.overlap(["v2/src/"], ["v2/src/a.js"]) == ["v2/src/a.js"] and not W.overlap(["v2/src/a.js"], ["v2/src/b.js"]))
+    ok("lists that every change adds to are no reason to wait", not W.overlap(["tools/check_all.py"], ["tools/check_all.py"]))
+    task("ui/one", "touches: v2/src/a.js\npriority: high\n---\nOne")
+    task("ui/two", "touches: v2/src/a.js, v2/src/b.js\n---\nTwo")
+    task("ui/three", "touches: v2/src/c.js\nneeds: one\n---\nThree")
+    task("ui/four", "hold: which color?\n---\nFour")
+    task("data/five", "Five")
+    task("ui/six", "touches: v2/src/d.js\nneeds: nobody\n---\nSix")
+    task("inbox/a thought", "hm")
+    part = lambda: {x.split(" (")[0]: x for x in W.board().split("## ")}  # noqa: E731
+    b = part()
+    ok("the board sorts them", "**one**" in b["Ready"] and "**two**" in b["Ready"] and "which color?" in b["Waiting for you"] and "needs one" in b["Waiting for files or other tasks"]
+       and "find out what" in b["For Claude to sort"] and "a thought" in b["For Claude to sort"] and "nobody (no such task)" in b["Waiting for files or other tasks"])
+    ok("high priority first", b["Ready"].index("**one**") < b["Ready"].index("**two**"))
+    ok("tasks on the same files are named together, and only they", "do together: one + two\n" in b["Ready"])
+    ok("an open request is on the board by itself, a merged one isn't", "**R001**" in b["Ready"] and "R002" not in "".join(b.values()))
+    for n, why in (("three", "waits for: one"), ("four", "waits for the user"), ("five", "find out what"), ("none", "no open task")):
+        ok(f"it doesn't start: {why}", why in (stops(W.start, [n]) or ""))
+    task("data/Six moons, please!", "plain words")
+    stops(W.sort, "Six-moons-please", ["data/x.json"], ["one"])
+    t = W.tasks()["Six-moons-please"]
+    ok("the user names a task as they like, Claude adds the files beside it", t["touches"] == ["data/x.json"] and t["needs"] == ["one"] and not t["bad"]
+       and open(t["path"]).read() == "plain words")
+    stops(W.done, ["Six-moons-please"])
+    ok("what was found out goes when the task is done", "Six-moons-please" not in W.sorted_())
+    ok("an agent can't change what it wasn't given", "may not change data/" in (task("ui/seven", "touches: data/x.json\n---\nx") or stops(P.build, ["seven"]) or ""))
+    ok("two areas aren't one build", "different agents" in (stops(P.build, ["one", "R001"]) or ""))
+
+    real, trees = (P.fresh_tree, P.launch, P.changed_in, P.sandbox), []
+    sent = []
+
+    def launch(mission, job, cmd, text, *a):
+        sent.append(text)
+        ok("while it runs the board says so, and its files are taken", "**one + two**: building" in W.board() and "waits for one" in (stops(W.claim, ["x"], ["v2/src/b.js"]) or ""))
+        ok("an engine change can run beside it", stops(W.claim, ["e"], list(P.AREAS["engine"]["owns"])) is None)
+        W.release("e")
+        with open(os.path.join(P.folder(mission, job), "report.md"), "w") as f:
+            f.write("did it")
+        return {"ok": True}, "done", "ended"
+    P.fresh_tree, P.launch, P.changed_in, P.sandbox = lambda n, t: trees.append(n), launch, lambda t: ["v2/src/a.js"], lambda cmd, *a: cmd
+    try:
+        failed = stops(P.build, ["one", "two"])
+        c = W.claims()["one"]
+        ok("several tasks are one build", failed is None and trees == ["one"] and "Task one" in sent[0] and "Task two" in sent[0] and c["members"] == ["one", "two"])
+        ok("built, it holds only what it changed, until the merge", c["files"] == ["v2/src/a.js"] and "waits for one" in (stops(W.claim, ["x"], ["v2/src/a.js"]) or "")
+           and stops(W.claim, ["x"], ["v2/src/b.js"]) is None)
+        W.release("x")
+        ok("its report is in work/reports/", os.path.exists(os.path.join(W.WORK, "reports", "one.md")))
+        ok("it isn't built twice", "under way" in (stops(P.build, ["two"]) or ""))
+        W.update("one", state="building")
+        ok("a build that died is called out", "STOPPED" in W.board())
+        P.fresh_tree = lambda n, t: (_ for _ in ()).throw(OSError("no disk"))
+        task("ui/eight", "touches: v2/src/e.js\n---\nx")
+        with contextlib.suppress(OSError):
+            W.start(["eight"])
+        ok("no worktree, no claim left behind", "eight" not in W.claims())
+    finally:
+        P.fresh_tree, P.launch, P.changed_in, P.sandbox = real
+    stops(W.done, ["one"])
+    ok("done: the file is in done/, what waited for it is ready, the rest keeps its claim", os.path.exists(os.path.join(W.WORK, "done", "one.md")) and "**three**" in part()["Ready"]
+       and W.claims()["one"]["members"] == ["two"])
+    stops(W.done, ["two"])
+    ok("the last one done lets the files go", "one" not in W.claims())
+    ok("a request is closed by `decide`", "decide R001" in (stops(W.done, ["R001"]) or ""))
+    task("engine/R001", "touches: engine/x.js\n---\nmind the poles")
+    ok("a file named after a request gives it a header and notes", W.tasks()["R001"]["touches"] == ["engine/x.js"] and "mind the poles" in P.asked_for(W.tasks()["R001"]))
+    stops(P.decide, "R001", "merged", "PR")
+    ok("a merged request leaves the board, its file goes to done/", "R001" not in W.board() and os.path.exists(os.path.join(W.WORK, "done", "R001.md")))
+    racer = "import sys; sys.path.insert(0, sys.argv[1]); import work as W; W.claim([sys.argv[2]], ['v2/src/race.js']); print('got it')"
+    runs = [subprocess.Popen([sys.executable, "-c", racer, HERE, f"r{n}"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for n in range(8)]
+    ok("of eight that start at once, one gets the files", sum("got it" in r.communicate()[0] for r in runs) == 1)
+    with open(os.path.join(W.WORK, "claims.json"), "w") as f:
+        f.write("{")
+    try:
+        W.claims()
+        ok("unreadable claims stop it", False)
+    except ValueError:
+        ok("unreadable claims stop it", True)
 
 
 def text_tool():
@@ -244,6 +341,7 @@ if __name__ == "__main__":
     runner()
     lock()
     asked()
+    todo_folder()
     text_tool()
     pieces()
     print(f"{len(BAD)} failed" if BAD else "all passed")
