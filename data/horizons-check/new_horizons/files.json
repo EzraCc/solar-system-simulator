@@ -19,7 +19,18 @@
    "note": "The reconstruction from launch to 2007-03-19. Horizons lists another name for 2006-12-31 to 2007-03-19; every held row there is this file's own.",
    "bytes": 2531328,
    "sha256": "cf8e3713785f04f62380eda1c44c706420c6d39314d86e9e709451b9c458b4ab",
-   "accessed": "2026-12-23"
+   "accessed": "2026-12-23",
+   "madeWith": {
+    "planets": "DE413",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +3e-11) times this table's (measured on the inner planets)",
+    "from": "measured: where it changes centre its pieces meet to a millimetre on DE413, and miss by 8,439 m or more on every other table held",
+    "onDE440": {
+     "how": "hung",
+     "km": 55,
+     "where": "5 2007-03-19"
+    }
+   }
   },
   {
    "name": "nh_recon_od117_v01",
@@ -32,7 +43,18 @@
    "bytes": 2447360,
    "sha256": "add442ff6bb4b043b518e0ef1249aab65f70a10f91cd33994e241190b8dbcd4e",
    "accessed": "2026-12-23",
-   "planets": "nh_recon_od117_v01"
+   "planets": "nh_recon_od117_v01",
+   "madeWith": {
+    "planets": "DE433",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +2e-12) times this table's (measured on the inner planets)",
+    "from": "its comments ('SOURCE_SPK_KERNEL  = tsoc/recon/spk/sources/NavPE_de433_od117.bsp'), and it carries those planets itself",
+    "onDE440": {
+     "how": "hung",
+     "km": 195,
+     "where": "9 2014-12-08"
+    }
+   }
   },
   {
    "name": "nh_recon_pluto_od122_v01",
@@ -44,7 +66,18 @@
    "bytes": 1724416,
    "sha256": "9c4186d6e444a55ebad769569ebe3640fc8bf5e1eb3f1766c249ae0379ecc434",
    "accessed": "2026-12-23",
-   "planets": "nh_recon_pluto_od122_v01"
+   "planets": "nh_recon_pluto_od122_v01",
+   "madeWith": {
+    "planets": "DE433",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +7e-12) times this table's (measured on the inner planets)",
+    "from": "its comments ('SOURCE_SPK_KERNEL  = NavPE_de433_od122.bsp'), and it carries those planets itself",
+    "onDE440": {
+     "how": "hung",
+     "km": 323,
+     "where": "9 2015-09-27"
+    }
+   }
   },
   {
    "name": "nh_recon_arrokoth_od147_v01",
@@ -56,7 +89,18 @@
    "bytes": 4668416,
    "sha256": "3595162b808bfd7e98c9871c538de98b660b905d5ec341191e09c16e59e12ce0",
    "accessed": "2026-12-23",
-   "planets": "nh_recon_arrokoth_od147_v01"
+   "planets": "nh_recon_arrokoth_od147_v01",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments ('DE-Used:     DE-0430'), and it carries those planets itself",
+    "onDE440": {
+     "how": "hung",
+     "km": 332,
+     "where": "9 2016-02-17"
+    }
+   }
   },
   {
    "name": "nh_pred_alleph_od151",
@@ -76,7 +120,18 @@
    "bytes": 3830784,
    "sha256": "fc0bb684eab1a672843394cf3aaec0480b21bedb41b04174d815b464ae41353d",
    "accessed": "2026-12-23",
-   "planets": "nh_pred_alleph_od151"
+   "planets": "nh_pred_alleph_od151",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments ('DE-Used:     DE-0430'), and it carries those planets itself",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.26,
+     "where": "399 2025-12-17"
+    }
+   }
   },
   {
    "name": "nh_recon_j2sep07_prelimv1",
@@ -87,7 +142,18 @@
    "note": "not in Horizons' list",
    "bytes": 359424,
    "sha256": "56f843180d4e60e5c398ab383bedff4ea484ca7bb23b5936619befa9d6117187",
-   "accessed": "2026-12-23"
+   "accessed": "2026-12-23",
+   "madeWith": {
+    "planets": "DE413",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +3e-11) times this table's (measured on the inner planets)",
+    "from": "measured: where it changes centre its pieces meet to a millimetre on DE413, and miss by 17,566 m or more on every other table held; its comments name DE413 ('reconstructed trajectory is to be used with the planetary ephemeris file de413')",
+    "onDE440": {
+     "how": "hung",
+     "km": 56,
+     "where": "5 2007-03-30"
+    }
+   }
   },
   {
    "name": "nh_recon_od077_v01",
@@ -98,7 +164,18 @@
    "note": "not in Horizons' list",
    "bytes": 14873600,
    "sha256": "a7304b7c7e6f6e5179cf3fb834b9390cca1934f5274db7761c8d23b7e9fe3da5",
-   "accessed": "2026-12-23"
+   "accessed": "2026-12-23",
+   "madeWith": {
+    "planets": "DE418",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +2e-11) times this table's (measured on the inner planets)",
+    "from": "its comments ('Use this trajectory with the planetary ephemeris file de418, the Jupiter'), and it carries those planets itself",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.2,
+     "where": "399 2008-09-02"
+    }
+   }
   },
   {
    "name": "nh_pred_alleph_od164",
@@ -109,7 +186,18 @@
    "bytes": 13074432,
    "sha256": "b676f0053ee02f6e32f7e2b23ca2e865ec9f424caa3f2710e87aa06621adc050",
    "accessed": "2026-12-23",
-   "planets": "nh_pred_alleph_od164"
+   "planets": "nh_pred_alleph_od164",
+   "madeWith": {
+    "planets": "DE430",
+    "axes": "J2000 equator (SPICE frame 1)",
+    "distanceScale": "km; DE440's distances are about (1 +1e-11) times this table's (measured on the inner planets)",
+    "from": "its comments ('DE-Used:     DE-0430'), and it carries those planets itself",
+    "onDE440": {
+     "how": "harmless",
+     "km": 0.33,
+     "where": "399 2032-12-22"
+    }
+   }
   },
   {
    "name": "nh_de433_od161",
@@ -221,14 +309,32 @@
    "to": "2006-12-31T23:58:56",
    "names": [
     "nh_pred_20060119_20070101_od021"
-   ]
+   ],
+   "madeWith": {
+    "planets": "unknown",
+    "axes": "J2000 ecliptic, as Horizons serves it",
+    "distanceScale": "unknown",
+    "from": "the files behind these rows aren't public",
+    "onDE440": {
+     "how": "unknown"
+    }
+   }
   },
   {
    "from": "2007-03-19T00:00:00",
    "to": "2012-05-01T13:46:00",
    "names": [
     "98_pred_20070319_20150101_od070"
-   ]
+   ],
+   "madeWith": {
+    "planets": "unknown",
+    "axes": "J2000 ecliptic, as Horizons serves it",
+    "distanceScale": "unknown",
+    "from": "the files behind these rows aren't public",
+    "onDE440": {
+     "how": "unknown"
+    }
+   }
   },
   {
    "from": "2021-10-01T00:00:00",
@@ -239,7 +345,16 @@
    "names": [
     "98_pred_20211001_20500101_od165_v2",
     "98_pred_20240605_20500101_od166"
-   ]
+   ],
+   "madeWith": {
+    "planets": "unknown",
+    "axes": "J2000 ecliptic, as Horizons serves it",
+    "distanceScale": "unknown",
+    "from": "the files behind these rows aren't public",
+    "onDE440": {
+     "how": "unknown"
+    }
+   }
   }
  ],
  "cleaned": {

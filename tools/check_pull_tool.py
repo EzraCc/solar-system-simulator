@@ -129,6 +129,39 @@ def clean():
     check("2024-12-23" in b and "2025-01-24" in b, "Lucy's burn ten days after Earth is handed to the fit")
     d = cr.jumps("dawn")
     check(len(d) > 100 and sum(q[3] == 0 for q in d) >= 8, "Dawn: the jumps low over Vesta and Ceres, where no velocity step is measured, are still jumps")
+    # a craft with files made on older planets, and a gap left to our own flown path
+    with tempfile.TemporaryDirectory() as folder:
+        os.makedirs(os.path.join(folder, "old"))
+        man = {"files": [], "cleaned": {"gaps": [{"from": "1981-09-21T23:59:08", "to": "1985-08-21T23:59:05", "path": "calculated"}, {"from": "1990-01-01T00:00:00", "to": "1990-02-01T00:00:00"}]}}
+        t = ["1980-01-01T00:00:00", "1981-06-08T00:00:00", "1986-01-04T11:58:00"]
+        flags = {"events": [{"file": "f", "flags": ["file-join"], "from": t[0], "to": t[0], "gapKm": 900.0, "dvMs": 5.0}], "stretches": [],
+                 "onDE440": {"joins": [{"at": t[0], "gapKm": 1200.0, "dvMs": 6.0}, {"at": t[1], "gapKm": 0.001, "dvMs": 0.0}],
+                             "files": [{"changes": [{"at": t[2], "leftMs": 0.03}, {"at": t[1], "leftMs": 0.0}]}]}}
+        for name, x in (("files.json", man), ("flags.json", flags)):
+            with open(os.path.join(folder, "old", name), "w") as f:
+                json.dump(x, f)
+        got = [(hf.iso(hf.dt_of_jd_utc(a))[:10], km, ms) for a, _, km, ms in cr.jumps("old", folder)]
+        check(got == [("1980-01-01", 1200.0, 6.0), ("1986-01-04", 0.0, 0.03)],
+              "files on older planets: a join counts as it is on DE440, and the speed step the conversion leaves is a break too, never a burn")
+        gap = cr.calculated_gaps("old", folder)
+        check([hf.iso(a)[:10] for a, _ in gap] == ["1981-09-21"], "only a gap marked calculated is left to our own path")
+        was, cr.calculated_gaps = cr.calculated_gaps, lambda craft: gap
+
+        def stopped(a, b):
+            try:
+                ph.across_gap("old", hf.utc(a), hf.utc(b))
+            except SystemExit:
+                return True
+            return False
+        try:
+            check([stopped("1981-06-08T00:00:00Z", "1981-09-20T00:00:00Z"), stopped("1981-06-08T00:00:00Z", "1986-01-01T00:00:00Z"), stopped("1982-01-01T00:00:00Z", "1983-01-01T00:00:00Z")]
+                  == [False, True, True], "a placement that runs over a calculated gap is stopped; one that ends before it isn't")
+        finally:
+            cr.calculated_gaps = was
+    rough = type("P", (), {"is_approximate": lambda self, d: d < hf.utc("1979-06-04T00:00:00Z")})()
+    legs = [{"type": "lambert", "arrivalDate": d, "toBody": {"fix": "f"}} for d in ("1979-01-01T00:00:00Z", "1979-07-01T00:00:00Z")]
+    ph.mark_approximate(legs, rough)
+    check([q.get("estimate") for q in legs] == [True, None], "legs from a file not fitted to tracking are drawn as an estimate, the others aren't")
     check(cr.jumps("no_such_craft") == [] and cr.burns("no_such_craft") == [], "a craft not yet checked has neither")
 
 

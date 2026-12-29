@@ -8,7 +8,7 @@ calculated), checks:
   - every fix's `source` resolves to a `sources[]` entry, and every
     `history[].source` too;
   - every fix has t (UTC ISO, ending Z), tdbJd within 2 s of t's TDB
-    (leap-second table), pos and vel of 3 numbers, kind tracked|predicted;
+    (leap-second table), pos and vel of 3 numbers, kind tracked|predicted|approximate (no fit to tracking);
   - every leg endpoint with `fixedPos` (Sun-centred) or `relPos`
     (planet-centred) that names a `fix`: the fix exists, its source's frame
     matches (Sun for fixedPos; the leg's primaryBody for relPos), the
@@ -125,7 +125,7 @@ def check(key, raw):
             continue
         if not (is_vec(f.get("pos")) and is_vec(f.get("vel"))):
             errs.append(f"fix {fid}: pos/vel must be 3 numbers each")
-        if f.get("kind") not in ("tracked", "predicted"):
+        if f.get("kind") not in ("tracked", "predicted", "approximate"):
             errs.append(f"fix {fid}: kind {f.get('kind')!r}")
         try:
             want = hf.tdb_jd(hf.utc(f["t"]))

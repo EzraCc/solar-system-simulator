@@ -34,7 +34,16 @@
      "to": "2010-06-09T06:04:00Z",
      "why": "A reference path made about 2009-12-04: it has none of the corrections TCM-0 to TCM-2 of April and May 2010 (2.07, 3.39, and 5.07 m/s), and is aimed at the landing from 2010-03-20 on, while JAXA's own orbit then passed Earth at about 46,000 km (20,000 km on 2010-03-29). It ends 1,757 km from the tracked file."
     }
-   ]
+   ],
+   "madeWith": {
+    "planets": "unknown",
+    "axes": "J2000 ecliptic, as Horizons serves it",
+    "distanceScale": "unknown",
+    "from": "the files behind these rows aren't public",
+    "onDE440": {
+     "how": "unknown"
+    }
+   }
   }
  ],
  "smallBodies": [],
