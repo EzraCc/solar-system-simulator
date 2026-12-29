@@ -1,7 +1,9 @@
 // planned.js -- planned stretches (v2, new; no v1 code). A flight's record
-// may list `planned: [[from, to], ...]` (ISO, UTC; tools/build_v2_data.py):
-// the path there follows a published plan (fix kind 'predicted'), not
-// tracking. It is drawn in the craft's own colour, fainter and dotted (user,
+// may list `planned: [[from, to], ...]` (ISO, UTC; tools/build_v2_data.py,
+// from fix kind 'predicted') and `plannedStated`, the same shape, written in
+// the flight file for stretches with no fixes to tell from (a moon tour built
+// from a flyby schedule; the build copies it as it is). Inside either, the
+// path there follows a plan, not tracking. It is drawn in the craft's own colour, fainter and dotted (user,
 // 2026-12-26), and the pane says "planned" while the date is inside a span.
 // A calculated (estimate) stretch or an unplanned silence keeps its dash.
 // Paths are cut at the spans' edges, as splitBySilence cuts at silences;
@@ -17,15 +19,18 @@ export const PLANNED_FADE = 0.75;
 export const PLANNED_GLOW_DASH = [0.1, 11];
 
 const NONE = [];
-const cache = new WeakMap(); // record's planned array -> [[a, b]] in days
+const cache = new WeakMap(); // record -> {built, stated, out}, out = [[a, b]] in days
 
 export function plannedSpans(key) {
   const raw = getRaw(key);
-  const list = raw && raw.planned;
-  if (!list) return NONE;
-  let out = cache.get(list);
-  if (!out) cache.set(list, (out = list.map((span) => span.map((x) => daysSinceJ2000(parseFlightDate(x))))));
-  return out;
+  if (!raw || !(raw.planned || raw.plannedStated)) return NONE;
+  const { planned: built, plannedStated: stated } = raw;
+  let hit = cache.get(raw);
+  if (!hit || hit.built !== built || hit.stated !== stated) {
+    const out = [...(built || []), ...(stated || [])].map((span) => span.map((x) => daysSinceJ2000(parseFlightDate(x))));
+    cache.set(raw, (hit = { built, stated, out }));
+  }
+  return hit.out;
 }
 
 export function isPlannedAt(key, t) {

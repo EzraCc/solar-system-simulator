@@ -1252,6 +1252,10 @@ def run_plain_boot(p, base, ck):
 PLANNED = {"lucy": [["2026-11-23T00:00:00Z", "2033-03-12T00:00:00Z"]],
            "stereo_b": [["2014-09-28T00:00:00Z", "2016-09-23T00:00:00Z"]],
            "voyager_2": [["2005-01-01T00:00:00Z", "2015-01-01T00:00:00Z"]]}  # made up: a heliosphere path
+# `plannedStated`: spans written in the flight file (a moon tour has no fixes).
+# Juice's also gets a `planned` span before it, so the two are read together.
+STATED = {"juice": [["2031-07-21T09:00:00Z", "2034-10-31T23:00:00Z"]]}
+BEFORE_TOUR = [["2026-11-19T00:00:00Z", "2031-07-21T06:00:00Z"]]
 # Every stroke's dash and width, to see what reached the canvas.
 STROKES = """(() => { const p = CanvasRenderingContext2D.prototype, stroke = p.stroke; window.__strokes = [];
   p.stroke = function (...a) { if (window.__strokes.length < 200000) window.__strokes.push(this.getLineDash().map((v) => +v.toFixed(2)).join(',') + '@' + this.lineWidth); return stroke.apply(this, a); }; })()"""
@@ -1267,6 +1271,9 @@ def run_planned(p, base, ck):
         body = res.json()
         for k, spans in PLANNED.items():
             body["flights"][k]["planned"] = spans
+        for k, spans in STATED.items():
+            body["flights"][k]["planned"] = BEFORE_TOUR
+            body["flights"][k]["plannedStated"] = spans
         route.fulfill(json=body)
 
     browser = p.chromium.launch()
@@ -1330,6 +1337,17 @@ def run_planned(p, base, ck):
             page.wait_for_function("window.__v2 && __v2.view.renderedBodies.some((b) => b.flightKey === 'voyager_2')", timeout=30000)
             n = dotted()
             ck.check(vp, "planned: the heliosphere view dots it too", n > 0, f"{n} dotted strokes")
+
+            go("date=2033-06-01&flight=juice&scope=Jupiter", "juice")
+            page.wait_for_function("document.querySelector('#chap-cap').dataset.ch !== undefined", timeout=15000)
+            s, n = segments("juice"), dotted()
+            juice = lambda: (cap(), page.text_content('#active-list [data-flight="juice"] .phase') or "")
+            ck.check(vp, "planned: a stated tour is dotted in its planet's view", s["planned"] > 0 and n > 0, f"{s}, {n} dotted strokes")
+            ck.check(vp, "planned: ... and the pane says so", juice()[0].startswith("Planned · ") and juice()[1].endswith("· planned"), f"{juice()}")
+            both = page.evaluate("""async (d) => { const m = await import('./src/render/planned.js');
+              return [m.plannedSpans('juice').length, ...d.map((t) => m.isPlannedAt('juice', t))]; }""",
+              [sim_days(x) for x in ("2028-01-01", "2033-06-01", "2025-01-01")])
+            ck.check(vp, "planned: stated spans add to the built ones", both == [2, True, True, False], f"{both}")
         else:
             # Hover a planned piece where nothing else is drawn near: the glow is dotted.
             at = page.evaluate("""() => { const c = document.getElementById('scene').getBoundingClientRect();
