@@ -551,7 +551,8 @@ def run_helio(p, base, vp, ctx_opts, ck):
     page.locator("#chapbar .chap-chip", has_text="Interstellar space").first.click()
     page.wait_for_function("window.__v2.state().scope === 'heliosphere'", timeout=10000)
     page.wait_for_timeout(1500)
-    boxes = page.evaluate("import('/v2/src/render/helio.js').then((m) => m.helioLabelBoxes)")
+    boxes = page.evaluate("""import(performance.getEntriesByType('resource').map((e) => e.name)
+      .find((u) => u.includes('/render/helio.js'))).then((m) => m.helioLabelBoxes)""")  # the copy in use: its address may carry a version
     cw = page.evaluate("document.getElementById('scene').getBoundingClientRect().width")
     out = [b["text"] for b in boxes if b["x"] < 0 or b["x"] + b["w"] > cw + 0.5]
     kinds = [b["kind"] for b in boxes]
@@ -1268,7 +1269,25 @@ def run_plain_boot(p, base, ck):
         bad.goto(f"{base}/v2/?nosw=1")
         bad.wait_for_selector(".boot-fail button", timeout=8000)
         ck.check("plain", f"a failed start says so and offers to retry ({vp})", bad.locator(".boot-fail").is_visible())
+        ck.check("plain", f"a failed start marks the data NO GO on the launch check ({vp})",
+                 bad.text_content('#boot li[data-k="data"] b') == "NO GO")
         bad.close()
+        # The launch check: up before the app's code, every part GO by the end, then gone.
+        slow, held = ctx.new_page(), []
+        slow.add_init_script("""new MutationObserver(() => { const b = document.querySelector('#boot');
+          if (b && b.classList.contains('done')) window.__poll = [...b.querySelectorAll('li b')].map((e) => e.textContent); })
+          .observe(document, { subtree: true, childList: true, attributes: true });""")
+        slow.route("**/v2/src/main.js*", lambda r: held.append(r))
+        slow.goto(f"{base}/v2/?nosw=1", wait_until="commit")
+        slow.wait_for_function("document.querySelector('#boot li[data-k=\"data\"] b')?.textContent === 'GO'", timeout=8000)
+        ck.check("plain", f"the launch check shows while the app's code is on its way ({vp})",
+                 slow.locator("#boot").is_visible() and slow.text_content('#boot li[data-k="planets"] b') == "--")
+        for r in held:
+            r.continue_()
+        slow.wait_for_selector("#boot", state="detached", timeout=20000)
+        poll = slow.evaluate("window.__poll")
+        ck.check("plain", f"every part reports GO before the app opens ({vp})", poll == ["GO"] * 7, str(poll))
+        slow.close()
         paths = [u.rsplit("/", 1)[-1] for u in urls if "/data/paths/" in u]
         ck.check("plain", f"boot fetches no mission paths ({vp})", not paths, ", ".join(paths[:5]))
         ck.check("plain", f"boot fetches no info/ files ({vp})", not info, f"{len(urls)} requests; info: {', '.join(info[:5])}")

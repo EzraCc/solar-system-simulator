@@ -65,7 +65,8 @@ const J2000 = 2451545.0;
 // nearer (engine 0.39.1). The curve between samples is off by (rate x step)^4 / 384 of r, so this keeps it a small,
 // steady share of the 1e-5 r limit: under 0.08 for our bodies, 0.12 for a made-up comet at 0.3 AU, and 0.15 where
 // Itokawa passes Earth, whose pull the rule doesn't count. 16 days everywhere left it at 3 times the limit near 1 AU.
-export const SMALL_BODY_SAMPLE_DAYS = 16, SMALL_BODY_SAMPLE_AU = 2;
+export const SMALL_BODY_SAMPLE_DAYS = 16;
+export const SMALL_BODY_SAMPLE_AU = 2;
 const sampleDays = (r) => SMALL_BODY_SAMPLE_DAYS * Math.min(1, r / SMALL_BODY_SAMPLE_AU) ** 1.5;
 const GM_MOON_KM3_S2 = 4902.800118;     // DE440; PLANET_ELEMENTS' Earth is the Earth-Moon barycentre
 const KM3S2_TO_AU3D2 = GM_SUN_AU3_DAY2 / GM_SUN_KM3_S2;
