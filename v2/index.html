@@ -56,7 +56,9 @@
       if (state[k] && state[k][0] !== 'load') continue;
       const all = [...document.querySelectorAll(q)], n = all.filter((l) => landed.has(l)).length;
       // The list is complete only once the page has been read to its end.
-      if (n) state[k] = n === all.length && document.readyState !== 'loading' ? ['go', 'GO'] : ['load', n + '/' + all.length];
+      const read = document.readyState !== 'loading';
+      if (n) state[k] = n === all.length && read ? ['go', 'GO'] : ['load', n + '/' + all.length];
+      else if (read) state[k] = ['load', '...'];
     }
     paint();
   }

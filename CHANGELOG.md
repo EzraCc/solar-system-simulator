@@ -12,6 +12,10 @@ published package), so entries are dated instead.
   and turns to a green GO when it is really ready; no waits were added. On a
   slowed-down test phone something is on screen after 0.3 seconds instead of
   1.3. If a part can't load, it says NO GO, with a button to try again.
+- **The published app starts from two code files instead of 58.** They are
+  joined when the site is built (`tools/bundle_v2.py`), next to the step that
+  strips comments; the source stays as it is. On the slowed-down test phone
+  the planets appear after 1.5 seconds instead of 2.4.
 - **The app opens without freezing on a phone.** It used to download the path
   of every active mission at the start and work them all out in one go: on a
   slowed-down test phone the page didn't answer for 10 seconds. Now it opens

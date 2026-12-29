@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Build the deployed copy of the site: v2's code without comments.
+"""Build the deployed copy of the site: v2's code joined and without comments.
 
 GitHub Pages used to serve `main` as it is, so every visitor downloaded the
 source comments (about half the boot code, gzipped). This copies the tracked
 files to an output folder and strips comments and whitespace from the JS and
 CSS of the live app there (v2/ and engine/). The source in git stays
-commented; no names are mangled, so stack traces still read.
+commented; no names are mangled, so stack traces still read. The modules v2
+needs at the start are first joined into two files (tools/bundle_v2.py).
 
 - v1 (index.html, src/, v1/) and data/ are copied byte for byte.
 - Paths don't change, so links, the service worker and the v2 data hashes
-  work the same.
+  work the same; engine/bundle.js is the one new file.
 - Tracked files only (git ls-files): local notes, staging/ and source
   archives can't be published by accident.
 
@@ -29,6 +30,8 @@ import sys
 import rcssmin
 import rjsmin
 
+import bundle_v2
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MINIFY_DIRS = ("v2/", "engine/")
 MINIFIERS = {".js": rjsmin.jsmin, ".css": rcssmin.cssmin}
@@ -47,25 +50,34 @@ def main():
     if os.path.isdir(out) and os.listdir(out):
         sys.exit(f"{out} is not empty: give a new folder")
 
-    n = before = after = 0
     for rel in tracked():
-        src, dst = os.path.join(ROOT, rel), os.path.join(out, rel)
+        dst = os.path.join(out, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, rel), dst)
+    try:
+        start, written = bundle_v2.join(out)
+    except bundle_v2.BundleError as e:
+        sys.exit(f"tools/bundle_v2.py: {e}")
+
+    n = 0
+    size = {}  # path -> KB gzipped
+    for rel in sorted({*tracked(), *written}):
+        path = os.path.join(out, rel)
         minify = MINIFIERS.get(os.path.splitext(rel)[1]) if rel.startswith(MINIFY_DIRS) else None
         if not minify:
-            shutil.copyfile(src, dst)
             continue
-        with open(src, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             text = f.read()
         small = minify(text)
         if text.strip() and not small.strip():
             sys.exit(f"{rel}: nothing left after minifying")
-        with open(dst, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write(small + "\n")
         n += 1
-        before += len(gzip.compress(text.encode(), 9))
-        after += len(gzip.compress(small.encode(), 9))
-    print(f"{n} files minified: {before / 1024:.0f} KB -> {after / 1024:.0f} KB gzipped; site in {out}")
+        size[rel] = len(gzip.compress(small.encode(), 9)) / 1024
+    two = [bundle_v2.ENGINE, bundle_v2.MAIN]
+    print(f"{n} files minified; {len(start)} start-up modules joined into "
+          + " and ".join(f"{p} ({size[p]:.0f} KB gzipped)" for p in two) + f"; site in {out}")
 
 
 if __name__ == "__main__":

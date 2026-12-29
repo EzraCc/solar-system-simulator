@@ -470,6 +470,13 @@ Shared maths (UTC→TDB, universal Kepler, Lambert, bounds, horizons) is in
 writer. Commit code first; the writer refuses `--write` on a dirty tree and
 stamps `calculated.tool` with the commit.
 
+## `build_site.py` — the published copy
+
+The Pages workflow builds it on each push to `main`: tracked files, v2's code joined (`bundle_v2.py`) and minified. The 58
+modules v2 needs at the start become `engine/bundle.js` and `v2/src/main.js`; the views loaded on demand stay separate files
+and share the same running modules. No Node. The source isn't touched, so `python -m http.server` on the repo still runs
+the separate modules. `check_bundle.py` compares both copies: exports, and every flight's positions, to the last digit.
+
 ## `work.py` — the to-do folder
 
 Tasks are small text files in `work/` (not in git), one each, in plain words, in folders: `ui/`, `engine/`, `missions/`,
