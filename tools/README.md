@@ -34,7 +34,7 @@ Scripts:
 ## `refresh_check.py` — what's out of date
 
 Read-only report to run at the start of every data-refresh pass (see
-`docs/project-transfer.md` §3.4 and `docs/TODO.md`):
+`docs/project-transfer.md` §3.4):
 
 - Horizons trajectories revised since `horizons_baseline.json` (revision
   date, trajectory kernels, "data fit through" line);
@@ -45,11 +45,11 @@ Read-only report to run at the start of every data-refresh pass (see
 ```
 tools/.venv/bin/python tools/refresh_check.py --out report.md
 tools/.venv/bin/python tools/refresh_check.py --update-baseline --log "what changed" --pr "#N"   # after the pass
-tools/.venv/bin/python tools/refresh_check.py --todo   # is a pull due? (no network)
+tools/.venv/bin/python tools/refresh_check.py --due   # is a pull due? (no network)
 ```
 
-Pulls are logged in `docs/data-pulls.md`; `--todo` adds a "data pull due"
-item to `docs/TODO.md` once the last one is more than 10 days old.
+Pulls are logged in `docs/data-pulls.md`. Once the last one is more than 10
+days old, the board (`work.py`, below) shows "Data pull due".
 
 To extend a fitted planet orbit past its last phase without refitting
 its history: `tools/build_orbit_phases.py <flight> --primary Mars --stop
@@ -491,6 +491,9 @@ code, and adds it with `sort` (kept in `work/sorted.json`). Notes in the inbox b
   `decide R019 merged` closes it. Reports of builds are copied to `work/reports/`.
 - `CHANGELOG.md`, `docs/CREDITS.md`, `tools/README.md`, and `tools/check_all.py` are never a reason to wait: most changes add a
   line there. At a merge conflict keep both.
+- `after: 2027-01-15` in a task's header keeps it off the board until that day has passed. "Data pull due" comes on by itself.
+- `work/HANDOFF.md` is the coordinator's page for the next session: open pull requests, what is half done, what to watch. Short, and
+  rewritten at every pause. What to do next is on the board, not there.
 - Merges stay one at a time, each with the maintainer's yes. Tests: `check_pipeline.py`.
 
 ## `pipeline.py` — mission audits by agents

@@ -13,7 +13,11 @@ work/ is not in git. The user writes the tasks, in plain words; agents never edi
 a folder of work/. The user is never asked which files of the project it concerns: the coordinator finds that out in the
 code and says it with `sort`, which keeps it in work/sorted.json. Without it, engine/ and ui/ tasks take their whole area
 and others don't start. A task may open with `priority: high` (or low) or `hold: which color?` (waits for the user),
-closed by a line of three dashes; nobody has to.
+closed by a line of three dashes; nobody has to. `after: 2027-01-15` keeps a task off the board until that day has passed:
+there is nothing to do before, so nothing is said.
+
+work/HANDOFF.md is the coordinator's own page for the next session (open pull requests, what is half done), rewritten at
+every pause. What to do next isn't in it: that is the board, which also says when a data pull is due (refresh_check.py).
 
 work/inbox/ takes notes in any form; the coordinator makes tasks of them, in the user's words. A request of the pipeline (R019) is on the board by itself; a file
 named after it (work/engine/R019.md) gives it a header and notes.
@@ -24,18 +28,20 @@ conflict just the same. It is a copy made at the start, so editing a task file l
 """
 import argparse
 import contextlib
+import datetime as dt
 import fcntl
 import json
 import os
 import re
 
 import pipeline as P
+import refresh_check
 
 WORK = os.environ.get("SS_WORK_DIR") or os.path.join(P.ROOT, "work")
 KEPT = ("inbox", "reports", "done")                      # not folders of tasks
 FOLDERS = KEPT + ("ui", "engine", "missions", "data")
 PRIORITIES = ("high", "normal", "low")
-FIELDS = ("priority", "touches", "needs", "hold")
+FIELDS = ("priority", "touches", "needs", "hold", "after")
 # Nearly every change adds a line to these: they are no reason to wait, and a conflict means keeping both.
 SHARED = ("CHANGELOG.md", "docs/CREDITS.md", "tools/README.md", "tools/check_all.py")
 
@@ -86,6 +92,11 @@ def parse(text):
             head[key] = listed(value) if key in ("touches", "needs") else value
     if head.get("priority", "normal").lower() not in PRIORITIES:
         bad.append(f"priority '{head.pop('priority')}' isn't one of: {', '.join(PRIORITIES)}")
+    if "after" in head:
+        try:
+            dt.date.fromisoformat(head["after"])
+        except ValueError:
+            bad.append(f"after '{head.pop('after')}' isn't a date like 2027-01-15")
     if any(x.startswith(("/", "..")) or x == "." for x in head.get("touches", [])):
         bad.append("touches takes paths inside the project, like v2/src/render/")
     return head, "\n".join(lines[end + 1:]).strip(), bad
@@ -138,7 +149,7 @@ def tasks():
         with open(path, encoding="utf-8", errors="replace") as f:
             head, body, bad = parse(f.read())
         t = {"name": name, "folder": folder, "path": path, "body": body, "priority": head.get("priority", "normal").lower(),
-             "touches": head.get("touches", []), "needs": head.get("needs", []), "hold": head.get("hold"), "bad": bad,
+             "touches": head.get("touches", []), "needs": head.get("needs", []), "hold": head.get("hold"), "after": head.get("after"), "bad": bad,
              "area": folder if P.AREAS.get(folder) else None, "request": None}
         if name in out:
             out[name]["bad"].append(f"two tasks have this name, also in {folder}/")
@@ -148,7 +159,7 @@ def tasks():
         if q["answer"] in P.CLOSED:
             continue
         t = out.setdefault(rid, {"name": rid, "folder": q["area"], "path": None, "body": "", "priority": "normal", "touches": [],
-                                 "needs": [], "hold": None, "bad": []})
+                                 "needs": [], "hold": None, "after": None, "bad": []})
         t.update(request=q, area=q["area"] if P.AREAS[q["area"]] else None)
         if q["answer"] == "elevate":
             t["hold"] = t["hold"] or q["why"]
@@ -160,6 +171,11 @@ def tasks():
         if not t["touches"]:
             t["bad"].append("Claude still has to find out what it changes (work.py sort)")
     return out
+
+
+def too_early(task):
+    """Its day hasn't passed yet."""
+    return bool(task["after"]) and dt.date.today() <= dt.date.fromisoformat(task["after"])
 
 
 def unmet(task, known):
@@ -245,6 +261,8 @@ def startable(names, again=False):
             raise SystemExit(f"no open task {n}")
         if t["bad"]:
             raise SystemExit(f"{n}: {'; '.join(t['bad'])}")
+        if too_early(t):
+            raise SystemExit(f"{n} is for after {t['after']}")
         if t["hold"]:
             raise SystemExit(f"{n} waits for the user: {t['hold']}")
         if (wait := [w for w in unmet(t, known) if w not in names]) and not again:
@@ -332,7 +350,7 @@ def board():
         part["Under way"] += [f"mission **{m}**: {job} job running" for job in P.JOBS if P.held(os.path.join(P.folder(m, job), ".running"))]
     taken = {n for c in held.values() for n in c["members"]}
     for t in sorted(known.values(), key=lambda t: (PRIORITIES.index(t["priority"]), t["name"])):
-        if t["name"] in taken:
+        if t["name"] in taken or too_early(t):
             continue
         wait = unmet(t, known)
         busy = [lead for lead, c in held.items() if overlap(t["touches"], c["files"])]
@@ -348,6 +366,8 @@ def board():
         else:
             ready.append(t)
             part["Ready"].append(line(t))
+    if due := refresh_check.pull_due(dt.date.today()):
+        part["Ready"].append(due)
     box = os.path.join(WORK, "inbox")
     part["For Claude to sort"] += [f"inbox/{n}" for n in sorted(os.listdir(box) if os.path.isdir(box) else []) if not n.startswith(".")]
     out = [f"# Board\n\nWritten by `tools/work.py board`, {P.now()} UTC. Don't edit: change the task files.\n"]
