@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Join v2's start-up code into two files, for the published copy of the site.
+"""Join v2's start-up code into one file, for the published copy of the site.
 
 v2/src/main.js needs about 58 modules before anything runs. Unjoined, a phone
-asks for each one. tools/build_site.py calls join() on its output folder:
-
-    engine/bundle.js   the engine modules the app needs at the start
-    v2/src/main.js     the rest of them, with main.js itself at the end
+asks for each one, and can end up with old copies of some beside new ones: then
+an import finds nothing and the page is dead (2026-12-29, an iPhone, after #171
+moved code between files). tools/build_site.py calls join() on its output
+folder, which leaves one v2/src/main.js with all of them, asked for by a
+versioned address (?v=, a hash of the code), as are the styles and the views
+loaded on demand. The page carries the same version: code that finds itself on
+an older page fetches the page again, once.
 
 How it works: each module becomes a function that returns its exports, kept in
 one table (window.__mod) under the module's path. An import becomes a look-up
@@ -23,13 +26,15 @@ No Node: the source is read with patterns, so an import or export statement has
 to begin its line, lists hold names only, and each exported constant has its
 own `export const`. tools/check_bundle.py compares the result with the source.
 """
+import hashlib
 import os
 import re
 
 import v2_preloads
 
 MAIN = "v2/src/main.js"
-ENGINE = "engine/bundle.js"
+CSS = "v2/src/ui/style.css"
+BUILD = "@BUILD@"  # stands for the version until it is known
 TABLE = "window.__mod"
 NAME = r"[A-Za-z_$][\w$]*"
 IMPORT = re.compile(r"""^import\s+(?:(?:\*\s*as\s+(?P<ns>[\w$]+)|\{(?P<list>[^}]*)\})\s*from\s*)?['"](?P<src>[^'"]+)['"][ \t]*;?""", re.M)
@@ -39,6 +44,20 @@ DECL = re.compile(rf"^export\s+(?=(?:async\s+)?(?:function\b\s*\*?|const\b|class
 FUNCTION = re.compile(rf"^(?:export\s+)?(?:async\s+)?function\b\s*\*?\s*({NAME})", re.M)
 LAZY = re.compile(r"""\bimport\(\s*(['"])(\.[^'"]+)\1""")
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+
+
+# Runs before anything else: an older page (kept by the browser) with this code.
+# Fetch the page past the cache and start over; once, so it can't go round.
+START_OVER = f"""{{
+  let again = false;
+  try {{ again = sessionStorage.getItem('v2.build') !== '{BUILD}'; sessionStorage.setItem('v2.build', '{BUILD}'); }} catch (e) {{ /* private mode */ }}
+  if (again && await fetch(location.href, {{ cache: 'reload' }}).then((r) => r.ok, () => false)) {{
+    location.reload();
+    await new Promise(() => {{}});
+  }}
+}}
+"""
+PAGE_CHECK = f"if (document.documentElement.dataset.build !== '{BUILD}') {START_OVER}"
 
 
 class BundleError(Exception):
@@ -93,7 +112,7 @@ class Module:
             raise BundleError(f"{self.path}: can't read `{left[0][:80]}`")
         folder = os.path.dirname(home)
         s = s.replace("import.meta.url", f"new URL('{relative(self.path, folder)}', import.meta.url).href")
-        return LAZY.sub(lambda m: f"import({m[1]}{relative(self.resolve(m[2]), folder)}{m[1]}", s)
+        return LAZY.sub(lambda m: f"import({m[1]}{relative(self.resolve(m[2]), folder)}?v={BUILD}{m[1]}", s)
 
 
 def groups(mods, start):
@@ -185,7 +204,7 @@ def ring_code(mods, ring, home):
 
 
 def join(site):
-    """Rewrites the copied site in `site` (sources not yet minified). Returns the paths it wrote."""
+    """Rewrites the copied site in `site` (sources not yet minified). Returns the start-up modules and the version."""
     mods, lazy, queue = {}, [], [MAIN]
     while queue:
         p = queue.pop(0)
@@ -200,21 +219,16 @@ def join(site):
     if order[-1] != [MAIN]:
         raise BundleError(f"{MAIN} is imported by another module")
 
-    out = {ENGINE: f"{TABLE} = {{}};\n", MAIN: f"import '{relative(ENGINE, os.path.dirname(MAIN))}';\n"}
+    out = {MAIN: f"{PAGE_CHECK}{TABLE} = {{}};\n"}
     for ring in order[:-1]:
-        inside = {p.startswith("engine/") for p in ring}
-        if len(inside) > 1:
-            raise BundleError(f"the engine and the app import each other: {', '.join(ring)}")
-        home = ENGINE if inside == {True} else MAIN
-        if home == ENGINE and any(not q.startswith("engine/") for p in ring for q in mods[p].needs):
-            raise BundleError(f"the engine imports from the app: {', '.join(ring)}")
-        out[home] += ring_code(mods, ring, home) if len(ring) > 1 else module_code(mods, ring[0], home)
+        out[MAIN] += ring_code(mods, ring, MAIN) if len(ring) > 1 else module_code(mods, ring[0], MAIN)
     # main.js itself: top level, since it awaits there.
     out[MAIN] += lookups(mods, MAIN) + mods[MAIN].body(MAIN)
 
     for p in start - {MAIN}:
         have = sorted(exported(mods, p))
-        out[p] = f"export const {{ {', '.join(have)} }} = {TABLE}['{p}'];\n" if have else "export {};\n"
+        # Without the table, code from before this one is asking: an old page.
+        out[p] = f"if (!{TABLE}) {START_OVER}" + (f"export const {{ {', '.join(have)} }} = {TABLE}['{p}'];\n" if have else "export {};\n")
     for p in lazy:
         m = mods[p]
         other = [q for q in m.needs if q not in start]
@@ -222,17 +236,23 @@ def join(site):
             raise BundleError(f"{p}, loaded on demand, needs modules that aren't loaded at the start: {', '.join(other or m.stars)}")
         out[p] = lookups(mods, p) + IMPORT.sub("", m.src)
 
-    for p, text in out.items():
-        with open(os.path.join(site, p), "w", encoding="utf-8") as f:
-            f.write(text)
-
-    # The page preloads the two files instead of every module.
-    html = os.path.join(site, "v2", "index.html")
-    with open(html, encoding="utf-8") as f:
+    # The page: one preload instead of one per module, and the version on it and its files.
+    page = "v2/index.html"
+    with open(os.path.join(site, page), encoding="utf-8") as f:
         text = f.read()
     a, b = text.index(v2_preloads.START), text.index(v2_preloads.END)
     keep = [line for line in text[a:b].splitlines(True) if "modulepreload" not in line]
-    keep += [f'<link rel="modulepreload" href="{os.path.relpath(p, "v2")}">\n' for p in (MAIN, ENGINE)]
-    with open(html, "w", encoding="utf-8") as f:
-        f.write(text[:a] + "".join(keep) + text[b:])
-    return start, list(out)
+    text = text[:a] + "".join(keep) + '<link rel="modulepreload" href="src/main.js">\n' + text[b:]
+    for old, new, times in (("<html ", f'<html data-build="{BUILD}" ', 1), ('"src/main.js"', f'"src/main.js?v={BUILD}"', 2),
+                            ('"src/ui/style.css"', f'"src/ui/style.css?v={BUILD}"', 2)):
+        if text.count(old) != times:
+            raise BundleError(f"{page}: expected {old} {times} time(s), found {text.count(old)}")
+        text = text.replace(old, new)
+    out[page] = text
+
+    with open(os.path.join(site, CSS), encoding="utf-8") as f:
+        version = hashlib.sha256("".join([f.read(), *(out[p] for p in sorted(out))]).encode()).hexdigest()[:10]
+    for p, text in out.items():
+        with open(os.path.join(site, p), "w", encoding="utf-8") as f:
+            f.write(text.replace(BUILD, version))
+    return start, version

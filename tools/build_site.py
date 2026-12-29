@@ -6,11 +6,11 @@ source comments (about half the boot code, gzipped). This copies the tracked
 files to an output folder and strips comments and whitespace from the JS and
 CSS of the live app there (v2/ and engine/). The source in git stays
 commented; no names are mangled, so stack traces still read. The modules v2
-needs at the start are first joined into two files (tools/bundle_v2.py).
+needs at the start are first joined into one file (tools/bundle_v2.py).
 
 - v1 (index.html, src/, v1/) and data/ are copied byte for byte.
 - Paths don't change, so links, the service worker and the v2 data hashes
-  work the same; engine/bundle.js is the one new file.
+  work the same.
 - Tracked files only (git ls-files): local notes, staging/ and source
   archives can't be published by accident.
 
@@ -55,13 +55,13 @@ def main():
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, rel), dst)
     try:
-        start, written = bundle_v2.join(out)
+        start, version = bundle_v2.join(out)
     except bundle_v2.BundleError as e:
         sys.exit(f"tools/bundle_v2.py: {e}")
 
     n = 0
     size = {}  # path -> KB gzipped
-    for rel in sorted({*tracked(), *written}):
+    for rel in tracked():
         path = os.path.join(out, rel)
         minify = MINIFIERS.get(os.path.splitext(rel)[1]) if rel.startswith(MINIFY_DIRS) else None
         if not minify:
@@ -75,9 +75,8 @@ def main():
             f.write(small + "\n")
         n += 1
         size[rel] = len(gzip.compress(small.encode(), 9)) / 1024
-    two = [bundle_v2.ENGINE, bundle_v2.MAIN]
-    print(f"{n} files minified; {len(start)} start-up modules joined into "
-          + " and ".join(f"{p} ({size[p]:.0f} KB gzipped)" for p in two) + f"; site in {out}")
+    print(f"{n} files minified; {len(start)} start-up modules joined into {bundle_v2.MAIN} "
+          f"({size[bundle_v2.MAIN]:.0f} KB gzipped), version {version}; site in {out}")
 
 
 if __name__ == "__main__":

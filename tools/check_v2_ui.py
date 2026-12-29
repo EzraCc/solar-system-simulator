@@ -551,7 +551,8 @@ def run_helio(p, base, vp, ctx_opts, ck):
     page.locator("#chapbar .chap-chip", has_text="Interstellar space").first.click()
     page.wait_for_function("window.__v2.state().scope === 'heliosphere'", timeout=10000)
     page.wait_for_timeout(1500)
-    boxes = page.evaluate("import('/v2/src/render/helio.js').then((m) => m.helioLabelBoxes)")
+    boxes = page.evaluate("""import(performance.getEntriesByType('resource').map((e) => e.name)
+      .find((u) => u.includes('/render/helio.js'))).then((m) => m.helioLabelBoxes)""")  # the copy in use: its address may carry a version
     cw = page.evaluate("document.getElementById('scene').getBoundingClientRect().width")
     out = [b["text"] for b in boxes if b["x"] < 0 or b["x"] + b["w"] > cw + 0.5]
     kinds = [b["kind"] for b in boxes]
@@ -1276,9 +1277,9 @@ def run_plain_boot(p, base, ck):
         slow.add_init_script("""new MutationObserver(() => { const b = document.querySelector('#boot');
           if (b && b.classList.contains('done')) window.__poll = [...b.querySelectorAll('li b')].map((e) => e.textContent); })
           .observe(document, { subtree: true, childList: true, attributes: true });""")
-        slow.route("**/v2/src/main.js", lambda r: held.append(r))
+        slow.route("**/v2/src/main.js*", lambda r: held.append(r))
         slow.goto(f"{base}/v2/?nosw=1", wait_until="commit")
-        slow.wait_for_function("document.querySelector('#boot li[data-k=\"physics\"] b')?.textContent === 'GO'", timeout=8000)
+        slow.wait_for_function("document.querySelector('#boot li[data-k=\"data\"] b')?.textContent === 'GO'", timeout=8000)
         ck.check("plain", f"the launch check shows while the app's code is on its way ({vp})",
                  slow.locator("#boot").is_visible() and slow.text_content('#boot li[data-k="planets"] b') == "--")
         for r in held:
