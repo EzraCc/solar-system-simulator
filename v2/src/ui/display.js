@@ -19,6 +19,7 @@ export const DISPLAY_GROUPS = [
   ] },
   { id: 'layers', title: 'Layers', items: [
     ['orbits', 'Planet orbits', 'The path of each planet around the Sun'],
+    ['flightPaths', 'All active paths', 'The path of every spacecraft now flying, not only the one you select. Takes a while to load'],
     ['labels', 'Labels', 'Names next to planets and spacecraft'],
     ['moons', 'Moons', 'Moons around their planets'],
     ['smallBodies', 'Small bodies', 'Dwarf planets at any date; asteroids and comets around their missions'],
@@ -30,7 +31,7 @@ export const DISPLAY_GROUPS = [
 export const DISPLAY_KEYS = DISPLAY_GROUPS.flatMap((g) => g.items.map((i) => i[0]));
 const PENDING = new Set(['waypoints']); // shown, not switchable yet
 
-const SIMPLE = { date: true, speed: true, sunDist: true, lightTime: false, orbits: true, labels: true, moons: false, smallBodies: false, waypoints: false };
+const SIMPLE = { date: true, speed: true, sunDist: true, lightTime: false, flightPaths: false, orbits: true, labels: true, moons: false, smallBodies: false, waypoints: false };
 export const PRESETS = {
   simple: SIMPLE,
   explorer: { ...SIMPLE, lightTime: true, moons: true, smallBodies: true },

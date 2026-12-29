@@ -207,14 +207,21 @@ function flightArcPoint(el, t) {
 
 // v2: project and stroke world points (AU); returns the screen points
 // (for hit-testing, as v1's arc functions did).
+const MIN_STEP_PX = 1; // CSS px
 function strokeWorld(world) {
   const points = [];
+  let dx = 0, dy = 0; // the last point drawn
   ctx.beginPath();
   for (let k = 0; k < world.length; k++) {
     const [X, Y, Z] = world[k];
     const [sx, sy] = worldToScreen(X, Y, Z);
     points.push([sx, sy]);
-    if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    // Points under a pixel from the last one drawn add nothing to see, and
+    // hundreds of them a frame can stall a phone's graphics. The end stays.
+    if (k === 0) ctx.moveTo(sx, sy);
+    else if (k < world.length - 1 && Math.abs(sx - dx) < MIN_STEP_PX && Math.abs(sy - dy) < MIN_STEP_PX) continue;
+    else ctx.lineTo(sx, sy);
+    dx = sx; dy = sy;
   }
   ctx.stroke();
   return points;

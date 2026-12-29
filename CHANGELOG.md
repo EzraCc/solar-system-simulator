@@ -4,6 +4,16 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-29
+
+- **The app opens without freezing on a phone.** It used to download the path
+  of every active mission at the start and work them all out in one go: on a
+  slowed-down test phone the page didn't answer for 10 seconds. Now it opens
+  paused on today's date with the planets and a marker for each spacecraft,
+  and loads a mission's path when you select it. "All active paths" in the
+  Display menu shows them all, one after another; on a slow phone that takes
+  a while.
+
 ## 2026-12-27
 
 - **Asteroids near the Sun stay in place for longer** (engine 0.39.1). Outside

@@ -6,7 +6,7 @@ import { daysSinceJ2000 } from '../../engine/index.js';
 
 const state = {
   days: daysSinceJ2000(new Date()), // sim time, days since J2000 (UTC clock)
-  playing: true,
+  playing: false,         // starts paused: loading has the phone to itself, and today's date stays put
   speed: 365.25 / 60,     // days per real second: 1 year per minute, v1's default
   selectedFlight: null,   // flight key
   lockedBody: null,       // body display name

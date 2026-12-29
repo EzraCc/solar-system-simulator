@@ -3,8 +3,14 @@
 // Written by tools/build_v2_startup.py, installed by loader.loadStartup().
 // A marker drawn from it is within `tolAU` of the real one, which replaces it
 // when the path is in. No fetching here.
-let craft = {};
-export function setStartup(data) { craft = data.craft; }
+let craft = {}, span = null, coming = false;
+export function setStartup(data) { craft = data.craft; span = [data.from, data.to]; }
+export function startupComing(on) { coming = on; }
+
+// Does the file speak for this date? Then a craft it has no point for isn't on
+// screen, and no path is needed to know it. True while the file is on its way,
+// so nothing else is asked for in the meantime.
+export const startupCovers = (t) => coming || (!!span && t >= span[0] && t <= span[1]);
 
 // Position (AU, heliocentric) of a craft at t, or null outside its points.
 export function startupPos(key, t) {
