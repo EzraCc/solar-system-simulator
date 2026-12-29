@@ -9,7 +9,7 @@
 //     onNeedData(fn), onNeedParts(fn), onTap(fn), onHover(fn), setInsets(i), destroy() }
 //
 // P3.1: state.scope 'system:<Primary>' draws that planet's system
-// (./system.js, v1's PLANET SYSTEM VIEW); mode 'mission' dims the other
+// (./system.js, v1's PLANET SYSTEM VIEW; it and ./helio.js load when first opened); mode 'mission' dims the other
 // flights and hides small-body clutter; a mouse hover glows the nearest
 // pick() hit.
 //
@@ -44,11 +44,7 @@ import {
   drawMultiLegArcs, ESTIMATE_DASH, drawLagrangeMarkers, drawSOIOverlay, drawSolOverlay,
   LIMB_DARKENING, drawAtmosphere, drawSaturnRingsHalf, bodyRingsForShader,
 } from './draw.js';
-import {
-  drawSystemFrame, systemNeeds, scopePrimary, defaultKmPerPx, systemFollowKm, fitSystemFlight,
-  systemBodyNames, systemBodyKey, EARTH_LPOINTS,
-} from './system.js';
-import { drawHelioFrame, helioNeeds, defaultHelioScale, helioProject } from './helio.js';
+import { scopePrimary, defaultKmPerPx, systemBodyNames, systemBodyKey, EARTH_LPOINTS, defaultHelioScale } from './scopes.js';
 
 // v2: bodies drawn at least this big (CSS px radius) use the WebGL sphere
 // renderer, which is fetched with import() the first time one is needed.
@@ -186,6 +182,33 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       });
       requestRedraw();
     }).catch((err) => console.warn('sphere renderer failed to load:', err));
+  }
+
+  // ---- the planet and heliosphere views, lazy: their code loads when one is
+  // first opened. Until it is here the frame says so; a failed load (offline)
+  // is asked for again after NEED_RETRY_MS, while the view stays open.
+  // Some browsers remember a failed import() by its address, so a retry adds ?n.
+  const VIEWS = { system: (q) => import('./system.js' + q), helio: (q) => import('./helio.js' + q) };
+  const views = {}, viewAsked = {}, viewTries = {};
+  function wantView(name) {
+    if (views[name]) return views[name];
+    if (!viewAsked[name]) {
+      viewAsked[name] = true;
+      const n = viewTries[name] = (viewTries[name] || 0) + 1;
+      VIEWS[name](n > 1 ? '?' + n : '').then((m) => { views[name] = m; requestRedraw(); }).catch((err) => {
+        console.warn(`${name} view failed to load:`, err);
+        setTimeout(() => { viewAsked[name] = false; requestRedraw(); }, NEED_RETRY_MS);
+      });
+    }
+    return null;
+  }
+  function drawViewLoading() {
+    ctx.save();
+    ctx.fillStyle = 'rgba(200, 210, 230, 0.75)';
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Loading view\u2026', cam.centerX(), cam.centerY());
+    ctx.restore();
   }
 
   // ---- camera follow target: cam.target (frameBody/frameFlight), else the
@@ -819,7 +842,9 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // Its craft markers become renderedBodies, so pick() works as elsewhere.
   function renderHelio(s, vs) {
     const t = s.days;
-    const needs = helioNeeds();
+    const view = wantView('helio');
+    if (!view) { drawViewLoading(); return; }
+    const needs = view.helioNeeds();
     needs.paths.forEach(need);
     needs.parts.forEach(needPart);
     const f = cam.helio.follow;
@@ -827,11 +852,11 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       let p = null;
       try { p = flightPositionAt(f, t); } catch { p = null; }
       if (p) { // keep it at the centre of the visible area
-        const [x, y] = helioProject(cam, p);
+        const [x, y] = view.helioProject(cam, p);
         cam.helio.panX -= x - cam.centerX(); cam.helio.panY -= y - cam.centerY();
       }
     }
-    const hits = drawHelioFrame(ctx, cam, t, { selectedFlightKey: vs.selectedFlightKey });
+    const hits = view.drawHelioFrame(ctx, cam, t, { selectedFlightKey: vs.selectedFlightKey });
     for (const h of hits) {
       renderedBodies.push({ name: getRaw(h.key).name, flightKey: h.key, sx: h.x, sy: h.y, rz: 0, screenR: 5,
         color: flightColor(h.key), isSun: false, isFlight: true, primary: null, pos: h.pos, vel: [0, 0, 0], r: h.r });
@@ -843,13 +868,15 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // renderedBodies, so pick() and the hover glow work the same in both.
   function renderSystem(P, s, vs) {
     const t = s.days;
-    const needs = systemNeeds(P, t, vs.selectedFlightKey);
+    const view = wantView('system');
+    if (!view) { drawViewLoading(); return; }
+    const needs = view.systemNeeds(P, t, vs.selectedFlightKey);
     needs.paths.forEach(need);
     needs.parts.forEach(needPart);
-    if (pendingFit && fitSystemFlight(cam, P, pendingFit, t)) { pendingFit = null; cam.hold = true; cam.target = null; }
+    if (pendingFit && view.fitSystemFlight(cam, P, pendingFit, t)) { pendingFit = null; cam.hold = true; cam.target = null; }
     // Follow (v1 systemFollowKm): a moon or craft from frameBody/frameFlight.
     if (!cam.hold && cam.target) {
-      const followKm = systemFollowKm(P, cam.target, t);
+      const followKm = view.systemFollowKm(P, cam.target, t);
       if (followKm) {
         const [rx, ry] = cam.rotateWorld(followKm[0], followKm[1], followKm[2]);
         cam.sys.panX = -rx / cam.sys.kmPerPx;
@@ -857,7 +884,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       }
     }
     bindFrame(ctx, cam, { days: t, selectedFlightKey: vs.selectedFlightKey });
-    const out = drawSystemFrame(ctx, cam, {
+    const out = view.drawSystemFrame(ctx, cam, {
       primary: P, t, dpr, sphereGL, wantSphere,
       launchSites: assets.launchSites || null, // v2 (P3.1c): data/catalog/launch_sites.json
       selectedFlightKey: vs.selectedFlightKey, dimOthers: vs.mission,
@@ -1121,7 +1148,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // there (system.js fitSystemFlight); pending until its data arrives.
     const P = syncScope(state.get());
     if (P) {
-      if (fitSystemFlight(cam, P, key, state.get().days)) { cam.hold = true; cam.target = null; pendingFit = null; }
+      if (views.system && views.system.fitSystemFlight(cam, P, key, state.get().days)) { cam.hold = true; cam.target = null; pendingFit = null; }
       else pendingFit = key;
       requestRedraw();
       return;
@@ -1227,6 +1254,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     onTap(fn) { tapFns.add(fn); return () => tapFns.delete(fn); },
     // Debug/test hooks: what the last frame drew.
     get renderedBodies() { return renderedBodies; },
+    get viewLoading() { const v = curScope === 'heliosphere' ? 'helio' : curScope === 'solar' ? null : 'system'; return !!v && !views[v]; }, // its code isn't here yet (checks)
     get renderedPaths() { return renderedPaths; },
     destroy() { gestures.detach(); unsub(); needFns.clear(); tapFns.clear(); partFns.clear(); hoverFns.clear(); },
   };
