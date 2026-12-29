@@ -5,7 +5,7 @@ Craft: type 1 (integrator records), 5 (two-body arcs between rows), 9 (Lagrange)
 
 tools/spk_type13.py reads the file structure; this adds nothing to the
 format, only speed and access to the stored rows. Times are seconds past
-J2000 TDB, km and km/s, equatorial J2000 (NAIF SPK Required Reading). Type 1 in the older DE-118 frame is turned to J2000.
+J2000 TDB, km and km/s, equatorial J2000 (NAIF SPK Required Reading). Types 1 and 2 in the older DE-118 frame are turned to J2000.
 """
 import os
 import sys
@@ -345,31 +345,37 @@ def hermite(ep, st, w, et):
 
 
 class Planets:
-    """Positions of the Sun, planets and Moon from a DE file, or from the planets a craft's own file carries (type 2)."""
+    """Positions of the Sun, planets and Moon from a DE file, or from the planets a craft's own file carries (type 2).
+    Of several files a later one counts first: a craft's file can carry only some planets, and the DE file has the rest."""
 
     CHAIN = {"Sun": [10], "Mercury": [1], "Venus": [2], "Earth": [3, 399], "Moon": [3, 301], "Mars": [4],
              "Jupiter": [5], "Saturn": [6], "Uranus": [7], "Neptune": [8]}
     # Bodies of a planet's system taken apart: {name: (system's centre, (from, to, table) relative to it)} (add_system)
     apart = {}
 
-    def __init__(self, path):
-        spk = SPK(path)
-        self.seg = {}
-        for s in spk.segments:
-            if not 0 < s["target"] < 1000 or s["centre"] > 10 or s["type"] == 3:
-                continue                            # a craft's file can carry its own planets: skip the craft and the moons
-            if s["type"] != 2:
-                raise SystemExit(f"spk_arrays: {path}: type {s['type']} not supported")
-            if s["frame"] != J2000_FRAME:
-                raise SystemExit(f"spk_arrays: {path}: planets in frame {s['frame']} not supported")
-            self.seg[s["target"]] = chebyshev_table(spk, s)
+    def __init__(self, *paths):
+        parts = {}
+        for path in paths:
+            spk = SPK(path)
+            for s in spk.segments:
+                if not 0 < s["target"] < 1000 or s["centre"] > 10 or s["type"] == 3:
+                    continue                        # a craft's file can carry its own planets: skip the craft and the moons
+                if s["type"] != 2:
+                    raise SystemExit(f"spk_arrays: {path}: type {s['type']} not supported")
+                if s["frame"] not in (J2000_FRAME, DE118_FRAME):
+                    raise SystemExit(f"spk_arrays: {path}: planets in frame {s['frame']} not supported")
+                parts.setdefault(s["target"], []).append((s["et0"], s["et1"], chebyshev_table(spk, s)))
+        self.seg = {k: q[0][2] if len(q) == 1 else q for k, q in parts.items()}     # one table, or several with their times
         self.small = {}         # asteroids from their own files: {name: (NAIF id, [(from, to, table) relative to the Sun])}
 
     def inside(self, et):
         """Which of the times (ET) the file has every planet for."""
-        a = max(i for i, _, _ in self.seg.values())
-        b = min(i + step * len(rec) for i, step, rec in self.seg.values())
-        return (np.asarray(et) >= a) & (np.asarray(et) <= b)
+        et = np.asarray(et)
+        ok = np.ones(et.shape, bool)
+        for q in self.seg.values():
+            spans = [(a, b) for a, b, _ in q] if isinstance(q, list) else [(q[0], q[0] + q[1] * len(q[2]))]
+            ok &= np.any([(et >= a) & (et <= b) for a, b in spans], axis=0)
+        return ok
 
     def covers(self, t0, t1):
         return bool(self.inside([t0, t1]).all())
@@ -451,11 +457,26 @@ def chebyshev_table(spk, s):
     rec = words(spk, s["begin"], s["end"] - 4).reshape(int(n), int(rsize))
     if s["type"] == 3:                              # position and velocity series: the velocity is the position's slope
         rec = rec[:, :2 + (int(rsize) - 2) // 2]
+    if s["frame"] == DE118_FRAME:                   # the axes are fixed, so turning the series turns position and velocity
+        c = rec[:, 2:].reshape(len(rec), 3, -1)
+        rec = np.hstack([rec[:, :2], np.einsum("ij,nik->njk", J2000_TO_DE118, c).reshape(len(rec), -1)])
     return init, step, rec
 
 
 def chebyshev(table, et, velocity=False):
-    """Position, or (position, velocity), from type 2 records."""
+    """Position, or (position, velocity), from type 2 records: one table, or a list of (from, to, table), of which a later
+    one counts first, as in SPICE."""
+    if isinstance(table, list):
+        out, left = np.empty((len(et), 6)), np.ones(len(et), bool)
+        for a, b, part in reversed(table):
+            m = left & (et >= a) & (et <= b)
+            if m.any():
+                out[m] = np.hstack(chebyshev(part, et[m], True))
+                left &= ~m
+        if left.any():
+            raise ValueError(f"spk_arrays: asked for {et[left][0] / 31557600 + 2000:.2f}, the file has "
+                             + ", ".join(f"{a / 31557600 + 2000:.2f} to {b / 31557600 + 2000:.2f}" for a, b, _ in table))
+        return (out[:, :3], out[:, 3:]) if velocity else out[:, :3]
     init, step, rec = table
     if len(et) and (np.nanmin(et) < init - 1 or np.nanmax(et) > init + step * len(rec) + 1):
         raise ValueError(f"spk_arrays: asked for {(np.nanmin(et) if np.nanmin(et) < init - 1 else np.nanmax(et)) / 31557600 + 2000:.2f}, "

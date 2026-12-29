@@ -58,6 +58,9 @@ the plan made before it was flown, compared with the mission's reconstructions o
 ("against"). cleaned: the mission's own reconstructions
 that we use from there on, checked the same way.
 A planet's system can be taken apart (files.json "systems"): the planet and its moons each pull from their own place.
+A file may carry its own planets, older than the craft's: "planets" can name the file itself,
+or a list where it carries only some of them (a later one counts first). "horizonsPlanets" names the
+planets Horizons itself uses for a file, where held rows show they aren't its usual ones (Voyager 2's design file).
 pathOn "horizons" in files.json: tools/clean_record.py hangs a file's planet-centred parts on Horizons' planet positions,
 where the navigation team solved for the planet itself (Pluto, 200 to 330 km from Horizons' own): distances to the planet
 stay the file's own, and the path breaks where the file changes centre (horizonsPlanetJumps).
@@ -478,9 +481,11 @@ def de_path(craft, man):
 
 
 def file_planets(craft, man, entry):
-    """The planet file one source file was made with: its own where the manifest names one ("planets"), else the craft's."""
+    """The planet file one source file was made with: its own where the manifest names one ("planets"), else the craft's.
+    Several names (a tuple of files comes back): a later one counts first, for a file that carries only some planets."""
     name = entry.get("planets")
-    return local_path(craft, next(e for e in man["files"] if e["name"] == name)) if name else de_path(craft, man)
+    path = lambda n: local_path(craft, next(e for e in man["files"] if e["name"] == n))
+    return tuple(map(path, name)) if isinstance(name, list) else path(name) if name else de_path(craft, man)
 
 
 def ephemerides(b):
@@ -537,7 +542,7 @@ def track_for(path, target, de):
 
 def planets_for(path):
     if path not in PLANETS:
-        PLANETS[path] = Planets(path)
+        PLANETS[path] = Planets(*path) if isinstance(path, tuple) else Planets(path)
     return PLANETS[path]
 
 
@@ -849,10 +854,15 @@ def cleaned_files(man, craft):
     return out
 
 
+def in_use_at(spans, t):
+    """The served file the path comes from just before t, or None. join() leaves it out where its rows end long before."""
+    return next((s for s in reversed(spans) if s["start"] < t), None)
+
+
 def cleaned_part(craft, man, spans, jobs, listed=()):
     """The same check on the files that replace the served path. listed: the published burns not found in the served one."""
     ours = cleaned_files(man, craft)
-    files, events, faults, thrust, passed = check_spans(craft, man, ours, jobs, spans[-1] if spans and spans[0]["start"] < ours[0]["start"] else None)
+    files, events, faults, thrust, passed = check_spans(craft, man, ours, jobs, in_use_at(spans, ours[0]["start"]))
     left = named(events, list(listed))
     mark_arc_joins(events, man["cleaned"].get("arcJoins"))
     for n, e in enumerate(events, 1):
@@ -1082,12 +1092,16 @@ def held_index(paths):
     return INDEX
 
 
-def held_tables(target, revised):
+def held_tables(target, revised, positions=False):
     """Every Sun-centred table we hold for the target, fetched since the record's revision date: (path, response,
-    [(time as printed, whether it is UT, the row's six numbers as received: AU, AU/day, ecliptic J2000)])."""
-    paths = [p for d in ("arc_fit", "event_points", "extend_path", "fit_horizons_path", "pull_horizons_psp", "bepicolombo_audit")
-             for p in glob.glob(os.path.join(source_store.HORIZONS, d, "*.txt"))]
-    ours = [p for p in paths if held_index(paths).get(os.path.relpath(p, source_store.HORIZONS)) == target]
+    [(time as printed, whether it is UT, the row's six numbers as received: AU, AU/day, ecliptic J2000)]).
+    positions: instead, those that give positions only (tools/build_voyager.py's), NaN for the velocity."""
+    if positions:                       # named by the craft's number: no index needed
+        ours = sorted(glob.glob(os.path.join(source_store.HORIZONS, "build_voyager", f"{target}_*.txt")))
+    else:
+        paths = [p for d in ("arc_fit", "event_points", "extend_path", "fit_horizons_path", "pull_horizons_psp", "bepicolombo_audit")
+                 for p in glob.glob(os.path.join(source_store.HORIZONS, d, "*.txt"))]
+        ours = [p for p in paths if held_index(paths).get(os.path.relpath(p, source_store.HORIZONS)) == target]
     for p in ours:
         with open(p) as f:
             s = f.read()
@@ -1104,19 +1118,19 @@ def held_tables(target, revised):
             q = [z.strip() for z in line.split(",")]
             c = q[1].replace("A.D. ", "")
             d = dt.datetime.strptime(c[:20], "%Y-%b-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)
-            out.append((d + dt.timedelta(seconds=float("0" + c[20:]) if len(c) > 20 else 0), ut, [float(z) for z in q[2:8]]))
+            out.append((d + dt.timedelta(seconds=float("0" + c[20:]) if len(c) > 20 else 0), ut, [float(z) for z in q[2:5]] + [math.nan] * 3 if positions else [float(z) for z in q[2:8]]))
         yield p, s, out
 
 
-def held_rows(target, revised):
+def held_rows(target, revised, positions=False):
     """(times ET, states km, km/s, equatorial) of held_tables, in time order."""
     rows = {}
-    for _, _, table in held_tables(target, revised):
+    for _, _, table in held_tables(target, revised, positions):
         for d, ut, x in table:
             et = (d - J2000).total_seconds() + (hf.tdb_minus_utc_s(d) if ut else 0)
             rows[round(et, 3)] = (et, x)
     et = np.array([rows[k][0] for k in sorted(rows)])
-    x = np.array([rows[k][1] for k in sorted(rows)]) * AU_KM
+    x = np.array([rows[k][1] for k in sorted(rows)]).reshape(-1, 6) * AU_KM
     x[:, 3:] /= 86400
     e = math.radians(OBLIQUITY_J2000_DEG)
     m = np.array([[1, 0, 0], [0, math.cos(e), -math.sin(e)], [0, math.sin(e), math.cos(e)]])
@@ -1150,9 +1164,16 @@ def clean_states(spans, result, et, less=0):
     return out
 
 
-def on_horizons_planets(craft, spans):
-    """The same path as Horizons serves it. Where a file gives the craft relative to Earth or Venus, Horizons adds its own
-    planet positions (DE441; DE440 is the same here), not the ones the navigation team used."""
+def served_on(craft, man, span, usual):
+    """The planets Horizons adds to a file's planet-centred parts: the usual ones, or those files.json names ("horizonsPlanets")."""
+    name = next(e for e in man["files"] if e["name"] == span["name"]).get("horizonsPlanets")
+    return with_small(craft, man, local_path(craft, next(e for e in man["files"] if e["name"] == name))) if name else usual
+
+
+def on_horizons_planets(craft, spans, as_served=False):
+    """The same path on Horizons' planets. Where a file gives the craft relative to Earth or Venus, Horizons adds its own
+    planet positions (DE441; DE440 is the same here), not the ones the navigation team used. as_served: with the
+    exceptions files.json names, to compare with held rows; without, every file is on the planets we draw."""
     with open(manifest_path(craft)) as f:
         man = json.load(f)
     e = next((e for e in man["files"] if e.get("role", "").startswith("Horizons' planet")), None)
@@ -1160,7 +1181,7 @@ def on_horizons_planets(craft, spans):
         return spans, 0.0
     pl, out, off = with_small(craft, man, local_path(craft, e)), [], 0.0
     for s in spans:
-        tr = RawTrack(local_path(craft, s), int(man["horizonsId"]), pl)
+        tr = RawTrack(local_path(craft, s), int(man["horizonsId"]), served_on(craft, man, s, pl) if as_served else pl)
         off = max(off, float(np.linalg.norm(tr.x[:, :3] - s["track"].x[:, :3], axis=1).max()))
         out.append({**s, "track": tr})
     return out, off
@@ -1176,7 +1197,7 @@ def planet_jumps(craft, man, spans):
     for s in spans:
         if s["track"].shift is None:
             continue
-        tr = RawTrack(local_path(craft, s), int(man["horizonsId"]), pl)
+        tr = RawTrack(local_path(craft, s), int(man["horizonsId"]), served_on(craft, man, s, pl))
         for i in np.where(np.abs(tr.seam - s["track"].seam) > MIN_GAP_KM)[0]:
             if s["start"] <= tr.t[i] <= s["end"]:
                 out.append({"at": iso(tr.t[i]), "file": s["name"], "servedKm": sig(tr.seam[i]), "inFileKm": sig(s["track"].seam[i])})
@@ -1184,8 +1205,12 @@ def planet_jumps(craft, man, spans):
 
 
 def compare_horizons(spans, result, target):
-    spans, offset = on_horizons_planets(result["craft"], spans)
+    spans, offset = on_horizons_planets(result["craft"], spans, as_served=True)
     et, x = held_rows(int(target), result["horizonsRevised"])
+    if not len(et):
+        et, x = held_rows(int(target), result["horizonsRevised"], positions=True)
+    if not len(et):
+        raise SystemExit(f"{result['craft']}: no Sun-centred Horizons rows held since {result['horizonsRevised']}")
     sun = [s for s in spans if s["track"].centre == 10]
     m = np.zeros(len(et), bool)
     for s in sun:
@@ -1211,7 +1236,8 @@ def compare_horizons(spans, result, target):
         differs.append({"from": w["from"], "to": w["to"], "rows": int(k.sum()), "km": float(np.nanmax(far)) if k.any() else 0.0, "maxKm": w["maxKm"]})
         served[k], clean[k] = np.nan, np.nan
     # Horizons prints times to 0.1 ms, so a fast craft's row can be that much of its motion off
-    d = np.maximum(0, np.linalg.norm(served[:, :3] - x[:, :3], axis=1) - 1e-4 * np.linalg.norm(x[:, 3:], axis=1))
+    speed = np.linalg.norm(np.where(np.isnan(x[:, 3:]), served[:, 3:], x[:, 3:]), axis=1)
+    d = np.maximum(0, np.linalg.norm(served[:, :3] - x[:, :3], axis=1) - 1e-4 * speed)
     dv = np.linalg.norm(clean[:, 3:] - x[:, 3:], axis=1) * 1000
     dp = np.linalg.norm(clean[:, :3] - x[:, :3], axis=1)
     win = [(e["dontInterpolate"]["from"], e["dontInterpolate"]["to"]) for e in result["events"] if "dontInterpolate" in e]
@@ -1220,8 +1246,8 @@ def compare_horizons(spans, result, target):
     wrong = (dv > 0.05) | (dp > 0.05)
     return {"et": et, "planetOffsetKm": offset, "atJoin": int(np.isnan(d).sum()), "rows": len(et) - sum(w["rows"] for w in differs), "differs": differs, "sameAsFiles": int((d < 1e-3).sum()), "worstKm": float(np.nanmax(d)),
             "worstAt": lab[int(np.nanargmax(d))], "spoiled": int((wrong & spoil).sum()),
-            "inJump": int(np.isnan(dv).sum()), "unexplained": [lab[i] for i in np.where(wrong & ~spoil)[0]],
-            "maxMs": float(np.nanmax(dv)), "velocityErrorMs": dv, "spoiledMask": spoil}
+            "inJump": int(np.isnan(dp).sum()), "unexplained": [lab[i] for i in np.where(wrong & ~spoil)[0]],
+            "maxMs": float(np.nanmax(dv)) if np.isfinite(dv).any() else None, "velocityErrorMs": dv, "spoiledMask": spoil}
 
 
 def summary(r):
@@ -1292,7 +1318,8 @@ def main():
     elif a.horizons:
         c = compare_horizons(spans, r, r["horizonsId"])
         print(f"  Horizons: {c['sameAsFiles']} of {c['rows']} held rows are the files' own values within 1 m (worst {c['worstKm']:.3g} km, "
-              f"{c['worstAt']})\n  {c['spoiled']} served rows are wrong because they interpolate across a flagged step (up to {c['maxMs']:.4g} m/s); "
+              f"{c['worstAt']})\n  {c['spoiled']} served rows are wrong because they interpolate across a flagged step ("
+              + ("only positions held" if c["maxMs"] is None else f"up to {c['maxMs']:.4g} m/s") + "); "
               f"{c['inJump']} fall inside a step; {len(c['unexplained'])} differ with nothing flagged {c['unexplained'][:8]}")
         if c["planetOffsetKm"] > 1e-3 or c["atJoin"]:
             print(f"  {c['atJoin']} rows fall on a join, where the file has two answers; Horizons' planet positions move the path by up to "
