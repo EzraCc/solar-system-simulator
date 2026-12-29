@@ -634,12 +634,23 @@ def fetch_chunked(pull, t0, t1, step, days):
         cur = nxt
 
 
+def across_gap(craft, t0, t1):
+    """Stops a placement that would run over a stretch left to our own flown path: it has no rows, and what is on either side
+    of it are two records. Each side is placed on its own; the path between them joins the two states."""
+    for a, b in cr.calculated_gaps(craft) if craft else []:
+        if t0 < b and t1 > a:
+            raise SystemExit(f"pull_horizons: nothing is recorded from {hf.iso(a)} to {hf.iso(b)} (files.json: calculated). End the plan's cruise before it or "
+                             "start it after it, fly the stretch with tools/anchor_path.py (a state anchor at each end), and put them together with "
+                             "tools/assemble_flight.py")
+
+
 def cruise_truth(plan, target, auto=False, craft=None):
     """auto: encounters found from the track itself (planet_encounters.closest_passes), every one a pass;
     otherwise the plan's hand-typed zones and passes.
     craft: read it from the mission's checked files (tools/clean_record.py), Horizons only where they end."""
     c = plan
     t0, t1 = hf.utc(c["start"]), hf.utc(c["stop"])
+    across_gap(craft, t0, t1)
     pull = cr.record_pull(craft, target) if craft else hf.Pull(target, "500@10", "AU-D")
     log(f"{'Horizons' if not craft else 'Held Horizons rows' if isinstance(pull, cr.HeldPull) else 'Checked files'} {target}: 6 h {t0:%Y-%m-%d} .. {t1:%Y-%m-%d} (UTC)")
     g0 = dt.datetime(t0.year, t0.month, t0.day, tzinfo=UTC) + dt.timedelta(hours=12) if c.get("launch") else t0
@@ -1167,6 +1178,13 @@ def fix_kind(d, fit_end, predicted):
         return "predicted"
     listed = bool(predicted) and d < max(b for _, b in predicted)
     return "predicted" if fit_end and d >= fit_end and not listed else "tracked"
+
+
+def mark_approximate(legs, pull):
+    """Legs that end in a file not fitted to tracking are drawn dashed, as an estimate (files.json: "approximate")."""
+    for g in legs:
+        if g.get("type") == "lambert" and isinstance(g.get("toBody"), dict) and g["toBody"].get("fix") and g.get("arrivalDate") and pull.is_approximate(hf.utc(g["arrivalDate"])):
+            g["estimate"] = True
 
 
 def is_join(kick, seconds):
@@ -2136,6 +2154,8 @@ def main():
         ids = {i: fix_id("f", n + 1) for n, i in enumerate(pts)}
         cand = build_cruise_flight(flight, plan, tr, pts, R["ds"], flight["legs"][tour_start(flight, plan):],
                                    R["why"], ids, cas=R["cas"], sid=fsid if from_files else sid, coast=R["coast"])
+        if from_files:
+            mark_approximate(cand["legs"], pull)
         # Re-verify the exact legs written (ids/raw positions) with the engine.
         res = engine_errors(args.flight, cand, tr, R["bounds"], R["speedOn"], pts)
         R["engine"] = res
@@ -2175,7 +2195,7 @@ def main():
         fit_end = hf.utc(fit_thru) + dt.timedelta(days=1) if fit_thru else None
         spans = predicted_spans(plan["cruise"], BREAKS)
         for i in pts:
-            kind = fix_kind(R["ds"][i], fit_end, spans)
+            kind = "approximate" if from_files and pull.is_approximate(R["ds"][i]) else fix_kind(R["ds"][i], fit_end, spans)
             f = make_fix(ids[i], pull, R["ds"][i], sid_of(R["ds"][i]), kind)
             f["_target"] = plan["target"]
             new_fixes.append(f)

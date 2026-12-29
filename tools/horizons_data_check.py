@@ -61,6 +61,9 @@ A planet's system can be taken apart (files.json "systems"): the planet and its 
 A file may carry its own planets, older than the craft's: "planets" can name the file itself,
 or a list where it carries only some of them (a later one counts first). "horizonsPlanets" names the
 planets Horizons itself uses for a file, where held rows show they aren't its usual ones (Voyager 2's design file).
+"madeWith" records the planet table each file was made with, and what was done about it (tools/planet_tables.py). Where that is
+"converted", onDE440 lists the changes of centre, the small speed steps the conversion leaves there, and the file joins as they are
+on DE440. The step test itself always reads a file on its own planets.
 pathOn "horizons" in files.json: tools/clean_record.py hangs a file's planet-centred parts on Horizons' planet positions,
 where the navigation team solved for the planet itself (Pluto, 200 to 330 km from Horizons' own): distances to the planet
 stay the file's own, and the path breaks where the file changes centre (horizonsPlanetJumps).
@@ -88,6 +91,7 @@ from fetch_trajectory_files import CHECKS, local_path, manifest_path  # noqa: E4
 from spk_arrays import Planets, RawTrack, hermite  # noqa: E402
 from spk_type13 import OBLIQUITY_J2000_DEG  # noqa: E402
 import horizons_fit as hf  # noqa: E402
+import planet_tables  # noqa: E402
 import source_store  # noqa: E402
 
 VERSION = 6
@@ -471,7 +475,7 @@ def used_files(man, craft):
     return spans
 
 
-PLANETS, TRACKS = {}, {}
+PLANETS, TRACKS, MOVED = {}, {}, {}
 WHOLE = {id(q): dict(q) for q in (GM, FLAT, LUMPS)}     # as they are for every craft, before a manifest adds to them
 
 
@@ -854,6 +858,58 @@ def cleaned_files(man, craft):
     return out
 
 
+def made_with(man, name):
+    """The manifest's record of the planet table a file was made with ("madeWith": tools/planet_tables.py)."""
+    return next(e for e in man["files"] if e["name"] == name).get("madeWith") or {}
+
+
+def path_spans(craft, man):
+    """The files the path we use is read from, in order: the served ones up to where the reconstructions take over, then
+    those. A file made on another planet table carries its move to DE440 ("moved": planet_tables.Moved)."""
+    spans = used_files(man, craft)
+    if man.get("cleaned"):
+        ours = cleaned_files(man, craft)
+        spans = [s for s in spans if s["start"] < ours[0]["start"]]
+        if spans:
+            spans[-1]["end"] = min(spans[-1]["end"], ours[0]["start"])
+        spans += ours
+    for s in spans:
+        if made_with(man, s["name"]).get("onDE440", {}).get("how") == "converted":
+            key = (s["file"], s["start"], s["end"])
+            if (craft, key) not in MOVED:
+                today = local_path(craft, next(e for e in man["files"] if e["name"] == planet_tables.TODAY))
+                MOVED[craft, key] = planet_tables.Moved(s["track"], planets_for(s["de"]), planets_for(today), s["start"], s["end"])
+            s["moved"] = MOVED[craft, key]
+    return spans
+
+
+def span_states(s, et):
+    """The file's own states [n,6] from the Sun, moved to today's planets where it was made on others."""
+    x = s["track"].states(et)
+    if s["track"].centre != 10:
+        x = x + np.hstack(planets_for(s["de"]).state_from_sun(CENTRES[s["track"].centre], et))
+    return x + s["moved"].at(et) if s.get("moved") else x
+
+
+def moved_part(craft, man):
+    """For a craft with converted files: what the conversion did, and how far apart the files are where one takes over from
+    the next, both on DE440 (the events above have each file on its own planets). {} for any other craft."""
+    if not any(made_with(man, e["name"]).get("onDE440", {}).get("how") == "converted" for e in man["files"]):
+        return {}
+    spans, joins = path_spans(craft, man), []
+    for a, b in zip(spans, spans[1:]):
+        if b["start"] - a["end"] > 1:
+            continue                    # a hole, not a join
+        t = np.array([b["start"]])
+        d = span_states(b, t)[0] - span_states(a, np.minimum(t, a["end"]))[0]
+        joins.append({"at": iso(b["start"]), "files": [a["name"], b["name"]], "gapKm": sig(np.linalg.norm(d[:3])), "dvMs": sig(np.linalg.norm(d[3:]) * 1000)})
+    done = [(s, s["moved"]) for s in spans if s.get("moved")]
+    return {"onDE440": {"tool": "tools/planet_tables.py", "files": [
+        {"file": s["name"], "madeWith": made_with(man, s["name"])["planets"], "from": iso(m.start), "to": iso(m.end),
+         "changes": [{"at": iso(q["et"]), "from": q["from"], "to": q["to"], "planetOffKm": sig(q["offKm"]), "leftMs": sig(q["dvMs"], 3)} for q in m.switches],
+         **({"extrapolated": [[iso(a), iso(b)] for a, b in m.extrapolated]} if m.extrapolated else {})} for s, m in done], "joins": joins}}
+
+
 def in_use_at(spans, t):
     """The served file the path comes from just before t, or None. join() leaves it out where its rows end long before."""
     return next((s for s in reversed(spans) if s["start"] < t), None)
@@ -988,6 +1044,7 @@ def run_check(craft, jobs=JOBS):
     if man.get("cleaned"):
         result["cleaned"], result["listedWithNoStep"] = cleaned_part(
             craft, man, spans, jobs, [b for b in listed if (b.get("utc"), b.get("name")) in {(q.get("utc"), q.get("name")) for q in no_step}])
+    result.update(moved_part(craft, man))
     return result, spans
 
 
@@ -1042,7 +1099,7 @@ def served_only(craft, man, spans, pl):
             t, x = t[on], x[on]
         keep = np.append(True, np.diff(t) > 60)         # rows asked for twice in different time scales
         t, x = t[keep], x[keep]
-        v = {**z, "rows": len(t)}
+        v = {**{k: q for k, q in z.items() if k != "madeWith"}, "rows": len(t)}         # the planet table is the manifest's to say
         out.append(v)
         if len(t) < 20:
             continue

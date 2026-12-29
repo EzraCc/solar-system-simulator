@@ -33,6 +33,8 @@ QUICK = {
     "check_coast_legs": "coast legs",
     "check_asteroid_gravity": "Vesta and Ceres pulling on Dawn, against its record",
     "check_horizons_data": "Horizons data check: made-up cases, committed flags, held Horizons rows",
+    "check_planet_tables": "craft files on older planet tables moved to DE440; every file's record of its table",
+    "check_handovers": "drawn positions where a path passes between Sun and planet, every flight",
     "check_pull_tool": "Horizons tool: encounters found, fix ids",
     "check_body_data": "planets, moons, asteroids: held rows and waypoints against JPL's files",
     "check_anchor_path": "calculated paths: New Horizons from three anchors, against its fixes",
