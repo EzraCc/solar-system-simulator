@@ -5,6 +5,7 @@
 // are v1's; every change is marked "v2:". The data (paths, crossings,
 // boundary shapes) is engine/helio.js. The view never fetches: it names
 // what it lacks (helioNeeds) and the shell loads it.
+// Loaded with import() when the view is first opened (solar.js wantView).
 import {
   getRaw, listFlights, getFlightDates, isMultiLeg, computeMultiLegPosition, pathPending,
   computeStateVector, computeSmallBodyState, PLANET_ELEMENTS, PLANET_META, SMALL_BODIES,
@@ -15,8 +16,6 @@ import {
 import { hexWithAlpha, ESTIMATE_DASH } from './draw.js';
 import { plannedSpans, isPlannedAt, splitSamples, setDotted, PLANNED_FADE } from './planned.js';
 
-// v1 openHelioView: scale = 0.40 x the short side, panY -20.
-export function defaultHelioScale(w, h) { return Math.min(w, h) * 0.40; }
 export const HELIO_MIN_SCALE = 80, HELIO_MAX_SCALE = 20000; // v1 wheel/pinch clamps
 
 // v2: what the scope needs: the helio tier (part 'helio') and the path of

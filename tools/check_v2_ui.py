@@ -932,6 +932,33 @@ def run_small_bodies(p, base, vp, ctx_opts, ck):
     ctx.browser.close()
 
 
+def run_views(p, base, vp, ctx_opts, ck):
+    """The planet and heliosphere views' code loads when one is opened, not before; a failed load is tried again."""
+    ctx = p.chromium.launch().new_context(**ctx_opts)
+    page = ctx.new_page()
+    errors, asked = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: asked.append(r.url.split("/v2/")[-1].split("?")[0]))
+    n = lambda f: asked.count(f"src/render/{f}.js")
+    page.goto(f"{base}/v2/?nosw=1", wait_until="networkidle")
+    page.wait_for_function("window.__v2 && __v2.view.renderedBodies.length > 5", timeout=15000)
+    ck.check(vp, "the start loads neither the planet view's nor the heliosphere's code", n("system") == 0 and n("helio") == 0, f"{n('system')}, {n('helio')}")
+    page.evaluate("__v2.setState({ scope: 'system:Jupiter' })")
+    page.wait_for_function("__v2.view.renderedBodies.some((b) => b.name === 'Europa')", timeout=15000)
+    ck.check(vp, "opening Jupiter loads the planet view's code only", n("system") == 1 and n("helio") == 0, f"{n('system')}, {n('helio')}")
+    page.evaluate("__v2.setState({ scope: 'solar' })")
+    page.wait_for_function("__v2.view.renderedBodies.some((b) => b.name === 'Neptune')", timeout=15000)
+    # The heliosphere's code can't be fetched the first time: the view says so, and gets it on the next try (10 s).
+    page.route("**/src/render/helio.js*", lambda r: r.abort() if n("helio") < 2 else r.continue_())
+    page.evaluate("__v2.setState({ scope: 'heliosphere' })")
+    page.wait_for_timeout(500)
+    waiting = page.evaluate("__v2.view.viewLoading && __v2.view.renderedBodies.length === 0")
+    page.wait_for_function("__v2.view.renderedBodies.some((b) => b.flightKey === 'voyager_1')", timeout=25000)
+    ck.check(vp, "a view whose code fails to load is tried again, and opens", waiting and n("helio") == 2, f"waiting {waiting}, {n('helio')} requests")
+    ck.check(vp, "views: no page errors", not errors, "; ".join(errors[:2]))
+    ctx.browser.close()
+
+
 def panel_open(page, kind):
     return page.evaluate("window.__v2.panel.isOpen()")
 
@@ -1398,7 +1425,7 @@ def run_part(vp, base, root, index):
         else:
             opts, kind = next((o, k) for v, o, k in VIEWPORTS if v == vp)
             runs = [("", lambda: run_viewport(p, base, vp, opts, kind, index, ck, boot)),
-                    ("P3 ", lambda: (run_p3(p, base, vp, opts, kind, index, ck), run_helio(p, base, vp, opts, ck))),
+                    ("P3 ", lambda: (run_p3(p, base, vp, opts, kind, index, ck), run_helio(p, base, vp, opts, ck), run_views(p, base, vp, opts, ck))),
                     ("P4b ", lambda: run_p4b(p, base, vp, opts, kind, index, ck)),
                     ("F20 ", lambda: run_f20(p, base, vp, opts, ck)),
                     ("F2 ", lambda: run_f2(p, base, vp, opts, kind, ck))]

@@ -7,7 +7,7 @@
 // system speed and returning to the Solar System restores the user's solar
 // speed (F4).
 import { SYSTEM_VIEW_PRIMARIES, dateFromDaysSinceJ2000 } from '../../../engine/index.js';
-import { SYSTEM_DEFAULT_SPEED } from '../render/system.js';
+import { SYSTEM_DEFAULT_SPEED } from '../render/scopes.js';
 import { get, set, subscribe } from '../state.js';
 import { formatDate } from './router.js';
 
