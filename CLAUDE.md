@@ -4,6 +4,10 @@
 
 `docs/NOW.md` and `docs/TODO.md` are the user's personal working notes: git-ignored since 2026-12-21 ("They are for me, not anyone else and don't need to be on git"). Keep them up to date locally; never commit them or put their updates in a pull request.
 
+**To-dos (user, 2026-12-29):** `work/` holds one small file per task (git-ignored, the user's). Run
+`tools/.venv/bin/python tools/work.py board` to see what is ready. Never edit the user's task files, start work through
+`pipeline.py build` or `work.py start` so its files are claimed, and close it after the merge. How: `tools/README.md`, "`work.py`".
+
 ## v1 is a deprecated prototype (user, 2026-12-20)
 
 v1 (`index.html`, `src/`) is labelled a deprecated prototype: not usable on mobile, no user base to keep, and keeping it in step was costing v2 progress. Its last change is the planet-fix port (branch `v1/planet-fixes`) and a deprecation banner (`v1/deprecate`). After those merge, don't port fixes or features to v1, and don't hold v2 work back for v1/v2 parity. v2 merges still leave v1 files untouched. Since 2026-12-20 v1 reads a frozen data snapshot in `v1/data/` (flights and body fixes; images still live), so `data/` can change freely for v2.

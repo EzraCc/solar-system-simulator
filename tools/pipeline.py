@@ -22,8 +22,10 @@ in the engine, the tools, the app, or shared data, they ask for:
     pipeline.py request MISSION JOB AREA "TEXT"  used by the agents; AREA: engine, ui, data. --blocks "what waits"
     pipeline.py requests [--all]                 the open ones
     pipeline.py decide R001 build "why"          the coordinator's answer: build, elevate (to the user), decline, merged
-    pipeline.py build R001                       a dedicated agent (.claude/agents/engine.md, ui.md) makes the change in
-                                                 a worktree of its own, one per area at a time; nothing is committed
+    pipeline.py build R001 [R002 moon-labels]    a dedicated agent (.claude/agents/engine.md, ui.md) makes the change in
+                                                 a worktree of its own, several of one area together if you name them;
+                                                 nothing is committed. Two builds run side by side unless they change
+                                                 the same files (tools/work.py, the to-do folder, keeps track)
 
 Everything is in staging/pipeline/ (not in git): LOG.md (all reports), ELEVATED.md (requests for the user to decide, at
 once), REVIEW.md (for the user at the end), REQUESTS.jsonl, and a folder per mission and per request built. A job may
@@ -74,7 +76,8 @@ STATES = ("done", "blocked", "failed")
 # Who changes what a mission agent may not. owns: the paths its agent may change; None: the coordinator does it by hand.
 AREAS = {
     "engine": dict(agent="engine", owns=("engine/", "tools/", "docs/fit-reports/")),
-    "ui": dict(agent="ui", owns=("v2/index.html", "v2/sw.js", "v2/src/", "v2/dev/", "tools/check_v2_")),
+    "ui": dict(agent="ui", owns=("v2/index.html", "v2/sw.js", "v2/src/", "v2/dev/", "tools/check_v2_"),
+               claims=("v2/index.html", "v2/sw.js", "v2/src/", "v2/dev/")),       # what it takes when a task doesn't say: an engine change may run beside it
     "data": None,        # shared by missions: planet and small-body fixes, the catalog, credits
 }
 ANSWERS = {"build": "to be built", "elevate": "with the user", "decline": "declined", "merged": "merged"}
@@ -106,6 +109,16 @@ def locked(name):
     with open(os.path.join(PIPE, name + ".lock"), "a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         yield
+
+
+def held(path):
+    """Whether a running program holds this lock file."""
+    with contextlib.suppress(OSError), open(path) as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return True
+    return False
 
 
 def append(name, line):
@@ -188,6 +201,10 @@ def decide(rid, answer, why):
             f.write(json.dumps({"id": rid, "at": now(), "answer": answer, "why": why}) + "\n")
     report(q["mission"], q["job"], "elevate" if answer == "elevate" else "coordinator",
            f"{rid} ({q['area']}) {ANSWERS[answer]}: {why}" + (f" Asked for: {q['text']}" if answer == "elevate" else ""))
+    import work
+    if answer in CLOSED:
+        work.finish(rid)
+    work.board()
 
 
 def list_requests(everything=False):
@@ -354,55 +371,113 @@ def make_tree(rid, tree, start="origin/main"):
     return branch
 
 
-def build(rid, note=None, again=False, model=None):
+def tree_of(name):
+    return os.path.join(folder("requests"), name, "tree")
+
+
+def fresh_tree(name, tree):
+    os.makedirs(os.path.dirname(tree), exist_ok=True)
+    subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, check=True)
+    return make_tree(name, tree)
+
+
+def asked_for(t):
+    """One task, as the agent reads it."""
+    q = t["request"]
+    if not q:
+        return f"Task {t['name']}, from the user: {t['body']}\n"
+    return (f"Request {t['name']}, from {q['mission']}/{q['job']}: {q['text']}\nThe coordinator says: {q['why']}\n"
+            + (f"Notes: {t['body']}\n" if t["body"] else ""))
+
+
+def build(names, note=None, again=False, model=None):
+    import work
     coordinator_only("building a request")
-    q = get_request(rid)
-    if q["answer"] != "build":
-        raise SystemExit(f"{rid} is {ANSWERS.get(q['answer'], 'not decided')}: pipeline.py decide {rid} build \"why\" first")
-    area, key = AREAS[q["area"]], os.path.join("requests", rid)
-    here, tree = folder(key, "build"), os.path.join(folder(key), "tree")
+    lead, old = work.claim_of(names[0])
+    if again:
+        if old and names != [lead] and names != old["members"]:
+            raise SystemExit(f"{names[0]} is built with {lead}: pipeline.py build {lead} --again")
+        names = old["members"] if old else names
+    elif old:
+        raise SystemExit(f"{names[0]} is under way already, with {lead}: --again goes on with it")
+    todo = work.startable(names, again)
+    names = [t["name"] for t in todo]
+    for t in todo:
+        if t["request"] and t["request"]["answer"] != "build":
+            raise SystemExit(f"{t['name']} is {ANSWERS.get(t['request']['answer'], 'not decided')}: pipeline.py decide {t['name']} build \"why\" first")
+        if not t["area"]:
+            raise SystemExit(f"{t['name']} is in {t['folder']}/, which has no agent: tools/work.py start {t['name']}")
+    if len({t["area"] for t in todo}) > 1:
+        raise SystemExit("these are for different agents: build them apart")
+    lead = lead if again and lead else names[0]
+    area, key, tree = AREAS[todo[0]["area"]], os.path.join("requests", lead), tree_of(lead)
+    touches = sorted({x for t in todo for x in t["touches"]})
+    if wrong := [x for x in touches if not x.startswith(area["owns"])]:
+        raise SystemExit(f"the {area['agent']} agent may not change {', '.join(wrong)}: split the task, or do it with tools/work.py start")
+    here = folder(key, "build")
     os.makedirs(here, exist_ok=True)
-    with open(os.path.join(PIPE, f"build-{q['area']}.lock"), "a") as hold:
+    with open(os.path.join(folder(key), ".running"), "a") as hold:
         try:
             fcntl.flock(hold, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise SystemExit(f"another {q['area']} request is being built: one at a time")
+            raise SystemExit(f"{lead} is being built already")
         sid = session_of(key, "build") if again else str(uuid.uuid4())
         if not sid:
-            raise SystemExit(f"{rid} has no session to go on with")
+            raise SystemExit(f"{lead} has no session to go on with")
         if not again and os.path.exists(tree):
             raise SystemExit(f"{tree} exists; --again goes on with it")
+        # going on: what it changed already stays its own
+        work.claim(names, sorted({*touches, *(old["files"] if old else [])}), "building")
         if not again:
-            subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, check=True)
-            make_tree(rid, tree)
-        cmd = claude(area["agent"], f"{rid}-{q['area']}", model) + (["--resume", sid] if again else ["--session-id", sid])
-        text = (f"Request {rid}, from {q['mission']}/{q['job']}: {q['text']}\nThe coordinator says: {q['why']}\n"
-                f"Work in this folder, a worktree of its own: {tree}\nYour report goes in: {here}\n")
+            try:
+                fresh_tree(lead, tree)
+            except BaseException:
+                for n in names:
+                    work.release(n)
+                raise
+        cmd = claude(area["agent"], f"{lead}-{area['agent']}", model) + (["--resume", sid] if again else ["--session-id", sid])
+        text = "\n".join(map(asked_for, todo))
+        text += (f"Work in this folder, a worktree of its own: {tree}\nYour report goes in: {here}\n"
+                 f"Files that are yours: {', '.join(touches)}. Others may be changing the rest right now: a new file, a check for your change, "
+                 "and the lists every change adds to are fine, for anything else say in your report what is needed.\n")
+        text += "It is one piece of work: one report, with a part for each task.\n" if len(todo) > 1 else ""
         text += ("Go on with it. " if again else "") + (f"Also: {note}" if note else "")
-        report(q["mission"], q["job"], "coordinator", f"{rid}: the {q['area']} agent started" + (" again" if again else ""))
-        row, s, say = launch(key, "build", sandbox(cmd, f"{rid}/{q['area']}", [here, tree], tree), text, sid, sid if again else None, tree)
-        out = [x for x in changed_in(tree) if not x.startswith(area["owns"])]
+        q = todo[0]["request"] or {"mission": "work", "job": lead}
+        who = "+".join(names)
+        report(q["mission"], q["job"], "coordinator", f"{who}: the {area['agent']} agent started" + (" again" if again else ""))
+        work.board()
+        row, s, say = launch(key, "build", sandbox(cmd, f"{lead}/{area['agent']}", [here, tree], tree), text, sid, sid if again else None, tree)
+        changed = changed_in(tree)
+        out = [x for x in changed if not x.startswith(area["owns"])]
+        extra = [x for x in changed if x not in out and not x.startswith(tuple(touches)) and x not in work.SHARED and os.path.exists(os.path.join(ROOT, x))]
         if out:
             say += f"; OUTSIDE ITS AREA: {', '.join(out)}"
-        report(q["mission"], q["job"], "coordinator", f"{rid}: the {q['area']} agent {say}")
-        return 0 if row["ok"] and s == "done" and not out else 1
+        if extra:
+            say += f"; not in its task's files: {', '.join(extra)}"
+        good = row["ok"] and s == "done" and not out
+        # from here to the merge it holds only what it really changed
+        work.update(lead, files=changed, state="built, to be reviewed and merged" if good else f"ended without a result to merge ({s or 'no done.json'})")
+        if os.path.exists(os.path.join(here, "report.md")):
+            shutil.copyfile(os.path.join(here, "report.md"), os.path.join(work.WORK, "reports", lead + ".md"))
+        work.board()
+        report(q["mission"], q["job"], "coordinator", f"{who}: the {area['agent']} agent {say}")
+        return 0 if good else 1
+
+
+def missions():
+    return sorted(d for d in (os.listdir(PIPE) if os.path.isdir(PIPE) else []) if os.path.exists(os.path.join(PIPE, d, "brief.md")))
 
 
 def status(mission=None):
-    names = [mission] if mission else sorted(
-        d for d in (os.listdir(PIPE) if os.path.isdir(PIPE) else []) if os.path.exists(os.path.join(PIPE, d, "brief.md")))
-    for m in names:
+    for m in [mission] if mission else missions():
         print(m)
         rows = sessions(m)
         for job, j in JOBS.items():
             if j.get("live") and not state(m, job) and not any(r["job"] == job for r in rows):
                 continue                                  # not part of an audit: shown once it has run
             s = state(m, job) or ("ready" if all(state(m, n) == "done" for n in j["needs"]) else "waiting")
-            with contextlib.suppress(OSError), open(os.path.join(folder(m, job), ".running")) as f:
-                try:
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except OSError:
-                    s = "running"
+            if held(os.path.join(folder(m, job), ".running")):
+                s = "running"
             mine = [r for r in rows if r["job"] == job]
             n = lambda k: sum(r.get(k) or 0 for r in mine)
             extra = (f"  runs {len(mine)}  {n('seconds') / 60:.0f} min  new {n('input') + n('cacheWrite'):,}  "
@@ -486,7 +561,7 @@ def main():
     a.add_argument("answer", choices=ANSWERS)
     a.add_argument("why")
     a = sub.add_parser("build")
-    a.add_argument("id")
+    a.add_argument("ids", nargs="+", help="requests or tasks; the agent does them as one piece of work")
     a.add_argument("--note")
     a.add_argument("--again", action="store_true")
     a.add_argument("--model")
@@ -506,7 +581,7 @@ def main():
     elif a.cmd == "decide":
         decide(a.id, a.answer, a.why)
     elif a.cmd == "build":
-        sys.exit(build(a.id, a.note, a.again, a.model))
+        sys.exit(build(a.ids, a.note, a.again, a.model))
     else:
         sys.exit(run(a.mission, a.job, a.note, a.again, a.model))
 

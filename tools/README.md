@@ -463,6 +463,31 @@ Shared maths (UTC→TDB, universal Kepler, Lambert, bounds, horizons) is in
 writer. Commit code first; the writer refuses `--write` on a dirty tree and
 stamps `calculated.tool` with the commit.
 
+## `work.py` — the to-do folder
+
+Tasks are small text files in `work/` (not in git), one each, in folders: `ui/`, `engine/`, `missions/`, `data/`, or any you
+add. `work/inbox/` takes notes in any form. The maintainer writes the tasks and agents never edit them. A header is optional:
+
+    priority: high                     (high, normal, low)
+    touches: v2/src/render/, v2/sw.js  (what it changes; engine/ and ui/ tasks without it take their whole area)
+    needs: R017, moon-labels           (tasks or requests that come first)
+    hold: which color?                 (waits for the maintainer)
+    ---
+    Moon labels overlap at Saturn on my phone.
+
+    tools/.venv/bin/python tools/work.py board                      # writes work/BOARD.md: under way, ready, waiting
+    tools/.venv/bin/python tools/pipeline.py build moon-labels      # an agent does an engine or UI task
+    tools/.venv/bin/python tools/work.py start NAME [NAME ...]      # or: a worktree to do it in yourself
+    tools/.venv/bin/python tools/work.py done NAME                  # after the merge (`release NAME`: given up)
+
+- **No races:** starting a task claims its files (`work/claims.json`, one writer, under a lock), and a task that overlaps
+  with a claim doesn't start. The claim lasts until the merge; after a build it shrinks to the files that really changed.
+- Requests of the pipeline are on the board by themselves. `work/engine/R019.md` gives one a header and notes, and
+  `decide R019 merged` closes it. Reports of builds are copied to `work/reports/`.
+- `CHANGELOG.md`, `docs/CREDITS.md`, `tools/README.md`, and `tools/check_all.py` are never a reason to wait: most changes add a
+  line there. At a merge conflict keep both.
+- Merges stay one at a time, each with the maintainer's yes. Tests: `check_pipeline.py`.
+
 ## `pipeline.py` — mission audits by agents
 
 One session per mission reads the sources and checks the trajectory data (job `base`). The jobs `text`, `bodies`, and
@@ -487,7 +512,8 @@ they ask for, and the coordinator (the session the maintainer talks to) answers:
   mission, anything new to see or press in the app, and whatever the coordinator isn't sure of. After the answer, `decide`
   again with it.
 - **To an agent (`build`):** a clear bug with a clear fix. `engine` changes `engine/` and `tools/`, `ui` changes `v2/`. Each
-  works in a git worktree (branch `agents/r001`, from `main`), one per area at a time, and commits nothing.
+  works in a git worktree (branch `agents/r001`, from `main`) and commits nothing. Two builds run side by side unless they
+  change the same files (`work.py`, below); `build R019 R021` gives one agent several at once.
 - **By the coordinator:** `data` requests (files that missions share), one at a time.
 - **An audited mission that is live** is checked by `verify`: `new psp`, a line or two in its brief, then `run psp verify`. A fresh
   reviewer tests the live file against its sources, the launch first. It needs no other job.
