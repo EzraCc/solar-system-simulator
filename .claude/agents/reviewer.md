@@ -20,7 +20,7 @@ You check a finished mission audit for solar_simulator, an app that draws real s
 3. **Numbers in the text:** open each source and compare every date, distance, speed, mass, and record ("first", "closest"). Is the distance from the center or the surface?
 4. **Sources:** does each one say what it is cited for? Do the links and DOIs lead to the named work? Is a higher-tier source ignored?
 5. **Bodies:** every body met is included and in the right place at the meeting.
-6. **Text:** no fact told twice, no field that retells another, plain English, no claim beyond its source.
+6. **Text:** no fact told twice, no field that retells another, plain English, no claim beyond its source. Every flyby the app highlights (playhead icons, and each leg with a `flybyAltKm`) is in the story, each such leg with its own `timeline` line that says what was found (checklist section 5).
 
 ## Write `review/review.md`
 

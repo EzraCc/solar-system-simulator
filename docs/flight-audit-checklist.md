@@ -148,6 +148,10 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 
 - [ ] Each field works on its own, but together they read as one story worth reading on. A field may refer to another's fact; it doesn't restate it. No field opens with another's opening sentences.
 - [ ] Records and firsts, cited, in `findings[]` or `surprises[]`.
+- [ ] **Every flyby the app highlights is in the story** (maintainer, 2026-12-30: "The story about the path through the system should mention anything they're clicking on, and a snippet of what interesting discoveries there"). That is each icon on the playhead and each diamond in a planet view (every leg with a `flybyAltKm`: Cassini has 170).
+  - The body is named in the `story` section about that part of the path, with what was found there.
+  - Each diamond has its own `timeline[]` entry: `body`, `kind: "flyby"`, `start` at closest approach, and a `label` with a short snippet of what that pass found. "Show in the story" opens this line. Without it, a tap ends at the whole stay ("At Jupiter").
+  - A finding needs a source that was read, in `findings[]`. A pass with nothing published about it says what it was for. A pass still ahead says what is planned, never a result.
 - [ ] Dated claims carry dates and sources; no stale "planned" or "estimated" left.
 - [ ] **Findability:** natural synonyms where they read well (orbital mechanics / astrodynamics, flyby / gravity assist / swing-by, probe / orbiter / lander, the agency's full name and abbreviation, native-script names); no keyword stuffing (docs/ux-plan.md §3.11).
 - [ ] `significance` and `statusNote` are removed (retired by the user, 2026-12-19): their old text goes under `history`, and both apps read `summary` + `goals` ("Why it matters") and `modelNote` ("Notes") in their place. `modelNote` is current: it names what the engine now models (SRP, small-body fixes) and what it doesn't.
