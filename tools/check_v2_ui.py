@@ -472,8 +472,12 @@ def hint_mismatch(page):
 
 def tap_mark(page, sel):
     """Tap an event's icon on the playhead (the track takes the pointer)."""
-    b = page.locator("#chap-marks .chap-mark" + sel).first.bounding_box()
-    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    # Found and measured in one step: the icons are replaced each time a data
+    # file arrives, so one found first can be gone when it is measured.
+    x, y = page.wait_for_function("""(q) => {
+      const m = document.querySelector(q), b = m && m.getBoundingClientRect();
+      return b && b.width > 0 && [b.x + b.width / 2, b.y + b.height / 2];
+    }""", arg="#chap-marks .chap-mark" + sel, timeout=10000).json_value()
     if page.evaluate("matchMedia('(pointer: coarse)').matches"):
         page.touchscreen.tap(x, y)
     else:
