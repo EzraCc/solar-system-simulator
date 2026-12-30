@@ -12,7 +12,7 @@ published package), so entries are dated instead.
   - The four working Mars orbiters with a fitted orbit (Mars Reconnaissance
     Orbiter, Mars Express, ExoMars Trace Gas Orbiter, and Hope) now run to
     2027-03-01 instead of 2027-01-15. What was drawn since October is within
-    245 km of today's Horizons data.
+    250 km of today's Horizons data.
   - **Roman** arrived at L2 on 2026-12-08, now with NASA's own time and burn.
   - **Tianwen-2** took its first sample of Kamoʻoalewa on 2026-12-05.
   - **Hera** is surveying Didymos and Dimorphos from 13 to 25 km.
