@@ -1,6 +1,6 @@
 {
  "_comment": "Horizons object headers at the last refresh pass. Written by tools/refresh_check.py --update-baseline; compared on the next run.",
- "date": "2026-12-19",
+ "date": "2026-12-30",
  "targets": {
   "psp": {
    "revised": "2026-12-11",
@@ -56,7 +56,13 @@
   },
   "solar_orbiter": {
    "revised": "2026-12-08",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "solo_ANC_soc-orbit-stp_20200210-20301120_439_V1_00597",
+     "start": "2020-Feb-10",
+     "stop": "2030-Nov-20"
+    }
+   ],
    "dataFit": null,
    "name": "Solar Orbiter Spacecraft / Sun"
   },
@@ -68,13 +74,35 @@
   },
   "hayabusa2": {
    "revised": "2026-12-08",
-   "kernels": [],
-   "dataFit": null,
+   "kernels": [
+    {
+     "name": "hyb2_141205_150210_dsn_v1.V0.1",
+     "start": "2014-Dec-05",
+     "stop": "2014-Dec-09"
+    },
+    {
+     "name": "hyb2_141209_180605_dsn_v1.V0.1",
+     "start": "2014-Dec-09",
+     "stop": "2015-Jul-02"
+    },
+    {
+     "name": "20[1-2][0-9]*-20[1-2][0-9]*-HYB2.OEM.V0.*",
+     "start": "2015-Jul-02",
+     "stop": "2027-Mar-05"
+    }
+   ],
+   "dataFit": "2026-12-01",
    "name": "Hayabusa 2 Spacecraft / (Sun)"
   },
   "lucy": {
    "revised": "2026-12-01",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "lcy_211016_330313_260731_OD100-R-DSM3-P-TCM37a-P_v3",
+     "start": "2021-Oct-16",
+     "stop": "2033-Mar-13"
+    }
+   ],
    "dataFit": "2026-11-22",
    "name": "Lucy Spacecraft / Sun"
   },
@@ -86,7 +114,13 @@
   },
   "akatsuki": {
    "revised": "2025-08-06",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "*-ISAS.OEM",
+     "start": "2024-Apr-26",
+     "stop": "2025-Aug-24"
+    }
+   ],
    "dataFit": null,
    "name": "Akatsuki / VCO / Planet-C (spacecraft)"
   },
@@ -306,7 +340,48 @@
   },
   "stereo_b": {
    "revised": "2023-02-08",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "235_120day_20140928_01.V0.2",
+     "start": "2014-Sep-28",
+     "stop": "2014-Nov-25"
+    },
+    {
+     "name": "235_120day_20141125_01.V0.2",
+     "start": "2014-Nov-25",
+     "stop": "2015-Jan-01"
+    },
+    {
+     "name": "235_1461day_20150101_01.V0.2",
+     "start": "2015-Jan-01",
+     "stop": "2015-Jul-16"
+    },
+    {
+     "name": "235_1460day_20150716_01.V0.2",
+     "start": "2015-Jul-16",
+     "stop": "2016-Jan-29"
+    },
+    {
+     "name": "235_5295day_20160129_01.V0.5",
+     "start": "2016-Jan-29",
+     "stop": "2016-Aug-21"
+    },
+    {
+     "name": "behind_2016_256_01.depm",
+     "start": "2016-Aug-21",
+     "stop": "2016-Sep-12"
+    },
+    {
+     "name": "235_5295day_20160129_01.V0.5",
+     "start": "2016-Sep-12",
+     "stop": "2020-Oct-27"
+    },
+    {
+     "name": "235_baseline_1460day_20201027_01",
+     "start": "2020-Oct-27",
+     "stop": "2024-Oct-26"
+    }
+   ],
    "dataFit": null,
    "name": "STEREO-B Spacecraft"
   },
@@ -318,7 +393,53 @@
   },
   "cassini": {
    "revised": "2018-09-28",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "000331R_SK_LP0_V1P32",
+     "start": "1997-Oct-15 09:28",
+     "stop": "1998-May-28 21:23"
+    },
+    {
+     "name": "000331B_SK_V1P32_V2P12",
+     "start": "1998-May-28 21:23",
+     "stop": "1999-Jul-06 16:01"
+    },
+    {
+     "name": "000331R_SK_V2P12_EP15",
+     "start": "1999-Jul-06 16:01",
+     "stop": "1999-Aug-19 02:00"
+    },
+    {
+     "name": "010420R_SCPSE_EP1_JP83",
+     "start": "1999-Aug-19 02:00",
+     "stop": "2001-Mar-07 12:00"
+    },
+    {
+     "name": "010423_SK_JP67_SP0",
+     "start": "2001-Mar-07 12:00",
+     "stop": "2002-Apr-11 00:00"
+    },
+    {
+     "name": "020425B_SK_SM812_T45",
+     "start": "2002-Apr-11 00:00",
+     "stop": "2003-Jan-01 12:00"
+    },
+    {
+     "name": "030201AP_OPK_SM546_T45",
+     "start": "2003-Jan-01 12:00",
+     "stop": "2004-May-01 12:00"
+    },
+    {
+     "name": "040622AP_OPK_04122_08222",
+     "start": "2004-May-01 12:00",
+     "stop": "2004-Jul-01 14:00"
+    },
+    {
+     "name": "180628RU_SCPSE_04183_17258",
+     "start": "2004-Jul-01 14:00",
+     "stop": "2017-Sep-15 11:58"
+    }
+   ],
    "dataFit": null,
    "name": "Cassini Spacecraft (interplanetary) / (Sun)"
   },
@@ -330,37 +451,578 @@
   },
   "juice": {
    "revised": "2026-12-08",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "juice_orbc_000120_230414_310721_v01",
+     "start": "2023-Apr-14",
+     "stop": "2031-Jul-21"
+    }
+   ],
    "dataFit": null,
    "name": "JUICE Spacecraft / Sun-Jupiter-Ganymede"
   },
   "stardust": {
    "revised": "2011-01-31",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "SDU_L_1999",
+     "start": "1999-Feb-07",
+     "stop": "1999-Dec-31"
+    },
+    {
+     "name": "SDU_L_2000",
+     "start": "1999-Dec-31",
+     "stop": "2000-Dec-31"
+    },
+    {
+     "name": "SDU_L_2001",
+     "start": "2000-Dec-31",
+     "stop": "2001-Dec-31"
+    },
+    {
+     "name": "SDU_L_2002",
+     "start": "2001-Dec-31",
+     "stop": "2002-Dec-31"
+    },
+    {
+     "name": "SDU_L_2003_W2",
+     "start": "2002-Dec-31",
+     "stop": "2004-Jan-15"
+    },
+    {
+     "name": "SDU_L_2004",
+     "start": "2004-Jan-15",
+     "stop": "2005-Jan-01"
+    },
+    {
+     "name": "SDU_L_2005_RETURN",
+     "start": "2005-Jan-01",
+     "stop": "2005-Dec-28"
+    },
+    {
+     "name": "sdu_bus_060111_NOMAP",
+     "start": "2005-Dec-28",
+     "stop": "2006-Jan-15"
+    },
+    {
+     "name": "sdu_bus_060111",
+     "start": "2006-Jan-15",
+     "stop": "2006-Jan-16"
+    },
+    {
+     "name": "pfile_long_prop",
+     "start": "2006-Jan-16",
+     "stop": "2007-Aug-13"
+    },
+    {
+     "name": "29_s07274a_TCM21",
+     "start": "2007-Aug-13",
+     "stop": "2008-Nov-18"
+    },
+    {
+     "name": "SDU_L_090107_081118_110313_TCM-25",
+     "start": "2008-Nov-18",
+     "stop": "2011-Jan-14"
+    },
+    {
+     "name": "SDU_L_090123_090114_110313_TCM28_initial",
+     "start": "2009-Jan-14",
+     "stop": "2010-Nov-21"
+    },
+    {
+     "name": "SDU_L_101121_110126_110313_tcm31_final",
+     "start": "2010-Nov-21",
+     "stop": "2011-Mar-13"
+    },
+    {
+     "name": "Predicts:",
+     "start": "2006-Jan-11",
+     "stop": "2006-Jan-16"
+    },
+    {
+     "name": "Data-fit:",
+     "start": "2006-Jan-16",
+     "stop": "2006-Jan-30"
+    },
+    {
+     "name": "Predicts:",
+     "start": "2006-Jan-31",
+     "stop": "2007-Aug-13"
+    },
+    {
+     "name": "Predicts:",
+     "start": "2009-Jan-23",
+     "stop": "2010-Nov-21"
+    },
+    {
+     "name": "Data-fit:",
+     "start": "2010-Nov-21",
+     "stop": "2011-Jan-26"
+    },
+    {
+     "name": "Predicts:",
+     "start": "2011-Jan-26",
+     "stop": "2011-Mar-13"
+    }
+   ],
    "dataFit": null,
    "name": "Stardust Spacecraft Bus & NExT / (Sun)"
   },
   "osiris_rex": {
    "revised": "2025-09-18",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "orx_160908_231024_pgaa3_day06m60_v1",
+     "start": "2016-Sep-08",
+     "stop": "2016-Sep-09"
+    },
+    {
+     "name": "orx_160909_171201_170830_od023_v1",
+     "start": "2016-Sep-09",
+     "stop": "2017-May-01"
+    },
+    {
+     "name": "orx_170501_180710_171005_od027_v1",
+     "start": "2017-May-01",
+     "stop": "2017-Sep-23"
+    },
+    {
+     "name": "orx_170923_180710_180125_od030_v1",
+     "start": "2017-Sep-23",
+     "stop": "2018-Mar-01"
+    },
+    {
+     "name": "orx_180801_190302_181218_od077-N-M1A-L-M0D_v1",
+     "start": "2018-Aug-01",
+     "stop": "2018-Dec-03"
+    },
+    {
+     "name": "orx_181203_190302_190104_od085-N-M0D-P_v1",
+     "start": "2018-Dec-03",
+     "stop": "2019-Dec-31"
+    },
+    {
+     "name": "orx_181231_190305_190215_od099-N-M0D-P-M1D_v1",
+     "start": "2019-Dec-31",
+     "stop": "2019-Feb-01"
+    },
+    {
+     "name": "orx_190201_190327_190315_od110-N-M5D-L-M7D_v1",
+     "start": "2019-Feb-01",
+     "stop": "2019-Feb-22"
+    },
+    {
+     "name": "orx_190222_190403_190318_od111-N-M6D-L-M9D_v1",
+     "start": "2019-Feb-22",
+     "stop": "2019-Mar-01"
+    },
+    {
+     "name": "orx_190301_190410_190329_od117-N-M9D-L-M11D_v1",
+     "start": "2019-Mar-01",
+     "stop": "2019-Apr-01"
+    },
+    {
+     "name": "orx_190401_190522_190508_od137-N-M21D-P-M23D_v1",
+     "start": "2019-Apr-01",
+     "stop": "2019-Apr-26"
+    },
+    {
+     "name": "orx_190426_190605_190522_od143-N-M25D-P-M27D_v1",
+     "start": "2019-Apr-26",
+     "stop": "2019-May-11"
+    },
+    {
+     "name": "orx_190511_190619_190603_od148-N-M28D-L-M3B_v1",
+     "start": "2019-May-11",
+     "stop": "2019-May-21"
+    },
+    {
+     "name": "orx_190521_190625_190613_od153-N_v1",
+     "start": "2019-May-21",
+     "stop": "2019-Jun-01"
+    },
+    {
+     "name": "orx_190601_191001_190614_od154-R-M4B-P-M2C_v1",
+     "start": "2019-Jun-01",
+     "stop": "2019-Jun-12"
+    },
+    {
+     "name": "orx_190612_190917_190730_od170-N-M1C-P-M2C_v1",
+     "start": "2019-Jun-12",
+     "stop": "2019-Jul-12"
+    },
+    {
+     "name": "orx_190712_190917_190814_od175-N_v1",
+     "start": "2019-Jul-12",
+     "stop": "2019-Aug-09"
+    },
+    {
+     "name": "orx_190809_191015_191004_od187-N-M2R-L-M5R_v1",
+     "start": "2019-Aug-09",
+     "stop": "2019-Sep-03"
+    },
+    {
+     "name": "orx_190903_191022_191009_od189-N-M4R-L-M8R_v1",
+     "start": "2019-Sep-03",
+     "stop": "2019-Sep-15"
+    },
+    {
+     "name": "orx_191001_191105_191021_od194-N-M9R-L-M13R_v1",
+     "start": "2019-Oct-01",
+     "stop": "2019-Oct-15"
+    },
+    {
+     "name": "orx_191015_191112_191030_od198-N-M13R-L_v1",
+     "start": "2019-Oct-15",
+     "stop": "2019-Oct-27"
+    },
+    {
+     "name": "orx_191027_200101_191104_od200-N_v1",
+     "start": "2019-Oct-27",
+     "stop": "2019-Nov-01"
+    },
+    {
+     "name": "orx_191101_200225_200214_od223-N_v1",
+     "start": "2019-Nov-01",
+     "stop": "2020-Jan-27"
+    },
+    {
+     "name": "orx_200127_200324_200311_od232-N-TR1T2-L_v1",
+     "start": "2020-Jan-27",
+     "stop": "2020-Feb-26"
+    },
+    {
+     "name": "orx_200226_200324_200313_od233-N_v1",
+     "start": "2020-Feb-26",
+     "stop": "2020-Mar-05"
+    },
+    {
+     "name": "orx_200305_200421_200410_od239-N-TR1P2-L_v1",
+     "start": "2020-Mar-05",
+     "stop": "2020-Apr-01"
+    },
+    {
+     "name": "orx_200401_200418_200418_od242-N_cprecon_v1",
+     "start": "2020-Apr-01",
+     "stop": "2020-Apr-14"
+    },
+    {
+     "name": "orx_200414_200519_200504_od248-N_v1",
+     "start": "2020-Apr-14",
+     "stop": "2020-Apr-30"
+    },
+    {
+     "name": "orx_200430_200714_200701_od263-N-K2SO-P-BB8_v1",
+     "start": "2020-Apr-30",
+     "stop": "2020-Jun-16"
+    },
+    {
+     "name": "orx_200616_200811_200727_od269-N_v1",
+     "start": "2020-Jun-16",
+     "stop": "2020-Jul-13"
+    },
+    {
+     "name": "orx_200713_200825_200810_od273-N-TR2D-L-TR2R2_v1",
+     "start": "2020-Jul-13",
+     "stop": "2020-Aug-11"
+    },
+    {
+     "name": "orx_200811_200908_200828_od280-N_v1",
+     "start": "2020-Aug-11",
+     "stop": "2020-Aug-27"
+    },
+    {
+     "name": "orx_200827_201020_201020_od294-N_tag_v1",
+     "start": "2020-Aug-27",
+     "stop": "2020-Oct-20"
+    },
+    {
+     "name": "orx_200827_201103_201019_od292-N-T1D-L-T1R1_v1",
+     "start": "2020-Oct-20",
+     "stop": "2020-Oct-20"
+    },
+    {
+     "name": "orx_201020_210601_201109_od295-R_v1",
+     "start": "2020-Oct-20",
+     "stop": "2021-Jan-01"
+    },
+    {
+     "name": "orx_210101_210330_210310_od302-N-PTO3-P-PTO4_v1",
+     "start": "2021-Jan-01",
+     "stop": "2021-Jan-15"
+    },
+    {
+     "name": "orx_210115_210701_210426_od310-N-ADM-P_v1",
+     "start": "2021-Jan-15",
+     "stop": "2021-Apr-08"
+    },
+    {
+     "name": "orx_210408_210701_210517_od313-N-ADMA-F_v1",
+     "start": "2021-Apr-08",
+     "stop": "2021-Apr-24"
+    },
+    {
+     "name": "64_pred_20210424_20231001_od317_v0.1",
+     "start": "2021-Apr-24",
+     "stop": "2021-Nov-01"
+    },
+    {
+     "name": "orx_211101_231025_220519_od326-N-C22L1-F-TCM9_v1",
+     "start": "2021-Nov-01",
+     "stop": "2023-Oct-25"
+    },
+    {
+     "name": "orx_220401_240801_220825_od333-R-TCM9-P-DB1_v1",
+     "start": "2022-Apr-01",
+     "stop": "2022-Sep-22"
+    },
+    {
+     "name": "orx_220922_260101_230216_od348-R-TCM10-P-DSM3_v2",
+     "start": "2022-Sep-22",
+     "stop": "2023-Oct-23"
+    },
+    {
+     "name": "orx_231023_260401_231016_od385-R-TCM14-F-DSM3_v1",
+     "start": "2023-Oct-23",
+     "stop": "2024-Feb-09"
+    },
+    {
+     "name": "orx_240210_290101_240410_od389-R-DSM3-P-DSM5_v1",
+     "start": "2024-Feb-09",
+     "stop": "2024-Oct-09"
+    },
+    {
+     "name": "orx_241010_290101_250127_od398-R-TCM17-P-DSM5_v1",
+     "start": "2024-Oct-09",
+     "stop": "2028-Dec-31"
+    },
+    {
+     "name": "orx_290101_300322_250127_od398-R-AAA1-P-VPO3_v2",
+     "start": "2028-Dec-31",
+     "stop": "2030-Mar-22"
+    }
+   ],
    "dataFit": null,
    "name": "OSIRIS-REx/APEX Spacecraft / (Sun)"
   },
   "europa_clipper": {
-   "revised": "2026-12-01",
-   "kernels": [],
+   "revised": "2026-12-21",
+   "kernels": [
+    {
+     "name": "trj_241014-241103-dco2410142047-postLaunch-OD001-v1",
+     "start": "2024-Oct-14",
+     "stop": "2024-Oct-18"
+    },
+    {
+     "name": "trj_241018-250130-dco2411082133-cru002-fin-OD018-v14",
+     "start": "2024-Oct-18",
+     "stop": "2024-Nov-23"
+    },
+    {
+     "name": "trj_241123-250315-dco2412031638-cru003-fin-OD020-v1",
+     "start": "2024-Nov-23",
+     "stop": "2024-Dec-04"
+    },
+    {
+     "name": "trj_241204-250311-dco2501221611-MGATRGa-OD034-v1",
+     "start": "2024-Dec-04",
+     "stop": "2025-Jan-04"
+    },
+    {
+     "name": "trj_250104-250614-dco2502250958-cru005-fin-OD042-v1",
+     "start": "2025-Jan-04",
+     "stop": "2025-Feb-15"
+    },
+    {
+     "name": "trj_250215-250726-dco2504160749-cruise006-final-OD055",
+     "start": "2025-Feb-15",
+     "stop": "2025-Mar-18"
+    },
+    {
+     "name": "trj_250318-260101-dco2507142059-EGATRG1-PRELIM-OD068",
+     "start": "2025-Mar-18",
+     "stop": "2025-May-15"
+    },
+    {
+     "name": "trj_250515-250626-dco2507090443-cruise006-reco-OD067",
+     "start": "2025-May-15",
+     "stop": "2025-Jun-26"
+    },
+    {
+     "name": "trj_250626-250807-dco2508190634-cruise007-reco-OD071",
+     "start": "2025-Jun-26",
+     "stop": "2025-Aug-07"
+    },
+    {
+     "name": "trj_250807-250918-dco2509300424-cruise008-reco-OD073",
+     "start": "2025-Aug-07",
+     "stop": "2025-Sep-18"
+    },
+    {
+     "name": "trj_250918-251030-dco2511110259-cruise009-reco-OD075",
+     "start": "2025-Sep-18",
+     "stop": "2025-Oct-30"
+    },
+    {
+     "name": "trj_251030-251211-dco2512180748-cruise010-reco-OD077",
+     "start": "2025-Oct-30",
+     "stop": "2025-Dec-11"
+    },
+    {
+     "name": "trj_251211-260122-dco2602031544-cruise011-reco-OD079",
+     "start": "2025-Dec-11",
+     "stop": "2026-Jan-22"
+    },
+    {
+     "name": "trj_260122-260305-dco2603192035-cruise012-reco-OD081",
+     "start": "2026-Jan-22",
+     "stop": "2026-Mar-05"
+    },
+    {
+     "name": "trj_260305-260416-dco2604280459-cruise013-reco-OD083",
+     "start": "2026-Mar-05",
+     "stop": "2026-Apr-16"
+    },
+    {
+     "name": "trj_260416-260528-dco2606090943-cruise014-reco-OD085",
+     "start": "2026-Apr-16",
+     "stop": "2026-May-28"
+    },
+    {
+     "name": "trj_260528-260709-dco2607211149-cruise015-reco-OD087",
+     "start": "2026-May-28",
+     "stop": "2026-Jul-09"
+    },
+    {
+     "name": "trj_260709-260820-dco2609030539-cruise016-reco-OD091",
+     "start": "2026-Jul-09",
+     "stop": "2026-Aug-08"
+    },
+    {
+     "name": "trj_260808-270417-dco2612090712-cruise021-pred-OD100",
+     "start": "2006-Aug-08",
+     "stop": "2026-Aug-20"
+    },
+    {
+     "name": "trj_260820-261001-dco2610150529-cruise017-reco-OD094",
+     "start": "2026-Aug-20",
+     "stop": "2026-Oct-01"
+    },
+    {
+     "name": "trj_261001-261112-dco2611191008-cruise018-reco-OD098",
+     "start": "2026-Oct-01",
+     "stop": "2026-Nov-12"
+    },
+    {
+     "name": "trj_260808-270417-dco2612090712-cruise021-pred-OD100",
+     "start": "2026-Nov-12",
+     "stop": "2027-Apr-17"
+    },
+    {
+     "name": "ref_241014_340903_21F31_MEGA_L241014_A300411_LP05_V7",
+     "start": "2027-Apr-17",
+     "stop": "2034-Sep-03"
+    }
+   ],
    "dataFit": null,
    "name": "Europa Clipper (Spacecraft) / (Sun, Jupiter)"
   },
   "psyche": {
    "revised": "2026-12-10",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "psyche_rec_231013-231018_v1",
+     "start": "2023-Oct-13 15:21",
+     "stop": "2023-Oct-16"
+    },
+    {
+     "name": "psyche_rec_231016-231210_231220_v1",
+     "start": "2023-Oct-16 11:59",
+     "stop": "2023-Dec-07"
+    },
+    {
+     "name": "psyche_rec_231207-240304_240321_v1",
+     "start": "2023-Dec-07 02:58",
+     "stop": "2024-Mar-01"
+    },
+    {
+     "name": "psyche_rec_240301-240514_240530_v1",
+     "start": "2024-Mar-01 00:00",
+     "stop": "2024-May-12"
+    },
+    {
+     "name": "psyche_rec_240512-240806_240826_v1",
+     "start": "2024-May-12 13:00",
+     "stop": "2024-Aug-06"
+    },
+    {
+     "name": "psyche_rec_240805-241203_241210_v1",
+     "start": "2024-Aug-05 16:45",
+     "stop": "2024-Nov-25"
+    },
+    {
+     "name": "psyche_rec_241125-250225_250319_v2",
+     "start": "2024-Nov-25 15:58",
+     "stop": "2025-Feb-25"
+    },
+    {
+     "name": "psyche_rec_250225-250617_250624_v1",
+     "start": "2025-Feb-25 00:00",
+     "stop": "2025-Jun-16"
+    },
+    {
+     "name": "psyche_rec_250616-250812_250909_v1",
+     "start": "2025-Jun-16 19:00",
+     "stop": "2025-Aug-12"
+    },
+    {
+     "name": "psyche_rec_250812-251006_251119_v1",
+     "start": "2025-Aug-12 05:59",
+     "stop": "2025-Oct-05"
+    },
+    {
+     "name": "psyche_rec_251005-260223_260309_v1",
+     "start": "2025-Oct-05 00:00",
+     "stop": "2026-Feb-23"
+    },
+    {
+     "name": "psyche_rec_260223-260502_260601_v1",
+     "start": "2025-Feb-23 20:30",
+     "stop": "2026-May-01"
+    },
+    {
+     "name": "psyche_rec_260501-260713_260804_v1",
+     "start": "2026-May-01 23:59",
+     "stop": "2026-Jul-13"
+    },
+    {
+     "name": "psyche_rec_260713-261005_261028_v1",
+     "start": "2026-Jul-13 22:40",
+     "stop": "2026-Oct-05"
+    },
+    {
+     "name": "psyche_sc-eph_260801-270401_261110_v1",
+     "start": "2026-Oct-05 21:00",
+     "stop": "2027-Jan-05"
+    },
+    {
+     "name": "psyche_ref_270105-290227_261210_v1",
+     "start": "2027-Jan-05 00:45",
+     "stop": "2029-Feb-27"
+    }
+   ],
    "dataFit": null,
    "name": "Psyche Spacecraft / Sun"
   },
   "dawn": {
    "revised": "2019-01-03",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "Prediction",
+     "start": "2018-Oct-31",
+     "stop": "2043-Oct-29"
+    }
+   ],
    "dataFit": null,
    "name": "Dawn Spacecraft (interplanetary) / (Sun)"
   },
@@ -395,7 +1057,7 @@
    "name": "Ulysses Spacecraft (interplanetary) / (Sun)"
   },
   "roman": {
-   "revised": "2026-12-15",
+   "revised": "2026-12-24",
    "kernels": [
     {
      "name": "RST_EPH_PRED_NOMNVR_2026242_2026270_01",
@@ -403,9 +1065,9 @@
      "stop": "2026-Nov-16 13:00"
     },
     {
-     "name": "RST_EPH_PRED_LONG_2026348_2028348_01",
-     "start": "2027-Jan-11 13:00",
-     "stop": "2028-Dec-06 13:00"
+     "name": "RST_EPH_PRED_LONG_2026355_2028355_01",
+     "start": "2027-Jan-18 13:00",
+     "stop": "2028-Dec-20 13:00"
     }
    ],
    "dataFit": null,
@@ -418,7 +1080,7 @@
    "name": "Martian Moons eXploration (MMX) spacecraft / Mars"
   },
   "escapade": {
-   "revised": "2026-12-15",
+   "revised": "2026-12-24",
    "kernels": [
     {
      "name": "ESCB.2026_279.LongTerm_V0.1",
@@ -452,8 +1114,29 @@
    "name": "Juno Spacecraft"
   },
   "mars_odyssey": {
-   "revised": "2026-12-15",
-   "kernels": [],
+   "revised": "2026-12-24",
+   "kernels": [
+    {
+     "name": "m01_cruise",
+     "start": "2001-Apr-07",
+     "stop": "2001-Oct-24"
+    },
+    {
+     "name": "m01_ab_v2",
+     "start": "2001-Oct-24",
+     "stop": "2002-Feb-19"
+    },
+    {
+     "name": "m01_map1_v2-map11",
+     "start": "2002-Feb-19",
+     "stop": "2004-Oct-01"
+    },
+    {
+     "name": "m01_ext1-89",
+     "start": "2004-Oct-01",
+     "stop": "2026-Dec-07"
+    }
+   ],
    "dataFit": null,
    "name": "Mars Odyssey (Spacecraft) / (Sun)"
   },
@@ -643,7 +1326,7 @@
    "name": "Emirates Mars Mission (EMM, HOPE Probe)"
   },
   "mro": {
-   "revised": "2026-12-08",
+   "revised": "2026-12-24",
    "kernels": [
     {
      "name": "mro_cruise",
@@ -658,12 +1341,12 @@
     {
      "name": "mro_psp_rec",
      "start": "2026-Oct-01 01:01",
-     "stop": "2026-Dec-05 21:05"
+     "stop": "2026-Dec-20 21:57"
     },
     {
      "name": "mro_psp",
-     "start": "2026-Dec-05 21:05",
-     "stop": "2027-Jan-04 06:46"
+     "start": "2026-Dec-20 21:57",
+     "stop": "2027-May-07 15:23"
     }
    ],
    "dataFit": null,
@@ -729,7 +1412,13 @@
   },
   "isee3": {
    "revised": "2014-08-19",
-   "kernels": [],
+   "kernels": [
+    {
+     "name": "ice_s41",
+     "start": "2014-Jan-01",
+     "stop": "2014-Dec-31"
+    }
+   ],
    "dataFit": null,
    "name": "ISEE-3/ICE Spacecraft"
   },
@@ -1036,7 +1725,7 @@
      "stop": "2020-Jan-01 12:00"
     }
    ],
-   "dataFit": null,
+   "dataFit": "2019-01-06",
    "name": "Mars Cube One-A (spacecraft) / (Sun)"
   },
   "marco_b": {
@@ -1103,7 +1792,7 @@
      "stop": "2020-Jan-01 12:00"
     }
    ],
-   "dataFit": null,
+   "dataFit": "2018-11-24",
    "name": "Mars Cube One-B (spacecraft) / (Sun)"
   }
  }
