@@ -6,6 +6,11 @@ published package), so entries are dated instead.
 
 ## 2026-12-30
 
+- **The written stories are in the app.** The mission card of each of the
+  twelve audited missions has a Story section, with a part for each flyby. A
+  tap on an event of the playhead, or on a body the mission visits, offers a
+  button that opens its part. Missions not audited yet open at their timeline
+  or list of phases.
 - **Planet view: flyby labels are just the body's name.** Dates and distances
   beside every diamond were too long and too small on a phone. A tap on a
   diamond now shows the mission, the date, the distance, and a link to that

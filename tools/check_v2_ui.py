@@ -661,6 +661,41 @@ def check_system_marks(browser, ctx_opts, base, vp, ck):
     ctx.close()
 
 
+def check_story(browser, ctx_opts, base, vp, ck):
+    """The written story of an audited mission: in its card, and a playhead icon opens its part."""
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date=2021-01-01&flight=psp", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.wait_for_timeout(300)
+    i = page.evaluate("__v2.chapters().map((c, i) => c.kind === 'flyby' && Math.abs(c.t - 7721) < 5 ? i : -1).find((i) => i >= 0)")  # 2021-02-20
+    tap_mark(page, f'[data-ch="{i}"]')
+    b = page.locator("#chap-tip button")
+    box = b.bounding_box() if b.is_visible() else None
+    ck.check(vp, "story: a tapped playhead icon offers its part of the story, in reach", box is not None and box["height"] >= 40
+             and box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"], str(box))
+    page.screenshot(path=os.path.join(SHOTS, f"p3-{vp}-story-tip.png"))
+    b.click()
+    page.wait_for_selector("#card .story-at", timeout=10000)
+    page.wait_for_timeout(400)
+    at = page.locator("#card .story-at")
+    ck.check(vp, "story: the button opens the card at that flyby's part", at.get_attribute("data-part") == "venus-gravity-assist-4"
+             and page.locator("#card details.story").get_attribute("open") is not None and at.locator("p").first.is_visible(), at.inner_text()[:90])
+    page.screenshot(path=os.path.join(SHOTS, f"p3-{vp}-story.png"))
+    page.evaluate("__v2.tap({x: 1, y: 1, hits: []})")
+    page.evaluate("__v2.tap({x: 140, y: 180, hits: [{kind: 'body', key: 'Venus', distPx: 1}]})")
+    page.wait_for_timeout(700)  # a drawer that slides in or out
+    page.evaluate("__v2.tap({x: 140, y: 180, hits: [{kind: 'body', key: 'Venus', distPx: 1}]})")
+    page.screenshot(path=os.path.join(SHOTS, f"p3-{vp}-story-popover.png"))
+    page.locator("#tap-pop button", has_text="Story").click()
+    page.wait_for_selector('#card .story-at[data-part="venus-gravity-assist-1"]', timeout=10000)
+    ck.check(vp, "story: a body on the route opens its part too, no page errors", not errors, " | ".join(errors[:3]))
+    ctx.close()
+
+
 def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     """Phase 3 shell: mission lock, picker, chapters, scope, Missions, Display."""
     print(f"[{vp} P3]")
@@ -734,6 +769,8 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     s = state(page)
     ck.check(vp, "Back restores chapter, its date and scope", s["scope"] == "system:Saturn" and url_date(page)[:4] == "1980",
              f"date={url_date(page)} scope={s['scope']}")
+
+    check_story(browser, ctx_opts, base, vp, ck)
 
     # Scope chip menu: back to the Solar System, then exit the mission.
     page.click("#hud-scope")

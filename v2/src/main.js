@@ -76,7 +76,7 @@ function ensure(key) {
     load(key).catch((e) => console.warn('v2: load', key, e)).finally(requestRedraw);
   }
 }
-const chapters = mountChapters(index, { ensure, onTitle: (k) => cards.openMission(k), onExit: exitMission });
+const chapters = mountChapters(index, { ensure, onTitle: (k) => cards.openMission(k), onExit: exitMission, onStory: (key, body, t) => cards.openStory(key, body, t) });
 // Cards in the sheet (P4b): mission (info file) and body (bodies catalog).
 const cards = mountCards(index, { chapters });
 mountMissions(index, { cards });

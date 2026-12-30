@@ -171,7 +171,7 @@ and a plain `/v2/` boot (P3 checks in `run_p3`, P4b in `run_p4b`; screenshots `d
 
 Gaps:
 - Cards are not in the URL or the Back stack (Back leaves the view, not the card).
-- "Show in the story" (a flyby diamond's popover) opens the mission card at the flyby's own timeline line, or at the phase it falls in: most moon flybys of a tour have no line of their own.
+- "Show in the story" (a flyby diamond's popover) (also the button in a tapped playhead icon's tip, and in a route body's popover) opens the mission card at the part of the written `story` about that body (audited missions; the authored `chapters[]` tie the parts to dates), else at the flyby's own timeline line, or at the phase it falls in: most moon flybys of a tour have no line of their own.
 - Moons have almost no "Missions here" from the index (flybys inside tours need the info timelines of every flight).
 - Chapters have no findings or hand-authored stories; no "play chapter" button; no gravity-well gauge.
 - The scope doesn't switch automatically when the playhead enters a flyby chapter (only on a jump or from the menu).

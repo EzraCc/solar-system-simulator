@@ -218,10 +218,18 @@ export function mountTaps(view, index, { chapters, openCard, openStory } = {}) {
     go.type = 'button';
     go.disabled = ci < 0;
     go.addEventListener('click', () => { closeAll(); chapters.jump(ci); });
-    const card = el('button', 'menu-item', `Open ${name} card`);
+    const ch = chs[ci];
+    const tell = el('button', 'menu-item', 'Story');
+    tell.setAttribute('aria-label', `${ci >= 0 ? chs[ci].title : name}: show in the story`);
+    tell.type = 'button';
+    tell.hidden = ci < 0;
+    tell.addEventListener('click', () => { closeAll(); openStory && openStory(s.selectedFlight, ch.body, ch.t !== undefined ? ch.t : ch.at); });
+    const card = el('button', 'menu-item', ci >= 0 ? `${name} card` : `Open ${name} card`);
+    const row = el('div', 'pop-row'); // side by side: a small phone has no room for one more line
+    row.append(tell, card);
     card.type = 'button';
     card.addEventListener('click', () => { closeAll(); openCard && openCard(body); });
-    pop.replaceChildren(title, go, card);
+    pop.replaceChildren(title, go, row);
     pop.setAttribute('aria-label', `${name}, on the route of ${(index.flights[s.selectedFlight] || {}).name}`);
     place(pop, x, y);
     (go.disabled ? card : go).focus({ preventScroll: true });

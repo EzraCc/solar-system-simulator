@@ -429,6 +429,9 @@ a { color: var(--accent); }
 .acc[open] > summary::after { transform: rotate(-90deg); }
 .acc-body { padding: 0 0 12px; }
 .acc-body p { margin: 0 0 8px; line-height: 1.45; }
+.acc-body .story-title { font-weight: 600; }
+.story-part { padding: 6px 10px; margin: 0 -10px; }
+.story-part h3 { margin: 0 0 4px; font-size: 15px; }
 .card-list { list-style: none; margin: 0; padding: 0; }
 .tl-list li, .links li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
 .tl-list li:first-child, .links li:first-child { border-top: 0; }
@@ -445,6 +448,8 @@ a { color: var(--accent); }
 .card-fig figcaption { font-size: 13px; margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
 .credit { font-size: 12px; color: var(--fg-2); }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 12px; font-size: 14px; }
+.pop-row { display: flex; }
+.pop-row .menu-item:first-child { width: auto; flex: none; }
 .pop-facts { margin: 0 6px 6px; font-size: 13px; }
 .facts dt { color: var(--fg-2); }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -559,7 +564,9 @@ a { color: var(--accent); }
 .chap-mark.separation, .chap-mark.lost, .chap-mark.ts, .chap-mark.hp { border-radius: 2px; transform: rotate(45deg) scale(.8); background: var(--body); }
 .chap-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; clip-path: none; }
 .chap-tip { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: calc(100% - 12px); padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line);
-  background: rgba(18, 24, 41, .95); color: var(--fg); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  background: rgba(18, 24, 41, .95); color: var(--fg); font-size: 13px; white-space: nowrap; pointer-events: none; display: flex; align-items: center; gap: 4px; }
+.chap-tip span { overflow: hidden; text-overflow: ellipsis; }
+.chap-tip button { pointer-events: auto; flex: none; min-height: var(--tap); margin: -4px -9px -4px 0; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .chap-nav.icon-btn { width: 40px; height: 32px; border-radius: 6px; }
 .chap-cap { line-height: 16px; padding-bottom: 2px; }
 @media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
