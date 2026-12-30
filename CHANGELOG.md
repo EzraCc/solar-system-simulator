@@ -6,6 +6,13 @@ published package), so entries are dated instead.
 
 ## 2026-12-30
 
+- **Planet view: flyby labels are just the body's name.** Dates and distances
+  beside every diamond were too long and too small on a phone. A tap on a
+  diamond now shows the mission, the date, the distance, and a link to that
+  part of the mission's story.
+- **Planet view: the Sun's numbers are hidden until you tap it.** The Sun
+  still shows which way it is; a tap shows its distance, the planet's height
+  over the ecliptic, and the tilt, and another tap hides them.
 - **Data pull.** Five craft had a new trajectory in JPL Horizons since
   2026-12-19 (Europa Clipper, Roman, ESCAPADE, Mars Odyssey, and Mars
   Reconnaissance Orbiter); no new launches in scope.

@@ -7,11 +7,15 @@
 //     body is locked); several hits open a disambiguation picker (colour dot,
 //     name, kind) and nothing is selected until one is chosen. A tap on empty
 //     space releases a followed body. In a system view a body opens its card.
+//   In a system view, both modes: a flyby diamond opens a popover with its date,
+//     distance, and a link into the mission's story; the Sun marker shows or
+//     hides its numbers.
 import {
   flightColor, getFlightDestinations, getFlightDates, flightActiveSpan, PLANET_META, SUN_COLOR,
   SMALL_BODIES, isDwarfPlanet, hasFlight, getFlightTimeline, resolveLockedMoonElements, systemPrimaryForBodyName,
 } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
+import { formatDate } from './router.js';
 import { drawerClosedAt } from './sheet.js';
 
 const HINT_MS = 2200;
@@ -87,7 +91,7 @@ export function exitMission() {
   set({ selectedFlight: null, mode: s.lockedBody ? 'body' : 'explore', chapter: null, scope: 'solar' });
 }
 
-export function mountTaps(view, index, { chapters, openCard } = {}) {
+export function mountTaps(view, index, { chapters, openCard, openStory } = {}) {
   const viewer = document.getElementById('viewer');
   const pop = document.getElementById('tap-pop');
   const pick = document.getElementById('pick');
@@ -132,12 +136,15 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
   }
 
   function nameOf(h) {
+    if (h.kind === 'flyby') return `${h.body} flyby`;
     if (h.kind === 'flight') return (index.flights[h.key] || {}).name || h.key;
     return h.key === 'Pluto and Charon' ? 'Pluto' : h.key;
   }
 
-  function choose(h) {
+  function choose(h, x, y) {
     closeAll();
+    if (h.kind === 'flyby') { showFlyby(h, x, y); return; }
+    if (get().mode === 'mission' && get().selectedFlight) { showRoutePopover(h.key, x, y); return; } // beside a flyby
     const via = h.kind === 'flight' ? h : missionForSmallBody(h.key, get().days);
     if (via) selectFlight(via.key);
     // In a system view the camera stays on the primary: a tap opens the card.
@@ -153,20 +160,21 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
       b.setAttribute('role', 'menuitem');
       b.dataset.i = i;
       const dot = el('span', 'dot');
-      dot.style.background = h.kind === 'flight' ? flightColor(h.key) : bodyColor(h.key);
-      const kind = h.kind === 'flight' ? 'spacecraft' : bodyKind(h.key);
+      dot.style.background = h.kind === 'body' ? bodyColor(h.key) : flightColor(h.key);
+      const kind = h.kind === 'flyby' ? formatDate(h.t) : h.kind === 'flight' ? 'spacecraft' : bodyKind(h.key);
       b.append(dot, el('span', 'pick-name', nameOf(h)), el('span', 'pick-kind', kind));
       b.setAttribute('aria-label', `${nameOf(h)}, ${kind}`);
       return b;
     });
     pick.replaceChildren(el('p', 'pop-title', 'Which one?'), ...items);
     pick._hits = hits;
+    pick._at = [x, y];
     place(pick, x, y);
     items[0].focus({ preventScroll: true });
   }
   pick.addEventListener('click', (e) => {
     const b = e.target.closest('[data-i]');
-    if (b) choose(pick._hits[+b.dataset.i]);
+    if (b) choose(pick._hits[+b.dataset.i], ...pick._at);
   });
   pick.addEventListener('keydown', (e) => {
     const its = [...pick.querySelectorAll('[data-i]')];
@@ -175,6 +183,26 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (d && i >= 0) { e.preventDefault(); its[(i + d + its.length) % its.length].focus(); }
   });
+
+  function showFlyby(h, x, y) {
+    const mission = nameOf({ kind: 'flight', key: h.key });
+    const title = el('p', 'pop-title');
+    const dot = el('span', 'dot');
+    dot.style.background = flightColor(h.key);
+    title.append(dot, ` ${nameOf(h)}`);
+    const dl = el('dl', 'facts pop-facts');
+    const fact = (k, v) => dl.append(el('dt', null, k), el('dd', null, v));
+    fact('Mission', mission);
+    fact('Date', formatDate(h.t));
+    if (h.altKm !== undefined) fact('Distance', `${h.altKm.toLocaleString()} km above the surface`);
+    const go = el('button', 'menu-item', 'Show in the story');
+    go.type = 'button';
+    go.addEventListener('click', () => { closeAll(); openStory && openStory(h.key, h.body, h.t); });
+    pop.replaceChildren(title, dl, go);
+    pop.setAttribute('aria-label', `${nameOf(h)}, ${mission}`);
+    place(pop, x, y);
+    go.focus({ preventScroll: true });
+  }
 
   function showRoutePopover(body, x, y) {
     pick.hidden = true;
@@ -220,8 +248,18 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
     const wasOpen = !pop.hidden || !pick.hidden;
     closeAll();
     const s = get();
-    if (s.mode === 'mission' && s.selectedFlight) {
-      const route = routeBodies(s.selectedFlight, index);
+    if (hits.some((h) => h.kind === 'sun')) { view.toggleSunStats(); return 'sun'; }
+    const locked = s.mode === 'mission' && s.selectedFlight;
+    const route = locked ? routeBodies(s.selectedFlight, index) : null;
+    if (hits.some((h) => h.kind === 'flyby')) {
+      // A diamond lies on its craft's path and near its moon's, so lines don't
+      // count. A body or craft drawn beside it does, where a tap on it means something.
+      const near = hits.filter((h) => h.kind === 'flyby' || (h.via !== 'path' && (!locked || (h.kind === 'body' && route.has(h.key))))).slice(0, 6);
+      if (near.length === 1) { choose(near[0], x, y); return 'flyby'; }
+      showPicker(near, x, y);
+      return 'picker';
+    }
+    if (locked) {
       const b = hits.find((h) => h.kind === 'body' && route.has(h.key));
       if (b) { showRoutePopover(b.key, x, y); return 'route'; }
       if (wasOpen) return 'dismiss';
@@ -230,7 +268,7 @@ export function mountTaps(view, index, { chapters, openCard } = {}) {
       return 'locked';
     }
     if (!hits.length) return wasOpen ? 'dismiss' : release() ? 'release' : 'none';
-    if (hits.length === 1) { choose(hits[0]); return 'select'; }
+    if (hits.length === 1) { choose(hits[0], x, y); return 'select'; }
     showPicker(hits, x, y);
     return 'picker';
   }

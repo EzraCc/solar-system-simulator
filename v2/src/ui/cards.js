@@ -8,11 +8,12 @@
 // Every image carries its credit and licence from the credits catalog
 // (loader.loadCredits) and a link to its source; a source without a URL
 // stays plain text.
-import { flightColor, dateFromDaysSinceJ2000, TL_KINDS } from '../../../engine/index.js';
+import { flightColor, dateFromDaysSinceJ2000, daysSinceJ2000, parseFlightDate, TL_KINDS } from '../../../engine/index.js';
 import * as loader from '../data/loader.js';
 import { get, set, subscribe } from '../state.js';
 import { layout } from './layout.js';
 import { selectFlight, bodyColor, bodyKind } from './taps.js';
+import { chapterAt } from './chapters.js';
 import { statusGroup, targetsOf } from './missions.js';
 import { bodyFacts, missionsAt, systemFor, displayName } from './bodies.js';
 
@@ -153,6 +154,33 @@ export function mountCards(index, { chapters } = {}) {
       return li;
     }));
     markPhase();
+    showStory();
+  }
+  // The part of the open mission card about an event, scrolled into view: its
+  // own line in the timeline, else the phase it falls in (most moon flybys of
+  // a tour have no line of their own). The date and the view stay.
+  let story = null; // {key, body, t} until shown: the phases may still be loading
+  function showStory() {
+    if (!story || !current || current.id !== story.key || !card.dataset.ready) return;
+    let row = [...card.querySelectorAll('.tl-list li')].find((li) => li.dataset.body === story.body && Math.abs(+li.dataset.t - story.t) < 2);
+    if (!row && phases && phases.key === story.key) {
+      const i = chapterAt(chapters.chapters(), story.t);
+      row = i === null ? null : phases.ol.children[i];
+    }
+    if (!row) return;
+    story = null;
+    row.closest('details').open = true;
+    row.classList.add('story-at');
+    row.scrollIntoView({ block: 'center' });
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+  }
+  function openStory(key, body, t) {
+    // The phases are listed for the selected mission only. The planet view stays open.
+    if (get().selectedFlight !== key) set({ selectedFlight: key, lockedBody: null, mode: 'mission', chapter: null });
+    const opened = openMission(key);
+    story = { key, body, t };
+    return opened;
   }
   if (chapters) chapters.onRebuild(fillPhases);
   async function openMission(key) {
@@ -160,6 +188,8 @@ export function mountCards(index, { chapters } = {}) {
     if (!rec) return;
     const my = ++token;
     phases = null;
+    story = null;
+    delete card.dataset.ready;
     card.replaceChildren();
     show('mission', key);
     const year = dateFromDaysSinceJ2000(rec.derived.launchDays).getUTCFullYear();
@@ -226,7 +256,7 @@ export function mountCards(index, { chapters } = {}) {
 
     const events = [];
     for (const e of info.timeline || []) {
-      events.push({ d: String(e.start).slice(0, 10), end: e.end ? String(e.end).slice(0, 10) : (e.ongoing ? 'now' : ''), what: [TL_KINDS[e.kind] ? TL_KINDS[e.kind].label : e.kind, e.body].filter(Boolean).join(': '), label: plain(e.label) });
+      events.push({ body: e.body, t: daysSinceJ2000(parseFlightDate(e.start)), d: String(e.start).slice(0, 10), end: e.end ? String(e.end).slice(0, 10) : (e.ongoing ? 'now' : ''), what: [TL_KINDS[e.kind] ? TL_KINDS[e.kind].label : e.kind, e.body].filter(Boolean).join(': '), label: plain(e.label) });
     }
     for (const m of info.milestones || []) events.push({ d: String(m.date).slice(0, 10), what: plain(m.label), label: plain(m.text) });
     if (events.length) {
@@ -235,6 +265,7 @@ export function mountCards(index, { chapters } = {}) {
       const ul = el('ul', 'card-list tl-list');
       for (const e of events) {
         const li = el('li');
+        if (e.body) { li.dataset.body = e.body; li.dataset.t = e.t; }
         li.append(el('span', 'tl-date', e.end ? `${e.d} – ${e.end}` : e.d), el('b', null, e.what));
         if (e.label) li.append(el('span', 'tl-label', e.label));
         ul.append(li);
@@ -279,6 +310,7 @@ export function mountCards(index, { chapters } = {}) {
       card.append(sd);
     }
     card.dataset.ready = '1';
+    showStory();
   }
 
   // ---- body card ----
@@ -366,5 +398,5 @@ export function mountCards(index, { chapters } = {}) {
     // The mission card's Follow button / chapters depend on the selection.
     if (ch.has('selectedFlight') && current && current.kind === 'mission' && current.id === s.selectedFlight) openMission(s.selectedFlight);
   });
-  return { openMission, openBody, close, current: () => current };
+  return { openMission, openStory, openBody, close, current: () => current };
 }

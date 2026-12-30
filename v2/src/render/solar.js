@@ -74,6 +74,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   const cam = createCamera();
   let dpr = 1;
   let renderedBodies = []; // populated each frame: {name, sx, sy, screenR, pos, vel, ...}
+  let systemMarks = null; // the system view's flyby diamonds and Sun marker ({flybys, sun}), for pick()
+  let sunStats = false; // the Sun marker's numbers, toggled by a tap on it
   // Populated each frame alongside renderedBodies, from the exact screen
   // points each orbit/arc-drawing function already computes (see e.g.
   // drawOrbitEllipse's `return points`) -- reused for click/hover
@@ -892,7 +894,9 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       // only", as display toggles (the shell's Display menu may set them).
       showAll: !!(s.displayOpts && s.displayOpts.svShowAll),
       currentOrbitOnly: !(s.displayOpts && s.displayOpts.svFullOrbit), labels: labels && vs.layers.labels, // v2 (P4a)
+      sunStats,
     });
+    systemMarks = { flybys: out.flybys, sun: out.sun };
     renderedPaths = out.paths;
     renderedBodies = out.hits.map((h) => h.kind === 'flight'
       ? { name: getRaw(h.key) ? getRaw(h.key).name : h.key, flightKey: h.key, isFlight: true,
@@ -935,6 +939,13 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(b.sx, b.sy, Math.max(b.screenR, 3) + 5, 0, 2 * Math.PI); ctx.stroke();
       }
+      // The system view's flyby diamonds and Sun marker react to a click too.
+      const m = h.kind === 'sun' ? systemMarks.sun : h.kind === 'flyby' ? systemMarks.flybys.find((f) => f.key === h.key && f.t === h.t) : null;
+      if (m) {
+        ctx.strokeStyle = 'rgba(232,237,247,0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(m.x, m.y, h.kind === 'sun' ? 17 : 11, 0, 2 * Math.PI); ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -956,6 +967,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     const sphereDaysPerFrame = lastDays === null || !s.playing ? 0 : Math.abs(daysSinceEpoch - lastDays);
     lastDays = daysSinceEpoch;
     const P = syncScope(s);
+    systemMarks = null;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cam.viewW, cam.viewH);
@@ -1053,6 +1065,16 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
         }
       }
       if (hit) add(path.flightKey ? 'flight' : 'body', path.flightKey || path.name, Math.sqrt(bestSq), 'path');
+    }
+    // The system view's own markers. Always 'near', never a disc: the shell
+    // weighs a flyby against the body or craft beside it (ui/taps.js).
+    if (systemMarks) {
+      for (const f of systemMarks.flybys) {
+        const d = Math.hypot(x - f.x, y - f.y);
+        if (d <= minHitR) best.set(`flyby:${f.key}:${f.t}`, { kind: 'flyby', key: f.key, body: f.body, t: f.t, altKm: f.altKm, distPx: d, via: 'marker' });
+      }
+      const { sun } = systemMarks, d = Math.hypot(x - sun.x, y - sun.y);
+      if (d <= Math.max(16, minHitR)) best.set('sun', { kind: 'sun', key: 'Sun', distPx: d, via: 'marker' });
     }
     const rank = (h) => (h.kind === 'flight' ? 0 : 2) + (h.via === 'marker' ? 0 : 1);
     return [...best.values()].sort((a, b) => a.distPx - b.distPx || rank(a) - rank(b));
@@ -1251,11 +1273,13 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       cam.insets = { top, right, bottom, left };
       requestRedraw();
     },
+    toggleSunStats() { sunStats = !sunStats; requestRedraw(); return sunStats; },
     onTap(fn) { tapFns.add(fn); return () => tapFns.delete(fn); },
     // Debug/test hooks: what the last frame drew.
     get renderedBodies() { return renderedBodies; },
     get viewLoading() { const v = curScope === 'heliosphere' ? 'helio' : curScope === 'solar' ? null : 'system'; return !!v && !views[v]; }, // its code isn't here yet (checks)
     get renderedPaths() { return renderedPaths; },
+    get systemMarks() { return systemMarks && { ...systemMarks, sunStats }; },
     destroy() { gestures.detach(); unsub(); needFns.clear(); tapFns.clear(); partFns.clear(); hoverFns.clear(); },
   };
 }

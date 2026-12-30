@@ -140,7 +140,7 @@ if (view.setInsets) watchInsets((i) => { view.setInsets(i); requestRedraw(); });
 
 // Canvas taps: mission lock, route popover, disambiguation picker (ui/taps.js).
 // "Open card" from the route popover opens the body card.
-const taps = mountTaps(view, index, { chapters, openCard: (body) => cards.openBody(body) });
+const taps = mountTaps(view, index, { chapters, openCard: (body) => cards.openBody(body), openStory: (key, body, t) => cards.openStory(key, body, t) });
 
 // A chapter jump frames the view: the system primary, else the whole path.
 let lastChapterJump = null;

@@ -603,6 +603,64 @@ def run_helio(p, base, vp, ctx_opts, ck):
     browser.close()
 
 
+def check_system_marks(browser, ctx_opts, base, vp, ck):
+    """Planet view, with real clicks: the Sun's numbers and a flyby's details show on a tap only."""
+    ctx = browser.new_context(**ctx_opts)
+    # What the canvas writes, to see the labels.
+    ctx.add_init_script(TIPS_OFF + """;
+      const f = CanvasRenderingContext2D.prototype.fillText;
+      window.__texts = [];
+      CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { window.__texts.push(String(s)); return f.call(this, s, ...a); };""")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date=1979-03-05&flight=voyager_1&scope=Jupiter", wait_until="load")
+    page.wait_for_function("window.__v2 && __v2.view.systemMarks && __v2.view.systemMarks.flybys.length === 3", timeout=20000)
+    page.wait_for_timeout(800)
+
+    def drawn():
+        return page.evaluate("() => { window.__texts = []; __v2.view.render(); return window.__texts; }")
+
+    def click(m):
+        vb = page.locator("#scene").bounding_box()
+        page.mouse.click(vb["x"] + m["x"], vb["y"] + m["y"])
+        page.wait_for_timeout(200)
+
+    texts = drawn()
+    ck.check(vp, "planet view: names only beside the diamonds and the Sun",
+             texts.count("Io") == 2 and "Sun" in texts and not any("flyby" in t or "ecliptic" in t for t in texts), " | ".join(texts))
+    marks = page.evaluate("__v2.view.systemMarks")
+    click(marks["sun"])
+    open_, after = drawn(), page.evaluate("__v2.view.systemMarks")
+    click(marks["sun"])
+    ck.check(vp, "planet view: a tap on the Sun shows its numbers, another hides them",
+             any("ecliptic" in t for t in open_) and after["sun"] == marks["sun"] and not any("ecliptic" in t for t in drawn()), " | ".join(open_))
+    # The diamond that is clear of the panels over the view.
+    f = next(f for f in marks["flybys"] if page.evaluate(
+        "([x, y]) => { const r = document.getElementById('scene').getBoundingClientRect(); return document.elementFromPoint(r.x + x, r.y + y)?.id === 'scene'; }", [f["x"], f["y"]]))
+    click(f)
+    text = page.locator("#tap-pop").inner_text() if page.locator("#tap-pop").is_visible() else ""
+    ck.check(vp, "planet view: a tap on a diamond shows mission, date, and distance",
+             all(t in text for t in (f"{f['body']} flyby", "Voyager 1", "1979-03-0", f"{f['altKm']:,} km")), text.replace("\n", " "))
+    page.screenshot(path=os.path.join(SHOTS, f"p3-{vp}-flyby-popover.png"))
+    days = state(page)["days"]
+    page.locator("#tap-pop button").click()
+    page.wait_for_selector("#card .story-at", timeout=10000)
+    s = state(page)
+    ck.check(vp, "planet view: the link opens the story at that flyby, date and view unchanged",
+             page.locator("#card .story-at").inner_text().startswith("Jupiter flyby") and s["days"] == days and s["scope"] == "system:Jupiter"
+             and page.locator("#card .story-at").bounding_box()["y"] < page.viewport_size["height"])
+    page.wait_for_timeout(500)  # a side drawer slides in; popovers are placed beside it
+    # A diamond beside a drawn moon asks which one; lines under it don't count.
+    r = page.evaluate("""() => __v2.tap({x: 150, y: 200, hits: [{kind: 'flyby', key: 'voyager_1', body: 'Io', t: -7606.9, altKm: 1, distPx: 2, via: 'marker'},
+      {kind: 'flight', key: 'voyager_1', distPx: 0, via: 'path'}, {kind: 'body', key: 'Jupiter', distPx: 3, via: 'marker'}]})""")
+    ck.check(vp, "planet view: a diamond beside a body opens the picker", r == "picker" and page.locator("#pick [data-i]").count() == 2)
+    page.locator("#pick [data-i]", has_text="Jupiter").click()
+    ck.check(vp, "planet view: the body from that picker opens its route popover", "phase" in page.locator("#tap-pop").inner_text().lower())
+    ck.check(vp, "planet view marks: no page errors", not errors, " | ".join(errors[:3]))
+    ctx.close()
+
+
 def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     """Phase 3 shell: mission lock, picker, chapters, scope, Missions, Display."""
     print(f"[{vp} P3]")
@@ -716,6 +774,7 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     page.evaluate("window.__v2.tap({x: 150, y: 200, hits: [{kind: 'body', key: 'Europa', distPx: 2}]})")
     ck.check(vp, "system view: tapping a moon opens its card", page.evaluate("(window.__v2.cards.current() || {}).id") == "Europa")
     page.evaluate("window.__v2.cards.close(); window.__v2.setState({ scope: 'solar' })")
+    check_system_marks(browser, ctx_opts, base, vp, ck)
     r = page.evaluate("window.__v2.tap({x: 150, y: 200, hits: [{kind: 'flight', key: 'voyager_2', distPx: 3}]})")
     s = state(page)
     ck.check(vp, "explore: one hit selects directly", r == "select" and s["selectedFlight"] == "voyager_2" and s["mode"] == "mission")
