@@ -13,6 +13,16 @@ published package), so entries are dated instead.
 - **Planet view: the Sun's numbers are hidden until you tap it.** The Sun
   still shows which way it is; a tap shows its distance, the planet's height
   over the ecliptic, and the tilt, and another tap hides them.
+- **Data pull.** Five craft had a new trajectory in JPL Horizons since
+  2026-12-19 (Europa Clipper, Roman, ESCAPADE, Mars Odyssey, and Mars
+  Reconnaissance Orbiter); no new launches in scope.
+  - The four working Mars orbiters with a fitted orbit (Mars Reconnaissance
+    Orbiter, Mars Express, ExoMars Trace Gas Orbiter, and Hope) now run to
+    2027-03-01 instead of 2027-01-15. What was drawn since October is within
+    250 km of today's Horizons data.
+  - **Roman** arrived at L2 on 2026-12-08, now with NASA's own time and burn.
+  - **Tianwen-2** took its first sample of Kamoʻoalewa on 2026-12-05.
+  - **Hera** is surveying Didymos and Dimorphos from 13 to 25 km.
 
 ## 2026-12-29
 

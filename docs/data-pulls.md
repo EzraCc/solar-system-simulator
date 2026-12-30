@@ -38,6 +38,7 @@ pull due"; `tools/refresh_check.py --due` says it too.
 <!-- log:start -->
 | Date | What changed | PR |
 |---|---|---|
+| 2026-12-30 | Mars orbiters (MRO, Mars Express, TGO, Hope) extended to 2027-03-01; Roman's L2 insertion as NASA gives it (2026-12-08); Tianwen-2's first sample (2026-12-05); Hera's survey phase; Europa Clipper, ESCAPADE, and Mars Odyssey revisions checked, no refit; no new in-scope launches | #176 |
 | 2026-12-19 | Lucy audit: Horizons revision 2026-12-01 (fit through 2026-11-22), 120 fixes, mission text; small-body fixes for Lucy's 7 targets (new data/bodies/small_body_fixes.json) | #68 |
 | 2026-12-10 | BepiColombo refit to as-flown Horizons orbit, MPO/Mio separation milestone (2026-12-09, ESA MPO / JAXA Mio; Mio not in Horizons); Mars Odyssey ended 2026-12-07 (NASA), path cut; Europa Clipper Earth flyby recorded as flown; Roman at L2 with first images released 2026-12-07 (NASA Roman gallery linked); no new in-scope launches | #49 |
 | 2026-12-02 | Voyager 1 one light-day milestone (2026-11-18) and heliosphere path solid to 2026-12-02; Europa Clipper Earth flyby to Horizons 2026-12-01 revision (20:15 TDB, 3,228 km); Lucy, Europa Clipper, Juno revisions checked, no refit; no new in-scope launches | #47 |
