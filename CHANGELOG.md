@@ -6,6 +6,15 @@ published package), so entries are dated instead.
 
 ## 2026-12-29
 
+- **The mission playhead shows events only.** The scrolling row of phases is
+  gone: gravity assists, arrivals, landings, separations, and the edge of the
+  heliosphere are icons on the track, in the colour of the body, with a stay
+  shaded for as long as it lasted. A tap or hover shows the name and date, a
+  tap also jumps there, and the playhead can be dragged. The full list of
+  phases, cruises included, is in the mission card with the current one marked.
+- **"Ongoing" no longer hides the cruise a craft is on.** For a craft with
+  planned events ahead (OSIRIS-REx, Lucy, Psyche, JUICE), today is now the
+  phase it is really in, and the track runs to the last planned event.
 - **Loading is a launch status check.** Instead of a dark, empty page, the app
   opens with a mission control list: physics, interface, data, missions,
   spacecraft, tutorial, and planets. Each one counts its files as they arrive

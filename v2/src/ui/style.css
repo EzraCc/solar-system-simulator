@@ -339,19 +339,6 @@ a { color: var(--accent); }
 .chap-row { display: flex; align-items: center; gap: 2px; }
 .chap-nav { flex: none; }
 .chap-nav:disabled { opacity: .35; cursor: default; }
-.chap-chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 2px; scroll-padding: 0 40px; }
-.chap-chips::-webkit-scrollbar { display: none; }
-.chap-chip { font-size: 13px; padding: 0 12px; color: var(--fg-2); }
-.chap-chip[aria-current="step"] { color: var(--fg); border-color: var(--flight); background: var(--bg-3); font-weight: 600; }
-.chap-chip.flyby::before, .chap-chip.orbit::before, .chap-chip.arrival::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #c79bff; }
-.chap-chip.orbit::before, .chap-chip.arrival::before { background: #4fa3ff; }
-.chap-track { position: relative; height: 16px; margin: 0 48px; cursor: pointer; }
-.chap-track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 3px; border-radius: 2px; background: var(--line); }
-.chap-fill { position: absolute; left: 0; top: 7px; height: 3px; border-radius: 2px; background: var(--flight); width: 0; }
-.chap-head { position: absolute; top: 3px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: var(--fg); border: 2px solid var(--flight); }
-.chap-tick { position: absolute; top: 5px; width: 2px; height: 7px; margin-left: -1px; background: #4a5677; }
-.chap-tick.flyby { background: #c79bff; }
-.chap-tick.orbit, .chap-tick.arrival { background: #4fa3ff; }
 .chap-status { margin: 0; padding: 4px 48px 8px; font-size: 13px; color: var(--fg-2); }
 
 /* Display menu: a bottom sheet on a phone, a panel under the HUD elsewhere */
@@ -403,7 +390,6 @@ a { color: var(--accent); }
   .display-menu { left: auto; right: 12px; top: calc(var(--hud-h) + 6px); bottom: auto; width: 360px; max-height: calc(100dvh - var(--hud-h) - 24px); border-radius: 12px; }
   .readouts { top: calc(var(--hud-h) + 8px); left: 12px; }
   .lock-hint { top: calc(var(--hud-h) + 16px); }
-  .chap-chip { font-size: 14px; }
 }
 
 /* =====================================================================
@@ -451,6 +437,7 @@ a { color: var(--accent); }
 .links a { min-height: var(--tap); display: inline-flex; align-items: center; }
 .chap-list li + li { border-top: 1px solid var(--line); }
 .chap-row-btn { grid-template-columns: minmax(0, 1fr); }
+.chap-row-btn[aria-current="step"] { box-shadow: inset 3px 0 0 var(--accent); background: var(--bg-3); }
 .card-fig { margin: 0 0 14px; }
 .card-fig img { display: block; width: 100%; max-height: 260px; object-fit: contain; background: #05070d; border-radius: 10px; }
 .card-fig figcaption { font-size: 13px; margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
@@ -546,30 +533,37 @@ a { color: var(--accent); }
 .chip.hud-chip.hud-select { padding-right: 24px !important; background-position: right 4px center; }
 @media (max-width: 400px) { .hud-scope .caret { display: none; } }
 
-/* F10: compact chapter bar. Chips are 30 px rectangles (6 px corners); a
-   ::before extends each hit area to 44 px, so the bar is ~62 px instead of ~88. */
+/* F10: compact chapter bar: a ::before extends each button's hit area to 44 px. */
 .chapbar { padding-top: 6px; padding-bottom: 2px; }
 .chap-row { height: 32px; }
-.chap-chip, .chap-nav { position: relative; }
-.chap-chip { min-height: 30px; height: 30px; border-radius: 6px; padding: 0 10px; }
-.chap-chip::before, .chap-nav::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+.chap-nav { position: relative; }
+.chap-nav::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+/* The track: playhead, and an icon per event. Pointers go to the track, which
+   picks the nearest icon; the icons are buttons for the keyboard. */
+.chap-track { position: relative; flex: 1; min-width: 0; height: 32px; margin: 0 10px; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.chap-track::before { content: ""; position: absolute; left: 0; right: 0; top: 14px; height: 4px; border-radius: 2px; background: var(--line); }
+.chap-track::after { content: ""; position: absolute; left: -10px; right: -10px; top: -5px; bottom: -7px; } /* 44 px high; 6 px up would cover the name's edge (hints.js) */
+.chap-track.dragging { cursor: grabbing; }
+.chap-fill { position: absolute; left: 0; top: 14px; height: 4px; border-radius: 2px; background: var(--flight); width: 0; opacity: .7; }
+.chap-range { position: absolute; top: 12px; height: 8px; border-radius: 4px; opacity: .35; }
+.chap-head { position: absolute; top: 9px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--flight); border: 2px solid #fff; box-shadow: 0 0 4px rgba(0, 0, 0, .6); pointer-events: none; }
+.chap-mark { position: absolute; top: 10px; width: 12px; height: 12px; margin-left: -6px; padding: 0; border: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 32% 32%, #fff, var(--body) 55%, color-mix(in srgb, var(--body) 60%, #000)); }
+.chap-mark::before { content: ""; position: absolute; left: -16px; right: -16px; top: -16px; bottom: -16px; } /* 44 px: the reach of a touch, chapters.js */
+/* flyby: a sphere. A stay: ringed. Reaching the ground: a triangle. Anything else: a diamond. */
+.chap-mark.orbit, .chap-mark.arrival { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--body); }
+.chap-mark.ground, .chap-mark.landing, .chap-mark.entry, .chap-mark.impact { border-radius: 0; clip-path: polygon(0 8%, 100% 8%, 50% 100%); background: var(--body); }
+.chap-mark.separation, .chap-mark.lost, .chap-mark.ts, .chap-mark.hp { border-radius: 2px; transform: rotate(45deg) scale(.8); background: var(--body); }
+.chap-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; clip-path: none; }
+.chap-tip { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: calc(100% - 12px); padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line);
+  background: rgba(18, 24, 41, .95); color: var(--fg); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .chap-nav.icon-btn { width: 40px; height: 32px; border-radius: 6px; }
-.chap-chips { padding-top: 7px; padding-bottom: 7px; margin: -7px 0; scroll-padding: 0 40px; } /* room for the hit areas inside the scroller */
-.chap-track { height: 12px; margin-top: 1px; }
-.chap-track::before { top: 5px; }
-.chap-fill { top: 5px; }
-.chap-head { top: 1px; }
-.chap-tick { top: 3px; }
 .chap-cap { line-height: 16px; padding-bottom: 2px; }
 @media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
   .chapbar { padding-top: 8px; }
 }
 .chapbar { padding-top: 3px; }
 .chap-nav.icon-btn { width: 44px; }
-.chap-track { height: 10px; margin-top: 0; }
-.chap-track::before, .chap-fill { top: 4px; }
-.chap-head { top: 0; }
-.chap-tick { top: 2px; }
 @media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) { .chapbar { padding-top: 5px; } }
 
 /* F11: the followed mission's title row heads the phase bar (one line). */
@@ -595,9 +589,6 @@ a { color: var(--accent); }
   #app[data-chapbar="on"][data-sheet="full"]:not([data-viewer="closed"]) .sheet-sel { display: none; }
 }
 .chap-name { flex-shrink: 0; max-width: 60%; }
-.chap-chip::before { background: none !important; width: auto !important; height: auto !important; border-radius: 0 !important; }
-.chap-chip.flyby::after, .chap-chip.orbit::after, .chap-chip.arrival::after { content: ""; order: -1; width: 7px; height: 7px; border-radius: 50%; background: #c79bff; flex: none; }
-.chap-chip.orbit::after, .chap-chip.arrival::after { background: #4fa3ff; }
 @media (max-width: 400px) {
   .hud-scope.locked .sc-lock { display: none; } /* the amber chip still marks the lock; aria-label says it */
   .chip.hud-chip.hud-select { font-size: 13px; padding-right: 18px !important; background-position: right 2px center; }

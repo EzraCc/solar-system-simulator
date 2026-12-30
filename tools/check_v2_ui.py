@@ -450,7 +450,7 @@ def hint_mismatch(page):
       // Other list rows may sit under a tip when nothing else fits (a row
       // hint between rows, a tab-bar hint over the peeking list); other
       // controls may not.
-      const covered = [...document.querySelectorAll('button, a[href], input, select, [role=tab], .chap-chip')]
+      const covered = [...document.querySelectorAll('button, a[href], input, select, [role=tab]')]
         .filter((e) => !e.classList.contains('row') && e !== target && !tip.contains(e) && !(target && (target.contains(e) || e.contains(target))) && e.getClientRects().length && ov(t, box(e)) > 4)
         .map((e) => e.id || e.dataset.flight || e.textContent.trim().slice(0, 20));
       return {id: tip.dataset.hint, text: document.getElementById('hint-text').textContent, rings: rings.length,
@@ -470,15 +470,47 @@ def hint_mismatch(page):
     return "; ".join(bad)
 
 
+def tap_mark(page, sel):
+    """Tap an event's icon on the playhead (the track takes the pointer)."""
+    b = page.locator("#chap-marks .chap-mark" + sel).first.bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    if page.evaluate("matchMedia('(pointer: coarse)').matches"):
+        page.touchscreen.tap(x, y)
+    else:
+        page.mouse.click(x, y)
+
+
+def check_ongoing(page, base, vp, ck):
+    """Today is inside a real phase, not "Ongoing", while planned events are
+    still ahead; the track reaches the last of them; dragging scrubs."""
+    for key in ("osiris_rex", "lucy", "psyche", "juice"):
+        page.goto(f"{base}/v2/?nosw=1&date={datetime.date.today()}&flight={key}", wait_until="load")
+        page.wait_for_selector("#chap-cap[data-title]", state="attached", timeout=20000)
+        now, titles, right = page.evaluate("""() => [document.getElementById('chap-cap').dataset.title, __v2.chapters().map((c) => c.title),
+          Math.max(...[...document.querySelectorAll('.chap-mark')].map((m) => parseFloat(m.style.left)))]""")
+        head = page.evaluate("parseFloat(document.getElementById('chap-head').style.left)")
+        ck.check(vp, f"playhead: {key} is in a phase today, not 'Ongoing'", now != "Ongoing" and "Ongoing" not in titles and head < right <= 100,
+                 f"{now}; playhead at {head:.0f}%, last event at {right:.0f}%")
+    b = page.locator("#chap-track").bounding_box()
+    y = b["y"] + b["height"] / 2
+    page.mouse.move(b["x"] + b["width"] * 0.2, y)
+    page.mouse.down()
+    page.mouse.move(b["x"] + b["width"] * 0.35, y, steps=3)
+    page.mouse.move(b["x"] + b["width"] * 0.5, y, steps=3)
+    page.mouse.up()
+    head = page.evaluate("parseFloat(document.getElementById('chap-head').style.left)")
+    ck.check(vp, "playhead: a drag moves it", abs(head - 50) < 1.5 and page.evaluate("location.search").count("date=") == 1, f"{head:.1f}%")
+
+
 def check_row_phases(page, base, vp, ck):
     """Issue 2: a Now row's phase is the phase bar's current phase."""
     for key, date in (("new_horizons", "2012-01-01"), ("voyager_1", "1978-06-01"), ("cassini", "2000-06-01"), ("juno", "2016-08-01")):
         page.goto(f"{base}/v2/?nosw=1&date={date}&flight={key}", wait_until="load")
-        page.wait_for_selector('#chap-chips [aria-current="step"]', state="attached", timeout=20000)
+        page.wait_for_selector('#chap-cap[data-title]', state="attached", timeout=20000)
         js = f"""() => {{
-          const bar = document.querySelector('#chap-chips [aria-current="step"] .t, #chap-chips [aria-current="step"]');
+          const bar = document.getElementById('chap-cap');
           const row = document.querySelector('#active-list [data-flight="{key}"] .phase');
-          return [bar && bar.textContent.trim(), row && row.textContent.trim()];
+          return [bar && bar.dataset.title, row && row.textContent.trim()];
         }}"""
         try:
             page.wait_for_function(f"(() => {{ const r = ({js})(); return r[0] && r[0] === r[1]; }})()", timeout=6000)
@@ -532,10 +564,10 @@ def run_helio(p, base, vp, ctx_opts, ck):
     page.click("#hud-scope")
     ck.check(vp, "F21: scope menu has Heliosphere", page.locator('#scope-menu [data-value="heliosphere"]').count() == 1)
     page.keyboard.press("Escape")
-    chip = page.locator("#chapbar .chap-chip", has_text="Interstellar space")
+    chip = page.locator('#chap-marks .chap-mark[aria-label^="Interstellar space"]')
     ck.check(vp, "F21: an 'Interstellar space' phase", chip.count() == 1)
     if chip.count():
-        chip.first.click()
+        tap_mark(page, '[aria-label^="Interstellar space"]')
         page.wait_for_timeout(600)
         s = state(page)
         follow = page.evaluate("window.__v2.view.camera.state.helio.follow")
@@ -548,7 +580,7 @@ def run_helio(p, base, vp, ctx_opts, ck):
     # near-zero scale, a render issue reported separately.)
     page.goto(f"{base}/v2/?nosw=1&date=2012-08-25&flight=voyager_1", wait_until="load")
     page.wait_for_selector("#chapbar[data-count]", timeout=20000)
-    page.locator("#chapbar .chap-chip", has_text="Interstellar space").first.click()
+    tap_mark(page, '[aria-label^="Interstellar space"]')
     page.wait_for_function("window.__v2.state().scope === 'heliosphere'", timeout=10000)
     page.wait_for_timeout(1500)
     boxes = page.evaluate("""import(performance.getEntriesByType('resource').map((e) => e.name)
@@ -616,13 +648,18 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
 
     # Chapter chip jump: Saturn flyby, then Launch (solar scope).
     sat = titles.index("Saturn flyby")
-    page.click(f'#chap-chips [data-ch="{sat}"]')
+    n_cruise = page.evaluate("() => { const c = __v2.chapters(); return [...document.querySelectorAll('.chap-mark')].filter((m) => ['cruise', 'launch', 'end'].includes(c[+m.dataset.ch].kind)).length; }")
+    ck.check(vp, "playhead: icons for events only, no coasts", n_cruise == 0 and page.locator(".chap-mark").count() >= 4, f"{page.locator('.chap-mark').count()} icons")
+    tap_mark(page, f'[data-ch="{sat}"]')
+    tip = page.locator("#chap-tip")
+    ck.check(vp, "playhead: a tap on an icon shows its text", tip.is_visible() and tip.text_content().startswith("Saturn flyby · 1980-11"), tip.text_content())
+    shot("event-tip")
     s = state(page)
     c = chs[sat]
     ck.check(vp, "chapter chip jump: date + chapter + scope", s["chapter"] == sat and c["start"] <= s["days"] <= c["end"]
              and s["scope"] == "system:Saturn" and qs(page).get("chapter") == [str(sat)] and url_date(page)[:4] == "1980",
              f"date={url_date(page)} scope={s['scope']}")
-    page.click('#chap-chips [data-ch="0"]')
+    page.evaluate("__v2.jumpPhase(0)")
     s = state(page)
     ck.check(vp, "chapter jump to Launch -> solar scope", s["chapter"] == 0 and s["scope"] == "solar" and url_date(page) == "1977-09-05",
              f"date={url_date(page)}")
@@ -880,6 +917,7 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
     ck.check(vp, "More: Display options opens the menu", page.locator("#display-menu").is_visible())
     shot("more")
     check_row_phases(page, base, vp, ck)
+    check_ongoing(page, base, vp, ck)
     ck.check(vp, "P4b no console errors", not errors, " | ".join(errors[:3]))
     browser.close()
 

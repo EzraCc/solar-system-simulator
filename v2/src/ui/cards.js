@@ -132,10 +132,34 @@ export function mountCards(index, { chapters } = {}) {
   }
 
   // ---- mission card ----
+  let phases = null; // {key, cd, ol}: the open card's phase list
+  function markPhase() {
+    if (!phases) return;
+    const cur = get().chapter;
+    [...phases.ol.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'step' : 'false'));
+  }
+  function fillPhases() {
+    if (!phases || get().selectedFlight !== phases.key) return;
+    const chs = chapters.chapters();
+    phases.cd.hidden = !chs.length; // the path is still loading
+    phases.ol.replaceChildren(...chs.map((c, i) => {
+      const li = el('li');
+      const b = el('button', 'row chap-row-btn');
+      b.type = 'button';
+      b.append(el('span', 'row-main'));
+      b.firstChild.append(el('span', 'row-name', c.title), el('span', 'row-sub', c.caption || ''));
+      b.addEventListener('click', () => chapters.jump(i));
+      li.append(b);
+      return li;
+    }));
+    markPhase();
+  }
+  if (chapters) chapters.onRebuild(fillPhases);
   async function openMission(key) {
     const rec = index.flights[key];
     if (!rec) return;
     const my = ++token;
+    phases = null;
     card.replaceChildren();
     show('mission', key);
     const year = dateFromDaysSinceJ2000(rec.derived.launchDays).getUTCFullYear();
@@ -190,20 +214,12 @@ export function mountCards(index, { chapters } = {}) {
     }
 
     // Chapters of the selected flight (with captions), each a jump.
-    const chs = chapters && get().selectedFlight === key ? chapters.chapters() : [];
-    if (chs.length) {
-      const [cd, cB] = acc('Phases');
+    // The phase bar shows only the events, so the whole list is open here.
+    if (chapters && get().selectedFlight === key) {
+      const [cd, cB] = acc('Phases', true);
       const ol = el('ol', 'card-list chap-list');
-      chs.forEach((c, i) => {
-        const li = el('li');
-        const b = el('button', 'row chap-row-btn');
-        b.type = 'button';
-        b.append(el('span', 'row-main'));
-        b.firstChild.append(el('span', 'row-name', c.title), el('span', 'row-sub', c.caption || ''));
-        b.addEventListener('click', () => chapters.jump(i));
-        li.append(b);
-        ol.append(li);
-      });
+      phases = { key, cd, ol };
+      fillPhases();
       cB.append(ol);
       card.append(cd);
     }
@@ -346,6 +362,7 @@ export function mountCards(index, { chapters } = {}) {
   // A tab tap (even the open tab) shows the list again.
   document.getElementById('tabs').addEventListener('click', (e) => { if (e.target.closest('[role="tab"]')) close(); });
   subscribe((s, ch) => {
+    if (ch.has('chapter')) markPhase();
     // The mission card's Follow button / chapters depend on the selection.
     if (ch.has('selectedFlight') && current && current.kind === 'mission' && current.id === s.selectedFlight) openMission(s.selectedFlight);
   });

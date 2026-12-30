@@ -186,5 +186,5 @@ requestRedraw(); // start the clock (it stops itself when paused or closed)
 
 // Read-only debug/test hook (tools/check_v2_ui.py reads state through it;
 // tap feeds synthetic pick hits to the shell's tap handler).
-window.__v2 = { state: get, setState: set, index, view, permalink: sharePermalink, tap: taps.handle, chapters: () => chapters.chapters(), cards, hints, panel, camctl, help };
+window.__v2 = { state: get, setState: set, index, view, permalink: sharePermalink, tap: taps.handle, chapters: () => chapters.chapters(), jumpPhase: chapters.jump, cards, hints, panel, camctl, help };
 console.info(`v2: ${index.order.length} flights in the index; sim day ${get().days.toFixed(1)}`);

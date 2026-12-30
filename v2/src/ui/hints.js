@@ -113,7 +113,7 @@ export function mountHints() {
     ];
     // Controls the tip must not cover (hard), and list rows it may cover
     // when nothing else fits (soft: a tip over a row beside the bottom tabs).
-    const others = [...document.querySelectorAll('button, a[href], input, select, [role=tab], .chap-chip')]
+    const others = [...document.querySelectorAll('button, a[href], input, select, [role=tab]')]
       .filter((e) => e !== target && !target.contains(e) && !e.contains(target) && !tip.contains(e) && e.getClientRects().length)
       .map((e) => ({ r: e.getBoundingClientRect(), soft: e.classList.contains('row') }));
     let best = null;

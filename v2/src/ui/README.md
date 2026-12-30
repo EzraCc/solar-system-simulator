@@ -14,7 +14,7 @@ orbital mechanics. Plain ES modules, no framework, no build step. Contract:
 | `hud.js` | Play/pause; date chip; speed chip (tap cycles `SPEEDS`; long-press or ArrowUp/Down opens a log slider with named stops); scope chip (shows the scope, 🔒 icon in Mission mode, opens a menu: Exit mission, Solar System, relevant systems) |
 | `display.js` | ⚙ Display menu (presets Simple / Explorer / Power, grouped toggles, Custom), `displayOptions(state)`, localStorage `v2.display`; readout cards (UTC date, speed, distance from the Sun, light time to Earth) |
 | `taps.js` | Canvas tap handler (`view.onTap`): Mission lock, route popover, lock hint, disambiguation picker; `selectFlight`, `exitMission`, `routeBodies` |
-| `chapters.js` | `buildChapters(key)`, `chapterAt`, `jumpPatch`; the chapter bar (chips, ◀ ▶, track with ticks and playhead, tap the track to scrub) |
+| `chapters.js` | `buildChapters(key)`, `chapterAt`, `jumpPatch`; the chapter bar: ◀ ▶ and a track with the playhead and an icon per event (no coasts; its text on tap or hover), tap or drag the track to scrub |
 | `missions.js` | Missions tab: search, filter chips (agency, target, decade, status), A–Z / launch sort, row tap selects |
 | `cards.js` | Mission card (index + info file: summary, Why it matters, Mission notes, Chapters, Timeline, Images with credits, Sources) and body card (bodies catalog + engine facts + Missions here + Open system view), shown in the sheet over the panels; `plain()` turns data text (entities, inline tags) into plain text |
 | `bodies.js` | Bodies tab (Sun, planets each followed by its moons, then dwarf planets / asteroids / comets with their moons), `bodyFacts`, `missionsAt`, `systemFor` |
@@ -40,7 +40,7 @@ is a test hook: `tap({x, y, hits})` feeds synthetic pick hits to the shell's tap
   says "Loading chapters…" so indices in the URL stay stable. Built from `getFlightTimeline` (gravity assists, planet
   stays/tours, explicit info-timeline events, final arrival) plus `HELIO_CROSSINGS`: Launch, "Cruise → X" for gaps
   over 3 days, "X flyby", "At X" (arrival merged with the orbit after it), "On X" / "Landing: X" / "X entry" /
-  "X impact", "Termination shock" / "Interstellar space", and an end chapter "Ongoing" (at today) / "Last contact" /
+  "X impact", "Termination shock" / "Interstellar space", and an end chapter "Ongoing" (at today; left out while planned events are still ahead) / "Last contact" /
   "End of mission". Moon flybys inside a tour are left out (Earth's Moon kept); a GA leg and its planet stay within
   5 days are one flyby. A jump sets `days` (flyby: 1 day before closest approach), `chapter`, `scope`, pauses, and
   frames the view (`frameBody(P)` in a system scope, else `frameFlight`). Flyby/orbit chapters at a primary with
@@ -69,7 +69,7 @@ is a test hook: `tap({x, y, hits})` feeds synthetic pick hits to the shell's tap
   "Open ‹Body› card". Summary + facts (radius, distance, year or moon orbit, from the engine tables), "Open ‹P›
   system view" (planets incl. Earth, Pluto, and moons → their planet), Overview, Missions here (index:
   destinations/primaries; Earth: flights that stay near Earth; Sun: "solar orbit" destinations), Images with credit.
-- **Chapter captions** (`caption` on each chapter, shown under the track and in the chip tooltip/label): launch
+- **Chapter captions** (`caption` on each chapter, shown beside the mission's name after the chapter's title, and in the mission card's Phases list): launch
   date + rocket; cruise dates + length; the event's timeline label (explicit info labels such as "Closest
   approach at 4.89 RJ", or the gravity-assist periapsis "Gravity assist · 284 km") + date; orbit spans; crossing
   distances; end date / operatingAsOf; milestones inside the chapter. When a GA leg and a planet stay describe the
