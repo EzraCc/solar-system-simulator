@@ -149,8 +149,9 @@ function systemViewObstacles() {
 // local reference, so the Sun is drawn at the edge of the view along its
 // true direction from the planet (projected through the current camera
 // rotation), with the ecliptic J2000 X/Y/Z axes around it. Dimmed when
-// the Sun lies behind the view plane.
-function drawSystemSunMarker(primary, primaryHelio, px, py) {
+// the Sun lies behind the view plane. Its numbers show only while `stats` is
+// on (a tap on it: they cover too much of a phone). Returns where it is.
+function drawSystemSunMarker(primary, primaryHelio, px, py, stats) {
   const rotateWorld = cam.rotateWorld;
   const dist = Math.hypot(primaryHelio[0], primaryHelio[1], primaryHelio[2]);
   const [rx, ry, rz] = rotateWorld(-primaryHelio[0] / dist, -primaryHelio[1] / dist, -primaryHelio[2] / dist);
@@ -167,25 +168,27 @@ function drawSystemSunMarker(primary, primaryHelio, px, py) {
   if (dx > 0) s = Math.min(s, (R - ox) / dx); else if (dx < 0) s = Math.min(s, (L - ox) / dx);
   if (dy > 0) s = Math.min(s, (B - oy) / dy); else if (dy < 0) s = Math.min(s, (T - oy) / dy);
   if (!isFinite(s)) s = 0;
-  // The label (built here so its size is known while placing).
+  // The label. The marker is placed for its name alone, so it stays under the
+  // finger when a tap opens the numbers.
   const zAU = primaryHelio[2];
   const tilt = Math.asin(Math.max(-1, Math.min(1, rz))) * 180 / Math.PI;
-  const lines = [`Sun · ${dist.toFixed(2)} AU`,
+  const lines = !stats ? ['Sun'] : [`Sun · ${dist.toFixed(2)} AU`,
     `${primary} ${Math.abs(zAU).toFixed(2)} AU ${zAU >= 0 ? "N" : "S"} of ecliptic`];
-  if (Math.abs(tilt) >= 10) lines.push(`${Math.abs(tilt).toFixed(0)}° ${rz > 0 ? "behind" : "toward you"}`);
+  if (stats && Math.abs(tilt) >= 10) lines.push(`${Math.abs(tilt).toFixed(0)}° ${rz > 0 ? "behind" : "toward you"}`);
   ctx.save();
   ctx.font = "11px system-ui, sans-serif";
   const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const nameW = ctx.measureText('Sun').width;
   ctx.restore();
   const obstacles = systemViewObstacles();
   const hit = (l, t, r, b) => obstacles.some((o) =>
     r > o.l - PAD && l < o.r + PAD && b > o.t - PAD && t < o.b + PAD);
   const blocked = (x, y) => {
     const right = x > viewW / 2;
-    const lbl = right ? [x - 44 - w, x - 36] : [x + 36, x + 44 + w];
+    const lbl = right ? [x - 44 - nameW, x - 36] : [x + 36, x + 44 + nameW];
     // 28 px half-size: the glyph plus its ecliptic axis arrows (AX = 24).
     return hit(x - 28, y - 28, x + 28, y + 28) ||
-      hit(lbl[0], y - 6 * lines.length - 8, lbl[1], y + 7 * lines.length + 4);
+      hit(lbl[0], y - 14, lbl[1], y + 11);
   };
   let k = s;
   while (k > 0 && blocked(ox + dx * k, oy + dy * k)) k -= 6;
@@ -233,7 +236,7 @@ function drawSystemSunMarker(primary, primaryHelio, px, py) {
   ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, 2 * Math.PI); ctx.fill();
 
   // Label, placed on the side facing the view's interior.
-  if (crowded) { ctx.restore(); return; } // v2
+  if (crowded && !stats) { ctx.restore(); return { x: sx, y: sy }; } // v2
   ctx.font = "11px system-ui, sans-serif";
   ctx.textBaseline = "alphabetic";
   const right = sx > viewW / 2;
@@ -248,6 +251,7 @@ function drawSystemSunMarker(primary, primaryHelio, px, py) {
   ctx.fillStyle = "rgba(232,237,247,0.85)";
   lines.forEach((l, i) => ctx.fillText(l, tx, ly + 13 * i));
   ctx.restore();
+  return { x: sx, y: sy };
 }
 
 // v2: which data a system needs at t that isn't merged yet: the path of a
@@ -341,8 +345,9 @@ function orbitYearLoaded(raw, primary, year) {
 // v2: the frame of the system scope. opts:
 //   { primary, t, dpr, sphereGL (null until loaded), wantSphere(),
 //     selectedFlightKey, dimOthers (mission mode), showAll, currentOrbitOnly,
-//     labels }
-// Returns { hits, paths }: hits [{x, y, r, rz, kind:'primary'|'moon'|'flight', name|key, bodyR}]
+//     labels, sunStats (the Sun marker's numbers) }
+// Returns { hits, paths, flybys, sun }: flybys [{x, y, key, body, t, altKm}] the
+// diamonds drawn, sun {x, y} its marker, hits [{x, y, r, rz, kind:'primary'|'moon'|'flight', name|key, bodyR}]
 // (v1's systemView.hits, plus the drawn radius) and paths in the solar
 // view's renderedPaths shape ({name, flightKey, color, segments}).
 export function drawSystemFrame(c, camera, opts) {
@@ -390,10 +395,19 @@ export function drawSystemFrame(c, camera, opts) {
     ctx.fillText(text, x, y);
   };
 
+  // A flyby's name stays beside its diamond: the first free corner around it.
+  const placeBeside = (text, x, y) => {
+    const w = ctx.measureText(text).width;
+    const spots = [[x + 8, y + 14], [x - 8 - w, y + 14], [x + 8, y - 7], [x - 8 - w, y - 7]];
+    const free = spots.find(([a, b]) => !labelBoxes.some((o) => a < o[2] && a + w > o[0] && b - 11 < o[3] && b + 3 > o[1]));
+    placeLabel(text, ...(free || spots[0]));
+  };
+
   // Click targets for this frame (see handleSystemClick).
   // v2: returned to solar.js, which turns them into pick() candidates.
   const hits = [];
   const paths = []; // v2: drawn paths, for pick() and the hover glow
+  const flybys = []; // v2: the diamonds, for pick()
 
   // Primary (projected first: paths need its disc to know what it hides).
   // Bodies smaller than a few pixels get a ring at a fixed marker size
@@ -595,11 +609,12 @@ export function drawSystemFrame(c, camera, opts) {
       ctx.strokeStyle = hexWithAlpha(tour.color, 0.9 * dim);
       ctx.strokeRect(-4, -4, 8, 8);
       ctx.restore();
-      if (opts.labels === false || dim < 1) return; // v2: no event labels for dimmed missions
+      if (dim < 1) return; // v2: no event labels for dimmed missions
+      flybys.push({ x: sx, y: sy, key: tour.key, body: ev.moon, t: ev.t, altKm: ev.altKm });
+      if (opts.labels === false) return;
       ctx.fillStyle = hexWithAlpha(tour.color, 0.9);
       ctx.font = "11px system-ui, sans-serif";
-      placeLabel(`${ev.moon} flyby ${ev.date.slice(0, 10)}` +
-        (ev.altKm !== undefined ? ` (${ev.altKm.toLocaleString()} km)` : ""), sx + 8, sy + 14);
+      placeBeside(ev.moon, sx, sy); // date and distance: a tap (ui/taps.js)
     });
     const off = tourOffsetKm(tour, t);
     if (off) {
@@ -748,13 +763,13 @@ export function drawSystemFrame(c, camera, opts) {
   ctx.restore();
   compositeLayers();
 
-  drawSystemSunMarker(primary, primaryHelio, jx, jy);
-
-  // Scale bar.
+  // Scale bar (its place first: the Sun marker keeps clear of it).
   // v2: inside the visible rectangle (insets).
   const barKm = niceKm(cam.sys.kmPerPx * 120);
   const barPx = barKm / cam.sys.kmPerPx;
   const x0 = viewW - cam.insets.right - barPx - 24, y0 = viewH - cam.insets.bottom - 28;
+  markerObstacles.push({ l: x0, t: y0 - 20, r: viewW - cam.insets.right, b: y0 + 4 });
+  const sun = drawSystemSunMarker(primary, primaryHelio, jx, jy, !!opts.sunStats);
   ctx.strokeStyle = "rgba(232,237,247,0.7)"; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + barPx, y0);
   ctx.moveTo(x0, y0 - 4); ctx.lineTo(x0, y0 + 4); ctx.moveTo(x0 + barPx, y0 - 4); ctx.lineTo(x0 + barPx, y0 + 4);
@@ -765,7 +780,7 @@ export function drawSystemFrame(c, camera, opts) {
   ctx.fillText(barText, Math.min(x0, viewW - cam.insets.right - ctx.measureText(barText).width - 6), y0 - 8);
   // v2: v1's systemScaleReadout DOM line is the shell's (km per px is
   // camera.state.sys.kmPerPx).
-  return { hits, paths };
+  return { hits, paths, flybys, sun };
 }
 
 // v2: frameFlight in a system: fit the primary and the flight's current

@@ -432,6 +432,8 @@ a { color: var(--accent); }
 .card-list { list-style: none; margin: 0; padding: 0; }
 .tl-list li, .links li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
 .tl-list li:first-child, .links li:first-child { border-top: 0; }
+.story-at { background: rgba(255, 255, 255, .07); border-radius: 8px; box-shadow: inset 3px 0 0 var(--accent); }
+.tl-list li.story-at, .chap-list li.story-at { padding-left: 10px; }
 .tl-date { font-size: 12px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
 .tl-label { font-size: 13px; color: var(--fg-2); }
 .links a { min-height: var(--tap); display: inline-flex; align-items: center; }
@@ -443,6 +445,7 @@ a { color: var(--accent); }
 .card-fig figcaption { font-size: 13px; margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
 .credit { font-size: 12px; color: var(--fg-2); }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 12px; font-size: 14px; }
+.pop-facts { margin: 0 6px 6px; font-size: 13px; }
 .facts dt { color: var(--fg-2); }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 
