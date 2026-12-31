@@ -38,7 +38,7 @@ export const HINTS = [
   { id: 'mission-card', ctx: 'mission', when: cardAway, idle: 8, sel: '#chap-name', text: 'Tap the name for the mission’s story' },
   { id: 'mission-exit', ctx: 'mission', idle: 14, sel: '#chap-exit', text: 'This × leaves the mission' },
   { id: 'system-back', ctx: 'system', idle: 6, sel: '#hud-scope', text: 'Back to the Solar System from here' },
-  { id: 'camera', ctx: 'viewer', idle: 25, sel: '#cam-toggle', text: 'Camera buttons: zoom, rotate, pan' },
+  { id: 'camera', ctx: 'viewer', idle: 25, sel: '#cam-toggle', text: 'Camera buttons: zoom, rotate, and slide' },
 ];
 
 function load() {

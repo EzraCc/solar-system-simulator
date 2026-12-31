@@ -70,7 +70,7 @@ is a test hook: `tap({x, y, hits})` feeds synthetic pick hits to the shell's tap
   "Open ‹Body› card". Summary + facts (radius, distance, year or moon orbit, from the engine tables), "Open ‹P›
   system view" (planets incl. Earth, Pluto, and moons → their planet), Overview, Missions here (index:
   destinations/primaries; Earth: flights that stay near Earth; Sun: "solar orbit" destinations), Images with credit.
-- **Chapter captions** (`caption` on each chapter, shown beside the mission's name after the chapter's title, and in the mission card's Phases list): launch
+- **Chapter captions** (`caption` on each chapter, shown beside the mission's name after the chapter's title, and in the mission card's Timeline, which lists the phases with their events and milestones): launch
   date + rocket; cruise dates + length; the event's timeline label (explicit info labels such as "Closest
   approach at 4.89 RJ", or the gravity-assist periapsis "Gravity assist · 284 km") + date; orbit spans; crossing
   distances; end date / operatingAsOf; milestones inside the chapter. When a GA leg and a planet stay describe the
@@ -128,7 +128,7 @@ user-visible text says "phase(s)" (F12).
   drag handle on its right edge (`role="separator"`, arrow keys ±16 px, Shift ±64, Home/End), clamped per layout and
   remembered in `localStorage['v2.panelW']`.
 - **Camera controls (F17, `camctl.js`).** A camera button in the view opens a 3×3 pad (zoom +/−, arrows, recentre,
-  reset, and ⇄ to make the arrows pan). The focused 3D view (`#viewer`, tabindex 0) takes arrows (rotate),
+  reset, and the hand to make the arrows slide the view). The focused 3D view (`#viewer`, tabindex 0) takes arrows (rotate),
   Shift+arrows (pan), +/− and 0. A polite live region (`#cam-live`) says the scope, the width across, what is
   followed and the tilt after each use. Moves go through render's `view.camera.step({zoom, yaw, pitch, panX, panY})`
   and `view.camera.recentre()` (added to render/solar.js for this); in mission mode the follow keeps the craft

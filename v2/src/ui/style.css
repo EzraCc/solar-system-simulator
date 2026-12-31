@@ -460,11 +460,15 @@ a { color: var(--accent); }
 .tl-list li, .links li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
 .tl-list li:first-child, .links li:first-child { border-top: 0; }
 .story-at { background: rgba(255, 255, 255, .07); border-radius: 8px; box-shadow: inset 3px 0 0 var(--accent); }
-.tl-list li.story-at, .chap-list li.story-at { padding-left: 10px; }
+.tl-list li.story-at, .tl-list .tl-sub li.story-at { padding-left: 10px; }
 .tl-date { font-size: 12px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
 .tl-label { font-size: 13px; color: var(--fg-2); }
 .links a { min-height: var(--tap); display: inline-flex; align-items: center; }
-.chap-list li + li { border-top: 1px solid var(--line); }
+.chap-list > li + li { border-top: 1px solid var(--line); }
+.tl-list li.tl-phase { padding: 0; gap: 0; border-top-width: 1px; }
+.chap-row-btn .row-sub { white-space: normal; }
+.tl-sub { list-style: none; margin: 0 0 4px 4px; padding: 0 0 0 10px; border-left: 2px solid var(--line); }
+.tl-list .tl-sub li { border-top: 0; padding: 4px 0; }
 .chap-row-btn { grid-template-columns: minmax(0, 1fr); }
 .chap-row-btn[aria-current="step"] { box-shadow: inset 3px 0 0 var(--accent); background: var(--bg-3); }
 .card-fig { margin: 0 0 14px; }
