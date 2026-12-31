@@ -14,7 +14,8 @@ and row number.
 The step test. From row i the state is flown to row i+1 under the gravity of
 the Sun, planets and Moon (each craft's own JPL planet file, or each file's own where the manifest names one,
 "planets"), the manifest's asteroids ("smallBodies"), the flattening of those, Earth, Mars and
-Mercury and the Sun's relativity; the slow remainder (sunlight
+Mercury and the Sun's relativity; near Jupiter, Saturn, Uranus and Neptune their flattening too (J2, J4, J6), and their moons
+where the manifest takes the system apart ("systems"), else an allowance for them; the slow remainder (sunlight
 pressure, ion thrust) is a running median scaled by distance from the Sun
 squared, and may change level where an engine starts or stops. This is a
 test of the record only: it has nothing to do with engine/. What is left over is a
@@ -104,11 +105,27 @@ GM = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, 
 # Mars: JPL's MAR099 header (J402, radius, pole at J2000: ZACPL4 317.6808573, ZDEPL4 52.8864445)
 FLAT = {"Mars": (1.956608633534895e-3, 3396.0, (0.4461552, -0.4062426, 0.7974412)),
         "Earth": (1.0826253e-3, 6378.1366, (0., 0., 1.)), "Mercury": (5.03216e-5, 2439.4, (0.0914791, -0.4644894, 0.8808353))}
+# Jupiter to Neptune: J2, radius, pole at J2000 (ZACPL, ZDEPL), then J4 and J6, from JPL's satellite files (sources/naif/):
+# JUP365, SAT337, URA182, NEP097. Neptune's pole swings half a degree with Triton: as it was in 1989, at its only flyby.
+FLAT.update({b: (j2, radius, (math.cos(math.radians(dec)) * math.cos(math.radians(ra)), math.cos(math.radians(dec)) * math.sin(math.radians(ra)),
+                              math.sin(math.radians(dec))), {4: j4, 6: j6})
+             for b, j2, radius, ra, dec, j4, j6 in (
+    ("Jupiter", 1.46965063e-2, 71492.0, 268.0566975, 64.4953388, -5.866085e-4, 3.42007e-5),
+    ("Saturn", 1.629077510e-2, 60330.0, 40.5824155, 83.5376055, -9.346909067e-4, 8.990999e-5),
+    ("Uranus", 3.508966977e-3, 25559.0, 77.3118637, 15.1714016, -3.579347e-5, 5.75e-7),
+    ("Neptune", 3.536297303e-3, 24764.0, 299.3409, 42.9708, -3.595236e-5, 5.461e-7))})
+GIANTS = ("Jupiter", "Saturn", "Uranus", "Neptune")
+FLAT_LEAST_KMS2 = 1e-13                  # a giant's flattening counts out to where it pulls less than this (engine/coastlegs.js, CLOSE_ACC)
 C_KMS = 299792.458
 # Gravity left out near a body, as a share of its pull at the surface distance (falls with the square of distance):
 # Earth's field past J2, the Moon's lumps. A miss below this is our model's, not the record's.
 LUMPS = {"Earth": (3e-5, 6378.1366), "Moon": (3e-4, 1737.4), "Venus": (3e-5, 6051.8), "Mercury": (5e-5, 2439.4),
-         "Mars": (1e-3, 3396.0)}       # its higher harmonics (MAR099: C22, J3 and on, a few 1e-5 each, times their degree)
+         "Mars": (1e-3, 3396.0),       # its higher harmonics (MAR099: C22, J3 and on, a few 1e-5 each, times their degree)
+         "Jupiter": (3e-5, 71492.0), "Saturn": (1.5e-4, 60330.0),      # J8 and on (JUP365 -2.4e-6, SAT441 -1.4e-5, times 9)
+         "Uranus": (3e-5, 25559.0), "Neptune": (3e-5, 24764.0)}        # the pole to a few hundredths of a degree
+# The same with the system not taken apart (files.json "systems"): its moons are left out, 3 x the sum of GM x orbit radius squared,
+# over the planet's GM x radius squared
+MOONS_LEFT_OUT = {"Jupiter": 0.19, "Saturn": 0.33, "Uranus": 0.1, "Neptune": 0.13}
 CENTRES = {10: "Sun", 399: "Earth"}
 PLANET_NAMES = {"Mercury", "Venus", "Earth", "Moon", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
 SYSTEMS = []        # bodies of the planet systems taken apart for the craft being checked (files.json "systems")
@@ -122,6 +139,7 @@ MERGE_S = 3600                           # flagged steps closer than this are on
 THRUST_MS2 = 2e-6                        # steady push, scaled to 1 AU, above any sunlight pressure
 THRUST_LEAST_MS2 = 1e-8                  # and above this as it is: far out, a nuclear source's own heat (1e-9) passes the line above
 STEADY_MS2 = 1e-3                        # a push above this is a burn, below it can be ion thrust
+SAME_S = 0.01                            # rows closer than this are one moment (tools/clean_record.py, own_row, takes them so too)
 SEAM_KM = 0.001                          # two integrator records that differ by more than this at one moment: a jump
 SERVED_FLOOR = 0.5, 0.01                 # km, m/s: smallest step reported where only Horizons' rows, hours apart, exist
 CHUNK = 60000                            # rows per job in files longer than BIG
@@ -155,15 +173,19 @@ def accel(x, table, v=None):
     for b, q in pos.items():
         d = q - x
         a = a + GM[b] * d / np.linalg.norm(d, axis=1)[:, None] ** 3
-    for b, (j2, radius, pole) in FLAT.items():
+    for b, (j2, radius, pole, *more) in FLAT.items():
         r = x - pos[b]
         rr = np.linalg.norm(r, axis=1)
-        near = rr < 1e6
+        near = rr < ((1.5 * j2 * GM[b] * radius ** 2 / FLAT_LEAST_KMS2) ** 0.25 if b in GIANTS else 1e6)
         if near.any():
             e, rn = r[near], rr[near][:, None]
             z = (e @ np.array(pole))[:, None]
             k = -1.5 * j2 * GM[b] * radius ** 2 / rn ** 5
             a[near] += k * (e * (1 - 5 * (z / rn) ** 2) + 2 * z * np.array(pole))
+            for n, jn in more[0].items() if more else ():
+                P = np.polynomial.legendre.Legendre.basis(n)
+                p, dp = P(z / rn), P.deriv()(z / rn)
+                a[near] += GM[b] * jn * radius ** n / rn ** (n + 2) * (((n + 1) * p + z / rn * dp) * e / rn - dp * np.array(pole))
     if v is not None:           # the Sun's relativity (one body, isotropic coordinates, as in JPL's planet files)
         r = x - pos["Sun"]
         rn = np.linalg.norm(r, axis=1)[:, None]
@@ -192,14 +214,26 @@ def fly(planets, centre, t0, state, t1, sub=1):
     return np.hstack([x, v])
 
 
+def giant_rate(planets, centre, t, x, h):
+    """How fast a step can turn about Jupiter to Neptune or a body of a system taken apart, 1/s: at the nearest point of its
+    straight line, since a step of hours may start far away and still pass close."""
+    rate = np.zeros(len(t))
+    for b in (*GIANTS, *(q for q in SYSTEMS if q not in GIANTS)):
+        q, on = (planets.from_sun(b, z) - planets.from_sun(centre, z) for z in (t, t + 0.5))
+        r, u = x[:, :3] - q, x[:, 3:] - (on - q) / 0.5
+        s = np.clip(-np.sum(r * u, axis=1) / np.maximum(np.sum(u * u, axis=1), 1e-30), 0, h)
+        rate = np.maximum(rate, np.sqrt(GM[b] / np.linalg.norm(r + s[:, None] * u, axis=1) ** 3))
+    return rate
+
+
 def substeps(planets, centre, t, x, h):
     """1 far from everything; more where the craft turns fast (near a planet, the Moon or the Sun) or the step is long."""
     rate = np.zeros(len(t))
-    for b in ("Sun", "Earth", "Moon", "Venus", "Mercury", "Mars", *SMALL, *SYSTEMS):
+    for b in ("Sun", "Earth", "Moon", "Venus", "Mercury", "Mars", *SMALL):
         # the nearest the step can come: a long step may start far away and end close
         r = np.linalg.norm(x[:, :3] - (planets.from_sun(b, t) - planets.from_sun(centre, t)), axis=1)
         rate = np.maximum(rate, np.sqrt(GM[b] / r ** 3))
-    turn = rate * h
+    turn = np.maximum(rate, giant_rate(planets, centre, t, x, h)) * h
     return np.where(turn < 0.002, 1, np.where(turn < 0.05, 8, np.where(turn < 0.4, 16, np.where(turn < 1.6, 64, 1024))))
 
 
@@ -235,10 +269,10 @@ def burn_split(dp, dv, h):
 def near_body(planets, centre, t, x, h):
     """Rows close enough to a planet or the Moon for its uneven gravity to show."""
     rate = np.zeros(len(t))
-    for b in ("Earth", "Moon", "Venus", "Mercury", "Mars", *SMALL, *SYSTEMS):
+    for b in ("Earth", "Moon", "Venus", "Mercury", "Mars", *SMALL):
         r = np.linalg.norm(x[:, :3] - (planets.from_sun(b, t) - planets.from_sun(centre, t)), axis=1)
         rate = np.maximum(rate, np.sqrt(GM[b] / r ** 3))
-    return rate * h >= 0.002
+    return np.maximum(rate, giant_rate(planets, centre, t, x, h)) * h >= 0.002
 
 
 def sphere(planets, body, et):
@@ -332,6 +366,8 @@ def step_flags(planets, centre, t, x, seam=None, floor=(MIN_GAP_KM, MIN_DV_MS)):
         limP[near] = np.maximum(limP, NOISE * lp)[near]
         limV[near] = np.maximum(limV, NOISE * lv)[near]
         for b, (share, radius) in LUMPS.items():
+            if b in GIANTS and b not in SYSTEMS:
+                share = MOONS_LEFT_OUT[b]
             r = np.linalg.norm(x[:-1, :3] - (planets.from_sun(b, t[:-1]) - planets.from_sun(centre, t[:-1])), axis=1)[near]
             r = np.minimum(r, np.linalg.norm(x[1:, :3] - (planets.from_sun(b, t[1:]) - planets.from_sun(centre, t[1:])), axis=1)[near])
             a = share * GM[b] / r ** 2 * (radius / r) ** 2
@@ -1194,7 +1230,30 @@ def held_rows(target, revised, positions=False):
     return et, np.hstack([x[:, :3] @ m.T, x[:, 3:] @ m.T])
 
 
+def one_moment(tr, et, x):
+    """The states x, with those between two rows of one moment (closer than SAME_S) read from the rows' own velocities instead.
+    A Hermite table's velocity is the slope of its positions. Times past J2000 are only stored to 1e-7 s, so between rows a
+    microsecond apart that slope is wrong by up to the craft's whole speed. The files' own reading (RawTrack.states) has this too."""
+    if not {13, 19} & set(tr.types):    # the other tables give the velocity rows of their own
+        return x
+    k = np.clip(np.searchsorted(tr.t, et, side="right") - 1, 0, len(tr.t) - 2)
+    h = tr.t[k + 1] - tr.t[k]
+    # not an integrator's records (they have velocities of their own) nor where two pieces of the file disagree
+    m = np.where((h < SAME_S) & (et > tr.t[k]) & (et < tr.t[k + 1]) & ~tr.exact[k] & ~tr.exact[k + 1] & (tr.seam[k + 1] <= SEAM_KM)
+                 & ~np.isnan(x[:, 0]))[0]
+    if len(m):
+        k, d = k[m], (et[m] - tr.t[k[m]])[:, None]
+        a, b = tr.x[k], tr.x[k + 1]
+        x[m] = np.hstack([a[:, :3] + d * a[:, 3:], a[:, 3:] + d / h[m][:, None] * (b[:, 3:] - a[:, 3:])])
+    return x
+
+
 def between(tr, a, b, et, less=0):
+    """rows_between, with the times that fall between two rows of one moment put right."""
+    return one_moment(tr, et, rows_between(tr, a, b, et, less))
+
+
+def rows_between(tr, a, b, et, less=0):
     """The file's path from row a to row b, using no row outside them. less: that many rows fewer in each interpolation
     (what the two disagree by is about the error of the smaller one)."""
     if not tr.plain:
