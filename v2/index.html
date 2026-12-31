@@ -48,7 +48,7 @@
   function paint() {
     for (const [k, [s, text]] of Object.entries(state)) {
       const li = $('#boot li[data-k="' + k + '"]');
-      if (li) { li.dataset.s = s; li.lastElementChild.textContent = text; }
+      if (li && li.lastElementChild) { li.dataset.s = s; li.lastElementChild.textContent = text; } // a line may be read only half way
     }
   }
   function count() {
@@ -104,7 +104,7 @@
 <!-- preloads: tools/v2_preloads.py -->
 <link rel="preload" as="fetch" crossorigin href="data/manifest.json">
 <link rel="preload" as="fetch" crossorigin href="data/startup.1de6847853.json">
-<link rel="preload" as="fetch" crossorigin href="data/index.38f8b1cbbb.json">
+<link rel="preload" as="fetch" crossorigin href="data/index.8bde544ad3.json">
 <link rel="modulepreload" href="src/main.js">
 <link rel="modulepreload" href="../engine/index.js">
 <link rel="modulepreload" href="src/data/loader.js">

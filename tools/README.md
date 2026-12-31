@@ -450,6 +450,13 @@ A mission that has no entry in `PLANS` brings its own plan as a JSON file: `--pl
 stand. `--draft FILE` writes a trial copy from uncommitted code; its stamp ends in `-dirty`, which `check_schema2.py` refuses. Both are described at
 the top of `pull_horizons.py`.
 
+Before a midway fix is added, `--coast` looks for a push that explains the miss (`unknown_force.py`), and flies it as an
+"unknown force". `--no-forces` skips that. To look at the midway fixes of a flight file without changing it:
+
+```
+tools/.venv/bin/python tools/unknown_force.py lucy --fix f008
+```
+
 For a craft whose record has been checked (`data/horizons-check/<craft>/`), `--coast` reads the path from the
 mission's own files through `clean_record.py`, never across a flagged jump, and asks Horizons only for the dates no
 file covers (`--served` reads Horizons' rows as before). At a position jump there is no burn: the path breaks there

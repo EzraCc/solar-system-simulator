@@ -344,6 +344,11 @@ def plans():
     i = pe.arrival(ts, down)
     near = (down[i][2] - e[i][2]) * hf.AU_KM
     check(0 < i < 39 and near < 2.7e6 and (down[i - 1][2] - e[i - 1][2]) * hf.AU_KM > 2.5e6, f"a record that ends coming down: inside Earth's 1% sphere from {near:,.0f} km on")
+    ds = [hf.dt_of_jd_utc(hf.J2000_JD + t) for t in ts]
+    jd = [hf.jd_utc(d) for d in ds]
+    k = ph.arrival_from(ds, jd, np.array(down), kicks=True)
+    check(abs(ph.arrival_from(ds, jd, np.array(down)) - i) <= 1 and i + 10 < k and abs(jd[-1] - jd[k] - 1.5) <= 0.25,
+          "  its burns are fitted until 1.5 days before the end, not only until that sphere (JUICE's of 2030-06-24, 13 months before Jupiter)")
     check(pe.arrival(ts[:i], down[:i]) == i, "a record that ends outside every planet's: nothing left out")
 
 
