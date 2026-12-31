@@ -24,7 +24,7 @@ import {
   getRaw, hasFlight, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
   computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, smallBodyTier, isDwarfPlanet, dwarfFixesMissing, getCurrentOrbitElements,
-  boundBodyAt, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
+  boundBodyAt, coastsReady, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
   PLANET_ORDER, PLANET_ELEMENTS, PLANET_META, MOON_ELEMENTS, MOON_META, PHOBOS_ELEMENTS, PHOBOS_META,
   DEIMOS_ELEMENTS, DEIMOS_META, OUTER_MOONS, OUTER_PLANET_GM_DAY2, SMALL_BODIES, CHARON_ELEMENTS,
   CHARON_META, GM_EARTH_MOON_KM3_DAY2, GM_MARS_KM3_DAY2,
@@ -607,6 +607,16 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // represents a physical spacecraft; showing one sitting on a future
     // path before launch, or frozen after arrival, would misrepresent
     // what's actually happening rather than just omitting something.
+    function pushStartupMarker(key, raw) {
+      const p = startupPos(key, daysSinceEpoch);
+      if (!p) return;
+      const [sx, sy, rz] = worldToScreen(p[0], p[1], p[2]), r = Math.hypot(...p);
+      bodies.push({
+        name: raw.name, flightKey: key, sx, sy, rz, provisional: true,
+        screenR: 3, color: flightColor(key), isSun: false, isFlight: true, primary: null,
+        pos: p, vel: [0, 0, 0], r, e: 0, i: 0, a: r
+      });
+    }
     listFlights().forEach((key) => {
       const { launchDays, arrivalDays } = getFlightDates(key);
       if (daysSinceEpoch < launchDays || daysSinceEpoch > arrivalDays) return;
@@ -616,14 +626,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       const startup = fromStartup(key, daysSinceEpoch, vs), pending = pathPending(raw);
       if (startup || pending || !mayWork(key, vs)) {
         if (pending && !startup && isFlightVisible(key, daysSinceEpoch, vs)) need(key);
-        const p = isFlightVisible(key, daysSinceEpoch, vs) && startupPos(key, daysSinceEpoch);
-        if (!p) return;
-        const [sx, sy, rz] = worldToScreen(p[0], p[1], p[2]), r = Math.hypot(...p);
-        bodies.push({
-          name: raw.name, flightKey: key, sx, sy, rz, provisional: true,
-          screenR: 3, color: flightColor(key), isSun: false, isFlight: true, primary: null,
-          pos: p, vel: [0, 0, 0], r, e: 0, i: 0, a: r
-        });
+        if (isFlightVisible(key, daysSinceEpoch, vs)) pushStartupMarker(key, raw);
         return;
       }
       // Bound to a body: no marker in this view (boundBodyAt). A selected
@@ -644,7 +647,9 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       let pos, e, i, a;
       if (isMultiLeg(raw)) {
         pos = computeMultiLegPosition(key, daysSinceEpoch);
-        if (!pos) return; // v2: no position (after last contact)
+        // v2: no position: after last contact, or this stretch is still being
+        // worked out (data/pathsolver.js): the startup file's marker until then.
+        if (!pos) { if (!coastsReady(key, daysSinceEpoch, daysSinceEpoch)) pushStartupMarker(key, raw); return; }
         e = 0; i = 0; a = Math.hypot(...pos); // display fields only; orbital elements not meaningful across legs
       } else {
         const flight = getSolvedFlight(key);
@@ -1000,7 +1005,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     }
 
     const W = computeWorld(daysSinceEpoch, vs);
-    if (pendingFit && !pathPending(getRaw(pendingFit))) { const k = pendingFit; pendingFit = null; fitFlight(k); }
+    if (pendingFit && !pathPending(getRaw(pendingFit)) && coastsReady(pendingFit)) { const k = pendingFit; pendingFit = null; fitFlight(k); }
     applyFollow(W, daysSinceEpoch, vs);
     bindFrame(ctx, cam, { days: daysSinceEpoch, selectedFlightKey: vs.selectedFlightKey });
 
@@ -1176,6 +1181,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       return;
     }
     if (pathPending(getRaw(key))) { pendingFit = key; need(key); flushNeed(); }
+    else if (!coastsReady(key)) pendingFit = key;
     else fitFlight(key);
     requestRedraw();
   }

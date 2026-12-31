@@ -116,7 +116,7 @@
 // that spans a leap second keeps its timing; samples are stored in the
 // engine's UTC days.
 
-import { getRaw } from './registry.js';
+import { getRaw, clearCaches, registerCache } from './registry.js';
 import { AU_KM, GM_SUN_AU3_DAY2 } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { makeSystem, integrate, keplerDrift, accelerations, makeFigure, addFigurePull } from './nbody.js';
@@ -525,16 +525,75 @@ const stateOf = (b, what) => {
 // flight's craft (physical) and the set of planet fixes are the same: not a
 // registry cache, since those are cleared whenever any planet, moon or
 // info file loads, which changes no coast (engine 0.25.0).
-const _coastLegCache = {};
+// Kept by the leg itself (engine 0.41.0; by its number before): a planet's
+// legs put in place of a placeholder shift the numbers and change no coast.
+const _coastLegCache = new WeakMap();
+const planetsFor = (raw) => planetFixesEpoch() + ((raw.physical && raw.physical.smallBodies) || []).map((k) => ':' + smallBodyFixesEpoch(k)).join('');
+function keptCoast(raw, leg) {
+  const hit = _coastLegCache.get(leg);
+  return hit && hit.physical === raw.physical && hit.planets === planetsFor(raw) ? hit.solved : null;
+}
 export function getNbodyLeg(flightKey, legIndex) {
-  const ck = flightKey + ':' + legIndex;
-  const raw = getRaw(flightKey), leg = raw.legs[legIndex], hit = _coastLegCache[ck];
-  const pulls = (raw.physical && raw.physical.smallBodies) || [], planets = planetFixesEpoch() + pulls.map((k) => ':' + smallBodyFixesEpoch(k)).join('');
-  if (hit && hit.leg === leg && hit.physical === raw.physical && hit.planets === planets) return hit.solved;
+  const raw = getRaw(flightKey), leg = raw.legs[legIndex], kept = keptCoast(raw, leg);
+  if (kept) return kept;
   if (!isNbodyLeg(leg)) throw new Error('getNbodyLeg: leg ' + legIndex + ' of "' + flightKey + '" is not an nbody leg');
   const solved = solveCoast(leg, coastForces(raw, leg));
-  _coastLegCache[ck] = { leg, physical: raw.physical, planets, solved };
+  _coastLegCache.set(leg, { physical: raw.physical, planets: planetsFor(raw), solved });
   return solved;
+}
+
+// ---- Coasts solved somewhere else (engine 0.41.0): a craft's coasts take
+// seconds on a slow phone, so the app solves them in a worker. With a solver
+// set, a coast that isn't solved yet is asked for, and until it is installed
+// the craft has no position on it (null, as while its path isn't loaded).
+// Without one (tools, checks, a browser that can't) it is solved on the spot.
+//
+// ask(flightKey, leg, from, to): called again and again until the coast is in
+// (from, to: the leg's dates, UTC days); it must not solve anything itself.
+let _ask = null;
+export function setCoastSolver(ask) { _ask = ask; _awaited.clear(); }
+
+// The solved coast, or null: not yet, and asked for.
+export function readyNbodyLeg(flightKey, legIndex) {
+  if (!_ask) return getNbodyLeg(flightKey, legIndex);
+  const raw = getRaw(flightKey), leg = raw.legs[legIndex], kept = keptCoast(raw, leg);
+  if (!kept) _ask(flightKey, leg, utcDays(leg.departDate), utcDays(leg.arrivalDate));
+  return kept;
+}
+
+// Are all coasts of a flight between two dates solved? Those that aren't are
+// asked for. Whatever keeps a result made from more than one position checks
+// this first and makes nothing until it is true; when the last coast it waits
+// for is in, the flight's caches are cleared, so it is made then.
+const _awaited = new Map();   // flight key -> Map(span -> Set of legs)
+const _allReady = registerCache({});
+export function coastsReady(flightKey, from = -Infinity, to = Infinity) {
+  if (!_ask || _allReady[flightKey]) return true;
+  const raw = getRaw(flightKey), whole = from === -Infinity && to === Infinity;
+  const missing = new Set();
+  (raw.legs || []).forEach((leg, i) => {
+    if (!isNbodyLeg(leg) || keptCoast(raw, leg)) return;
+    if (!whole && (utcDays(leg.arrivalDate) < from || utcDays(leg.departDate) > to)) return;
+    missing.add(leg);
+    readyNbodyLeg(flightKey, i);
+  });
+  if (!missing.size) { if (whole) _allReady[flightKey] = true; return true; }
+  if (!_awaited.has(flightKey)) _awaited.set(flightKey, new Map());
+  _awaited.get(flightKey).set(from + ':' + to, missing);
+  return false;
+}
+
+// Put in a coast solved elsewhere by solveCoast, from the same leg and craft.
+// False if the flight has changed since and the leg isn't its own any more.
+export function installNbodyLeg(flightKey, leg, solved) {
+  const raw = getRaw(flightKey);
+  if (!raw || !raw.legs || !raw.legs.includes(leg)) return false;
+  _coastLegCache.set(leg, { physical: raw.physical, planets: planetsFor(raw), solved });
+  let done = false;
+  const spans = _awaited.get(flightKey) || new Map();
+  for (const [span, legs] of spans) if (legs.delete(leg) && !legs.size) { spans.delete(span); done = true; }
+  if (done) clearCaches(flightKey);
+  return true;
 }
 
 // Solve a leg from its own fields and resolved forces (no registry): for

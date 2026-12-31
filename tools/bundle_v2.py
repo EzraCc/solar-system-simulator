@@ -11,13 +11,16 @@ loaded on demand. The page carries the same version: code that finds itself on
 an older page fetches the page again, once.
 
 How it works: each module becomes a function that returns its exports, kept in
-one table (window.__mod) under the module's path. An import becomes a look-up
+one table (globalThis.__mod) under the module's path. An import becomes a look-up
 in that table. Modules that import each other in a circle need each other's
 functions before they have run: each hands over its functions first, then all
 run in order, then each hands over the rest (ring_code).
 
 - Views loaded on demand (system.js, helio.js, sphere.js) stay their own files
   and read the same table, so there is one engine and one state.
+- The worker that solves paths (pathworker.js) is started from main.js itself:
+  one download, one version. What it needs comes first; the page's own modules
+  run only where there is a page, the worker's code only where there is none.
 - The other modules' files become short stand-ins that export from the table:
   a check, or anything else, that imports one gets the running copy.
 - Code this can't read (a default export, an exported `let`) stops the build.
@@ -33,15 +36,17 @@ import re
 import v2_preloads
 
 MAIN = "v2/src/main.js"
+WORKER = "v2/src/data/pathworker.js"
 CSS = "v2/src/ui/style.css"
 BUILD = "@BUILD@"  # stands for the version until it is known
-TABLE = "window.__mod"
+TABLE = "globalThis.__mod"
 NAME = r"[A-Za-z_$][\w$]*"
 IMPORT = re.compile(r"""^import\s+(?:(?:\*\s*as\s+(?P<ns>[\w$]+)|\{(?P<list>[^}]*)\})\s*from\s*)?['"](?P<src>[^'"]+)['"][ \t]*;?""", re.M)
 STAR = re.compile(r"""^export\s*\*\s*from\s*['"]([^'"]+)['"][ \t]*;?""", re.M)
 LIST = re.compile(r"""^export\s*\{([^}]*)\}(?:\s*from\s*['"]([^'"]+)['"])?[ \t]*;?""", re.M)
 DECL = re.compile(rf"^export\s+(?=(?:async\s+)?(?:function\b\s*\*?|const\b|class\b)\s*({NAME}))", re.M)
 FUNCTION = re.compile(rf"^(?:export\s+)?(?:async\s+)?function\b\s*\*?\s*({NAME})", re.M)
+WORKER_URL = re.compile(r"""\bnew Worker\(new URL\(('|")(\.[^'"]+)\1, import\.meta\.url\)""")
 LAZY = re.compile(r"""\bimport\(\s*(['"])(\.[^'"]+)\1""")
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 
@@ -111,6 +116,9 @@ class Module:
         if left:
             raise BundleError(f"{self.path}: can't read `{left[0][:80]}`")
         folder = os.path.dirname(home)
+        # A worker is started from the joined file itself, which knows where it runs (join).
+        s = WORKER_URL.sub(lambda m: f"new Worker(new URL('{relative(MAIN, os.path.dirname(self.path))}?v={BUILD}', import.meta.url)"
+                           if self.resolve(m[2]) == WORKER else m[0], s)
         s = s.replace("import.meta.url", f"new URL('{relative(self.path, folder)}', import.meta.url).href")
         return LAZY.sub(lambda m: f"import({m[1]}{relative(self.resolve(m[2]), folder)}?v={BUILD}{m[1]}", s)
 
@@ -214,16 +222,24 @@ def join(site):
         found = [m.resolve(s) for _, s in LAZY.findall(COMMENT.sub("", m.src))]
         lazy += [q for q in found if q not in lazy]
         queue += m.needs + found
+    mods[WORKER] = Module(site, WORKER)
     order = groups(mods, MAIN)
+    both = {p for ring in groups(mods, WORKER) for p in ring}
     start = {p for ring in order for p in ring}
     if order[-1] != [MAIN]:
         raise BundleError(f"{MAIN} is imported by another module")
 
-    out = {MAIN: f"{PAGE_CHECK}{TABLE} = {{}};\n"}
-    for ring in order[:-1]:
-        out[MAIN] += ring_code(mods, ring, MAIN) if len(ring) > 1 else module_code(mods, ring[0], MAIN)
-    # main.js itself: top level, since it awaits there.
-    out[MAIN] += lookups(mods, MAIN) + mods[MAIN].body(MAIN)
+    if not both - {WORKER} <= start:
+        raise BundleError(f"{WORKER} needs modules the page doesn't: {', '.join(sorted(both - start - {WORKER}))}")
+
+    page = "typeof document !== 'undefined'"
+    code = lambda rings: "".join(ring_code(mods, r, MAIN) if len(r) > 1 else module_code(mods, r[0], MAIN) for r in rings)
+    out = {MAIN: f"if ({page}) {{ {PAGE_CHECK}}}\n{TABLE} = {{}};\n"
+           + code(r for r in order if r[0] in both)
+           # main.js itself: in a block, not a function, since it awaits there.
+           + f"if ({page}) {{\n" + code(r for r in order[:-1] if r[0] not in both) + lookups(mods, MAIN) + mods[MAIN].body(MAIN)
+           + "\n} else {\n" + lookups(mods, WORKER) + mods[WORKER].body(MAIN) + "\n}\n",
+           WORKER: "export {};\n"}
 
     for p in start - {MAIN}:
         have = sorted(exported(mods, p))

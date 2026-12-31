@@ -51,7 +51,8 @@ QUICK = {
     "check_schema2": "flight file schema",
     "check_v2_budget": "v2 data sizes",
 }
-FULL = {"check_v2_render": "v2 drawing", "check_v2_ui": "v2 interface",
+FULL = {"check_v2_paths": "paths worked out in the background: exact, in the right order, and without a worker",
+        "check_v2_render": "v2 drawing", "check_v2_ui": "v2 interface",
         "check_v2_views": "every mission's views opened while playing: one animation loop, no errors"}
 LOCAL_ONLY = {"check_earth_moon_coasts", "check_body_data"}       # read sources/, which isn't in git
 ARGS = {"check_earth_moon_coasts": ["--strict"]}

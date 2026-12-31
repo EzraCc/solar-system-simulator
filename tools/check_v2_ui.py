@@ -1352,13 +1352,12 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     if not panel_open(page, kind):
         page.click("#tab-now"); page.wait_for_timeout(350)
     page.locator("#active-list [data-flight]").nth(1).click()
-    t_sel = page.evaluate("performance.now()")
     page.wait_for_timeout(500)
+    t_sel = page.evaluate("performance.now()")  # before the click: read after it, a slow machine makes an 8 s wait look shorter
     if kind == "phone":
         page.click("#sheet-min")  # lower the sheet so the phase bar's controls are clear
     else:
         page.click("#card .card-back")  # the details put away: the tip says how to get them back
-    t_sel = page.evaluate("performance.now()")
     page.wait_for_timeout(10000)
     after = page.evaluate(f"window.__v2.hints.log.filter(h => h.t > {t_sel})")
     early = [h for h in after if h["ctx"] in ("explore", "now-list") or h["t"] - t_sel < 8000]
@@ -1567,7 +1566,8 @@ def run_planned(p, base, ck):
 
         def go(q, key):
             page.goto(f"{base}/v2/?nosw=1&{q}")
-            page.wait_for_function("(k) => window.__v2 && __v2.view.renderedPaths.some((x) => x.flightKey === k)", arg=key, timeout=30000)
+            page.wait_for_function("(k) => window.__v2 && __v2.view.renderedPaths.some((x) => x.flightKey === k && x.segments.some(Boolean))"
+                                   " && document.getElementById('signal').hidden", arg=key, timeout=30000)  # the whole path is in
             page.wait_for_timeout(600)
 
         def segments(key):

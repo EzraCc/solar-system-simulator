@@ -6,6 +6,16 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Opening a mission no longer stalls the app.** Paths are worked out in the
+  background, one stretch at a time: first the one the spacecraft is on now, then
+  the rest, and the mission you picked before any other. On a slowed-down phone
+  profile, Parker Solar Probe used to block the app for 3 seconds and now does for
+  about 0.1; "All active paths" went from 5.6 seconds to 1.1, in short pieces. The
+  paths are the same to the last digit (`tools/check_v2_paths.py`). A browser that
+  can't do this works them out as before.
+- **"Acquiring signal from Parker Solar Probe…"** shows above the playhead while a
+  mission loads or its path is being worked out, and goes away when it is in.
+
 - **The app no longer freezes when you go from a planet's view to the Solar
   System** while playing. Drawing the other craft one by one started a new
   animation loop each time, and none of them ended: about ten after one switch,

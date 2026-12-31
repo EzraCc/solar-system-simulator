@@ -7,7 +7,7 @@
 //
 // Render reads the layer toggles through displayOptions(state) (they're only
 // stored for now; see v2/src/ui/README.md for the list render must support).
-import { flightPositionAt, getBodyPositionAtDays, getCraftVelocity, AU_KM } from '../../../engine/index.js';
+import { coastsReady, flightPositionAt, getRaw, pathPending, getBodyPositionAtDays, getCraftVelocity, AU_KM } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
 import { layout } from './layout.js';
 
@@ -212,10 +212,12 @@ export function mountReadouts(index) {
     for (const k of ['speed', 'sunDist', 'lightTime']) cards[k].c.hidden = !o[k] || !key;
     if (key) {
       const na = !r;
-      cards.speed.v.textContent = r && r.speed !== null ? `${r.speed.toFixed(2)} km/s` : 'not flying';
-      cards.sunDist.v.textContent = r ? `${r.sunAU.toFixed(3)} AU` : 'not flying';
+      // No position: still loading or being worked out, or no longer (not yet) flying.
+      const none = pathPending(getRaw(key)) || !coastsReady(key, s.days - 1 / 24, s.days + 1 / 24) ? '…' : 'not flying';
+      cards.speed.v.textContent = r && r.speed !== null ? `${r.speed.toFixed(2)} km/s` : none;
+      cards.sunDist.v.textContent = r ? `${r.sunAU.toFixed(3)} AU` : none;
       cards.sunDist.c.title = r ? fmtKm(r.sunAU * AU_KM) : '';
-      cards.lightTime.v.textContent = r ? fmtLight(r.lightS) : 'not flying';
+      cards.lightTime.v.textContent = r ? fmtLight(r.lightS) : none;
       for (const k of ['speed', 'sunDist', 'lightTime']) cards[k].c.classList.toggle('na', na);
     }
     if (key !== lastKey) {

@@ -5,7 +5,7 @@
 // parameters, planet_stay placeholders). See ./README.md.
 
 import { getRaw, registerCache } from './registry.js';
-import { coastElementsAt, isNbodyLeg } from './coastlegs.js';
+import { coastElementsAt, coastsReady, isNbodyLeg } from './coastlegs.js';
 import { AU_KM, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { solveKepler, solveKeplerHyperbolic, stateVectorToElements } from './kepler.js';
@@ -398,6 +398,7 @@ function fixLegSoiState(flightKey, legs, body, tGA, soiAU, dir) {
 
 export function getGAChain(flightKey) {
   if (_gaChainCache[flightKey]) return _gaChainCache[flightKey];
+  if (!coastsReady(flightKey)) return []; // not kept: it needs the coasts beside the flybys (engine 0.41.0)
 
   const raw  = getRaw(flightKey);
   const legs = raw.legs;
