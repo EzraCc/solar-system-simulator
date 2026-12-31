@@ -6,6 +6,12 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **A "Launch" button opens the app.** The first screen says what the app is and reads
+  out the launch check, one GO at a time, while everything loads behind it. On later
+  visits it is quick, and a link to a mission, date, or view goes straight there.
+- **No more heights below the ground.** Juno was labelled "-6,371 km up" at its Earth
+  flyby, because missions not checked yet are drawn through the planet's center.
+- **Cassini's milestones stand under the right phase** when several share a day.
 - **Something pushed a craft, and nobody knows what? Now we say so.** When a calculated path
   drifts off the record, the placement tool first looks for one push that explains it (a
   single nudge, or a steady one with a start and an end) and flies that, labelled

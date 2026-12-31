@@ -91,6 +91,7 @@ def visit(base, missions, throw):
         browser = p.chromium.launch()
         page = browser.new_context(**p.devices["iPhone 13"]).new_page()
         page.add_init_script(COUNT_LOOPS)
+        page.add_init_script("localStorage.setItem('v2.launch', 'auto')")  # past the opening screen
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)[:200]))
         page.goto(f"{base}/v2/?nosw=1&hints=0")

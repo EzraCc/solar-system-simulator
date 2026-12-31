@@ -144,10 +144,12 @@ user-visible text says "phase(s)" (F12).
 
 ## Behaviour (F20, F22)
 
-- **Welcome card and Help (F20, `help.js`).** First visit: a "What is this?" card (2 sentences, findability terms:
-  spacecraft, probes, orbiters, landers, rovers, trajectories, NASA/JPL Horizons, orbital mechanics) with "Start
-  exploring". It shows once (`v2.intro = 'seen'`), not at all with Tips off, and Escape or a tap outside it dismisses
-  it (the tap still lands). Hints wait while it or Help is open. Help opens from More ("Help: controls and map key")
+- **Opening screen (`index.html`, inline).** What the app is, the launch check and a Launch button: always on a first visit (shared
+  links too), and on a return visit unless the link opens a certain point (`flight`, `date`, a camera view...). On a first visit (`v2.intro` not `seen`, motion not reduced) the list is read one line per 0.5 s; loading never
+  waits. The list keeps `id="boot"` until the app is drawn behind the screen; `#app` is inert until Launch. Checks set
+  `v2.launch = 'auto'` to close it by itself.
+- **Welcome card and Help (F20, `help.js`).** The "What is this?" card opens only from Help; Escape or a tap outside it
+  dismisses it. Hints wait while it or Help is open. Help opens from More ("Help: controls and map key")
   and from the Display menu's Help group: the intro again (and a button to show the card), controls (gestures, camera
   buttons, keys), the map key (per-flight colours, solid = tracking data, dashed = estimate, Lagrange diamonds,
   heliosphere crossings and log rings), the Tips switch, Sources and v1 links.
