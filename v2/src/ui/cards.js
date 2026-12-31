@@ -57,6 +57,33 @@ function acc(title, open = false) {
   return [d, body];
 }
 
+// The written story of an audited mission (docs/flight-audit-checklist.md §5): '# title', then '## part' and
+// paragraphs. Each part carries the slug of its heading, which chapters[] refer to.
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function storyParts(text) {
+  const out = [];
+  let box = null, para = null;
+  for (const line of String(text).split('\n')) {
+    const h = line.match(/^(#+)\s+(.+)$/);
+    if (h) {
+      para = null;
+      if (h[1].length === 1) { out.push(el('p', 'story-title', plain(h[2]))); continue; }
+      box = el('section', 'story-part');
+      box.dataset.part = slug(h[2]);
+      box.append(el('h3', null, plain(h[2])));
+      out.push(box);
+    } else if (!line.trim()) para = null;
+    else {
+      if (!box) { box = el('section', 'story-part'); out.push(box); }
+      if (!para) { para = el('p'); box.append(para); }
+      para.append((para.textContent ? ' ' : '') + plain(line));
+    }
+  }
+  return out;
+}
+// 'Vesta (4)', 'vesta', and 'Pluto and Charon' / 'pluto' name the same body.
+const bodyId = (n) => slug(String(n || '').replace(/\s*\([^)]*\)/g, '').replace(/ and Charon$/, ''));
+
 // <figure> with the image, its caption, and credit + licence + source.
 function figure(asset, credits, alt) {
   const fig = el('figure', 'card-fig');
@@ -156,13 +183,23 @@ export function mountCards(index, { chapters } = {}) {
     markPhase();
     showStory();
   }
-  // The part of the open mission card about an event, scrolled into view: its
-  // own line in the timeline, else the phase it falls in (most moon flybys of
-  // a tour have no line of their own). The date and the view stay.
+  // The part of the open mission card about an event, scrolled into view: the
+  // part of the written story about that body, else its own line in the
+  // timeline, else the story part or the phase it falls in (most moon flybys
+  // of a tour have no line of their own). The date and the view stay.
+  let written = null; // the open card's authored chapters: {title, body, story, start, end} in days
   let story = null; // {key, body, t} until shown: the phases may still be loading
   function showStory() {
     if (!story || !current || current.id !== story.key || !card.dataset.ready) return;
-    let row = [...card.querySelectorAll('.tl-list li')].find((li) => li.dataset.body === story.body && Math.abs(+li.dataset.t - story.t) < 2);
+    const id = bodyId(story.body);
+    const during = (written || []).filter((c) => story.t > c.start - 2 && story.t < c.end + 2)
+      .sort((a, b) => (a.end - a.start) - (b.end - b.start)); // the closest fit first: a touchdown before the whole stay
+    const partOf = (c) => c && [c.story, slug(c.title)].map((p) => card.querySelector(`.story-part[data-part="${p}"]`)).find(Boolean);
+    const named = id ? [...card.querySelectorAll('.story-part')].filter((p) => `-${p.dataset.part}-`.includes(`-${id}-`)) : [];
+    let row = (id && partOf(during.find((c) => bodyId(c.body) === id)))
+      || (named.length === 1 && named[0]) // a part without a chapter (Psyche's arrival)
+      || (id && [...card.querySelectorAll('.tl-list li')].find((li) => bodyId(li.dataset.body) === id && Math.abs(+li.dataset.t - story.t) < 2))
+      || partOf(during[0]);
     if (!row && phases && phases.key === story.key) {
       const i = chapterAt(chapters.chapters(), story.t);
       row = i === null ? null : phases.ol.children[i];
@@ -189,6 +226,7 @@ export function mountCards(index, { chapters } = {}) {
     const my = ++token;
     phases = null;
     story = null;
+    written = null;
     delete card.dataset.ready;
     card.replaceChildren();
     show('mission', key);
@@ -231,6 +269,15 @@ export function mountCards(index, { chapters } = {}) {
     const whyText = info.summary ? [info.summary, info.goals].filter(Boolean).join('\n') : info.significance;
     const noteText = info.summary ? info.modelNote : info.statusNote;
     sumP.textContent = summary(info.summary || info.significance);
+
+    if (info.story) {
+      const [st, stB] = acc('Story');
+      st.classList.add('story');
+      stB.append(...storyParts(info.story));
+      card.append(st);
+      const d = (s) => daysSinceJ2000(parseFlightDate(s));
+      written = (info.chapters || []).map((c) => ({ title: c.title, body: c.body, story: c.story, start: d(c.start), end: c.end ? d(c.end) : d(c.start) }));
+    }
 
     const [why, whyB] = acc('Why it matters');
     for (const para of plain(whyText).split(/\n+/)) whyB.append(el('p', null, para));

@@ -161,7 +161,7 @@ This is a v1 and won't be perfect; what matters is that each choice is tested, r
 
 ## 6. Chapters (data layer only; the UI is changed later)
 Today the v2 UI generates chapters itself (`v2/src/ui/chapters.js`), including a "Cruise -> X" chapter for every coast. v1 marked only gravity assists, which read more cleanly.
-- [ ] Each flight gets an authored `chapters[]` list in its file. Don't change the UI; the maintainer will switch it over later.
+- [ ] Each flight gets an authored `chapters[]` list in its file. The app uses it to find the part of the `story` a tap belongs to (since 2026-12-30: the mission card shows the story). The playhead still makes its own list; the maintainer will switch that over later.
 - [ ] **Is a chapter:** gravity assist, orbit insertion, landing / lander or probe release / impact / entry, Lagrange-point linger, observation of a body (keep or add).
 - [ ] **Is not a chapter:** coasts, launch and mission end (already in the mission data). Detail inside a chapter goes in subheadings.
 - [ ] Each chapter: title, start / end, the body, its findings (from §5), and its story subheading.

@@ -237,7 +237,7 @@ function el(tag, cls, text) {
 
 // Chapter bar. Returns {chapters(), jump(i), chapterForBody(name)}.
 // ensure(key) is called when a selected flight needs its path/info loaded.
-export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
+export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) {
   const bar = document.getElementById('chapbar');
   const track = document.getElementById('chap-track');
   const fill = document.getElementById('chap-fill');
@@ -291,15 +291,27 @@ export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
   }
   const reachOf = (e) => (e.pointerType === 'mouse' ? 9 : 22);
   let tipTimer = 0;
+  let pinned = null; // the icon whose tip a tap opened: it stays for `ms`, with a button into the story
   function showTip(m, ms = 0) {
     clearTimeout(tipTimer);
+    pinned = m && ms ? m : null;
     if (!m) { tip.hidden = true; return; }
-    tip.textContent = m.dataset.tip;
+    const text = el('span', null, m.dataset.tip);
+    text.setAttribute('aria-hidden', 'true'); // the icon's own label says it
+    tip.replaceChildren(text);
+    if (pinned && onStory) {
+      const c = chs[evIndex(m)], k = key;
+      const b = el('button', null, 'Story ›');
+      b.type = 'button';
+      b.setAttribute('aria-label', `${c.title}: show in the story`);
+      b.addEventListener('click', () => { showTip(null); onStory(k, c.body, c.t !== undefined ? c.t : c.at); });
+      tip.append(b);
+    }
     tip.hidden = false;
     const b = bar.getBoundingClientRect(), r = track.getBoundingClientRect();
     const x = r.left - b.left + (parseFloat(m.style.left) / 100) * r.width;
     tip.style.left = `${Math.max(6, Math.min(b.width - tip.offsetWidth - 6, x - tip.offsetWidth / 2))}px`;
-    if (ms) tipTimer = setTimeout(() => { tip.hidden = true; }, ms);
+    if (ms) tipTimer = setTimeout(() => showTip(null), ms);
   }
   function scrub(clientX) {
     const r = track.getBoundingClientRect();
@@ -313,7 +325,13 @@ export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
     try { track.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
   });
   track.addEventListener('pointermove', (e) => {
-    if (!press) { if (e.pointerType === 'mouse') showTip(markNear(e.clientX, reachOf(e))); return; }
+    if (!press) {
+      if (e.pointerType !== 'mouse') return;
+      const m = markNear(e.clientX, reachOf(e));
+      if (pinned && (!m || m === pinned)) return;
+      showTip(m);
+      return;
+    }
     if (e.pointerId !== press.id) return;
     if (!press.drag && Math.abs(e.clientX - press.x) < 5) return;
     if (!press.drag) { press.drag = true; track.classList.add('dragging'); showTip(null); }
@@ -328,14 +346,14 @@ export function mountChapters(index, { ensure, onTitle, onExit } = {}) {
     if (!drag) {
       if (!tapped) return;
       const m = markNear(e.clientX, reachOf(e));
-      if (m) { jump(evIndex(m)); showTip(m, 3000); return; }
+      if (m) { jump(evIndex(m)); showTip(marks.querySelector(`[data-ch="${m.dataset.ch}"]`), 6000); return; }
       scrub(e.clientX);
     }
     noteDateChosen();
   }
   track.addEventListener('pointerup', (e) => release(e, true));
   track.addEventListener('pointercancel', (e) => release(e, false));
-  track.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !press) showTip(null); });
+  track.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !press && !pinned) showTip(null); });
   // Keyboard and screen readers: the icons are buttons (pointers go to the track).
   marks.addEventListener('click', (e) => {
     const m = e.target.closest('.chap-mark');
