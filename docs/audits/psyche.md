@@ -33,7 +33,7 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
 
 ## Thrust
 
-37 arcs and 20 short firings, fitted to the record. No thrust schedule is published in what we read.
+37 arcs and 19 short firings, fitted to the record. (A 20th, 0.07 m/s on 2026-05-19, was our error at Mars and is gone since engine 0.40.0.) No thrust schedule is published in what we read.
 
 - **Flown years:** thrust = throttle x min(253, 398 r^-0.82) mN, r in AU (docs/fit-reports/electric-thrust-psyche-dawn.md). NASA gives up to 250 mN (2026-10-22), the press kit 240.
 - **The plan uses another curve:** more thrust than ours near 2.1 AU (about 16%), less near 3.1 AU (about 40%). Forcing our curve on it made the fit invent a 15.8 m/s burn. The arcs from 2027-01-05 on therefore carry millinewtons, not a throttle.
