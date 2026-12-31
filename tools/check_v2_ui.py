@@ -941,6 +941,13 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     shot("display")
     small = touch_target_audit(page)
     ck.check(vp, "touch targets >= 44px (display menu)", not small, ", ".join(small))
+    only = page.locator('#dm-groups input[data-key="currentOrbitOnly"]')
+    only.click()
+    s = state(page)
+    ck.check(vp, "Current orbit only switches on, off in every preset", only.is_checked() and s["display"] == "custom"
+             and s["displayOpts"]["currentOrbitOnly"] is True, str(s["displayOpts"]))
+    only.click()
+    ck.check(vp, "Current orbit only off again reads as the preset", state(page)["display"] == "explorer", state(page)["display"])
     page.locator('#dm-groups input[data-key="labels"]').click()
     s = state(page)
     ck.check(vp, "toggle -> custom", s["display"] == "custom" and s["displayOpts"] and s["displayOpts"]["labels"] is False)

@@ -19,12 +19,12 @@
 // v1 code kept with its comments; changes are marked "v2:".
 import * as E from '../../../engine/index.js';
 import { startupPos, startupCovers } from '../data/startup.js';
-import { splitByPlanned, strokePlanned, PLANNED_GLOW_DASH } from './planned.js';
+import { splitByPlanned, strokePlanned, isPlannedAt, PLANNED_GLOW_DASH } from './planned.js';
 import {
   getRaw, hasFlight, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
   computeStateVector, computeSatelliteOffset, computeSmallBodyState, smallBodyOrbitElements, smallBodyTier, isDwarfPlanet, dwarfFixesMissing, getCurrentOrbitElements,
-  boundBodyAt, coastsReady, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
+  boundBodyAt, coastsReady, coastAfterPath, isSilentAt, getLegBoundaries, getVersion, flightColor, flightPositionAt, lockedMoonAxes, iauBodyAxes,
   PLANET_ORDER, PLANET_ELEMENTS, PLANET_META, MOON_ELEMENTS, MOON_META, PHOBOS_ELEMENTS, PHOBOS_META,
   DEIMOS_ELEMENTS, DEIMOS_META, OUTER_MOONS, OUTER_PLANET_GM_DAY2, SMALL_BODIES, CHARON_ELEMENTS,
   CHARON_META, GM_EARTH_MOON_KM3_DAY2, GM_MARS_KM3_DAY2,
@@ -41,8 +41,9 @@ import {
 import {
   bindFrame, hexWithAlpha, drawStars, drawBody, bodyScreenRadius, drawOrbitEllipse, drawFlightArc,
   drawCurrentOrbitEllipse, drawOrbitEllipseAroundPoint, drawSmallBodyOrbitEllipse, drawSmallBodyArcByTime,
-  drawMultiLegArcs, ESTIMATE_DASH, drawLagrangeMarkers, drawSOIOverlay, drawSolOverlay,
+  drawMultiLegArcs, drawCoastLap, ESTIMATE_DASH, drawLagrangeMarkers, drawSOIOverlay, drawSolOverlay,
   LIMB_DARKENING, drawAtmosphere, drawSaturnRingsHalf, bodyRingsForShader,
+  orbitStarts, orbitWindows, ORBIT_ALPHA, ORBIT_WIDTH,
 } from './draw.js';
 import { scopePrimary, defaultKmPerPx, systemBodyNames, systemBodyKey, EARTH_LPOINTS, defaultHelioScale } from './scopes.js';
 
@@ -56,6 +57,14 @@ export const SPHERE_MIN_PX = 16;
 const NEED_RETRY_MS = 10000; // ask again for a path that still hasn't arrived
 // v2 (P3.1): opacity factor for the other flights in mission mode.
 export const MISSION_DIM = 0.3;
+
+// v2: a craft's colour as it would look at this opacity over the viewer's sky
+// (style.css, #131a2e to #0b0f1a), but opaque.
+const SKY = [15, 20, 35];
+function onSky(hex, alpha) {
+  const [r, g, b] = SKY.map((sky, i) => Math.round(sky + alpha * (parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) - sky)));
+  return `rgb(${r},${g},${b})`;
+}
 
 // v2 (P3.1): in mission mode the small-body clutter is off: an asteroid or
 // comet stays only when it's the locked body or the selected flight's target.
@@ -442,6 +451,105 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     });
   }
 
+  // v2: where the orbits of a craft's Sun-centred path begin (pathcache.js),
+  // from its path sampled once; kept until its data changes. Time bound to a
+  // body isn't drawn here (boundBodyAt), so it breaks the path. Until the
+  // coasts are worked out: one orbit.
+  const sunOrbits = new Map(); // key -> {v, starts}
+  const SUN_STEP_DAYS = 2; // under 9 deg of Parker's fastest orbit at perihelion
+  function sunOrbitStarts(key) {
+    const v = getVersion(key);
+    const hit = sunOrbits.get(key);
+    if (hit && hit.v === v) return hit.starts;
+    if (!coastsReady(key)) return [];
+    const { launchDays, arrivalDays } = getFlightDates(key);
+    const samples = [];
+    for (let t = launchDays; t <= arrivalDays; t += SUN_STEP_DAYS) {
+      const p = boundBodyAt(key, t) ? null : flightPositionAt(key, t);
+      samples.push(p ? [t, p[0], p[1], p[2]] : null);
+    }
+    const starts = orbitStarts(samples);
+    sunOrbits.set(key, { v, starts });
+    return starts;
+  }
+
+  // v2: is the path at t a calculated one (drawn dashed)?
+  function estimatedAt(key, t) {
+    const raw = getRaw(key);
+    if (!isMultiLeg(raw)) return !!raw.estimate;
+    return isSilentAt(key, t) || getLegBoundaries(key).some((b) => raw.legs[b.index].estimate && t >= b.dDays && t <= b.aDays);
+  }
+
+  // v2: the selected craft's path in the given windows (pathcache.js
+  // orbitWindows), each in its strength: the colour mixed with the sky's rather
+  // than see-through (onSky), so loops that lie on each other don't add up.
+  function drawSelectedWindows(key, windows) {
+    const raw = getRaw(key), color = flightColor(key), segments = [];
+    for (const [from, to, level] of windows) {
+      ctx.strokeStyle = onSky(color, ORBIT_ALPHA[level]);
+      ctx.lineWidth = ORBIT_WIDTH[level];
+      if (isMultiLeg(raw)) {
+        const drawn = drawMultiLegArcs(key, { windowStart: from, windowEnd: to, fade: false, coast: false });
+        drawn.forEach((pts) => { pts.level = level; segments.push(pts); });
+        continue;
+      }
+      const flight = getSolvedFlight(key);
+      const ws = Math.max(flight.launchDays, from), we = Math.min(flight.arrivalDays, to);
+      if (!(we > ws)) continue;
+      const estimate = !!raw.estimate; // whole arc is a projection (see ESTIMATE_DASH)
+      if (estimate) ctx.setLineDash(ESTIMATE_DASH);
+      // v2: cut at the planned spans' edges (planned.js); a calculated arc keeps its dash.
+      (estimate ? [[ws, we, false]] : splitByPlanned(key, ws, we)).forEach(([a, b, planned]) => {
+        const pts = strokePlanned(ctx, planned, () => drawFlightArc(flight, a, b));
+        if (!pts) return;
+        if (planned) pts.planned = true;
+        if (estimate) pts.estimate = true;
+        pts.level = level;
+        segments.push(pts);
+      });
+      if (estimate) ctx.setLineDash([]);
+    }
+    return segments;
+  }
+
+  function drawSelectedPath(key, t, only) {
+    let starts = sunOrbitStarts(key);
+    // The calculated lap after the data (drawCoastLap) is part of the orbit the
+    // data ends on, until it has gone once round: then it is an orbit itself.
+    const coast = coastAfterPath(key);
+    const lapped = !!coast && t - coast.tStart >= coast.period;
+    if (lapped) starts = starts.filter((s) => s < coast.tStart).concat(coast.tStart);
+    const lap = () => {
+      if (!coast) return [];
+      ctx.strokeStyle = onSky(flightColor(key), ORBIT_ALPHA[0]);
+      ctx.lineWidth = ORBIT_WIDTH[0];
+      const pts = drawCoastLap(key, { alpha: 1 });
+      if (pts) pts.level = 0;
+      return pts ? [pts] : [];
+    };
+    if (only) {
+      // v1's "Current orbit only": one loop of the orbit the craft is on now,
+      // from its elements. Where there is none (before launch, after the end,
+      // at a planet, past the data), the current orbit of the path itself.
+      const info = coastsReady(key) && !boundBodyAt(key, t) && getCurrentOrbitElements(key, t);
+      if (info) {
+        ctx.strokeStyle = flightColor(key);
+        ctx.lineWidth = ORBIT_WIDTH[0];
+        const estimate = estimatedAt(key, t);
+        if (estimate) ctx.setLineDash(ESTIMATE_DASH);
+        const pts = strokePlanned(ctx, !estimate && isPlannedAt(key, t),
+          () => drawCurrentOrbitEllipse(info.elements, info.centerAU, info.gmAU3Day2, t));
+        ctx.setLineDash([]);
+        if (pts) {
+          if (estimate) pts.estimate = true;
+          pts.level = 0;
+          return [pts];
+        }
+      }
+    }
+    return drawSelectedWindows(key, orbitWindows(starts, t, only)).concat(lap());
+  }
+
   // Flight trajectory arcs: shown only while the flight is selected or
   // genuinely in transit (see isFlightVisible) -- not as a permanent
   // historical record, since at any meaningful scale (dozens, hundreds,
@@ -459,7 +567,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
   // Clicking a flight is the deliberate "show me the whole thing"
   // action: it draws every leg in full, at full weight/opacity, so the
   // one you actually care about reads clearly against the muted rest.
-  function drawFlightsPass(daysSinceEpoch, vs, orbitViewMode) {
+  function drawFlightsPass(daysSinceEpoch, vs) {
     const selectedFlightKey = vs.selectedFlightKey;
     listFlights().forEach((key) => {
       const selected = selectedFlightKey === key;
@@ -475,36 +583,21 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       ctx.strokeStyle = flightColor(key);
       ctx.lineWidth = selected ? 1.6 : 0.9;
       let segments;
-      if (selected && orbitViewMode === "current") {
-        // "Current orbit only": one 360-degree loop anchored on wherever
-        // the spacecraft actually is right now (see getCurrentOrbitElements/
-        // drawCurrentOrbitEllipse), REPLACING the full/windowed path
-        // rather than drawing both -- the toggle is an either/or choice.
-        const orbitInfo = !boundBodyAt(key, daysSinceEpoch) && getCurrentOrbitElements(key, daysSinceEpoch);
-        const pts = orbitInfo && drawCurrentOrbitEllipse(orbitInfo.elements, orbitInfo.centerAU, orbitInfo.gmAU3Day2, daysSinceEpoch);
-        segments = pts ? [pts] : [];
+      if (selected) {
+        segments = drawSelectedPath(key, daysSinceEpoch, vs.layers.currentOrbitOnly);
       } else if (isMultiLeg(getRaw(key))) {
-        if (selected) {
-          segments = drawMultiLegArcs(key);
-        } else {
-          segments = drawMultiLegArcs(key, {
-            windowStart: daysSinceEpoch - TRAJECTORY_WINDOW_DAYS,
-            windowEnd: daysSinceEpoch + TRAJECTORY_WINDOW_DAYS,
-            alphaScale: 0.55 * dim,
-          });
-        }
+        segments = drawMultiLegArcs(key, {
+          windowStart: daysSinceEpoch - TRAJECTORY_WINDOW_DAYS,
+          windowEnd: daysSinceEpoch + TRAJECTORY_WINDOW_DAYS,
+          alphaScale: 0.55 * dim,
+        });
       } else {
         const flight = getSolvedFlight(key);
         const estimate = !!getRaw(key).estimate; // whole arc is a projection (see ESTIMATE_DASH)
         if (estimate) ctx.setLineDash(ESTIMATE_DASH);
-        let ws = flight.launchDays, we = flight.arrivalDays;
-        if (selected) {
-          ctx.globalAlpha = 1;
-        } else {
-          ws = Math.max(ws, daysSinceEpoch - TRAJECTORY_WINDOW_DAYS);
-          we = Math.min(we, daysSinceEpoch + TRAJECTORY_WINDOW_DAYS);
-          ctx.globalAlpha = 0.55 * dim;
-        }
+        const ws = Math.max(flight.launchDays, daysSinceEpoch - TRAJECTORY_WINDOW_DAYS);
+        const we = Math.min(flight.arrivalDays, daysSinceEpoch + TRAJECTORY_WINDOW_DAYS);
+        ctx.globalAlpha = 0.55 * dim;
         // v2: cut at the planned spans' edges (planned.js); a calculated
         // arc keeps its dash.
         segments = (estimate ? [[ws, we, false]] : splitByPlanned(key, ws, we)).map(([a, b, planned]) => {
@@ -898,7 +991,10 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       // v1's panel checkboxes "Show other missions' paths" / "Current orbit
       // only", as display toggles (the shell's Display menu may set them).
       showAll: !!(s.displayOpts && s.displayOpts.svShowAll),
-      currentOrbitOnly: !(s.displayOpts && s.displayOpts.svFullOrbit), labels: labels && vs.layers.labels, // v2 (P4a)
+      // v2: the Display menu's "Current orbit only" is about the selected craft;
+      // the others show their current orbit unless svFullOrbit (dev page).
+      currentOrbitOnly: vs.layers.currentOrbitOnly, fullTours: !!(s.displayOpts && s.displayOpts.svFullOrbit),
+      labels: labels && vs.layers.labels, // v2 (P4a)
       sunStats,
     });
     systemMarks = { flybys: out.flybys, sun: out.sun };
@@ -1010,7 +1106,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     bindFrame(ctx, cam, { days: daysSinceEpoch, selectedFlightKey: vs.selectedFlightKey });
 
     drawOrbitsPass(W, daysSinceEpoch, vs);
-    drawFlightsPass(daysSinceEpoch, vs, s.orbitViewMode || 'full');
+    drawFlightsPass(daysSinceEpoch, vs);
     // Lagrange point diamond markers for the active multi-leg flight
     drawLagrangeMarkers(daysSinceEpoch);
     // SOI boundary circles for flyby planets in the active flight

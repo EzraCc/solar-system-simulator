@@ -21,7 +21,8 @@ import {
   PLANET_ELEMENTS, PLANET_META, BODY_ROTATION, GALACTIC_MOTION_DIR_ECLIPTIC,
   GM_SUN_AU3_DAY2, HELIO_CUTOFF_AU, DAYS_PER_CENTURY, D2R, AU_KM, readyNbodyLeg, coastsReady, nbodyLegState,
 } from '../../../engine/index.js';
-import { legSamples, sliceSamples, slidingGrids } from './pathcache.js'; // v2
+import { legSamples, sliceSamples, slidingGrids, orbitStarts, orbitWindows, ORBIT_ALPHA, ORBIT_WIDTH } from './pathcache.js'; // v2
+export { orbitStarts, orbitWindows, ORBIT_ALPHA, ORBIT_WIDTH }; // v2: for solar.js (the start-up module list stays as it is)
 import { splitByPlanned, strokePlanned } from './planned.js'; // v2
 
 // v2: per-frame bindings (v1 closure globals).
@@ -541,6 +542,10 @@ export function drawFlightArcByTime(elements, tStart, tEnd) {
 // multi-revolution arcs render correctly; plain legs use drawFlightArc's
 // closed-form sweep.
 //
+// v2: opts.fade false: no per-leg fade (the selected craft's strength is its
+// orbit's, pathcache.js); opts.coast false: leave out the calculated lap
+// (drawCoastLap, drawn once however many windows the legs are cut into).
+//
 // opts.windowStart/windowEnd (days since J2000), if given, restrict
 // drawing to whatever portion of each leg falls within that range --
 // legs with no overlap at all are skipped outright. Omit both to draw
@@ -562,7 +567,7 @@ export function drawFlightArcByTime(elements, tStart, tEnd) {
 export const ESTIMATE_DASH = [6, 5];
 export function drawMultiLegArcs(flightKey, opts) {
   opts = opts || {};
-  const { windowStart, windowEnd, alphaScale = 1 } = opts;
+  const { windowStart, windowEnd, alphaScale = 1, fade = true, coast: withCoast = true } = opts;
   const raw   = FLIGHTS_RAW_get(flightKey);
   const hasGA = raw.legs.some(l => l.type === 'gravity_assist');
   const lambertEntries = raw.legs
@@ -629,7 +634,7 @@ export function drawMultiLegArcs(flightKey, opts) {
       if (drawStart >= drawEnd) return; // this leg doesn't overlap the window at all
     }
 
-    ctx.globalAlpha = Math.max(0.4, 1.0 - seqIndex * 0.15) * alphaScale;
+    ctx.globalAlpha = (fade ? Math.max(0.4, 1.0 - seqIndex * 0.15) : 1) * alphaScale;
     // A leg flagged "estimate" is a projection with no data behind it
     // (see docs/outer-missions-plan.md §3): drawn dashed so it reads as
     // a guess. Legs pinned by known endpoints and physics stay solid.
@@ -736,27 +741,34 @@ export function drawMultiLegArcs(flightKey, opts) {
     if (pts.length) segments.push(pts);
   }
 
-  // After the data: the calculated orbit of a craft still at work
-  // (coastAfterPath), dashed, up to the current date (one lap at most).
-  const coast = coastAfterPath(flightKey);
-  if (coast) {
-    let a = coast.tStart, b = Math.max(nowDays, coast.tStart); // v2: nowDays for daysSinceJ2000(simDate)
-    if (windowStart !== undefined) { a = Math.max(a, windowStart); b = Math.min(b, windowEnd); }
-    a = Math.max(a, b - coast.period);
-    if (b > a) {
-      ctx.globalAlpha = 0.6 * alphaScale;
-      ctx.setLineDash(ESTIMATE_DASH);
-      // v2: the lap up to now slides with the date: grid samples kept
-      // between frames (pathcache.js), v1's 300 per lap, exact ends.
-      const at = (tt) => computeFlightPosition({ elements: coast.elements }, tt);
-      const grid = _coastGrid(flightKey)(coast, coast.period / 300, a, b, at);
-      const pts = strokeWorld([at(a), ...grid, at(b)]);
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1.0;
-      if (pts && pts.length) { pts.estimate = true; segments.push(pts); }
-    }
+  if (withCoast) {
+    const pts = drawCoastLap(flightKey, { windowStart, windowEnd, alpha: 0.6 * alphaScale });
+    if (pts) segments.push(pts);
   }
   return segments;
+}
+
+// After the data: the calculated orbit of a craft still at work
+// (coastAfterPath), dashed, up to the current date (one lap at most).
+export function drawCoastLap(flightKey, { windowStart, windowEnd, alpha }) {
+  const coast = coastAfterPath(flightKey);
+  if (!coast) return null;
+  let a = coast.tStart, b = Math.max(nowDays, coast.tStart); // v2: nowDays for daysSinceJ2000(simDate)
+  if (windowStart !== undefined) { a = Math.max(a, windowStart); b = Math.min(b, windowEnd); }
+  a = Math.max(a, b - coast.period);
+  if (!(b > a)) return null;
+  ctx.globalAlpha = alpha;
+  ctx.setLineDash(ESTIMATE_DASH);
+  // v2: the lap up to now slides with the date: grid samples kept
+  // between frames (pathcache.js), v1's 300 per lap, exact ends.
+  const at = (tt) => computeFlightPosition({ elements: coast.elements }, tt);
+  const grid = _coastGrid(flightKey)(coast, coast.period / 300, a, b, at);
+  const pts = strokeWorld([at(a), ...grid, at(b)]);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1.0;
+  if (!pts || !pts.length) return null;
+  pts.estimate = true;
+  return pts;
 }
 
 /* -------------------------------------------------------------- markers */
