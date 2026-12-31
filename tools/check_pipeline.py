@@ -137,6 +137,34 @@ def lock():
     ok("it can't answer one, or start an agent", all("the coordinator's" in who(me + c).stderr for c in (["decide", "R001", "build", "me"], ["build", "R001"], ["run", "m", "text"])))
 
 
+def inbox():
+    """Messages reach an agent while it works, once, and it can't write them itself."""
+    box, mark = P.inbox_of("m", "text")
+    cmd = P.command("m", "text", "NEW", False)
+    hooks = json.loads(cmd[cmd.index("--settings") + 1])["hooks"]
+    run = lambda event: subprocess.run(hooks[event][0]["hooks"][0]["command"], shell=True, input=json.dumps({"hook_event_name": event}), capture_output=True, text=True)  # noqa: E731
+    ok("an empty inbox says nothing", run("PostToolUse").stdout == "" and run("Stop").stdout == "")
+    stops(P.tell, "m/text", "use the\nother file")
+    got = json.loads(run("PostToolUse").stdout or "{}").get("hookSpecificOutput") or {}
+    ok("a message comes after the next step, whole", got.get("hookEventName") == "PostToolUse" and "use the\nother file" in got.get("additionalContext", ""))
+    ok("  and only once", run("PostToolUse").stdout == "" and run("Stop").stdout == "")
+    stops(P.tell, "m/text", "one more thing")
+    late = json.loads(run("Stop").stdout or "{}")
+    ok("one that comes as it ends keeps it working", late.get("decision") == "block" and "one more thing" in late.get("reason", "") and "other file" not in late["reason"])
+    with open(box, "a") as f:
+        f.write('{"at": "half')
+    ok("a line still being written waits", run("PostToolUse").stdout == "" and run("PostToolUse").returncode == 0)
+    os.replace(mark, mark + ".old")
+    os.mkdir(mark)
+    r = run("PostToolUse")
+    ok("an inbox that fails never stops the agent", r.returncode == 0 and r.stdout == "" and "Error" in r.stderr)
+    os.rmdir(mark)
+    os.replace(mark + ".old", mark)
+    ok("a message for nobody is refused", "isn't being built" in (stops(P.tell, "no-such-task", "x") or "") and "no such job" in (stops(P.tell, "m/nothing", "x") or ""))
+    who = lambda cmd: subprocess.run(P.sandbox(cmd, "m/text", P.may_write("m", "text")), capture_output=True, text=True)  # noqa: E731
+    ok("the agent can't write its inbox, but can mark it read", who(["touch", box]).returncode != 0 and who(["touch", mark]).returncode == 0)
+
+
 def asked():
     quiet = lambda f, *a: stops(f, *a)  # noqa: E731
     ok("nothing is built before the coordinator says so", "not decided" in (stops(P.build, ["R001"]) or ""))
@@ -346,6 +374,7 @@ def pieces():
 if __name__ == "__main__":
     runner()
     lock()
+    inbox()
     asked()
     todo_folder()
     text_tool()

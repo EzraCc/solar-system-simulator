@@ -123,6 +123,8 @@ def clean():
     check([ph.in_refit(f, jd(a), jd(b)) for f, a, b in ((fit, "2015-03-01T00:00:00Z", "2015-03-01T06:00:00Z"),
            (fit, "2015-05-31T18:00:00Z", "2015-06-01T06:00:00Z"), (None, "2015-03-01T00:00:00Z", "2015-03-01T06:00:00Z"))] == [True, False, False],
           "no burn is added inside a stretch the thrust was fitted to end to end; one across its edge, or with no such stretch, is")
+    check([ph.in_refit(fit, jd("2015-03-01T00:00:00Z"), jd("2015-03-01T06:00:00Z"), [t]) for t in ("2015-03-01T09:00:00Z", "2015-03-04T00:00:00Z")] == [False, True],
+          "  but a real burn is fitted again within a day of a kick taken out of it for standing on a jump")
     off = ph.kicks_on_jumps([{"t": "2021-10-31T20:31:38Z", "dvMs": [0, .874, 0]}, {"t": "2023-02-16T23:58:52Z", "dvMs": [0, .023, 0]}], cr.jumps("bepicolombo"))
     check(off == ["2023-02-16T23:58:52Z"], "BepiColombo: the short ion firing of 2021-10-31 stays, the 2023-02-17 jump's step goes")
     near = [{"t": "2006-12-21T16:06:46Z", "dvMs": [2.9, -3.5, -10.1]}, {"t": "2006-11-14T16:13:11Z", "dvMs": [16.3, 11.6, 20.1]}]
@@ -247,6 +249,26 @@ def body_stays():
         check([round(gap(d)) for d in (-15, 3, 0.2, 15)] == [360, 60, 5, 360], "a body that passes Earth is sampled hourly near it and every 5 minutes close in")
     finally:
         fs.local_states, fs.fetch, fs.log = was
+    # a comet named by its designation, and its own law of gas (3I/ATLAS, from the header of its Horizons table)
+    head = ("Target body name: ATLAS (C/2025 N1)               {source: JPL#55}\nCenter body name: Sun (10)\nReference frame : Ecliptic of J2000.0\n"
+            "Output units    : AU-D\n   AMRAT=  0.   DT=  28.46531\n   A1= 4.618075847626E-8   A2= -9.559184908867E-9  A3= -8.294590115547E-9\n"
+            "   ALN=  1.            NK=  0.       NM=  2.       NN=  0.       R0=  1.\nJDTDB, Calendar Date (TDB), X, Y, Z, VX, VY, VZ,\n****\n")
+    row = "$$SOE\n2460983.500000000, A.D. 2025-Nov-04 00:00:00.0000, -1.36, -0.11, 0.079, -0.0088, 0.038, -0.0021,\n$$EOE\n"
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "a.txt"), "w") as f:
+            f.write(head + row)
+        with open(os.path.join(d, "b.txt"), "w") as f:
+            f.write((head + row).replace("2025 N1", "2025 N10").replace("2460983.5", "2460984.5"))
+        was, fs.HORIZONS = fs.HORIZONS, d
+        try:
+            check(list(fs.local_states("DES=C/2025 N1;CAP")[0]) == [2460983.5], "a comet's held rows are found by its designation, and no other comet's")
+        finally:
+            fs.HORIZONS = was
+    p = fs.horizons_push(head)
+    check(p["sun"] == {"alpha": 1, "r0": 1, "m": 2, "n": 0, "k": 0} and p["delay"] == 28.46531 and p["accel"][0] == 4.618075847626e-8
+          and fs.horizons_push("A1= 1E-9 A2= 0. A3= 0. ALN= .1112620426 NK= 4.6142 NM= 2.15 NN= 5.093 R0= 2.808")["sun"] == "water-ice",
+          "a comet's gas follows the law its Horizons header gives, the standard one by its name")
+    check(fs.number_of("152830;") == "152830" and fs.number_of("DES=50602050;") == "DES=50602050", "numbered bodies are named as before")
     check(not cr.has_files("no_such_craft") and not cr.has_files("hayabusa") and cr.has_files("dawn"),
           "a craft with no check, or with no public file, has no record to measure from")
 
