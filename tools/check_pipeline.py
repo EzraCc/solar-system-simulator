@@ -137,6 +137,19 @@ def lock():
     ok("it can't answer one, or start an agent", all("the coordinator's" in who(me + c).stderr for c in (["decide", "R001", "build", "me"], ["build", "R001"], ["run", "m", "text"])))
 
 
+def models():
+    """The cheaper model unless the coordinator asks for more, and an agent that goes on keeps its own."""
+    def default(agent):
+        with open(os.path.join(ROOT, ".claude", "agents", agent + ".md")) as f:
+            return re.search(r"^model: (\S+)$", f.read(), re.M).group(1)
+    ok("mission, engine, and ui agents use Sonnet unless told otherwise; the reviewer uses Opus",
+       [default(a) for a in ("mission", "engine", "ui", "reviewer")] == ["sonnet", "sonnet", "sonnet", "opus"])
+    first, on = P.model_for("m", "text", "opus", False), P.model_for("m", "text", None, True)
+    ok("an agent that goes on keeps the model it was given", first == "opus" and on == "opus")
+    ok("  unless another is asked for, and a new start forgets it",
+       P.model_for("m", "text", "sonnet", True) == "sonnet" and P.model_for("m", "text", None, False) is None and P.model_for("m", "text", None, True) is None)
+
+
 def inbox():
     """Messages reach an agent while it works, once, and it can't write them itself."""
     box, mark = P.inbox_of("m", "text")
@@ -374,6 +387,7 @@ def pieces():
 if __name__ == "__main__":
     runner()
     lock()
+    models()
     inbox()
     asked()
     todo_folder()
