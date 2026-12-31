@@ -1,6 +1,8 @@
 # Results: engine 0.39.1 against GMAT R2025a
 
-Written 2026-12-30 by `tools/check_engine_gmat.py --record`. Don't edit by hand. What the limits mean and why: [README](README.md).
+Written 2026-12-31 by `tools/check_engine_gmat.py --record`. Don't edit by hand. What the limits mean and why: [README](README.md).
+
+GMAT was flown again for this record. Every row is our engine against GMAT.
 
 The worst of 40 times along each flight. "app" is the same flight the way the app draws it.
 
@@ -16,8 +18,8 @@ The worst of 40 times along each flight. "app" is the same flight the way the ap
 | Parker Solar Probe's closest pass of the Sun (2024-12-24, 6.1 million km from its surface) | relativity | 0.0019 s | 0.012 s | 0.088 km | 0.54 km | ok |
 | Parker Solar Probe's closest pass of the Sun (2024-12-24, 6.1 million km from its surface) | sunlight | 0.0019 s | 0.014 s | 0.088 km | 0.59 km | ok |
 | Parker Solar Probe's closest pass of the Sun (2024-12-24, 6.1 million km from its surface) | app | 0.0019 s | 6 s | 0.09 km | 100 km | ok |
-| Lucy 360 km above Earth (2022-10-16) | planets | 0.000049 s | 0.01 s | 0.0072 km | 0.2 km | ok |
-| Lucy 360 km above Earth (2022-10-16) | relativity | 0.000049 s | 0.02 s | 0.014 km | 0.4 km | ok |
+| Lucy 360 km above Earth (2022-10-16) | planets | 0.000083 s | 0.01 s | 0.0097 km | 0.2 km | ok |
+| Lucy 360 km above Earth (2022-10-16) | relativity | 0.000011 s | 0.02 s | 0.0096 km | 0.4 km | ok |
 | Lucy 360 km above Earth (2022-10-16) | shape | 0.0042 s | 1.02 s | 6.8 km | 30.4 km | ok |
 | Lucy 360 km above Earth (2022-10-16) | app | 0.022 s | 6 s | 8.9 km | 100 km | ok |
 | OSIRIS-REx 17,200 km above Earth (2017-09-22) | planets | 0.000031 s | 0.01 s | 0.00032 km | 0.2 km | ok |

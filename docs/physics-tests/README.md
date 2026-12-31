@@ -58,9 +58,18 @@ since the last record, or if `engine/VERSION` is newer than the recorded results
 3. New force in the engine: add a step for it in `tools/gmat_cases.py`, with its limit and reason first, then fly GMAT
    (`tools/gmat_run.py`), then compare.
 
-It takes about 5 seconds and needs neither GMAT nor the mission files: GMAT's answers are kept in `tools/gmat_reference/`. Only new
-cases need GMAT, a local tool that isn't in this repository. Tested with 7 small errors planted in the engine, such as 0.03% more
-sunlight and a relativity factor of 3.99 for 4, and with a new version number: it caught all of them.
+**What each row compares.** Always our engine's answer with GMAT's, never with an earlier answer of our own. Where GMAT is
+installed, the check flies it again each time. GMAT is given nothing but the start, the masses, the planets' positions, and the
+settings; it works out the path with its own code. Its answers are also kept in `tools/gmat_reference/`, for two reasons: the
+check can run where GMAT isn't installed (it then says "kept answers"), and a live run that differs from them shows that a
+number we hand to GMAT changed. How to install GMAT: [local-files.md](../local-files.md).
+
+**What GMAT can't tell us.** It uses the masses, flattening, and sunlight we give it. If one of those is wrong, both programs are
+wrong together. So the check also holds our masses against JPL's DE440, and real craft are held against their own records by other
+checks (`check_encounters.py`, `check_earth_moon_coasts.py`, `check_asteroid_gravity.py`).
+
+**Does it notice mistakes?** Tested with 7 small errors planted in the engine, such as 0.03% more sunlight and a relativity factor
+of 3.99 for 4, and with a new version number: it caught all of them.
 
 ## How close is close enough
 

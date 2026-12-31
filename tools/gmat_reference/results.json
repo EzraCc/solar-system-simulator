@@ -1,7 +1,8 @@
 {
  "engine": "0.39.1",
  "gmat": "R2025a",
- "date": "2026-12-30",
+ "date": "2026-12-31",
+ "gmatFlown": true,
  "results": [
   {
    "case": "lucy-cruise",
@@ -118,10 +119,10 @@
    "step": "planets",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 4.92e-05,
-   "offKm": 0.00717,
-   "missKm": 0.00737,
-   "gmatOwnKm": 0.0068,
+   "alongS": 8.32e-05,
+   "offKm": 0.0097,
+   "missKm": 0.0101,
+   "gmatOwnKm": 0.00096,
    "how": "ok"
   },
   {
@@ -129,10 +130,10 @@
    "step": "relativity",
    "limitS": 0.02,
    "limitKm": 0.4,
-   "alongS": 4.93e-05,
-   "offKm": 0.0138,
-   "missKm": 0.0139,
-   "gmatOwnKm": 0.006,
+   "alongS": 1.12e-05,
+   "offKm": 0.00958,
+   "missKm": 0.00959,
+   "gmatOwnKm": 0.0036,
    "how": "ok"
   },
   {
@@ -140,10 +141,10 @@
    "step": "shape",
    "limitS": 1.02,
    "limitKm": 30.4,
-   "alongS": 0.0042,
+   "alongS": 0.00415,
    "offKm": 6.85,
    "missKm": 6.86,
-   "gmatOwnKm": 0.0012,
+   "gmatOwnKm": 0.002,
    "how": "ok"
   },
   {
@@ -153,8 +154,8 @@
    "limitKm": 100.0,
    "alongS": 0.0224,
    "offKm": 8.87,
-   "missKm": 8.91,
-   "gmatOwnKm": 0.0012,
+   "missKm": 8.9,
+   "gmatOwnKm": 0.002,
    "how": "ok"
   },
   {
