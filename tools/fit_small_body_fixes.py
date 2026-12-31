@@ -136,7 +136,9 @@ def horizons_id(key, name):
 
 # ------------------------------------------------------------------ Horizons: local first
 def number_of(hid):
-    return hid.rstrip(";").strip("'")
+    """What names the body in its Horizons table: its number, or a comet's designation ('DES=C/2025 N1;CAP' -> 'C/2025 N1')."""
+    m = re.match(r"DES=([A-Z]/\d{4} [^;]+);", hid)
+    return m.group(1) if m else hid.rstrip(";").strip("'")
 
 
 def local_states(hid):
@@ -468,7 +470,7 @@ def horizons_source(hid, texts, local_used, steps):
     archived (sorted by path)."""
     blobs = [t for t, _ in texts] + [open(os.path.join(HORIZONS, f), "rb").read().decode("utf-8", "replace") for f in sorted(local_used)]
     sol = next((m.group(1).strip() for m in (re.search(r"Target body name:[^\n]*\{source:\s*([^}]+)\}", t) for t in blobs) if m), None)
-    return {"id": f"hz-{number_of(hid)}-{dt.date.today():%Y-%m-%d}", "type": "horizons", "target": hid, "centre": "500@10", "solution": sol,
+    return {"id": f"hz-{re.sub(r'[^\w=]+', '-', number_of(hid))}-{dt.date.today():%Y-%m-%d}", "type": "horizons", "target": hid, "centre": "500@10", "solution": sol,
             "fetched": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "query": {"CENTER": "500@10", "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "J2000", "VEC_TABLE": "2",
                       "OUT_UNITS": "AU-D", "steps": steps},
@@ -555,14 +557,17 @@ def C_utc(et):
 
 
 def horizons_push(text):
-    """The same from a Horizons header (A1, A2, A3, DT; the law's constants must be the standard ones), or None."""
+    """The same from a Horizons header (A1, A2, A3, DT, and the law's constants where they aren't the standard ones), or None."""
     v = {k: float(m.group(1)) for k in ("A1", "A2", "A3", "DT", "ALN", "NK", "NM", "NN", "R0")
          if (m := re.search(rf"\b{k}=\s*([-+.\dE]+)", text))}
     if not any(v.get(k) for k in ("A1", "A2", "A3")):
         return None
+    sun = "water-ice"
     if any(abs(v.get(k, 0) / q - 1) > 1e-6 for k, q in (("ALN", 0.1112620426), ("NK", 4.6142), ("NM", 2.15), ("NN", 5.093), ("R0", 2.808))):
-        raise SystemExit(f"a gas law other than the standard one ({v}): add it to engine/push.js's `sun` form by hand")
-    return {"accel": [v.get(k, 0.0) for k in ("A1", "A2", "A3")], "sun": "water-ice", **({"delay": v["DT"]} if v.get("DT") else {}),
+        if any(k not in v for k in ("ALN", "NK", "NM", "NN", "R0")):
+            raise SystemExit(f"a gas law with constants missing ({v})")
+        sun = {"alpha": v["ALN"], "r0": v["R0"], "m": v["NM"], "n": v["NN"], "k": v["NK"]}      # 3I/ATLAS: 1/r^2
+    return {"accel": [v.get(k, 0.0) for k in ("A1", "A2", "A3")], "sun": sun, **({"delay": v["DT"]} if v.get("DT") else {}),
             "how": "JPL Horizons' own terms for this orbit", "law": "Marsden, Sekanina, and Yeomans 1973, AJ 78, 211"}
 
 

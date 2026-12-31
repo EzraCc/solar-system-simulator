@@ -53,7 +53,8 @@ export function bodyFacts(name) {
     if (sb.meta && sb.meta.dimensionsKm) f.push(['Size', sb.meta.dimensionsKm.map((x) => +x.toPrecision(3)).join(' × ') + ' km']);
     else if (sb.meta && sb.meta.radiusKm) f.push(['Radius', km(sb.meta.radiusKm)]);
     const e = sb.elements;
-    if (e && e.a) f.push(['Average distance from the Sun', `${e.a.toFixed(2)} AU`], ['Year', `${(e.a ** 1.5).toFixed(1)} Earth years`]);
+    // An open orbit passes the Sun once: no average distance, no year.
+    if (e && e.a > 0) f.push(['Average distance from the Sun', `${e.a.toFixed(2)} AU`], ['Year', `${(e.a ** 1.5).toFixed(1)} Earth years`]);
   }
   return f;
 }

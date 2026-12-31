@@ -28,6 +28,10 @@ published package), so entries are dated instead.
 - **One button makes the panel bigger,** not two. The handle still steps through
   the sizes.
 - **The heliosphere view is offered only for missions that flew past Pluto.**
+- **Interstellar comet 3I/ATLAS** is drawn around the weeks in November 2025 when Juice
+  watched it.
+- **Phobos and Deimos have better orbits of their own** (engine 0.42.2), used until their
+  detailed positions load: 26 and 86 km off at worst from 2001 to 2027, were 277 and 286.
 - **JUICE's path can be worked out again** (engine 0.42.1). A trial path went through
   the Earth, where our gravity maps, made for outside a planet, pulled without limit.
   Inside a planet they now fade toward the centre. No path in the app moves by more
