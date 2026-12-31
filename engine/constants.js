@@ -28,8 +28,11 @@ export const J2000_JD = 2451545.0; // 2000-01-01 12:00 TT
 export const D2R = Math.PI / 180;
 
 // mu_sun in AU^3 / day^2 (so that periods come out in days directly)
-// GM_sun = 1.32712440018e11 km^3/s^2
-export const GM_SUN_KM3_S2 = 1.32712440018e11;
+// Masses (GM, km^3/s^2) are JPL's DE440 (engine 0.42.0): R. S. Park et al. 2021, "The JPL Planetary and Lunar
+// Ephemerides DE440 and DE441", Astron. J. 161, 105, doi:10.3847/1538-3881/abd414, Table 2, in the digits of its file
+// header (https://ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440). Until then they were older rounded values
+// (Mercury 6e-6 too heavy: 75 km for BepiColombo 60 days after a pass).
+export const GM_SUN_KM3_S2 = 132712440041.279419;
 export const SEC_PER_DAY = 86400;
 export const GM_SUN_AU3_DAY2 = GM_SUN_KM3_S2 * (SEC_PER_DAY * SEC_PER_DAY) / (AU_KM * AU_KM * AU_KM);
 
@@ -39,10 +42,11 @@ export const GM_SUN_AU3_DAY2 = GM_SUN_KM3_S2 * (SEC_PER_DAY * SEC_PER_DAY) / (AU
 // sections; those duplicate declarations have been removed and the derived
 // constants (GM_EARTH_MOON_KM3_DAY2, GM_MARS_KM3_DAY2) still work because
 // these consts are now in scope before those derived values are computed.
-export const GM_MERCURY_KM3_S2 = 2.2032e4;
-export const GM_VENUS_KM3_S2   = 3.24859e5;
-export const GM_EARTH_KM3_S2   = 3.986004418e5;
-export const GM_MARS_KM3_S2    = 4.282837e4;
+export const GM_MERCURY_KM3_S2 = 22031.868551;
+export const GM_VENUS_KM3_S2   = 324858.592;
+export const GM_EARTH_KM3_S2   = 398600.435507;
+export const GM_MARS_KM3_S2    = 42828.375816;   // with Phobos and Deimos (1.4e-8 of it)
+// The giants alone, without their moons: DE440 has only the whole systems (below), so these stay as they were.
 export const GM_JUPITER_KM3_S2 = 1.26686534e8;
 export const GM_SATURN_KM3_S2  = 3.7931187e7;
 export const GM_URANUS_KM3_S2  = 5.793951e6;
@@ -51,7 +55,7 @@ export const GM_NEPTUNE_KM3_S2 = 6.836529e6;
 // a coast or a small body feels the moons' mass too (2.1e-4 of Jupiter's,
 // 2.5e-4 of Saturn's). Engine 0.25.0; planet-only values stay for orbits
 // and flybys about the planet itself.
-export const GM_SYSTEM_KM3_S2 = { Jupiter: 126712764.8, Saturn: 37940585.2, Uranus: 5794556.4, Neptune: 6836527.1, Pluto: 975.5 };
+export const GM_SYSTEM_KM3_S2 = { Jupiter: 126712764.1, Saturn: 37940584.8418, Uranus: 5794556.4, Neptune: 6836527.10058, Pluto: 975.5 };
 
 // SOI (Sphere of Influence) and Hill sphere radii in AU.
 // SOI:  r = a × (GM_planet / GM_sun)^(2/5)   — patched-conic domain boundary

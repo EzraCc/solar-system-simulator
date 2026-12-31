@@ -226,8 +226,23 @@ def same_as_v1_snapshot(key):
         return fa.read() == fb.read()
 
 
+def same_masses(route):
+    """v1's code with the engine's masses of today. v1 is frozen and keeps the ones from before DE440 (engine 0.42.0);
+    this check is about the code, so both sides get the same numbers."""
+    r = route.fetch()
+    text = r.text()
+    with open(os.path.join(REPO_ROOT, "engine", "constants.js")) as f:
+        masses = re.findall(r"^export const (GM_\w+_KM3_S2)\s*=\s*([\d.e+]+);", f.read(), re.M)
+    for name, value in masses:
+        text, n = re.subn(rf"(const {name}\s*=\s*)[\d.e+]+;", rf"\g<1>{value};", text)
+        if n != 1:
+            raise SystemExit(f"check_v2_parity: {name} is in v1's app.js {n} times, not once")
+    route.fulfill(response=r, body=text)
+
+
 def v1_page(browser, base, planet_fixes=False, flights_dir=None):
     page = browser.new_page()
+    page.route("**/src/js/app.js*", same_masses)
     serve_flights_from(page, flights_dir)
     if not planet_fixes:
         # v1 loads data/bodies/planet_fixes.json itself (v1/planet-fixes); the default run

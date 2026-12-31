@@ -32,8 +32,8 @@ points are the same to the last digit, so no waypoint changed.
 |---|---|---|---|
 | A planet's full gravity field, not only its flattening | Low passes: Psyche at Mars, Lucy at Earth | 30 s and 940 km, and 21 s and 220 km, after 180 days | **Added in engine 0.40.0**, to degree 8, for Earth, Mars, and Venus; what is left is under 1 s and 20 km |
 | The air, at the lowest passes | Lucy, 360 km above Earth | about 25 s and 790 km after 180 days, for a guess at the craft's size and drag | Don't model the air; let the pass carry one fitted "unknown force" |
-| Sunlight's drag on a moving craft (the light comes slightly from ahead) | Parker | 14 s in 180 days | Add: two lines, no new data, and it needs Parker's sunlight fitted again |
-| The latest masses (JPL's DE440) | BepiColombo at Mercury (ours is 6 parts in a million too heavy) | 6 s and 75 km after 60 days | Change the numbers |
+| Sunlight's drag on a moving craft (the light comes slightly from ahead) | Parker | 14 s in 180 days | **Added in engine 0.42.0** |
+| The latest masses (JPL's DE440) | BepiColombo at Mercury (ours was 6 parts in a million too heavy) | 6 s and 75 km after 60 days | **Changed in engine 0.42.0** |
 
 **A second bug, found while adding the field: our Mars pole was 1.6 degrees off,** so its flattening pushed craft the wrong way.
 Fixed in 0.40.0; Psyche's pass of Mars now agrees with GMAT, which has its own Mars, to 30 m. Two small "burns" we had fitted

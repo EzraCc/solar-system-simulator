@@ -19,6 +19,9 @@ split into time along the path and distance off it. Then the most complete step 
 It fails on: a miss past its limit (a step keeps the differences of the steps before it, so its limit adds to theirs); a
 miss that grew to more than twice what was recorded, though still within its limit (MOVED: find out why, then --record); a
 known miss (gmat_cases.KNOWN) that grew.
+
+GMAT has no drag of sunlight on a moving craft (Poynting-Robertson), so ours is switched off here, in every row, "app" too.
+That term is held against its published orbit-decay rates instead (tools/check_engine_nbody.py, 34).
 """
 import argparse
 import datetime as dt
@@ -49,7 +52,7 @@ JS = r"""async ({ runs, fixes }) => {
   const E = await import('/engine/index.js'), C = await import('/engine/coastlegs.js');
   E.setPlanetFixes(fixes);
   return runs.map((r) => {
-    const f = { planets: r.planets, relativity: r.relativity, srp: r.srp, thrust: r.thrust };
+    const f = { planets: r.planets, relativity: r.relativity, srp: r.srp, thrust: r.thrust, off: ['drag'] };   // GMAT has no such drag
     let table = null, t = r.t0, pos = r.pos, vel = r.vel;
     if (r.table) {
       const g = C.planetTable(r.t0, r.t0 + 1), T = r.table;   // the engine's own table, for its masses; positions replaced
@@ -216,6 +219,8 @@ def write_report(version, results, live):
          f"Written {dt.date.today().isoformat()} by `tools/check_engine_gmat.py --record`. Don't edit by hand. What the limits mean and why: [README](README.md).", "",
          ("GMAT was flown again for this record." if live else "GMAT was not flown again for this record: its kept answers were used.") + " Every row is our engine against GMAT.", "",
          "The worst of 40 times along each flight. \"app\" is the same flight the way the app draws it.", "",
+         "GMAT has no drag of sunlight on a moving craft (Poynting-Robertson, in our engine since 0.42.0), so ours is off in every row, \"app\" too. "
+         "It is checked against published orbit-decay rates instead (`tools/check_engine_nbody.py`, check 34).", "",
          "| Flight | Force added | Along the path | Limit | Off the path | Limit | |", "|---|---|---|---|---|---|---|"]
     for r in results:
         word = {"ok": "ok", "known": "known miss, below", "past": "**past its limit**"}[r["how"]]

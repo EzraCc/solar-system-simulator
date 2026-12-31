@@ -6,6 +6,13 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Sunlight also drags a little on a moving spacecraft, and now ours feel it** (engine
+  0.42.0). The light comes slightly from ahead, which moves Parker Solar Probe by
+  14 seconds in half a year, and the others hardly at all.
+- **The planets' masses are JPL's latest** (DE440). Ours for Mercury was 6 parts in
+  a million too heavy, which put BepiColombo 75 km off two months after a pass.
+- **When a spacecraft drops a module,** the calculated path no longer uses the new
+  mass a moment too early. On the drawn missions that was under half a kilometer.
 - **Opening a mission no longer stalls the app.** Paths are worked out in the
   background, one stretch at a time: first the one the spacecraft is on now, then
   the rest, and the mission you picked before any other. On a slowed-down phone

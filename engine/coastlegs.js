@@ -438,9 +438,10 @@ function nearBody(bodies, r, nears) {
 // time order (A and B: the push after and before each sample, coastSample; samples at every accepted step, the turn between samples
 // capped at dTheta about the Sun, and about a body the craft is near; near[k]
 // is that body's index in COAST_BODIES, past its end a small body in the order of `bodies`, or -1) and stats.
+// off: terms left out, as nbody.js integrate's (['drag'] to compare with a program that has no drag of sunlight).
 // Exported for the tools' checks against Horizons.
 export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = true, srp = null, thermal = null, thrust = null,
-  tol = COAST_TOL, dTheta = COAST_DTHETA, maxStepDays = COAST_MAX_STEP, table = null, moon = true, bodies = [] }) {
+  tol = COAST_TOL, dTheta = COAST_DTHETA, maxStepDays = COAST_MAX_STEP, table = null, moon = true, bodies = [], off = null }) {
   const part = { name: 'craft', pos, vel };
   if (srp) part.srp = srp;
   if (thermal) part.thermal = thermal;
@@ -451,6 +452,7 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
     if (spans.length || kicks.length) part.thrust = { ...thrust, spans, kicks };
   }
   const sys0 = makeSystem({ star: { name: 'Sun', gm: GM_SUN_AU3_DAY2 }, particles: [part], epoch: t0 });
+  if (off) sys0.off = Object.fromEntries(off.map((q) => [q, true]));   // integrate() checks the names
   const tab = planets ? table || planetTable(t0, t1, PLANET_TABLE_DAYS, moon, bodies) : null;
   if (tab && bodies.join() !== tab.small.map((q) => q.name).join()) throw new Error('coast legs: the table was made for other small bodies than ' + bodies.join());
   const buf = new Float64Array((tab ? tab.gms.length : 0) * 3), bA = new Float64Array(buf.length), bB = new Float64Array(buf.length);
@@ -475,7 +477,7 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
     const d = Math.hypot(r[0] - buf[j], r[1] - buf[j + 1], r[2] - buf[j + 2]);
     return { k, w: Math.hypot(...[0, 1, 2].map((c) => u[c] - (bB[j + c] - bA[j + c]) / (2 * DT))) / d };
   };
-  // the craft's acceleration less the Sun's point-mass pull (planets, 1PN, light, thrust) at a sample:
+  // the craft's acceleration less the Sun's point-mass pull (planets, 1PN, light and its drag, thrust) at a sample:
   // coastSample adds it to the arcs about the Sun. Where the push changes at once (a thrust switch, a step in mass or
   // area), side -1 reads it just before and 1 just after
   const acc = new Float64Array(6), gmS = GM_SUN_AU3_DAY2;
@@ -498,6 +500,8 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
   const plateLaws = (srp && srp.plates || []).flatMap((pl) => [pl.areaM2, pl.tiltDeg]);
   for (const q of [srp && srp.areaM2, srp && srp.areaM2 && srp.areaM2.scale, srp && srp.massKg, thermal && thermal.areaM2, thermal && thermal.massKg, ...plateLaws])
     if (Array.isArray(q)) for (const p of q) if ((p[0] - t0) * (t1 - p[0]) > 0) stops.add(p[0]);
+  // ... and where the craft's own heat steps
+  if (thermal && Array.isArray(thermal.own) && Array.isArray(thermal.own[0])) for (const p of thermal.own) if ((p[0] - t0) * (t1 - p[0]) > 0) stops.add(p[0]);
   const switches = new Set([...(sys0.thrustEdges || []), ...stops]);
   const addPush = (q) => { const sw = switches.has(q.t), a = pert(q, sw ? 1 : 0); A.push(a); B.push(sw ? pert(q, -1) : a); };
   addPush(sys0);
@@ -505,7 +509,7 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
   ends.push(t1);
   let s = sys0, steps = 0, rejected = 0;
   for (const te of ends) {
-    s = integrate(s, te, { method: 'rkf78', tol, relativity, forces, maxStep,
+    s = integrate(s, te, { method: 'rkf78', tol, relativity, forces, maxStep, off,
       onStep: (q) => { ts.push(q.t); P.push(rel(q)); V.push(relV(q)); addPush(q); lastNear = nearOf(q); near.push(lastNear.k); } });
     steps += s.stats.steps; rejected += s.stats.rejected;
   }
