@@ -27,6 +27,7 @@ LOGS = os.path.join(HERE, ".cache", "checks")
 QUICK = {
     "check_v2_planet_states": "planet states shipped with each flight",
     "check_engine_nbody": "n-body integrator",
+    "check_engine_gmat": "the physics against NASA's GMAT; recorded for this engine version",
     "check_v2_parity": "built v2 data against data/",
     "check_earth_moon_coasts": "coasts near Earth against Horizons",
     "check_encounters": "planets at every encounter; flybys flown against Horizons",

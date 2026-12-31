@@ -477,6 +477,16 @@ modules v2 needs at the start become one `v2/src/main.js`; the views loaded on d
 running modules. Code and styles are asked for with `?v=` and a hash, so a returning phone can't mix old files with new ones. No Node. The source isn't touched, so `python -m http.server` on the repo still runs
 the separate modules. `check_bundle.py` compares both copies: exports, and every flight's positions, to the last digit.
 
+## `check_engine_gmat.py`, `gmat_run.py`, `physics_gaps.py` — the physics against GMAT
+
+What was found, the limits, and what to do when the engine changes: [docs/physics-tests](../docs/physics-tests/README.md).
+
+- `check_engine_gmat.py` compares the engine with GMAT's stored answers (in `check_all.py`); `--record` writes the results.
+- `gmat_cases.py` holds the flights, the limits, and the known misses.
+- `gmat_run.py [case ...]` flies the cases in GMAT, for new or changed ones.
+- `physics_gaps.py [--record]` measures the forces we leave out. It and `gmat_run.py` need GMAT and the mission files; in a worktree
+  set `NAIF_DIR` to the main checkout's `sources/naif`.
+
 ## `work.py` — the to-do folder
 
 Tasks are small text files in `work/` (not in git), one each, in plain words, in folders: `ui/`, `engine/`, `missions/`,

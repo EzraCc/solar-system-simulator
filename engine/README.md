@@ -14,6 +14,9 @@ Import everything from `index.js`.
 
 Check: `v2/dev/core-smoke.html`, an ES-module page run headless with Playwright. It loads seven full v1 flight files, exercises the API, tests the laziness path, and logs the results. Spot-checked against the unmodified v1 page through its `window.__VERIFY__` hook, 287 flight positions and all body samples matched v1 exactly (0 km).
 
+**Changed the engine?** `tools/check_all.py` compares it with NASA's GMAT and fails until the results are recorded for the new
+version: [docs/physics-tests](../docs/physics-tests/README.md).
+
 ## Modules
 
 | Module | v1 lines | Contents |
