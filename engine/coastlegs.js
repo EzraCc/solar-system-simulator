@@ -132,6 +132,7 @@ export const COAST_TOL = 1e-12;       // rkf78 relative tolerance (1e-11: up to 
 export const COAST_DTHETA = 0.05;     // rad turned about the Sun per sample (read by coastSample)
 export const PLANET_TABLE_DAYS = 0.5;  // days (1 until 0.27.0: Mercury near perihelion was off enough to turn a 160 km flyby by 1.8 m/s)
 export const COAST_MAX_STEP = 4;      // days, whatever the angular rate
+const SWITCH_DT = 1e-6;               // days (0.09 s) to either side of a switch, to read the push before and after it
 export const MOON_TABLE_DAYS = 0.25;  // the Moon's table step (4-point Lagrange: ~0.1 km)
 const KM3S2 = SEC_PER_DAY * SEC_PER_DAY / (AU_KM * AU_KM * AU_KM);
 const MU_MOON = GM_MOON_KM3_S2 / (GM_EARTH_KM3_S2 + GM_MOON_KM3_S2);
@@ -426,8 +427,8 @@ function nearBody(bodies, r, nears) {
 }
 
 // Integrate a craft from (t0, pos, vel) to t1 (TT days since J2000;
-// heliocentric ecliptic J2000, AU and AU/day). Returns {ts, P, V, near} in
-// time order (samples at every accepted step, the turn between samples
+// heliocentric ecliptic J2000, AU and AU/day). Returns {ts, P, V, A, B, near} in
+// time order (A and B: the push after and before each sample, coastSample; samples at every accepted step, the turn between samples
 // capped at dTheta about the Sun, and about a body the craft is near; near[k]
 // is that body's index in COAST_BODIES, past its end a small body in the order of `bodies`, or -1) and stats.
 // Exported for the tools' checks against Horizons.
@@ -468,16 +469,17 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
     return { k, w: Math.hypot(...[0, 1, 2].map((c) => u[c] - (bB[j + c] - bA[j + c]) / (2 * DT))) / d };
   };
   // the craft's acceleration less the Sun's point-mass pull (planets, 1PN, light, thrust) at a sample:
-  // coastSample adds it to the arcs about the Sun
+  // coastSample adds it to the arcs about the Sun. Where the push changes at once (a thrust switch, a step in mass or
+  // area), side -1 reads it just before and 1 just after
   const acc = new Float64Array(6), gmS = GM_SUN_AU3_DAY2;
-  const pert = (q) => {
-    accelerations(q, q.x, q.v, acc, relativity, q.t);
+  const pert = (q, side = 0) => {
+    accelerations(q, q.x, q.v, acc, relativity, q.t + side * SWITCH_DT);
     for (const f of forces) f(q.t, q.x, q.v, acc, q);
     const r = rel(q), r3 = Math.hypot(r[0], r[1], r[2]) ** 3;
     return [0, 1, 2].map((j) => acc[3 + j] - acc[j] + gmS * r[j] / r3);
   };
   const n0 = nearOf({ t: t0, x: [0, 0, 0, ...pos], v: [0, 0, 0, ...vel] });
-  const ts = [t0], P = [pos.slice()], V = [vel.slice()], near = [n0.k], A = [pert(sys0)];
+  const ts = [t0], P = [pos.slice()], V = [vel.slice()], near = [n0.k], A = [], B = [];
   let lastNear = n0;
   const maxStep = (s) => {
     const w = Math.max(rate(rel(s), relV(s)), lastNear.w);
@@ -489,16 +491,19 @@ export function integrateCoast({ t0, pos, vel, t1, planets = true, relativity = 
   const plateLaws = (srp && srp.plates || []).flatMap((pl) => [pl.areaM2, pl.tiltDeg]);
   for (const q of [srp && srp.areaM2, srp && srp.areaM2 && srp.areaM2.scale, srp && srp.massKg, thermal && thermal.areaM2, thermal && thermal.massKg, ...plateLaws])
     if (Array.isArray(q)) for (const p of q) if ((p[0] - t0) * (t1 - p[0]) > 0) stops.add(p[0]);
+  const switches = new Set([...(sys0.thrustEdges || []), ...stops]);
+  const addPush = (q) => { const sw = switches.has(q.t), a = pert(q, sw ? 1 : 0); A.push(a); B.push(sw ? pert(q, -1) : a); };
+  addPush(sys0);
   const ends = [...stops].sort((a, b) => (t1 > t0 ? a - b : b - a));
   ends.push(t1);
   let s = sys0, steps = 0, rejected = 0;
   for (const te of ends) {
     s = integrate(s, te, { method: 'rkf78', tol, relativity, forces, maxStep,
-      onStep: (q) => { ts.push(q.t); P.push(rel(q)); V.push(relV(q)); A.push(pert(q)); lastNear = nearOf(q); near.push(lastNear.k); } });
+      onStep: (q) => { ts.push(q.t); P.push(rel(q)); V.push(relV(q)); addPush(q); lastNear = nearOf(q); near.push(lastNear.k); } });
     steps += s.stats.steps; rejected += s.stats.rejected;
   }
-  if (t1 < t0) { ts.reverse(); P.reverse(); V.reverse(); near.reverse(); A.reverse(); }
-  return { ts, P, V, A, near, steps, rejected };
+  if (t1 < t0) { ts.reverse(); P.reverse(); V.reverse(); near.reverse(); A.reverse(); B.reverse(); }
+  return { ts, P, V, A, B, near, steps, rejected };
 }
 
 const stateOf = (b, what) => {
@@ -539,32 +544,34 @@ export function solveCoast(leg, forces, opts = {}) {
   const missF = Math.hypot(...[0, 1, 2].map((j) => fwd.P[nF][j] - b.pos[j])) * AU_KM;
   const dvF = Math.hypot(...[0, 1, 2].map((j) => fwd.V[nF][j] - b.vel[j])) * AU_KM / 86.4;
   const join = leg.join || 'blend';
-  let ts = fwd.ts, P = fwd.P, V = fwd.V, A = fwd.A, missB = null, steps = fwd.steps;
+  let ts = fwd.ts, P = fwd.P, V = fwd.V, A = fwd.A, B = fwd.B, missB = null, steps = fwd.steps;
   const near = fwd.near;
   if (join === 'blend') {
     const bwd = integrateCoast({ ...run, t0: T1, pos: b.pos, vel: b.vel, t1: T0 });
     steps += bwd.steps;
     missB = Math.hypot(...[0, 1, 2].map((j) => bwd.P[0][j] - a.pos[j])) * AU_KM;
     const h = T1 - T0;
-    P = []; V = []; A = [];
+    P = []; V = []; A = []; B = [];
     for (let k = 0; k < ts.length; k++) {
       const t = ts[k], u = (t - T0) / h, w = u * u * (3 - 2 * u), dw = 6 * u * (1 - u) / h, ddw = 6 * (1 - 2 * u) / (h * h);
       // a kick's two samples share a time: read the backward arc on the same side
       const side = k + 1 < ts.length && ts[k + 1] === t ? -1 : k > 0 && ts[k - 1] === t ? 1 : 0;
-      const F = { pos: fwd.P[k], vel: fwd.V[k], acc: fwd.A[k] }, B = coastSample(bwd, t, side);
-      P.push([0, 1, 2].map((j) => (1 - w) * F.pos[j] + w * B.pos[j]));
-      V.push([0, 1, 2].map((j) => (1 - w) * F.vel[j] + w * B.vel[j] + dw * (B.pos[j] - F.pos[j])));
-      A.push([0, 1, 2].map((j) => (1 - w) * F.acc[j] + w * B.acc[j] + 2 * dw * (B.vel[j] - F.vel[j]) + ddw * (B.pos[j] - F.pos[j])));
+      const F = { pos: fwd.P[k], vel: fwd.V[k] }, G = coastSample(bwd, t, side);
+      P.push([0, 1, 2].map((j) => (1 - w) * F.pos[j] + w * G.pos[j]));
+      V.push([0, 1, 2].map((j) => (1 - w) * F.vel[j] + w * G.vel[j] + dw * (G.pos[j] - F.pos[j])));
+      const push = (f, g) => [0, 1, 2].map((j) => (1 - w) * f[j] + w * g[j] + 2 * dw * (G.vel[j] - F.vel[j]) + ddw * (G.pos[j] - F.pos[j]));
+      A.push(push(fwd.A[k], G.acc));
+      B.push(fwd.B[k] === fwd.A[k] ? A[k] : push(fwd.B[k], coastSample(bwd, t, -1).acc));
     }
     // exact at both fixes
     P[0] = a.pos.slice(); V[0] = a.vel.slice(); P[ts.length - 1] = b.pos.slice(); V[ts.length - 1] = b.vel.slice();
   } else if (join !== 'forward') throw new Error('coast legs: join is blend or forward, not ' + join);
   const tsU = ts.map((t, k) => (k === 0 ? d0 : k === ts.length - 1 ? d1 : toUTC(t)));
-  return { tStart: d0, tEnd: d1, ts: tsU, tt: ts, P, V, A, near, join, missKm: [missF, missB], dvMs: dvF,
+  return { tStart: d0, tEnd: d1, ts: tsU, tt: ts, P, V, A, B, near, join, missKm: [missF, missB], dvMs: dvF,
     steps, ms: performance.now() - t0, forces };
 }
 
-// {pos, vel, acc} at t from samples {ts, P, V, A, near}: two-body arcs about
+// {pos, vel, acc} at t from samples {ts, P, V, A, B, near}: two-body arcs about
 // the Sun from the neighbouring samples, each plus the other acceleration A
 // (planets, 1PN, light, thrust), linear between the two samples, blended
 // with w = s^2 (3 - 2 s) (exact at each sample, velocity continuous; the
@@ -574,13 +581,16 @@ export function solveCoast(leg, forces, opts = {}) {
 // (seg.near), a cubic Hermite through both (steps there are capped by the
 // craft's speed over its distance from that body, so the cubic misses by
 // well under a km). A kick is two samples at one time (before, after): t
-// exactly there reads the one after, or the one before with side -1.
+// exactly there reads the one after, or the one before with side -1. A push
+// that switches on or off is one sample with two accelerations: A just after
+// it, for the step that follows, and B just before it, for the step that ends
+// there (one push for both, before 0.39.2, put the path up to 550 km off).
 export function coastSample(seg, t, side = 0) {
-  const { ts, P, V, A, near } = seg;
+  const { ts, P, V, A, near } = seg, B = A && (seg.B || A);
   let lo = 0, hi = ts.length - 1;
-  const at = (k) => ({ pos: P[k].slice(), vel: V[k].slice(), acc: A ? A[k].slice() : [0, 0, 0] });
-  if (t <= ts[0]) return at(t === ts[0] && side >= 0 && ts[1] === t ? 1 : 0);
-  if (t >= ts[hi]) return at(t === ts[hi] && side < 0 && ts[hi - 1] === t ? hi - 1 : hi);
+  const at = (k, before = side < 0) => ({ pos: P[k].slice(), vel: V[k].slice(), acc: A ? (before ? B : A)[k].slice() : [0, 0, 0] });
+  if (t <= ts[0]) return at(t === ts[0] && side >= 0 && ts[1] === t ? 1 : 0, false);   // the ends: the push inside the leg
+  if (t >= ts[hi]) return at(t === ts[hi] && side < 0 && ts[hi - 1] === t ? hi - 1 : hi, true);
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
   if (t === ts[lo]) return at(side < 0 && lo > 0 && ts[lo - 1] === t ? lo - 1 : lo);
   const h = ts[hi] - ts[lo], u = (t - ts[lo]) / h, w = u * u * (3 - 2 * u), dw = 6 * u * (1 - u) / h;
@@ -590,11 +600,11 @@ export function coastSample(seg, t, side = 0) {
     const d00 = (6 * u2 - 6 * u) / h, d10 = 3 * u2 - 4 * u + 1, d01 = (-6 * u2 + 6 * u) / h, d11 = 3 * u2 - 2 * u;
     return { pos: [0, 1, 2].map((j) => h00 * P[lo][j] + h10 * h * V[lo][j] + h01 * P[hi][j] + h11 * h * V[hi][j]),
              vel: [0, 1, 2].map((j) => d00 * P[lo][j] + d10 * V[lo][j] + d01 * P[hi][j] + d11 * V[hi][j]),
-             acc: A ? [0, 1, 2].map((j) => (1 - u) * A[lo][j] + u * A[hi][j]) : [0, 0, 0] };
+             acc: A ? [0, 1, 2].map((j) => (1 - u) * A[lo][j] + u * B[hi][j]) : [0, 0, 0] };
   }
   const ta = t - ts[lo], tb = t - ts[hi];
   const a = keplerDrift(GM_SUN_AU3_DAY2, P[lo], V[lo], ta), b = keplerDrift(GM_SUN_AU3_DAY2, P[hi], V[hi], tb);
-  const Aa = A ? A[lo] : [0, 0, 0], Ab = A ? A[hi] : [0, 0, 0];
+  const Aa = A ? A[lo] : [0, 0, 0], Ab = A ? B[hi] : [0, 0, 0];
   for (let j = 0; j < 3; j++) {   // the acceleration linear between the two samples (jerk J)
     const J = (Ab[j] - Aa[j]) / h;
     a.pos[j] += 0.5 * Aa[j] * ta * ta + J * ta * ta * ta / 6; a.vel[j] += Aa[j] * ta + 0.5 * J * ta * ta;

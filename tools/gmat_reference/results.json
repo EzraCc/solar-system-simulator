@@ -1,5 +1,5 @@
 {
- "engine": "0.39.1",
+ "engine": "0.39.2",
  "gmat": "R2025a",
  "date": "2026-12-31",
  "gmatFlown": true,
@@ -273,11 +273,11 @@
    "step": "app",
    "limitS": 6.0,
    "limitKm": 100.0,
-   "alongS": 14.2,
-   "offKm": 643.0,
-   "missKm": 684.0,
+   "alongS": 0.000153,
+   "offKm": 0.0211,
+   "missKm": 0.0211,
    "gmatOwnKm": 0.00021,
-   "how": "known"
+   "how": "ok"
   },
   {
    "case": "psyche-kick",
