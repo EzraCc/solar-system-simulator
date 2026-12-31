@@ -1278,6 +1278,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
     // Debug/test hooks: what the last frame drew.
     get renderedBodies() { return renderedBodies; },
     get viewLoading() { const v = curScope === 'heliosphere' ? 'helio' : curScope === 'solar' ? null : 'system'; return !!v && !views[v]; }, // its code isn't here yet (checks)
+    get craftWaiting() { return waiting; }, // some craft's paths are still to be worked out, one a frame (checks)
     get renderedPaths() { return renderedPaths; },
     get systemMarks() { return systemMarks && { ...systemMarks, sunStats }; },
     destroy() { gestures.detach(); unsub(); needFns.clear(); tapFns.clear(); partFns.clear(); hoverFns.clear(); },

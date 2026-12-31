@@ -6,7 +6,7 @@
 import { get, set, subscribe } from './state.js';
 
 const frameFns = new Set();
-let rafId = 0, lastMs = 0, dirty = true;
+let rafId = 0, lastMs = 0, dirty = true, inTick = false;
 
 export function onFrame(fn) { frameFns.add(fn); requestRedraw(); return () => frameFns.delete(fn); }
 
@@ -19,20 +19,28 @@ function shouldRun() {
 }
 
 function ensureRunning() {
-  if (!rafId && shouldRun()) { lastMs = 0; rafId = requestAnimationFrame(tick); }
+  // During a tick, dirty is enough: tick() asks for the next frame itself. A
+  // second request here would start a second loop, and while playing neither
+  // ends: ten of them drew every frame ten times and froze a phone (2026-12-31).
+  if (!inTick && !rafId && shouldRun()) { lastMs = 0; rafId = requestAnimationFrame(tick); }
 }
 
 function tick(ms) {
   rafId = 0;
-  const s = get();
-  if (s.playing && lastMs) {
-    const dt = Math.min((ms - lastMs) / 1000, 0.25); // clamp after tab sleeps
-    set({ days: s.days + dt * s.speed });
+  inTick = true;
+  try {
+    const s = get();
+    if (s.playing && lastMs) {
+      const dt = Math.min((ms - lastMs) / 1000, 0.25); // clamp after tab sleeps
+      set({ days: s.days + dt * s.speed });
+    }
+    lastMs = ms;
+    dirty = false;
+    for (const fn of frameFns) fn(get());
+  } finally { // a frame that throws must not stop the clock
+    inTick = false;
+    if (shouldRun()) rafId = requestAnimationFrame(tick);
   }
-  lastMs = ms;
-  dirty = false;
-  for (const fn of frameFns) fn(get());
-  if (shouldRun()) rafId = requestAnimationFrame(tick);
 }
 
 subscribe((s, changed) => {

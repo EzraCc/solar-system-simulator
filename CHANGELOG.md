@@ -6,6 +6,12 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **The app no longer freezes when you go from a planet's view to the Solar
+  System** while playing. Drawing the other craft one by one started a new
+  animation loop each time, and none of them ended: about ten after one switch,
+  over thirty after a few, each drawing the whole view again on every frame. Now
+  there is only ever one, and a frame that fails no longer stops the clock. A new
+  check opens every view of every mission (`tools/check_v2_views.py`).
 - **Venus, Earth, and Mars pull as they really are, close up** (engine 0.40.0).
   A craft that passes them now feels their uneven gravity (to degree 8), turning
   with the planet, and not only their flattening. Checked against NASA's GMAT on

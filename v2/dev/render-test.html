@@ -116,14 +116,14 @@ try {
       (s.scope !== 'solar' ? ` · ${s.scope}` : '') + (s.mode !== 'explore' ? ` · ${s.mode}` : '');
   });
 
-  // Settled = no path loads, nor a view's code, in flight across a few frames.
+  // Settled = no path loads, nor a view's code, in flight, nor a craft waiting its turn, across a few frames.
   RT.settle = async () => {
     const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     let quiet = 0;
     for (let i = 0; i < 600 && quiet < 4; i++) {
       requestRedraw();
       await frame();
-      quiet = RT.inflight === 0 && !view.viewLoading ? quiet + 1 : 0;
+      quiet = RT.inflight === 0 && !view.viewLoading && !view.craftWaiting ? quiet + 1 : 0;
     }
     return true;
   };
