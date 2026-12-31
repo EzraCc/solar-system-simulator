@@ -148,6 +148,11 @@ user-visible text says "phase(s)" (F12).
   links too), and on a return visit unless the link opens a certain point (`flight`, `date`, a camera view...). On a first visit (`v2.intro` not `seen`, motion not reduced) the list is read one line per 0.5 s; loading never
   waits. The list keeps `id="boot"` until the app is drawn behind the screen; `#app` is inert until Launch. Checks set
   `v2.launch = 'auto'` to close it by itself.
+- **The launch check's names** are consoles in NASA's mission control: flight dynamics (the engine: it works out
+  trajectories), ground control (the app's own code and styles), navigation (the position data), flight activities (the
+  mission list), communications (word from the spacecraft: the startup file), public affairs (the tutorial and Help), and
+  science (the planets drawn). From NASA's "Artemis I Mission Control at a Glance"; science was added for Artemis II
+  ("Meet NASA's New Artemis II Science Officers").
 - **Welcome card and Help (F20, `help.js`).** The "What is this?" card opens only from Help; Escape or a tap outside it
   dismisses it. Hints wait while it or Help is open. Help opens from More ("Help: controls and map key")
   and from the Display menu's Help group: the intro again (and a button to show the card), controls (gestures, camera
