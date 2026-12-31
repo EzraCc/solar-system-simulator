@@ -312,7 +312,11 @@
           <input type="search" id="ms-q" placeholder="Search name, agency, target…" autocomplete="off" spellcheck="false" enterkeyhint="search">
           <button type="button" class="chip ms-sort" id="ms-sort" aria-label="Sort: A to Z. Change to launch date">A–Z</button>
         </div>
-        <div class="ms-filters" id="ms-filters"></div>
+        <div class="ms-fbar">
+          <button type="button" class="chip" id="ms-fbtn" aria-expanded="false" aria-controls="ms-filters">Filters</button>
+          <button type="button" class="chip ms-clear" id="ms-clear" hidden>Clear filters</button>
+        </div>
+        <div class="ms-filters" id="ms-filters" hidden></div>
         <p class="ms-count muted" id="ms-count" role="status"></p>
         <ul class="active-list" id="ms-list" aria-label="Missions"></ul>
       </div>

@@ -27,13 +27,15 @@ const CTX = {
   system: (s) => s.scope.startsWith('system:') && viewerOn(s),
   viewer: (s) => viewerOn(s),
 };
+// The details open with the mission: only once they are put away is it worth saying how to get them back.
+const cardAway = (s) => document.getElementById('app').dataset.card !== 'on' || !panelOpen(s);
 export const HINTS = [
   { id: 'row', ctx: 'now-list', idle: 3, sel: '#active-list [data-flight]', text: 'Tap a spacecraft to follow it' },
   { id: 'date', ctx: 'explore', idle: 5, sel: '#hud-date', text: 'Tap the date to travel in time' },
   { id: 'missions', ctx: 'explore', idle: 12, sel: '#tab-missions', text: 'Search every mission here' },
   { id: 'scope', ctx: 'explore', idle: 16, sel: '#hud-scope', text: 'Switch to a planet’s system view' },
   { id: 'phase-next', ctx: 'mission', idle: 4, sel: '#chap-next', text: 'Step through the mission’s phases' },
-  { id: 'mission-card', ctx: 'mission', idle: 8, sel: '#chap-name', text: 'Tap the name for the mission card' },
+  { id: 'mission-card', ctx: 'mission', when: cardAway, idle: 8, sel: '#chap-name', text: 'Tap the name for the mission’s story' },
   { id: 'mission-exit', ctx: 'mission', idle: 14, sel: '#chap-exit', text: 'This × leaves the mission' },
   { id: 'system-back', ctx: 'system', idle: 6, sel: '#hud-scope', text: 'Back to the Solar System from here' },
   { id: 'camera', ctx: 'viewer', idle: 25, sel: '#cam-toggle', text: 'Camera buttons: zoom, rotate, pan' },
@@ -148,7 +150,7 @@ export function mountHints() {
     if (!document.getElementById('intro').hidden || !document.getElementById('help').hidden) { if (cur) clear(); return; }
     if (cur) {
       // Keep it attached; drop it (for now) if its context or control went away.
-      const e = cur.ctx in since ? visibleTarget(cur.sel) : null;
+      const e = cur.ctx in since && (!cur.when || cur.when(s)) ? visibleTarget(cur.sel) : null;
       if (!e) clear();
       else {
         if (e !== target) { target.classList.remove('hint-target'); target = e; e.classList.add('hint-target'); }
@@ -158,7 +160,7 @@ export function mountHints() {
     }
     if (now - lastAction < QUIET) return;
     for (const h of HINTS) {
-      if (done[h.id] || !(h.ctx in since)) continue;
+      if (done[h.id] || !(h.ctx in since) || (h.when && !h.when(s))) continue;
       if (now - Math.max(since[h.ctx], lastAction) < h.idle * 1000) continue;
       const e = visibleTarget(h.sel);
       if (!e) continue;

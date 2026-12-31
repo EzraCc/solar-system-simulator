@@ -6,7 +6,7 @@
 // the ⚙ Display button (display.js). Entering a system view sets v1's
 // system speed and returning to the Solar System restores the user's solar
 // speed (F4).
-import { SYSTEM_VIEW_PRIMARIES, dateFromDaysSinceJ2000 } from '../../../engine/index.js';
+import { SYSTEM_VIEW_PRIMARIES, dateFromDaysSinceJ2000, resolveLockedMoonElements, systemPrimaryForBodyName } from '../../../engine/index.js';
 import { SYSTEM_DEFAULT_SPEED } from '../render/scopes.js';
 import { get, set, subscribe } from '../state.js';
 import { formatDate } from './router.js';
@@ -70,14 +70,33 @@ export function scopeName(scope) {
   return scope && scope.startsWith('system:') ? scope.slice(7) + ' system' : 'Solar System';
 }
 
-// Systems relevant now: the locked body's, and the selected flight's
-// primaries (derived.primaries plus any files.sys entry).
+// The planet whose view shows a body named in the index ('Mars', 'venus',
+// 'Titan', 'Pluto and Charon'), or null (an asteroid, a comet).
+function planetOf(name) {
+  for (const n of [name, String(name).charAt(0).toUpperCase() + String(name).slice(1)]) {
+    const p = systemPrimaryForBodyName(n);
+    if (p) return p;
+    const m = resolveLockedMoonElements(n);
+    if (m) return systemPrimaryForBodyName(m.primaryName);
+  }
+  return null;
+}
+// Timeline entries that don't put the craft at the body: contact lost on the
+// way there, or a picture taken from afar.
+const NOT_THERE = new Set(['lost', 'observation']);
+
+// Systems relevant now: the locked body's, and every planet on the selected
+// flight's route: where it left from and went (derived.destinations, in route
+// order), its timeline, and the planets with a stay or a pass of their own.
 export function relevantSystems(s, index) {
   const out = [];
   const add = (p) => { if (p && SYSTEM_VIEW_PRIMARIES.includes(p) && !out.includes(p)) out.push(p); };
   if (s.lockedBody) add(s.lockedBody === 'Pluto and Charon' ? 'Pluto' : s.lockedBody);
   const rec = s.selectedFlight && index && index.flights[s.selectedFlight];
   if (rec) {
+    add('Earth');
+    for (const n of (rec.derived && rec.derived.destinations) || []) add(planetOf(n));
+    for (const e of rec.timeline || []) if (e.body && !NOT_THERE.has(e.kind)) add(planetOf(e.body));
     for (const p of (rec.derived && rec.derived.primaries) || []) add(p);
     for (const p of Object.keys((rec.derived && rec.derived.passes) || {})) add(p); // flybys on the Sun-centred path
     for (const p of Object.keys((rec.files && rec.files.sys) || {})) add(p);
@@ -138,7 +157,7 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
   // A URL that boots into a system view gets its speed too.
   if (lastScope.startsWith('system:')) set({ speed: systemSpeed(lastScope.slice(7)) });
 
-  // ---- F5: scope chip + menu (never dead: every system is listed) ----
+  // ---- F5: scope chip + menu (every system; with a mission selected, only those on its route) ----
   function item(label, value, checked, extra) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -168,7 +187,8 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
       items.push(sep(s.selectedFlight ? 'On this route' : 'Here'));
       for (const p of rel) items.push(item(`${p} system`, 'system:' + p, s.scope === 'system:' + p, 'rel'));
     }
-    const rest = SYSTEM_VIEW_PRIMARIES.filter((p) => !rel.includes(p));
+    // A mission lists the planets it went to and no others (user, 2026-12-30).
+    const rest = s.selectedFlight ? [] : SYSTEM_VIEW_PRIMARIES.filter((p) => !rel.includes(p));
     if (rest.length) {
       items.push(sep(rel.length ? 'Other planet systems' : 'Planet systems'));
       for (const p of rest) items.push(item(`${p} system`, 'system:' + p, s.scope === 'system:' + p));

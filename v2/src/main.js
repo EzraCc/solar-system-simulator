@@ -54,7 +54,7 @@ mountViewer();
 mountTabs();
 mountSheet();
 const panel = mountPanel();
-const now = mountNow(index);
+const now = mountNow(index, { onSelect: (k) => cards.follow(k) });
 mountSelection(index);
 // Only one HUD popover open at a time.
 const closers = {};
@@ -140,7 +140,7 @@ if (view.setInsets) watchInsets((i) => { view.setInsets(i); requestRedraw(); });
 
 // Canvas taps: mission lock, route popover, disambiguation picker (ui/taps.js).
 // "Open card" from the route popover opens the body card.
-const taps = mountTaps(view, index, { chapters, openCard: (body) => cards.openBody(body), openStory: (key, body, t) => cards.openStory(key, body, t) });
+const taps = mountTaps(view, index, { chapters, openCard: (body) => cards.openBody(body), follow: (k) => cards.follow(k), openStory: (key, body, t) => cards.openStory(key, body, t) });
 
 // A chapter jump frames the view: the system primary, else the whole path.
 let lastChapterJump = null;

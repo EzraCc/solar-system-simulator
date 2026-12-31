@@ -6,6 +6,19 @@ published package), so entries are dated instead.
 
 ## 2026-12-30
 
+- **A tap on a mission opens its story.** Picking a mission in a list, or its
+  spacecraft in the view, now opens its details below the playhead, with the
+  written story unfolded where there is one. The view stays on screen.
+- **Playhead: larger icons for events, small dots for milestones.** Flybys,
+  arrivals, and landings have larger icons over the track. Milestones (a failed
+  reaction wheel, a fuel leak) are small dots on it; a tap shows the name and
+  the date and goes there.
+- **Mission filters are folded away** under one Filters button, in groups that
+  open and wrap. Several choices can be on at once, and each chosen space
+  agency shows its full name, with the country where the name doesn't say it.
+- **With a mission selected, the view menu lists only the planets it went to.**
+  The list now also has the destinations it was missing (Mars for Mariner 9 and
+  Curiosity, Venus for Magellan), and Earth.
 - **The written stories are in the app.** The mission card of each of the
   twelve audited missions has a Story section, with a part for each flyby. A
   tap on an event of the playhead, or on a body the mission visits, offers a

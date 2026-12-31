@@ -124,7 +124,7 @@ function rowPhase(key, rec, t, guess) {
   return [c.title, KIND_CLASS[c.kind] || 'cruise'];
 }
 
-export function mountNow(index) {
+export function mountNow(index, { onSelect } = {}) {
   const countEl = document.getElementById('now-count');
   const form = document.getElementById('date-form');
   const native = document.getElementById('date-native');
@@ -234,7 +234,7 @@ export function mountNow(index) {
   }
   list.addEventListener('click', (e) => {
     const b = e.target.closest('[data-flight]');
-    if (b) selectFlight(b.dataset.flight);
+    if (b) (onSelect || selectFlight)(b.dataset.flight);
   });
 
   function renderSelected(s) {
