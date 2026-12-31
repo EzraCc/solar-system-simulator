@@ -103,6 +103,14 @@
  33. Small bodies outside their fixes (smallbodyfixes.js, engine 0.39.1):
      between samples the curve follows the integration within 0.2 of
      1e-5 r, from 0.3 AU out; samples are 16 days apart past 2 AU.
+ 34. Sunlight's drag on a moving craft (Poynting-Robertson, engine
+     0.42.0): an orbit shrinks and rounds at the published rates (Burns,
+     Lamy and Soter 1979, eqs. 47 and 48); a tilted plate and lopsided
+     heat equal a force worked out from the light as the craft sees it;
+     the craft's own heat has no drag; off ['drag'] is the engine without.
+ 35. A step that ends at a jump in area, mass, or own heat reads the value
+     before it, one that starts there the value after (engine 0.42.0),
+     forward and backward: the same as two runs with constant values.
 
     tools/.venv/bin/python tools/check_engine_nbody.py
 """
@@ -592,7 +600,7 @@ JS = r"""async () => {
     const beta = 0.02, el = { a: 1.4, e: 0.35, i: 0.3, Om: 0.5, w: 0.9, M: 0.2 };
     const st = N.elementsToState(K, el);
     const sys = N.makeSystem({ star: { name: 'S', gm: K }, particles: [{ name: 'c', pos: st.pos, vel: st.vel, srp: { beta } }] });
-    const T = 900, s1 = N.integrate(sys, T, { method: 'rkf78', tol: 1e-13 });
+    const T = 900, s1 = N.integrate(sys, T, { method: 'rkf78', tol: 1e-13, off: ['drag'] });   // the drag: 34
     const want = N.keplerDrift(K * (1 - beta), st.pos, st.vel, T);
     const e = dist(N.bodyState(s1, 'c').pos, want.pos);
     const sun = { name: 'S', gm: K };
@@ -618,15 +626,15 @@ JS = r"""async () => {
     const flat = dist(run(mk({ cr: 1.3, areaM2: [[0, 30], [500, 30]], massKg: [[0, 4000], [500, 4000]] })), run(mk({ cr: 1.3, areaM2: 30, massKg: 4000 })));
     // linear loss 4000 -> 3000 kg over 0..400 d with a step to 2000 kg at 250 d
     const mass = [[0, 4000], [250, 3375], [250, 2000], [400, 1800]];
-    const mAt = (t) => (t < 250 ? 4000 - 2.5 * t : 2000 - (200 / 150) * (t - 250));
-    const ref = (t, x, v, out) => {
+    // each piece with the mass on its own side of the step (its last stages stand exactly at 250 d)
+    const refOf = (mAt) => (t, x, v, out) => {
       const b = unit * 1.3 * 30 / mAt(t), dx = x[3] - x[0], dy = x[4] - x[1], dz = x[5] - x[2], r2 = dx * dx + dy * dy + dz * dz, f = b * K / (r2 * Math.sqrt(r2));
       out[3] += f * dx; out[4] += f * dy; out[5] += f * dz;
     };
     // integrate in two pieces so neither run steps across the step at 250 d
-    const two = (sys, opts) => N.integrate(N.integrate(sys, 250, { tol: 1e-13, ...opts }), 400, { tol: 1e-13, ...opts });
-    const sched = N.bodyState(two(mk({ cr: 1.3, areaM2: 30, massKg: mass })), 'c').pos;
-    const indep = N.bodyState(two(mk(null), { forces: [ref] }), 'c').pos;
+    const two = (sys, o1, o2 = o1) => N.integrate(N.integrate(sys, 250, { tol: 1e-13, ...o1 }), 400, { tol: 1e-13, ...o2 });
+    const sched = N.bodyState(two(mk({ cr: 1.3, areaM2: 30, massKg: mass }), { off: ['drag'] }), 'c').pos;
+    const indep = N.bodyState(two(mk(null), { forces: [refOf((t) => 4000 - 2.5 * t)] }, { forces: [refOf((t) => 2000 - (200 / 150) * (t - 250))] }), 'c').pos;
     const effect = dist(sched, run(mk({ cr: 1.3, areaM2: 30, massKg: 4000 })));
     const ends = N.scheduleAt(mass, -5) === 4000 && N.scheduleAt(mass, 999) === 1800 && N.scheduleAt(mass, 250) === 2000 && N.scheduleAt(mass, 125) === 3687.5;
     const at = N.srpBetaAt({ cr: 1.3, areaM2: 30, massKg: mass }, sun, 100), atWant = unit * 1.3 * 30 / 3750;
@@ -653,7 +661,7 @@ JS = r"""async () => {
       const s = K / (rn * rn);
       for (let j = 0; j < 3; j++) out[3 + j] += s * (kt * T[j] + kn * Nn[j]);
     };
-    const rtn = run(mk({ thermal: { k: [0, kt, kn] } })), indep = run(mk({}), { forces: [ref] }), none = run(mk({}));
+    const rtn = run(mk({ thermal: { k: [0, kt, kn] } }), { off: ['drag'] }), indep = run(mk({}), { forces: [ref] }), none = run(mk({}));
     const offRun = dist(N.bodyState(N.integrate(mk({ thermal: { k: [0, kt, kn] } }), 100, { tol: 1e-13, off: ['thermal'] }), 'c').pos,
                         N.bodyState(N.integrate(mk({}), 100, { tol: 1e-13 }), 'c').pos);
     let whRefuses = false;
@@ -793,6 +801,7 @@ JS = r"""async () => {
       const h = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]], hn = Math.hypot(...h), Nn = h.map((q) => q / hn);
       return { rn, R, Nn, T: [Nn[1] * R[2] - Nn[2] * R[1], Nn[2] * R[0] - Nn[0] * R[2], Nn[0] * R[1] - Nn[1] * R[0]] };
     };
+    const noDrag = { off: ['drag'] };   // the forces written by hand here have none (34)
     const mass = 600, byR = [[0.1, 2], [0.5, 6], [1.2, 9]];
     // the monotone cubic written out for these three points: slopes 0 at the ends; inside,
     // Fritsch and Butland's weighted harmonic mean of the two secants (both positive here)
@@ -801,13 +810,13 @@ JS = r"""async () => {
     const areaAt = (r) => (r <= 0.1 ? 2 : r >= 1.2 ? 9 : r < 0.5 ? herm((r - 0.1) / 0.4, 0.4, 2, 0, 6, mMid) : herm((r - 0.5) / 0.7, 0.7, 6, mMid, 9, 0));
     const rPoly = [1.5, 6, -2.5], polyArea = (r) => Math.max(0, rPoly[0] + rPoly[1] * r + rPoly[2] * r * r);
     const refP = (t, x, v, out) => { const g = geo(x, v), b = unit * 1.4 * polyArea(g.rn) / mass, f = b * K / (g.rn * g.rn); for (let j = 0; j < 3; j++) out[3 + j] += f * g.R[j]; };
-    const pLaw = run(mk({ cr: 1.4, areaM2: { rPoly }, massKg: mass })), pInd = run(mk(null), { forces: [refP] });
+    const pLaw = run(mk({ cr: 1.4, areaM2: { rPoly }, massKg: mass }), noDrag), pInd = run(mk(null), { forces: [refP] });
     // through the points, and no overshoot between them
     let through = true, mono = true, prev = -1;
     for (let r = 0.05; r <= 1.3; r += 0.01) { const b = N.srpBetaAt({ cr: 1, areaM2: { byR }, massKg: 1 }, sun, 0, {}, r) / unit; if (b < prev - 1e-12 || b > 9 + 1e-12 || b < 2 - 1e-12) mono = false; prev = b; }
     for (const [r, A] of byR) through = through && Math.abs(N.srpBetaAt({ cr: 1, areaM2: { byR }, massKg: 1 }, sun, 0, {}, r) / unit - A) < 1e-12;
     const refR = (t, x, v, out) => { const g = geo(x, v), b = unit * 1.4 * areaAt(g.rn) / mass, f = b * K / (g.rn * g.rn); for (let j = 0; j < 3; j++) out[3 + j] += f * g.R[j]; };
-    const rLaw = run(mk({ cr: 1.4, areaM2: { byR }, massKg: mass })), rInd = run(mk(null), { forces: [refR] });
+    const rLaw = run(mk({ cr: 1.4, areaM2: { byR }, massKg: mass }), noDrag), rInd = run(mk(null), { forces: [refR] });
     const flatR = dist(run(mk({ cr: 1.4, areaM2: { byR: [[0.1, 5], [2, 5]] }, massKg: mass })), run(mk({ cr: 1.4, areaM2: 5, massKg: mass })));
     // a plate facing the star: cr = 1 + s + 2d/3
     const sp = 0.3, df = 0.2;
@@ -822,8 +831,8 @@ JS = r"""async () => {
         for (let j = 0; j < 3; j++) out[3 + j] += w * s * ca * ((1 - sp) * g.R[j] - 2 * (sp * ca + df / 3) * n[j]);
       }
     };
-    const tl = run(mk({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt }], massKg: mass })), tlInd = run(mk(null), { forces: [plateRef(false)] });
-    const mr = run(mk({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt, mirror: true }], massKg: mass })), mrInd = run(mk(null), { forces: [plateRef(true)] });
+    const tl = run(mk({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt }], massKg: mass }), noDrag), tlInd = run(mk(null), { forces: [plateRef(false)] });
+    const mr = run(mk({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt, mirror: true }], massKg: mass }), noDrag), mrInd = run(mk(null), { forces: [plateRef(true)] });
     const sideways = dist(tl, mr);
     const bAt = N.srpBetaAt({ plates: [{ areaM2: 5, specular: sp, diffuse: df, tiltDeg: tilt }], massKg: mass }, sun, 0);
     const bWant = unit * 5 / mass * Math.cos(th) * ((1 - sp) + 2 * (sp * Math.cos(th) + df / 3) * Math.cos(th));
@@ -873,7 +882,7 @@ JS = r"""async () => {
       out[6] += k * dx; out[7] += k * dy; out[8] += k * dz;
     };
     const T = 3;
-    const pos = (sys, o = {}) => N.bodyState(N.integrate(sys, T, { tol: 1e-13, ...o }), 'c', 'P').pos;
+    const pos = (sys, o = {}) => N.bodyState(N.integrate(sys, T, { tol: 1e-13, off: ['drag'], ...o }), 'c', 'P').pos;
     const shd = pos(mk(true)), ind = pos(mk(null, false), { forces: [ref] }), noSh = pos(mk(null));
     const named = dist(pos(mk(['P'])), shd);
     check('shadow: fraction against a brute-force disc count; an orbit through the shadow equals an independent force and differs from none; named body equals all',
@@ -1029,6 +1038,65 @@ JS = r"""async () => {
       if (dir > 0) say.push(`${q} AU ${w.toFixed(3)}`);
     }
     check('small bodies: between samples the curve is within 0.2 of 1e-5 r at any distance; 16 days apart past 2 AU', worst < 0.2 && far === S.SMALL_BODY_SAMPLE_DAYS, `closest to the Sun, and worst: ${say.join(', ')}; ${far} d`);
+  }
+  // 34. sunlight's drag on a moving craft (Poynting-Robertson)
+  {
+    const sun = { name: 'S', gm: K }, c = N.C_AU_PER_DAY, beta = 1e-3, mu = K * (1 - beta), a0 = 0.1, e0 = 0.4;
+    // whole orbits, from perihelion: what is left is the slow change alone
+    const v0 = Math.sqrt(mu / a0 * (1 + e0) / (1 - e0)), days = 10 * 2 * Math.PI * Math.sqrt(a0 ** 3 / mu);
+    const orbit = (off) => {
+      const s = N.bodyState(N.integrate(N.makeSystem({ star: sun, particles: [{ name: 'c', pos: [a0 * (1 - e0), 0, 0], vel: [0, v0, 0], srp: { beta } }] }), days, { tol: 1e-14, off }), 'c', 'S');
+      const rn = Math.hypot(...s.pos), v2 = s.vel.reduce((q, x) => q + x * x, 0), h = s.pos[0] * s.vel[1] - s.pos[1] * s.vel[0], a = 1 / (2 / rn - v2 / mu);
+      return { a, e: Math.sqrt(1 - h * h / (mu * a)) };
+    };
+    const w = orbit(), still = orbit(['drag']), eta = beta * K / c;
+    const da = (w.a - a0) / days / (-(eta / a0) * (2 + 3 * e0 * e0) / (1 - e0 * e0) ** 1.5), de = (w.e - e0) / days / (-2.5 * eta / (a0 * a0) * e0 / Math.sqrt(1 - e0 * e0));
+    const flat = Math.abs(still.a / a0 - 1);
+    // a tilted plate, and lopsided heat, by hand: light that comes at c R - u (so turned, and stronger or weaker), on a craft that points at where it sees the star
+    const st = N.elementsToState(K, { a: 0.6, e: 0.7, i: 0.05, Om: 0.3, w: 1.1, M: 0.4 }), unit = N.srpBeta({ cr: 1, areaM2: 1, massKg: 1 }, sun);
+    const run = (p, o = {}) => N.bodyState(N.integrate(N.makeSystem({ star: sun, particles: [{ name: 'c', pos: st.pos, vel: st.vel, ...p }] }), 300, { tol: 1e-14, ...o }), 'c').pos;
+    const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], one = (a) => { const n = Math.hypot(...a); return a.map((q) => q / n); };
+    const seen = (f) => (t, x, v, o) => {
+      const r = [0, 1, 2].map((j) => x[3 + j] - x[j]), u = [0, 1, 2].map((j) => v[3 + j] - v[j]), rn = Math.hypot(...r), ray = r.map((q, j) => c * q / rn - u[j]);
+      const L = one(ray), Nn = one(X(r, u)), T = X(Nn, L), F = f(L, T, Nn), s = K / (rn * rn) * (Math.hypot(...ray) / c) ** 2;
+      for (let j = 0; j < 3; j++) o[3 + j] += s * F[j];
+    };
+    const sp = 0.3, df = 0.2, th = 40 * Math.PI / 180, area = 50, m = 600, ca = Math.cos(th);
+    const plate = { srp: { plates: [{ areaM2: area, specular: sp, diffuse: df, tiltDeg: 40 }], massKg: m } };
+    const plateF = seen((L, T) => { const n = L.map((q, j) => -ca * q + Math.sin(th) * T[j]); return L.map((q, j) => unit * area / m * ca * ((1 - sp) * q - 2 * (sp * ca + df / 3) * n[j])); });
+    const k = [3e-5, 2e-5, -1e-5], heatF = seen((L, T, Nn) => L.map((q, j) => k[0] * q + k[1] * T[j] + k[2] * Nn[j]));
+    const share = (p, f) => { const a = run(p); return dist(a, run({}, { forces: [f] })) / dist(a, run(p, { off: ['drag'] })); };
+    const sPlate = share(plate, plateF), sHeat = share({ thermal: { k } }, heatF);
+    const own = { thermal: { own: [-3e-9, 1e-9, 2e-9] } }, ownSame = dist(run(own), run(own, { off: ['drag'] }));
+    check("sunlight's drag (Poynting-Robertson): an orbit shrinks and rounds at the rates of Burns et al. 1979; a tilted plate and lopsided heat equal the light as the craft sees it; own heat has none",
+          Math.abs(da - 1) < 5e-4 && Math.abs(de - 1) < 5e-4 && flat < 1e-10 && sPlate < 2e-3 && sHeat < 2e-3 && ownSame === 0,
+          `over 10 orbits (${days.toFixed(0)} d, e 0.4): da/dt ${da.toFixed(5)}, de/dt ${de.toFixed(5)} of the published rates, without drag a changes by ${flat.toExponential(1)}; plate and heat off by ${sPlate.toExponential(1)} and ${sHeat.toExponential(1)} of the drag; own heat ${ownSame}`);
+  }
+  // 35. jumps in area, mass, and own heat: each step reads its own side
+  {
+    const sun = { name: 'S', gm: K }, st = N.elementsToState(K, { a: 1, e: 0.2, i: 0.1, Om: 0.3, w: 1, M: 0.5 }), tj = 30.1234567, end = 60;
+    const go = (p, s, t0, t1) => N.bodyState(N.integrate(N.makeSystem({ star: sun, particles: [{ name: 'c', ...s, ...p }], epoch: t0 }), t1, { tol: 1e-13 }), 'c', 'S');
+    const srp = (areaM2, massKg = 1500) => ({ srp: { cr: 1.3, areaM2, massKg } }), jump = (a, b) => [[0, a], [tj, a], [tj, b]], spans = [{ t0: -1, t1: 61, forceN: [0, 0.05, 0.01] }];
+    const one = [1e-8, 0, 0], two = [-2e-8, 1e-8, 0];
+    const cases = { area: [srp(jump(80, 40)), srp(80), srp(40)], mass: [srp(80, jump(1500, 900)), srp(80, 1500), srp(80, 900)],
+      'area by distance': [srp({ byR: [[0.5, 60], [1.5, 90]], scale: jump(1, 0.5) }), srp({ byR: [[0.5, 60], [1.5, 90]] }), srp({ byR: [[0.5, 30], [1.5, 45]] })],
+      'thrust over mass': [{ thrust: { spans, massKg: jump(1500, 900) } }, { thrust: { spans, massKg: 1500 } }, { thrust: { spans, massKg: 900 } }],
+      'own heat': [{ thermal: { own: [[0, one], [tj, two]] } }, { thermal: { own: one } }, { thermal: { own: two } }] };
+    let worst = 0; const say = [];
+    for (const [name, [law, a, b]] of Object.entries(cases)) {
+      const fwd = dist(go(law, go(law, st, 0, tj), tj, end).pos, go(b, go(a, st, 0, tj), tj, end).pos);
+      const back = dist(go(law, go(law, st, end, tj), tj, 0).pos, go(a, go(b, st, end, tj), tj, 0).pos);
+      worst = Math.max(worst, fwd, back); say.push(`${name} ${(Math.max(fwd, back) * 149597870.7).toExponential(1)} km`);
+    }
+    // a step's start plus its length can round past the jump it lands on: many jump times, one is enough to show it
+    let odd = 0;
+    for (let k = 0; k < 60; k++) {
+      const t = 0.002 + k * 0.0049, p = srp([[-1, 80], [t, 80], [t, 40]]);
+      odd = Math.max(odd, dist(go(p, st, -0.7, t).vel, go(srp(80), st, -0.7, t).vel));
+    }
+    const q = [[0, 1], [5, 1], [5, 2], [9, 2]], sides = [N.scheduleAt(q, 5), N.scheduleAt(q, 5, 4), N.scheduleAt(q, 5, 6), N.scheduleAt(q, 9, 7), N.scheduleAt([[0, 1], [5, 1], [5, 2]], 5, 4)].join();
+    check('a jump in area, mass, or own heat: the step that ends there reads the value before it, the next one the value after (forward and backward)',
+          worst < 1e-12 && odd === 0 && sides === '2,1,2,2,1', `30 days later, against two runs with constant values: ${say.join(', ')}; 60 other jump times ${odd}; at the jump ${sides}`);
   }
   return out;
 }"""
