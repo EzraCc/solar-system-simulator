@@ -21,7 +21,7 @@
 // "rewind time". Exception (P3): a chapter is a place in time, so when Back
 // changes the chapter it restores that entry's date too. A chapter jump
 // (chapter and days in one set()) pushes.
-import { daysSinceJ2000, dateFromDaysSinceJ2000 } from '../../../engine/index.js';
+import { daysSinceJ2000, dateFromDaysSinceJ2000, getRaw } from '../../../engine/index.js';
 import { get, set, subscribe } from '../state.js';
 
 export const TABS = ['now', 'missions', 'bodies', 'learn', 'more'];
@@ -93,6 +93,9 @@ function navFromURL(params) {
     p.lockedBody = null; p.selectedFlight = via.key;
     if (date === null) { p.days = via.days; p.playing = false; }
   }
+  // A heliosphere link with a mission that never went past Pluto (no
+  // heliosphere path) opens the Solar System with that mission.
+  if (p.scope === 'heliosphere' && p.selectedFlight && !getRaw(p.selectedFlight)?.files?.helio) p.scope = 'solar';
   if (p.selectedFlight && /^\d+$/.test(chapter || '')) p.chapter = +chapter;
   p.mode = modeFor(p);
   return p;

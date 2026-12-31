@@ -41,11 +41,9 @@ export function mountSheet(root = document.getElementById('sheet')) {
     set({ sheet: SNAPS[j] });
   }
 
-  // F5b: the panel's own controls, in its header: ^ expands one step,
-  // × minimizes to peek (closes the landscape drawer).
-  const up = root.querySelector('#sheet-up');
+  // F5b: × in the panel's header minimizes to peek (closes the landscape
+  // drawer). The handle is what sizes a phone's panel.
   const min = root.querySelector('#sheet-min');
-  up.addEventListener('click', () => step(1));
   // (× itself: panel.js closePanel, F16; focus returns to the handle on a phone.)
   min.addEventListener('click', () => { if (layout() === 'phone' && get().viewer !== 'closed') handle.focus(); });
 
@@ -134,9 +132,7 @@ export function mountSheet(root = document.getElementById('sheet')) {
     handle.setAttribute('aria-label', `Panel size: ${LABEL[s.sheet]}. ${next === 'peek' ? 'Collapse' : 'Expand'}`);
     if (s.sheet === 'peek') body.scrollTop = 0;
     const lay = layout();
-    up.hidden = lay !== 'phone' || s.sheet === 'full' || s.viewer === 'closed';
     min.hidden = lay !== 'desktop' && s.sheet === 'peek' && s.viewer !== 'closed';
-    up.setAttribute('aria-label', s.sheet === 'peek' ? 'Expand the panel to half' : 'Expand the panel to full');
   }
   // --sheet-px: the sheet's live height, for things that ride on top of it
   // (the chapter bar on a phone), drags included.
