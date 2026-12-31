@@ -37,6 +37,7 @@ QUICK = {
     "check_planet_tables": "craft files on older planet tables moved to DE440; every file's record of its table",
     "check_handovers": "drawn positions where a path passes between Sun and planet, every flight",
     "check_pull_tool": "Horizons tool: encounters found, fix ids",
+    "check_unknown_force": "Unknown forces: found where one acted, refused where none did",
     "check_body_data": "planets, moons, asteroids: held rows and waypoints against JPL's files",
     "check_anchor_path": "calculated paths: New Horizons from three anchors, against its fixes",
     "check_pipeline": "mission-audit runner, text tool, thrust pieces",

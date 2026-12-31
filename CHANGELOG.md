@@ -6,6 +6,15 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Something pushed a craft, and nobody knows what? Now we say so.** When a calculated path
+  drifts off the record, the placement tool first looks for one push that explains it (a
+  single nudge, or a steady one with a start and an end) and flies that, labelled
+  "unknown force", instead of pulling the path back at a point halfway. It has to hold
+  on parts of the record it never saw, and it is never placed on a jump in the record or
+  close to a planet. No mission's file has changed yet (`tools/unknown_force.py`).
+- **Burns planned in a craft's last months before arrival are now flown.** The tool
+  stopped looking when the craft came near the planet, 13 months early for Juice, whose
+  10 m/s burn of June 2030 was left out.
 - **Older orbits fade when a spacecraft is selected.** Its current orbit is strong,
   the one before it duller, and all others faint. Around a planet, only the current
   orbit and the one before it are drawn.

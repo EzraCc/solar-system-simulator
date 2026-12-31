@@ -1520,6 +1520,10 @@ def run_f20(p, base, vp, ctx_opts, ck):
     page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
     page.wait_for_timeout(1500)
     ck.check(vp, "F20: Tips off suppresses the welcome card", not page.locator("#intro").is_visible())
+    # A launch-check line the browser has read only half of (a slow connection) has no label yet.
+    half = page.evaluate("""() => { const d = document.createElement('div'); d.id = 'boot'; d.innerHTML = '<ul><li data-k="ui">Interface</li></ul>';
+      document.body.append(d); try { window.__boot.count(); return 'ok'; } catch (e) { return String(e); } finally { d.remove(); } }""")
+    ck.check(vp, "F20: a launch-check line read only half way does no harm", half == "ok", half)
     ck.check(vp, "F20 no console errors", not errors, " | ".join(errors[:3]))
     browser.close()
 

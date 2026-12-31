@@ -48,7 +48,7 @@
   function paint() {
     for (const [k, [s, text]] of Object.entries(state)) {
       const li = $('#boot li[data-k="' + k + '"]');
-      if (li) { li.dataset.s = s; li.lastElementChild.textContent = text; }
+      if (li && li.lastElementChild) { li.dataset.s = s; li.lastElementChild.textContent = text; } // a line may be read only half way
     }
   }
   function count() {
