@@ -35,6 +35,7 @@ There is no build step for the app: plain ES modules, no framework, no Node.
 | `tools/check_v2_parity.py` | Full parity with v1, every flight and body (currently 0 km on 117 flights) |
 | `tools/check_v2_render.py` | Solar view: drawing, pick, gestures, on-demand data; screenshots against v1 |
 | `tools/check_v2_ui.py` | Shell and Now tab on phone, landscape and desktop sizes; URL and Back |
+| `tools/check_v2_views.py` | Every view of every mission opened while playing: one animation loop, no errors, the clock keeps going |
 
 ## Plans
 
