@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Older orbits fade when a spacecraft is selected.** Its current orbit is strong,
+  the one before it duller, and all others faint. Around a planet, only the current
+  orbit and the one before it are drawn.
+- **"Current orbit only" is back,** under Display, from version 1.
 - **One "Timeline" on a mission's card,** where "Phases" and "Timeline" were two.
   Tap a phase to jump there; its events and milestones are listed under it.
 - **Camera buttons:** minus is on the left and plus on the right, and each button
