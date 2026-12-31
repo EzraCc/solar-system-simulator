@@ -56,15 +56,15 @@ ORDER = "async (key) => {" + SETUP + """
   const ready = new Map(active.map((k) => [k, new Set()]));
   // Which one came: the leg that is in now and wasn't. installNbodyLeg has run when this is called.
   E.setCoastSolver(null); S.startSolver();
-  const real = [];
-  S.onSolved((k) => real.push([k, performance.now()]));
+  const real = [], first = {};
+  // Noted as each stretch comes in: a look a moment later can find the next one in as well.
+  S.onSolved((k) => { real.push([k]); for (const [q, i] of asked) if (!(q in first) && E.readyNbodyLeg(q, i)) first[q] = real.length; });
   const asked = active.map((k) => [k, on(k)]).filter(([, i]) => i !== undefined);
   st.set({ selectedFlight: key, mode: 'mission' });
   // The two kinds of request, all at once: every coast of three craft, then where each is now.
   for (const k of ['stereo_a', 'lucy', key]) E.coastsReady(k);
   for (const [k, i] of asked) E.readyNbodyLeg(k, i);
-  const first = {};
-  await until(() => { for (const [k, i] of asked) if (!(k in first) && E.readyNbodyLeg(k, i)) first[k] = real.length; return Object.keys(first).length === asked.length; });
+  await until(() => Object.keys(first).length === asked.length);
   const n = coasts(key).length;
   return { n, asked: asked.length, own: real.slice(0, n).every(([k]) => k === key), current: first, next: real.slice(n, n + asked.length - 1).map(([k]) => k) };
 }"""
