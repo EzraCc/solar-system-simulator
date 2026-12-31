@@ -1558,11 +1558,14 @@ def run_launch(p, base, ck):
                  and not page.locator("#intro").is_visible())
         # Back by a link to a certain point: straight there. Held at the app's code, to see what shows meanwhile.
         held, let_go = [], []
-        page.route("**/v2/src/main.js*", lambda r, go=let_go, held=held: r.continue_() if go else held.append(r))
+        page.route("**/v2/src/main.js*", lambda r: r.continue_() if let_go else held.append(r))  # one argument: a second would get the request
         page.goto(url, wait_until="commit")
-        page.wait_for_selector("#boot", timeout=20000)
+        for _ in range(200):  # until the code is really held; before that the page may be only half there
+            if held:
+                break
+            page.wait_for_timeout(50)
+        page.wait_for_selector("#launch .bt-line", timeout=20000)
         quiet = page.locator("#boot").is_visible() and not page.locator(".bt-go").is_visible() and not page.locator(".bt-about").first.is_visible()
-        page.wait_for_timeout(300)
         let_go.append(1)
         for r in held:
             r.continue_()
