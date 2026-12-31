@@ -90,6 +90,9 @@ def ids():
     by = {f["id"]: f for f in merged}
     check(len(by) == len(merged) == 4 and by["f004"]["t"] == new[1]["t"] and by["f003"]["history"][0]["pos"] == [1.0, 0.0, 0.0],
           "merged: no id twice, and a moved fix keeps its old values in history")
+    src = [{"id": i} for i in ("hz-96-sun-2026-12-22", "spk-96-sun-2026-12-20", "spk-96-sun-2026-12-23")]
+    check(ph.source_kept("spk-96-sun-2026-12-31", src) == "spk-96-sun-2026-12-23" and ph.source_kept("spk-96-sun-2026-12-20", src) == "spk-96-sun-2026-12-20",
+          "a burn fit cites a source the file has, also when a re-pull that changed no fix added none")
 
 
 def spots():

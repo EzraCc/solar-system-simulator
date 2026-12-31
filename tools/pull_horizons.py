@@ -1681,6 +1681,13 @@ def merged_sources(own, files):
     return out
 
 
+def source_kept(sid, sources):
+    """The source to cite for `sid`, this run's own ("spk-96-sun-2026-12-31"): when every fix came out as before, its entry
+    is dropped and the fixes keep the pull they were first taken from, so the newest one of that kind."""
+    ids = sorted(s["id"] for s in sources if s["id"][:-10] == sid[:-10])
+    return sid if sid in ids or not ids else ids[-1]
+
+
 def make_bounds(args):
     if getattr(args, "bound", "event") == "event":
         return hf.Bounds(rel_vel=args.rel_vel, mode="event", shape_km=args.shape_km)
@@ -2383,6 +2390,9 @@ def main():
         new_ids = {s["id"] for s in sources if s.get("type") in ("horizons", "spice") and s["id"].endswith(f"{now:%Y-%m-%d}")}
         sources = [s for s in sources if s["id"] not in new_ids or s["id"] in used]
         out["sources"] = sources
+        kf = ((out.get("physical") or {}).get("thrust") or {}).get("kickFit")
+        if kf and kf.get("source"):
+            kf["source"] = source_kept(kf["source"], sources)
         rows, extras = hf.pack_fixes(merged)
         out.pop("fixes", None); out.pop("fixColumns", None); out.pop("fixExtras", None)
         out["fixColumns"] = hf.FIX_COLUMNS
