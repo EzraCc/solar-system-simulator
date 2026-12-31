@@ -182,18 +182,7 @@ export function makeSystem(def) {
   const figures = [], tides = [];
   [star, ...bodies].forEach((b, k) => {
     if (b.figure) {
-      const { R, J2 = 0, C22 = 0, terms = [], rotation, frame, jd0 = 2451545.0, reach = Infinity } = b.figure;
-      const locked = rotation?.locked;
-      if (!(R > 0) || !(locked || (rotation?.ra && rotation?.dec && rotation?.W)))
-        throw new Error('nbody: figure needs R and a rotation: IAU {ra, dec, W} or {locked: host}');
-      // the simple form is the degree-2 case of the field: J2 = -C20, C22
-      const T = [...(J2 ? [[2, 0, -J2, 0]] : []), ...(C22 ? [[2, 2, C22, 0]] : []), ...terms];
-      for (const [n, m] of T) if (!(n >= 2 && m >= 0 && m <= n && Number.isInteger(n) && Number.isInteger(m)))
-        throw new Error('nbody: figure terms are [n, m, C, S] with n >= 2, 0 <= m <= n');
-      if (!T.length) throw new Error('nbody: figure needs J2, C22 or terms');
-      const nmax = Math.max(...T.map((q) => q[0])), S = nmax + 2;
-      figures.push({ k, R, J2, C22, terms: T, nmax, rot: locked ? null : rotation, locked: locked || null,
-                     M: frame || null, jd0, reach, V: new Float64Array(S * S), W: new Float64Array(S * S) });
+      figures.push({ k, ...makeFigure(b.figure) });
     }
     if (b.tides) {
       let td = b.tides;
@@ -1098,6 +1087,28 @@ function fieldPull(f, x, y, z, acc) {
   return acc;
 }
 const FIELD_ACC = new Float64Array(3);
+
+// A figure (above) made ready for its pull; for forces that take a planet apart themselves (coastlegs.js) too.
+export function makeFigure({ R, J2 = 0, C22 = 0, terms = [], rotation, frame, jd0 = 2451545.0, reach = Infinity }) {
+  const locked = rotation?.locked;
+  if (!(R > 0) || !(locked || (rotation?.ra && rotation?.dec && rotation?.W)))
+    throw new Error('nbody: figure needs R and a rotation: IAU {ra, dec, W} or {locked: host}');
+  // the simple form is the degree-2 case of the field: J2 = -C20, C22
+  const T = [...(J2 ? [[2, 0, -J2, 0]] : []), ...(C22 ? [[2, 2, C22, 0]] : []), ...terms];
+  for (const [n, m] of T) if (!(n >= 2 && m >= 0 && m <= n && Number.isInteger(n) && Number.isInteger(m)))
+    throw new Error('nbody: figure terms are [n, m, C, S] with n >= 2, 0 <= m <= n');
+  if (!T.length) throw new Error('nbody: figure needs J2, C22 or terms');
+  const nmax = Math.max(...T.map((q) => q[0])), S = nmax + 2;
+  return { R, J2, C22, terms: T, nmax, rot: locked ? null : rotation, locked: locked || null,
+           M: frame || null, jd0, reach, V: new Float64Array(S * S), W: new Float64Array(S * S) };
+}
+// The pull per unit GM of a figure on a point at d from its body, at t (the system's frame): added to acc, times g.
+export function addFigurePull(f, t, d, g, acc) {
+  const [X, Y, Z] = figureAxes(f, t), on = (q) => q[0] * d[0] + q[1] * d[1] + q[2] * d[2];
+  const b = fieldPull(f, on(X), on(Y), on(Z), FIELD_ACC);
+  for (let j = 0; j < 3; j++) acc[j] += g * (b[0] * X[j] + b[1] * Y[j] + b[2] * Z[j]);
+  return acc;
+}
 
 function figureAccelerations(sys, x, v, out, t) {
   const { gm } = sys, n = gm.length;
