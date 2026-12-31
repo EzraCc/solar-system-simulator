@@ -1302,9 +1302,13 @@ def record_jumps(flight, folder=None):
     return [(a, b) for a, b, *_ in cr.jumps(flight, folder)]
 
 
-def in_refit(stretches, j0, j1):
+def in_refit(stretches, j0, j1, gone=()):
     """Whether a burn between two dates (JD) lies in a stretch tools/thrust_refit.py fitted from one end to the other
-    (physical.thrust.refitted). Its arcs and kicks carry every push in there, small steps too: another kick counts twice."""
+    (physical.thrust.refitted). Its arcs and kicks carry every push in there, small steps too: another kick counts twice.
+    Not within a day of a kick taken out of it (gone: UTC times, physical.thrust.takenOut): a real burn beside a position
+    jump was in that kick, and went with it (BepiColombo, 2023-05-19: 3.4 m/s, three hours before a jump)."""
+    if any(j0 - 1 <= hf.jd_utc(hf.utc(t)) <= j1 + 1 for t in gone or []):
+        return False
     return any(hf.jd_utc(hf.utc(a)) <= j0 and j1 <= hf.jd_utc(hf.utc(b)) for a, b in stretches or [])
 
 
@@ -1364,6 +1368,7 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         off = kicks_on_jumps(th0["kicks"], all_jumps(args.flight))
         if off:             # a thrust model fitted to the served record: the break carries that step now
             th0["kicks"] = [q for q in th0["kicks"] if q["t"] not in off]
+            th0["takenOut"] = sorted({*th0.get("takenOut", []), *off})
             th0["how"] = th0.get("how", "") + "; kicks on position jumps of the record taken out: " + ", ".join(off)
             log(f"  {len(off)} modelled kicks are the record's own position jumps: taken out ({', '.join(off)})")
         if not (th0["kicks"] or th0.get("arcs") or th0.get("rows")):
@@ -1507,7 +1512,7 @@ def burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask, la
         while queue:
             x = queue.pop(0)
             i0, i1 = x["i0"], x["i1"]
-            if in_refit((th0 or {}).get("refitted"), jd[i0], jd[i1]):
+            if in_refit((th0 or {}).get("refitted"), jd[i0], jd[i1], (th0 or {}).get("takenOut")):
                 skipped += 1
                 log(f"  burn {hf.iso(ds[i0])} .. {hf.iso(ds[i1])}: inside a stretch fitted end to end, its push is in the thrust already")
                 continue

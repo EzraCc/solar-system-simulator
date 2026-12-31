@@ -47,6 +47,15 @@ It went **straight out**, with no parking orbit. Checked 2026-12-27.
 
 ### What the drawn path is now (2026-12-22)
 
+**Thrust fitted again on 2026-12-31, and not used.** Mercury was 6 parts in a million too heavy when the thrust was fitted, so it was fitted again with engine 0.42.1, from the checked files, with two small burns the first fit lacked (2018-10-23 and 2026-10-25). Both versions were then placed the same way, with the same 28 fixes and no midway fix. Over the 19 coasts from 2018-10-23 on:
+
+| | Mean of each coast's largest miss | Worst, as a share of the bound |
+|---|---|---|
+| Thrust of 2026-12-22 (kept) | 329 km, 6.6 s | 0.48 |
+| Fitted again | 413 km, 8.3 s | 0.84 |
+
+The new fit is closer when flown forward from each start (0.34 of the bound at worst, was 0.51), which is what it is fitted on, but not as the path is drawn, flown from both ends. The live file is unchanged.
+
 **Re-placed 2026-12-23 from the checked file** (`pull_horizons.py@5d1d377ab1d7`, engine 0.31.0; the live file). The path is now read from the mission's own trajectory files, inside the stretches the data check left unflagged (`tools/clean_record.py`; `data/horizons-check/bepicolombo/`), instead of Horizons' rows. No burn is flown where the record's position jumps; the path breaks at a jump only where a coast would otherwise leave the bound (user, 2026-12-22). **28 fixes**, 16 n-body coasts, and **no midway fixes**: the path breaks at four position jumps instead (2020-02-26, 2021-04-12, 2022-05-19, and 2023-05-19). Eight of the 33 short firings went because they are such jumps (2020-02-26, 2021-01-27, 2021-04-12, 2021-07-30, 2022-05-19, 2023-02-16, 2023-05-19, 2024-11-08); three real burns ESA's file shows were fitted anew, so 28 stand, with the same 65 engine arcs. At 3,000 random moments the drawn path is a median 225 km and at most 1,553 km from the file, at most 0.48 of the bound. What follows describes the version of 2026-12-22.
 
 **23 Horizons fixes, 15 n-body coast legs, 3 midway fixes.** The staged version of 2026-12-20 had 446 fixes and no coasts. Fixes sit at launch and its first three days (8), closest approaches (11: the nine assists and the distant Mercury passes of 2024-10-12 and 2026-10-26), midway (3), and the end of the cruise, 2026-11-15. All are tracked.
