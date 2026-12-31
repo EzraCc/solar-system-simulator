@@ -190,7 +190,7 @@ LINE_JS = """async (k) => {
       }
     });
   }
-  const atCraft = segs.some((s, i) => reached.has(i) && [s[0], s[s.length - 1]].some((a) => near(a, [m.x, m.y])));
+  const atCraft = segs.some((s, i) => reached.has(i) && s.some((a) => near(a, [m.x, m.y])));
   const solid = [...reached].filter((i) => !segs[i].estimate).length;
   return { dashes: [...new Set(seen)], reached: reached.size, atCraft, solid };
 }"""
@@ -502,6 +502,82 @@ def pathcache_checks(page, check):
     check(d["built"] == 2, f"pathcache: leg samples built once per owner and kind ({d['built']} builds for 2 kinds)")
 
 
+# The selected craft's orbits in three strengths (render/pathcache.js).
+ORBITS_JS = r"""async () => {
+  const C = await import('/v2/src/render/pathcache.js');
+  // turns of an ellipse (a = 1, e) starting at periapsis, as samples
+  const path = (turns, e, from = 0) => {
+    const out = [];
+    for (let i = 0; i <= turns * 360; i += 3) {
+      const nu = (i + from) * Math.PI / 180, r = (1 - e * e) / (1 + e * Math.cos(nu));
+      out.push([i / 360, r * Math.cos(nu), r * Math.sin(nu), 0]);
+    }
+    return out;
+  };
+  const round = (a) => a.map((x) => Math.round(x * 10) / 10);
+  return {
+    ellipse: round(C.orbitStarts(path(3.6, 0.3))),        // at each apoapsis
+    circle: round(C.orbitStarts(path(2.8, 0))),           // no apoapsis: each full turn
+    transfer: C.orbitStarts(path(0.55, 0.3)),             // just past apoapsis: one orbit
+    away: C.orbitStarts(path(0.3, 1.5)),                  // leaving: one orbit
+    broken: C.orbitStarts([...path(0.3, 0), null, ...path(0.3, 0).map((p) => [p[0] + 5, ...p.slice(1)])], { breakDays: 1 }),
+    seam: C.orbitStarts([...path(0.3, 0), null, ...path(0.3, 0).map((p) => [p[0] + 5, ...p.slice(1)])], { breakDays: 30 }),
+    before: C.orbitWindows([1, 2, 3], 0), mid: C.orbitWindows([1, 2, 3], 2.5), after: C.orbitWindows([1, 2, 3], 9),
+    only: C.orbitWindows([1, 2, 3], 2.5, true),
+  };
+}"""
+
+# name, query, "Current orbit only", the strengths drawn (0 current, 1 previous, 2 older or later)
+ORBIT_CASES = [
+    ("Parker among its orbits", "date=2023-05-01&flight=psp", False, {0, 1, 2}),
+    ("Parker before launch: the first orbit", "date=2018-01-01&flight=psp", False, {0, 2}),
+    ("Parker, current orbit only", "date=2023-05-01&flight=psp", True, {0}),
+    ("Parker before launch, current orbit only", "date=2018-01-01&flight=psp", True, {0}),
+    ("Voyager 1 on its way out: one orbit", "date=1990-06-01&flight=voyager_1", False, {0}),
+    ("Voyager 1 on its way out, current orbit only", "date=1990-06-01&flight=voyager_1", True, {0}),
+    ("Juno at Jupiter, Sun view", "date=2019-06-01&flight=juno", False, {0, 1}),
+    ("Dawn at Vesta, current orbit only", "date=2011-09-01&flight=dawn", True, {0}),
+    ("Juno at Jupiter: no older orbits", "date=2019-06-01&flight=juno&scope=system:Jupiter", False, {0, 1}),
+    ("Juno at Jupiter, current orbit only", "date=2019-06-01&flight=juno&scope=system:Jupiter", True, {0}),
+    ("Cassini before arrival: no later orbits", "date=2003-01-01&flight=cassini&scope=system:Saturn", False, {0}),
+    ("Cassini after its end: no older orbits", "date=2020-01-01&flight=cassini&scope=system:Saturn", False, {0, 1}),
+    ("Mangalyaan raising its orbit: no older or later ones", "date=2013-11-20&flight=mom_mangalyaan&scope=system:Earth", False, {0, 1}),
+    ("MRO at Mars: its ring", "date=2010-06-01&flight=mro&scope=system:Mars", False, {0}),
+    ("Juno at its Earth flyby: one visit, the departure before it", "date=2013-10-09&flight=juno&scope=system:Earth", False, {0, 1}),
+    ("Lucy two weeks before an Earth flyby: the approach and the visit before", "date=2030-12-13&flight=lucy&scope=system:Earth", False, {0, 1}),
+    ("Juno at its Earth flyby, current orbit only", "date=2013-10-09&flight=juno&scope=system:Earth", True, {0}),
+]
+
+
+def orbit_checks(b, base, check):
+    page = b.new_page(viewport={"width": 412, "height": 915}, device_scale_factor=1)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(f"{base}/v2/dev/render-test.html?date=2023-05-01")
+    page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+    d = page.evaluate(ORBITS_JS)
+    check(d["ellipse"] == [0.5, 1.5, 2.5] and d["circle"] == [1, 2] and d["transfer"] == [] and d["away"] == [] and d["broken"] == [4] and d["seam"] == [],
+          f"orbits start at apoapsis, or each turn without one; a transfer or an escape is one ({d['ellipse']}, {d['circle']}, {d['transfer']}, {d['away']}, {d['broken']}, {d['seam']})")
+    levels = {k: [w[2] for w in d[k]] for k in ("before", "mid", "after", "only")}
+    check(levels == {"before": [2, 0], "mid": [2, 2, 1, 0], "after": [2, 1, 0], "only": [0]},
+          f"orbit strengths before, during and after, faintest first ({levels})")
+    for name, query, only, want in ORBIT_CASES:
+        key = query.split("flight=")[1].split("&")[0]
+        page.goto(f"{base}/v2/dev/render-test.html?{query}")
+        page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+        if only:
+            page.evaluate("__RT__.state.set({ display: 'custom', displayOpts: { orbits: true, labels: true, currentOrbitOnly: true } })")
+        page.evaluate("window.__RT__.settle()")
+        page.wait_for_timeout(300); page.evaluate("window.__RT__.settle()")
+        got = page.evaluate("""(key) => {
+          const segs = __RT__.view.renderedPaths.filter((p) => p.flightKey === key).flatMap((p) => p.segments);
+          return [...new Set(segs.filter((s) => s.length > 1).map((s) => s.level))];
+        }""", key)
+        check(set(got) == want, f"{name}: strengths {sorted(want)} drawn (got {got})")
+    check(not errs, f"no page errors ({errs[:3]})")
+    page.close()
+
+
 def velocity_checks(page, check, pass_name):
     d = page.evaluate(VELOCITY_JS, pass_name)
     summary = ", ".join(f"{k} {v['n']} (max {v['max']:.1e})" for k, v in sorted(d["types"].items()))
@@ -521,7 +597,7 @@ LAYER_JS = """async () => {
     for (const opts of [null, { orbits: false, labels: false, moons: true, smallBodies: true }, { moons: true }]) {
       const s = { display, displayOpts: display === 'custom' ? opts : null };
       const a = V.layerOptions(s), b = D.displayOptions(s);
-      for (const k of ['orbits', 'labels', 'moons', 'smallBodies']) if (!!a[k] !== !!b[k]) out.push(display + ' ' + JSON.stringify(opts) + ' ' + k);
+      for (const k of ['orbits', 'labels', 'moons', 'smallBodies', 'currentOrbitOnly']) if (!!a[k] !== !!b[k]) out.push(display + ' ' + JSON.stringify(opts) + ' ' + k);
     }
   }
   return out;
@@ -994,6 +1070,8 @@ def main():
             page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
             pathcache_checks(page, check)
             page.close()
+            print("[orbits]")
+            orbit_checks(b, base, check)
             print("[velocity]")
             for pass_name in ("placeholders", "sys"):
                 page = b.new_page(viewport={"width": 800, "height": 600}, device_scale_factor=1)

@@ -30,7 +30,7 @@
 import {
   getRaw, listFlights, hasPart, pathPending, getLegBoundaries,
   systemPrimary, systemMoons, observedMoonsAt, findOuterMoon, getPlanetTours, getPlanetOrbiters, getSystemMissions,
-  missionOffsetKm, orbiterPhaseAt, orbiterOffsetKm, tourOffsetKm, flightPasses, tourCurrentOrbitWindow,
+  missionOffsetKm, orbiterPhaseAt, orbiterOffsetKm, tourOffsetKm, flightPasses, tourCurrentOrbitWindow, tourApoTimes,
   systemMissionFor, daysSinceJ2000, parseFlightDate, // v2 (engine 0.22.0): the flight's mission flying at t (composite, then sub-craft)
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, AU_KM,
@@ -41,12 +41,28 @@ import {
   moonFixesGeneration, // v2: moon orbit lines kept between frames
   subcraftInSystem, subcraftStateKm, subcraftPathKm, // v2 (engine 0.13.0): sub-craft (engine/subcraft.js)
 } from '../../../engine/index.js';
-import { slidingGrids } from './pathcache.js'; // v2
+import { slidingGrids, orbitStarts, orbitWindows, ORBIT_ALPHA, ORBIT_WIDTH } from './pathcache.js'; // v2
 import { isPlannedAt, splitSamples, setDotted, DOT_DASH, PLANNED_FADE } from './planned.js'; // v2
 // v2: orbit lines kept between frames (pathcache.js): per moon its next
 // period, per fitted orbiter its current revolution.
 const _moonGrid = slidingGrids(), _orbiterGrid = slidingGrids();
 const isoDays = (s) => daysSinceJ2000(parseFlightDate(s)); // v2 (engine 0.22.0)
+// v2: the samples of a tour with a <= t <= b, kept per window (the selected
+// craft's orbits: the same few from frame to frame, so planned.js's cut of
+// each is kept too).
+const _tourSlices = new WeakMap(); // tour -> Map('from:to' -> samples)
+function tourSlice(tour, a, b) {
+  let m = _tourSlices.get(tour);
+  if (!m || m.size > 8) _tourSlices.set(tour, (m = new Map()));
+  const id = a + ':' + b;
+  let out = m.get(id);
+  if (!out) {
+    out = [];
+    for (let k = tourIndexAt(tour.pts, a); k < tour.pts.length && tour.pts[k][0] <= b; k++) out.push(tour.pts[k]);
+    m.set(id, out);
+  }
+  return out;
+}
 // v2: first index of a tour's samples (sorted by time) at or after t.
 function tourIndexAt(pts, t) {
   let lo = 0, hi = pts.length;
@@ -344,7 +360,8 @@ function orbitYearLoaded(raw, primary, year) {
 
 // v2: the frame of the system scope. opts:
 //   { primary, t, dpr, sphereGL (null until loaded), wantSphere(),
-//     selectedFlightKey, dimOthers (mission mode), showAll, currentOrbitOnly,
+//     selectedFlightKey, dimOthers (mission mode), showAll, currentOrbitOnly
+//     (the selected craft), fullTours (every other craft's whole tour),
 //     labels, sunStats (the Sun marker's numbers) }
 // Returns { hits, paths, flybys, sun }: flybys [{x, y, key, body, t, altKm}] the
 // diamonds drawn, sun {x, y} its marker, hits [{x, y, r, rz, kind:'primary'|'moon'|'flight', name|key, bodyR}]
@@ -357,7 +374,10 @@ export function drawSystemFrame(c, camera, opts) {
   launchTable = opts.launchSites || null; // v2 (P3.1c)
   const t = opts.t;
   const primary = opts.primary;
-  const svCurrentOrbitOnly = opts.currentOrbitOnly !== false; // v1 default: on
+  // v2: the selected craft's orbits come in three strengths (pathcache.js),
+  // or only the current one; the others keep v1's "Current orbit only" (on).
+  const onlyCurrent = !!opts.currentOrbitOnly;
+  const svCurrentOrbitOnly = !opts.fullTours;
   const showAll = !!opts.showAll;
   const selectedFlightKey = opts.selectedFlightKey || null;
   // v2: mission mode dims every other mission's path and craft.
@@ -563,9 +583,12 @@ export function drawSystemFrame(c, camera, opts) {
   // days. Current-orbit mode: only the revolution in progress
   // (apoapsis to apoapsis). Either way the past stretch is bright, the
   // stretch ahead dimmer, and the spacecraft is marked.
-  // v2: the selected flight is drawn even when it isn't in the system at t
-  // (its whole tour, faint, like v1's "Show other missions' paths"), and
-  // in mission mode every other mission is dimmed (dimOf).
+  // v2: that is for the craft not selected; in mission mode they are dimmed
+  // (dimOf). The selected one has the orbit it is on strong and the one before
+  // duller (revolutions apoapsis to apoapsis too); no older or later ones, which
+  // for a tour of hundreds would cover the planet's system. Drawn even when it
+  // isn't in the system at t: before arrival its first orbit is the current one,
+  // after the end its last.
   const WINDOW = 30;
   getPlanetTours(primary).forEach((tour) => {
     const active = t >= tour.tStart && t <= tour.tEnd;
@@ -579,14 +602,29 @@ export function drawSystemFrame(c, camera, opts) {
       if (run.planned) pts.planned = true;
       return pts;
     });
-    if (!active || !svCurrentOrbitOnly) {
-      const segments = strokeTimed(tour.pts, (active ? 0.10 : selected ? 0.22 : 0.06) * dim, 1, true);
+    if (selected) {
+      const segments = [];
+      for (const [from, to, level] of orbitWindows(tourApoTimes(tour), t, onlyCurrent)) {
+        if (level === 2) continue; // older and later orbits
+        const a = Math.max(from, tour.tStart), b = Math.min(to, tour.tEnd);
+        if (!(b > a)) continue;
+        let pts = tourSlice(tour, a, b);
+        const off = level === 0 && active && tourOffsetKm(tour, t);
+        if (off) { // through the craft itself, not the chord past it
+          const i = tourIndexAt(pts, t);
+          pts = [...pts.slice(0, i), [t, ...off], ...pts.slice(i)];
+        }
+        strokeTimed(pts, ORBIT_ALPHA[level], ORBIT_WIDTH[level]).forEach((q) => { q.level = level; segments.push(q); });
+      }
+      paths.push({ name: tour.name, flightKey: tour.key, color: tour.color, segments });
+    } else if (!active || !svCurrentOrbitOnly) {
+      const segments = strokeTimed(tour.pts, (active ? 0.10 : 0.06) * dim, 1, true);
       paths.push({ name: tour.name, flightKey: tour.key, color: tour.color, segments }); // v2
     }
     if (!active) return;
     const [wa, wb] = svCurrentOrbitOnly ? tourCurrentOrbitWindow(tour, t) : [t - WINDOW, t + WINDOW];
     const segs = []; // v2
-    [[wa, t, 0.95, 1.6], [t, wb, svCurrentOrbitOnly ? 0.45 : 0.35, 1.2]].forEach(([a, b, alpha, lw]) => {
+    (selected ? [] : [[wa, t, 0.95, 1.6], [t, wb, svCurrentOrbitOnly ? 0.45 : 0.35, 1.2]]).forEach(([a, b, alpha, lw]) => {
       const pts = [];
       const off = tourOffsetKm(tour, t);
       // The upcoming stretch starts at the spacecraft itself, not at the
@@ -599,7 +637,7 @@ export function drawSystemFrame(c, camera, opts) {
       if (off && b === t) pts.push([t, ...off]);
       segs.push(...strokeTimed(pts, alpha * dim, lw));
     });
-    paths.push({ name: tour.name, flightKey: tour.key, color: tour.color, segments: segs }); // v2
+    if (!selected) paths.push({ name: tour.name, flightKey: tour.key, color: tour.color, segments: segs }); // v2
     // Flyby markers near the current time.
     tour.events.forEach((ev) => {
       if (ev.kind !== 'flyby' || ev.t < wa - 0.01 || ev.t > wb + 0.01) return;
@@ -697,7 +735,10 @@ export function drawSystemFrame(c, camera, opts) {
     // state, not fitted to tracking) is dashed, as calculated paths are.
     if (orb.calculated) { ctx.save(); ctx.setLineDash([5, 4]); }
     const planned = !orb.calculated && isPlannedAt(orb.key, t); // v2: the ring is this date's orbit
-    strokePath(pts, hexWithAlpha(orb.color, 0.6 * dim), 1.2, false, planned);
+    // v2: the selected craft's ring is its current orbit: at full strength.
+    const sel = orb.key === opts.selectedFlightKey;
+    strokePath(pts, hexWithAlpha(orb.color, (sel ? ORBIT_ALPHA[0] : 0.6) * dim), sel ? ORBIT_WIDTH[0] : 1.2, false, planned);
+    if (sel) pts.level = 0;
     if (planned) pts.planned = true;
     if (orb.calculated) { ctx.restore(); pts.estimate = true; }
     paths.push({ name: orb.name, flightKey: orb.key, color: orb.color, segments: [pts] }); // v2
@@ -1090,6 +1131,8 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
     const near = pos && Math.hypot(...pos) <= EARTH_NEAR_KM;
     if (near || key === selectedFlightKey) shown.push({ key, raw, pos: near ? pos : null });
   }
+  // v2: where the orbits of a path around Earth begin, kept with its samples.
+  const earthOrbits = (path) => path.orbits || (path.orbits = orbitStarts(path.pts, { breakDays: EARTH_WINDOW_DAYS }));
   shown.forEach(({ key, raw, pos }) => {
     const color = flightColor(key);
     const dim = dimOf(key);
@@ -1109,53 +1152,59 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
     // v2 (P3.1c): the estimated ascent, dashed (powered flight isn't
     // modelled; see engine/departure.js), when it's in the window drawn.
     const asc = earthPath(key).ascent;
-    if (asc && asc.length > 1 && (key === selectedFlightKey || (pos && asc[0][0] >= t - EARTH_WINDOW_DAYS && asc[0][0] <= t + EARTH_WINDOW_DAYS))) {
+    // v2: the selected craft's current orbit of Earth and the one before it.
+    const selected = key === selectedFlightKey;
+    const windows = selected ? orbitWindows(earthOrbits(earthPath(key)), t, !!opts.currentOrbitOnly).filter((w) => w[2] < 2) : null;
+    // The ascent belongs to the first orbit.
+    const first = windows && windows.find((w) => w[0] === -Infinity);
+    if (asc && asc.length > 1 && (selected ? !!first : pos && asc[0][0] >= t - EARTH_WINDOW_DAYS && asc[0][0] <= t + EARTH_WINDOW_DAYS)) {
       const q = project(asc);
+      const alpha = selected ? ORBIT_ALPHA[first[2]] : t >= asc[0][0] ? 0.9 : 0.45;
       ctx.save(); ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = hexWithAlpha(color, (t >= asc[0][0] ? 0.9 : 0.45) * dim); ctx.lineWidth = 1.4;
+      ctx.strokeStyle = hexWithAlpha(color, alpha * dim); ctx.lineWidth = 1.4;
       ctx.beginPath(); q.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
       ctx.restore();
       q.estimate = true;
+      if (selected) q.level = first[2];
       segs.push(q);
     }
     // v2: a calculated stretch is dashed, as in the Solar System view; the rest
     // is cut at the planned spans' edges (planned.js).
-    const stroke = (list, alpha, lw, layered) => splitCalculated(list).forEach(({ calculated, pts }) => {
+    const stroke = (list, alpha, lw, layered, level) => splitCalculated(list).forEach(({ calculated, pts }) => {
       (calculated ? [{ pts }] : splitSamples(key, pts)).forEach((part) => {
         const q = project(part.pts);
         strokePath(q, hexWithAlpha(color, alpha * dim), lw, layered, part.planned, calculated);
         if (calculated) q.estimate = true; // the hover glow dashes it too
         if (part.planned) q.planned = true;
+        if (level !== undefined) q.level = level;
         segs.push(q);
       });
     });
-    if (key === selectedFlightKey) {
-      // v2: a calculated stretch drawn brighter below isn't also drawn faint:
-      // two sets of dashes out of step would fill each other's gaps.
-      const inWindow = (p) => Math.abs(p[0] - t) <= EARTH_WINDOW_DAYS;
-      let cur = [];
-      for (let i = 0; i <= ep.length; i++) {
-        const p = ep[i] || null, q = cur[cur.length - 1];
-        const covered = !!(pos && p && q && p.calc && inWindow(p) && inWindow(q));
-        if (!p || covered) { if (cur.length > 1) stroke(cur, 0.22, 1, true); cur = []; }
-        if (p) cur.push(p);
+    // The stretch touching now goes through the craft itself, however far
+    // apart the samples are there (not across a break in the path, and not on
+    // the climb, which is drawn apart).
+    const onLeg = !!pos && earthStateAt(key, t) === 'leg' && !(dep && t < dep.tI);
+    const goesOn = (p, dir) => !!ep[ep.indexOf(p) + dir];
+    const nowPoint = (before) => { const now = [t, ...pos]; now.calc = isCalculatedAt(calc, (before + t) / 2); return now; };
+    if (selected) {
+      for (const [from, to, level] of windows) {
+        runs(from, to).forEach((run) => {
+          if (onLeg && level === 0) {
+            const i = run.findIndex((p) => p[0] > t), last = run[run.length - 1];
+            if (i > 0) run.splice(i, 0, nowPoint(run[i - 1][0]));
+            else if (i < 0 && (last[0] >= t - 0.5 || goesOn(last, 1))) run.push(nowPoint(last[0]));
+            else if (i === 0 && (run[0][0] <= t + 0.5 || goesOn(run[0], -1))) run.unshift([t, ...pos]);
+          }
+          stroke(run, ORBIT_ALPHA[level], ORBIT_WIDTH[level], false, level);
+        });
       }
-    }
-    if (pos) {
+    } else if (pos) {
       // Past stretch bright, the stretch ahead dimmer (v1's tour styling).
       [[t - EARTH_WINDOW_DAYS, t, 0.95, 1.6], [t, t + EARTH_WINDOW_DAYS, 0.45, 1.2]].forEach(([a, b, alpha, lw]) => {
         runs(a, b).forEach((run) => {
-          // The stretch touching now ends / starts at the craft itself, however
-          // far apart the samples are there (not across a break in the path,
-          // and not on the climb, which is drawn apart).
-          if (earthStateAt(key, t) === 'leg' && !(dep && t < dep.tI)) {
-            const goesOn = (p, dir) => !!ep[ep.indexOf(p) + dir];
+          if (onLeg) {
             const last = run[run.length - 1];
-            if (b === t && (last[0] >= t - 0.5 || goesOn(last, 1))) {
-              const now = [t, ...pos];
-              now.calc = isCalculatedAt(calc, (last[0] + t) / 2);
-              run.push(now);
-            }
+            if (b === t && (last[0] >= t - 0.5 || goesOn(last, 1))) run.push(nowPoint(last[0]));
             if (a === t && (run[0][0] <= t + 0.5 || goesOn(run[0], -1))) run.unshift([t, ...pos]);
           }
           stroke(run, alpha, lw);

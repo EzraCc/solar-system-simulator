@@ -52,7 +52,7 @@ view.destroy();
 
 - `state.scope = 'system:<P>'` (P in engine `SYSTEM_VIEW_PRIMARIES`) draws P's system; anything else is the solar view. Entering saves the solar rotation, follow and hold; leaving restores them (v1 `closeSystemView`). The selection is never touched. Zoom/pan of the solar view are separate fields and survive.
 - Starting zoom: v1 `openSystemView` (`SYSTEM_DEFAULT_EXTENT_KM`, else the outermost moon, ×1.15 over half the visible short side). Camera: `camera.state.sys = {primary, kmPerPx, panX, panY}`; gestures zoom/pan it (clamped 20–2e5 km/px as v1); rotation shared.
-- Drawn as v1: the active tours and fitted orbiters at `days` (v1's rule), plus **the selected flight's whole tour (faint) even when it isn't there at that date** (v2). `displayOpts.svShowAll` / `displayOpts.svFullOrbit` are v1's "Show other missions' paths" / "Current orbit only" off (the Display menu may set them; nothing reads them yet otherwise).
+- Drawn as v1: the active tours and fitted orbiters at `days` (v1's rule), plus **the selected flight's orbit (see Selected craft below) even when it isn't there at that date** (v2). `displayOpts.svShowAll` / `displayOpts.svFullOrbit` are v1's "Show other missions' paths" / "Current orbit only" off for the craft not selected (the Display menu has no switch for either).
 - `frameBody(P or a moon of P)`: the primary centres at the starting zoom; a moon is followed (v1 setSystemFollow) zoomed to ~5% of the short side. Other names act on the (hidden) solar camera. `frameFlight(key)`: fits the primary plus the flight's current revolution (tour apoapsis-to-apoapsis window, or the orbiter's orbit) and holds; pending until the flight's sys/orbit data arrives. `camera.reset()`: back to the starting system view.
 - Data: each frame `systemNeeds(P, t, selected)` asks for: the path of any flight with sys files at P whose `derived.span` covers t (or the selected one) — via `onNeedData`; then `'sys'` for flights whose `planet_stay` at P covers t (or the selected one); and the orbit-year file for year(t) of every fitted orbiter at P — via `onNeedParts`. Deduped per request id, re-asked after 10 s while still missing. The engine's `onFlightChange` redraws when data merges.
 - `pick()` in the system: the primary (key = `systemBodyKey(P)`, Pluto → `SMALL_BODIES.pluto.name`), moons and craft markers (kind `'body'`/`'flight'`), plus moon orbits and craft paths (`via:'path'`). Radii as the solar view.
@@ -65,6 +65,15 @@ view.destroy();
 - `pick()`: Moon, Sun-Earth L1/L2 (kind `'body'`, keys `'Earth_L1'`/`'Earth_L2'`, only when on screen), craft. `frameBody('Earth_L1'|'Earth_L2')` follows the point (~400,000 km across); `frameFlight(key)` fits the craft's near-Earth path within ±30 days (else all of it).
 - No sys/orbit parts: Earth legs stay in the path tier, so the Earth scope only asks `onNeedData` for the paths of flights in flight at the date (and the selected one).
 - Known: ISEE-3's geotail legs (2-day heliocentric Lambert arcs between SSCWeb waypoints) show kinks at each waypoint in Earth's frame.
+
+### Selected craft: orbit strengths
+
+`pathcache.js` `orbitStarts` splits a path into orbits (at apoapsis; a near-circular path at each full turn; in the Earth view also after a break of more than 30 days, that visit being current from 30 days before it), worked out once; `orbitWindows` looks up the date each frame. Strengths: `ORBIT_ALPHA` / `ORBIT_WIDTH`.
+
+- Solar System view: the current orbit strong, the one before duller, all older and later ones duller still.
+- Planet and Earth views: only the current orbit and the one before it.
+- Before launch the first orbit is the current one, after the end the last. A path that never comes back round (a transfer, a craft leaving) is one orbit.
+- Display "Current orbit only" (`currentOrbitOnly`): the current one alone. In the Solar System view that is v1's loop from the orbit's elements where there is one (`drawCurrentOrbitEllipse`).
 
 ### Display layers (P4a)
 
@@ -89,7 +98,7 @@ view.destroy();
 - Hover (mouse only, pointer move with no button): the nearest `pick()` hit glows (a path: v1's 6 px translucent stroke; a body/craft: a ring). No state change; `onHover` for a tooltip.
 
 
-- `state` is `v2/src/state.js`. Read: `days`, `playing`, `selectedFlight`, `lockedBody`; optional (not in the store yet): `sceneVisibilityMode`, `showFlightCategory`, `orbitViewMode`.
+- `state` is `v2/src/state.js`. Read: `days`, `playing`, `selectedFlight`, `lockedBody`; optional (not in the store yet): `sceneVisibilityMode`, `showFlightCategory`.
 - `assets.textureSrc(name) -> url | null`: surface maps for the sphere renderer (the dev page maps v1's `data/images/textures/manifest.json`).
 - Render never fetches. A visible flight with no path loaded is skipped and its key goes to `onNeedData` (deduped; asked again after 10 s if still missing). When the loader merges data, the engine's `onFlightChange` triggers `requestRedraw()`.
 - Camera follow: `camera.frameBody/frameFlight` target, else `state.lockedBody`, else the selected flight's craft (v1 locked the camera onto the craft). A pan turns on hold-frame (v1 `enableFreeCameraFromPan`); a change of `selectedFlight`/`lockedBody` clears hold and the target.
