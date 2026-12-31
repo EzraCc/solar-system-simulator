@@ -545,6 +545,8 @@ they ask for, and the coordinator (the session the maintainer talks to) answers:
 - **To the maintainer (`elevate`):** a new force or model, a changed limit, sign, or frame, anything that moves an audited
   mission, anything new to see or press in the app, and whatever the coordinator isn't sure of. After the answer, `decide`
   again with it.
+- **Models:** the mission, engine, and UI agents use Sonnet, the reviewer Opus. Give an engine agent `--model opus` only for
+  physics design or a bug whose cause is hard to find; `--model haiku` does for mechanical edits. `--again` keeps the model.
 - `pipeline.py tell moon-labels "message"` (or `tell hayabusa/text "message"`) leaves a message for an agent that is working.
   It gets it after its next step, and once more before it ends, so nothing is missed (`agent_inbox.py`, a Claude Code hook).
   If it has ended, it gets it when it goes on with `--again`. Agents can't write to an inbox.

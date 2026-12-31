@@ -304,6 +304,18 @@ def prompt(mission, job, note, again):
     return text + (f"\n\nAlso: {note}" if note else "")
 
 
+def model_for(key, job, model, again):
+    """The model asked for with --model. An agent that goes on keeps the one it started with. None: its definition's own."""
+    path = os.path.join(folder(key, job), ".model")
+    if again and not model:
+        with contextlib.suppress(OSError), open(path) as f:
+            return f.read().strip() or None
+        return None
+    with open(path, "w") as f:
+        f.write(model or "")
+    return model
+
+
 def claude(agent, name, model=None):
     return ["claude", "-p", "--agent", agent, "--output-format", "json", "--strict-mcp-config",
             "--permission-mode", "auto", "--permission-prompts", "none", "--name", name] + (["--model", model] if model else [])
@@ -383,6 +395,7 @@ def run(mission, job, note=None, again=False, model=None):
         if not sid:
             raise SystemExit(f"{mission}/{job} has no session to go on with")
         parent = sid if again else JOBS[job]["base"] and session_of(mission, JOBS[job]["base"])
+        model = model_for(mission, job, model, again)
         cmd = sandbox(command(mission, job, sid, again, model), f"{mission}/{job}", may_write(mission, job))
         report(mission, job, "coordinator", "started" + (" again" if again else ""))
         code = code_version()
@@ -477,6 +490,7 @@ def build(names, note=None, again=False, model=None):
                 for n in names:
                     work.release(n)
                 raise
+        model = model_for(key, "build", model, again)
         cmd = claude(area["agent"], f"{lead}-{area['agent']}", model) + inbox_hooks(key, "build") + (["--resume", sid] if again else ["--session-id", sid])
         text = "\n".join(map(asked_for, todo))
         text += (f"Work in this folder, a worktree of its own: {tree}\nYour report goes in: {here}\n"
