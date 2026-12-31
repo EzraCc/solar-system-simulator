@@ -97,7 +97,8 @@
 // sphere, area and mass may change with time; from 0.21.0 an area by
 // distance, flat plates that tilt, and shadow) and `thermal` (the craft's
 // own re-radiation of absorbed light, radial and along the RTN axes); see
-// srpBeta and thermalAccelerations. Both rkf78 only.
+// srpBeta and thermalAccelerations. Both rkf78 only. Both with the light's
+// drag on a moving craft (Poynting-Robertson, engine 0.42.0; movingLight).
 // Engines on a massless particle: `thrust` (engine 0.19.0), piecewise-
 // constant spans in RTN or inertial axes, as acceleration or as force with
 // a mass that falls by the rocket equation; see thrustEntry. rkf78 only.
@@ -278,7 +279,8 @@ export function bodyState(sys, name, about = null) {
 //    schedule [[t, value], ...] (system time units, t increasing) instead
 //    of a number: linear between points, held beyond the ends, and two
 //    points at the same t are a step (a module jettisoned, arrays
-//    stowed). Then beta(t) = cr A(t) / m(t) x the same constant: e.g.
+//    stowed): a step that ends there reads the first, one that starts
+//    there the second. Then beta(t) = cr A(t) / m(t) x the same constant: e.g.
 //    a craft losing propellant, or a separation. Constant inputs cost
 //    what they did (one number).
 // Switched off per run with off: ['srp']; rkf78 only.
@@ -298,10 +300,17 @@ function checkSchedule(q, what) {
   for (let i = 1; i < q.length; i++) if (q[i][0] < q[i - 1][0]) throw new Error('nbody: ' + what + ' schedule must be in time order');
   return q;
 }
-export function scheduleAt(q, t) {
+// The value at t. Where it jumps (two points at t) it is the one after, or the one before if `mid` is earlier than t:
+// the middle of the step being taken, whose last stages stand exactly on the jump (engine 0.42.0).
+export function scheduleAt(q, t, mid = t) {
   if (!isSchedule(q)) return q;
   const n = q.length;
-  if (t <= q[0][0]) return q[0][1];
+  if (t < q[0][0]) return q[0][1];
+  if (mid < t) {   // the first point not before t: at a jump, the value that led up to it
+    let k = 0, m = n;
+    while (k < m) { const j = (k + m) >> 1; if (q[j][0] < t) k = j + 1; else m = j; }
+    if (k < n && q[k][0] === t) return q[k][1];
+  }
   if (t >= q[n - 1][0]) return q[n - 1][1];
   let lo = 0, hi = n - 1;
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (q[mid][0] <= t) lo = mid; else hi = mid; }
@@ -405,7 +414,7 @@ function polyAt(L, r) {
   for (let k = L.p.length - 1; k >= 0; k--) y = y * x + L.p[k];
   return Math.max(L.floor, y);
 }
-const lightAt = (L, t, r) => (L.c != null ? L.c : L.t ? scheduleAt(L.t, t) : L.r ? smoothAt(L.r, r) * (L.k ? scheduleAt(L.k, t) : 1) : polyAt(L, r));
+const lightAt = (L, t, r, mid = t) => (L.c != null ? L.c : L.t ? scheduleAt(L.t, t, mid) : L.r ? smoothAt(L.r, r) * (L.k ? scheduleAt(L.k, t, mid) : 1) : polyAt(L, r));
 function needsReal(srp) { return srp.plates != null || srp.shadow || (srp.areaM2 && typeof srp.areaM2 === 'object' && !Array.isArray(srp.areaM2)); }
 // The 0.21.0 forms: {unit, real: true, ball: {cr, area law} | null, plates, mass, shadow}.
 function realEntry(srp, star, units) {
@@ -474,14 +483,14 @@ export function shadowFraction(starPos, starR, occ, p) {
 }
 // Acceleration of the 0.21.0 forms at one particle, added into out (also
 // returns its radial part as a beta, for srpBetaAt).
-function realAcc(e, g0, r, rhat, that, nhat, t, mass, out) {
+function realAcc(e, g0, r, rhat, that, nhat, t, mass, out, mid = t) {
   const s = e.unit * g0 / (r * r) / mass;
   let ax = 0, ay = 0, az = 0;
-  if (e.ball) { const k = s * e.ball.cr * lightAt(e.ball.area, t, r); ax += k * rhat[0]; ay += k * rhat[1]; az += k * rhat[2]; }
+  if (e.ball) { const k = s * e.ball.cr * lightAt(e.ball.area, t, r, mid); ax += k * rhat[0]; ay += k * rhat[1]; az += k * rhat[2]; }
   for (const p of e.plates) {
-    const A = lightAt(p.area, t, r);
+    const A = lightAt(p.area, t, r, mid);
     if (!(A > 0)) continue;
-    const th = lightAt(p.tilt, t, r) * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th), side = p.axisN ? that : nhat;
+    const th = lightAt(p.tilt, t, r, mid) * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th), side = p.axisN ? that : nhat;
     // lit-face normal toward the star: -rhat cos + side sin; flipped if the back is lit
     let ca = ct, sg = 1;
     if (ca < 0) { ca = -ca; sg = -1; }
@@ -535,22 +544,36 @@ export function rtnAbout(rx, ry, rz, ux, uy, uz) {
   const R = [rx / r, ry / r, rz / r];
   return { r, R, N: [nx, ny, nz], T: [ny * R[2] - nz * R[1], nz * R[0] - nx * R[2], nx * R[1] - ny * R[0]] };
 }
+// ---- the light's drag on a moving craft (Poynting-Robertson; engine 0.42.0)
+// The push `a` of the star's light on a craft at rest -> on one moving at u from the star, to first order in u/c, in
+// place. R: the unit vector from the star. Seen from the craft the light comes from slightly ahead, so the push turns by
+// -u_t/c (u_t the motion across the light), and it is weaker or stronger by 1 - 2 u_r/c for motion along it. For a
+// sphere this is Burns, Lamy and Soter 1979 (Icarus 40, 1), eq. 5: a = a0 [(1 - u_r/c) R - u/c]. A plate, or a craft's
+// lopsided heat, turns with it: a craft that points at the star points at where it sees it.
+// Off per run with off: ['drag'].
+function movingLight(a, R, u, c) {
+  const ur = u[0] * R[0] + u[1] * R[1] + u[2] * R[2], aR = a[0] * R[0] + a[1] * R[1] + a[2] * R[2];
+  const p = [u[0] - ur * R[0], u[1] - ur * R[1], u[2] - ur * R[2]], ap = a[0] * p[0] + a[1] * p[1] + a[2] * p[2];
+  for (let j = 0; j < 3; j++) a[j] += (-2 * ur * a[j] - aR * p[j] + ap * R[j]) / c;
+}
 function srpAccelerations(sys, x, v, out, t) {
-  const g0 = sys.gm[0];
+  const g0 = sys.gm[0], mid = sys.tStepMid ?? t, drag = !sys.off?.drag;
   for (const e of sys.srp) {
     const q = 3 * e.k;
     if (e.real) {
       const f = e.sh ? shadowFactor(sys, e.sh, q, x) : 1;
       if (!(f > 0)) continue;
       const ax = rtnAxes(x, v, q), acc = [0, 0, 0];
-      realAcc(e, g0, ax.r, ax.R, ax.T, ax.N, t, scheduleAt(e.mass, t), acc);
+      realAcc(e, g0, ax.r, ax.R, ax.T, ax.N, t, scheduleAt(e.mass, t, mid), acc, mid);
+      if (drag) movingLight(acc, ax.R, [v[q] - v[0], v[q + 1] - v[1], v[q + 2] - v[2]], sys.c);
       out[q] += f * acc[0]; out[q + 1] += f * acc[1]; out[q + 2] += f * acc[2];
       continue;
     }
-    const beta = e.unit ? e.unit * scheduleAt(e.area, t) / scheduleAt(e.mass, t) : e.beta;
+    const beta = e.unit ? e.unit * scheduleAt(e.area, t, mid) / scheduleAt(e.mass, t, mid) : e.beta;
     const dx = x[q] - x[0], dy = x[q + 1] - x[1], dz = x[q + 2] - x[2];
-    const r2 = dx * dx + dy * dy + dz * dz, f = beta * g0 / (r2 * Math.sqrt(r2));
-    out[q] += f * dx; out[q + 1] += f * dy; out[q + 2] += f * dz;
+    const r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2), f = beta * g0 / (r2 * r), acc = [f * dx, f * dy, f * dz];
+    if (drag) movingLight(acc, [dx / r, dy / r, dz / r], [v[q] - v[0], v[q + 1] - v[1], v[q + 2] - v[2]], sys.c);
+    out[q] += acc[0]; out[q + 1] += acc[1]; out[q + 2] += acc[2];
   }
 }
 
@@ -613,27 +636,27 @@ export function thermalPlateKr(th, srp, star, t, units = {}) {
   return e.plate ? e.plate * lightAt(e.area, t, 1) / scheduleAt(e.mass, t) : 0;
 }
 function thermalAccelerations(sys, x, v, out, t) {
-  const g0 = sys.gm[0];
+  const g0 = sys.gm[0], mid = sys.tStepMid ?? t, drag = !sys.off?.drag;
   for (const e of sys.thermal) {
     const q = 3 * e.k;
     const rx = x[q] - x[0], ry = x[q + 1] - x[1], rz = x[q + 2] - x[2];
     const sf = e.sh ? shadowFactor(sys, e.sh, q, x) : 1;
     if (!(sf > 0) && !e.own) continue;
     const r2 = rx * rx + ry * ry + rz * rz, r = Math.sqrt(r2), s = sf * g0 / r2;
-    const kr = e.kr + (e.plate ? e.plate * lightAt(e.area, t, r) / scheduleAt(e.mass, t) : 0);
+    const kr = e.kr + (e.plate ? e.plate * lightAt(e.area, t, r, mid) / scheduleAt(e.mass, t, mid) : 0);
     let oR = 0, oT = 0, oN = 0;
-    if (e.own) { let i = e.own.length - 1; while (i > 0 && t < e.own[i][0]) i--; [oR, oT, oN] = e.own[i][1]; }
-    const aR = s * kr + oR, aT = s * e.kt + oT, aN = s * e.kn + oN;
-    let ax = aR * rx / r, ay = aR * ry / r, az = aR * rz / r;
-    if (aT || aN) {
-      const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2];
+    if (e.own) { let i = e.own.length - 1; while (i > 0 && (t < e.own[i][0] || (t === e.own[i][0] && mid < t))) i--; [oR, oT, oN] = e.own[i][1]; }
+    const ux = v[q] - v[0], uy = v[q + 1] - v[1], uz = v[q + 2] - v[2], R = [rx / r, ry / r, rz / r];
+    const light = [s * kr * R[0], s * kr * R[1], s * kr * R[2]], own = [oR * R[0], oR * R[1], oR * R[2]];
+    if (e.kt || e.kn || oT || oN) {
       let nx = ry * uz - rz * uy, ny = rz * ux - rx * uz, nz = rx * uy - ry * ux;
       const nn = Math.hypot(nx, ny, nz);
       nx /= nn; ny /= nn; nz /= nn;
       const tx = (ny * rz - nz * ry) / r, ty = (nz * rx - nx * rz) / r, tz = (nx * ry - ny * rx) / r;   // T = N x R
-      ax += aT * tx + aN * nx; ay += aT * ty + aN * ny; az += aT * tz + aN * nz;
+      [[tx, nx], [ty, ny], [tz, nz]].forEach(([tj, nj], j) => { light[j] += s * (e.kt * tj + e.kn * nj); own[j] += oT * tj + oN * nj; });
     }
-    out[q] += ax; out[q + 1] += ay; out[q + 2] += az;
+    if (drag) movingLight(light, R, [ux, uy, uz], sys.c);
+    for (let j = 0; j < 3; j++) out[q + j] += light[j] + own[j];
   }
 }
 
@@ -695,7 +718,7 @@ export function forceMass(m, what) {
   if (!(m > 0)) throw new Error('nbody ' + what + ': the force form needs massKg');
   return m;
 }
-export function massAt(e, t) { return e.mass == null ? 1 : scheduleAt(e.mass, t); }
+export function massAt(e, t, mid = t) { return e.mass == null ? 1 : scheduleAt(e.mass, t, mid); }
 function thrustEntry(th, units = {}, epoch = 0) {
   const frame = th.frame || 'rtn';
   if (frame !== 'rtn' && frame !== 'inertial') throw new Error("nbody thrust: frame is 'rtn' or 'inertial', not " + frame);
@@ -852,7 +875,7 @@ function thrustAccelerations(sys, x, v, out, t) {
   for (const e of sys.thrust) {
     const i = spanIndex(e, tSpan);
     if (i < 0) continue;
-    const m = massAt(e, t), q = 3 * e.k;
+    const m = massAt(e, t, tSpan), q = 3 * e.k;
     const r = e.law[i] && e.law[i].pw ? Math.hypot(x[q] - x[0], x[q + 1] - x[1], x[q + 2] - x[2]) : 0;
     const [a1, a2, a3] = spanVector(e, i, t, r).map((c) => c / m);
     if (!e.rtn) { out[q] += a1; out[q + 1] += a2; out[q + 2] += a3; continue; }
@@ -1415,10 +1438,10 @@ export const RKF78_TABLE = { c: RK_C, a: RK_A, b8: RK_B8 };
 
 // One RKF7(8) step of the first-order system y = [x, v], y' = [v, a(x, v)].
 // Returns {x, v, err} (err: the scaled error norm; <= 1 accepts the step).
-function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
+function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null, end = t + h) {
   const N = x.length;
   const kx = scratch.kx, kv = scratch.kv, xs = scratch.xs, vs = scratch.vs;
-  if (sys.thrust?.length || sys.pushEdges?.length) sys.tStepMid = t + h / 2;   // thrust, push: the span this step lies in
+  sys.tStepMid = t + h / 2;   // the span of a thrust or push this step lies in, and its side of a jump in mass or area
   for (let s = 0; s < 13; s++) {
     const row = RK_A[s];
     for (let q = 0; q < N; q++) {
@@ -1427,7 +1450,7 @@ function rkf78Step(sys, x, v, h, tol, rel, scratch, t = sys.t, forces = null) {
       xs[q] = x[q] + h * ax; vs[q] = v[q] + h * av;
     }
     kx[s].set(vs);
-    const ts = t + RK_C[s] * h;
+    const ts = RK_C[s] === 1 ? end : t + RK_C[s] * h;   // the exact end: t + h may round past a jump there
     accelerations(sys, xs, vs, kv[s], rel, ts);
     if (forces) for (const f of forces) f(ts, xs, vs, kv[s], sys);
   }
@@ -1488,7 +1511,7 @@ function rkf78(sys, t1, opts) {
       applyKicks(s, s.t, -1); kickedAt = s.t;
       if (k) onStep(s);
     }
-    const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch, s.t, forces);
+    const r = rkf78Step(s, s.x, s.v, h, tol, rel, scratch, s.t, forces, land ?? s.t + h);
     if (r.err <= 1 || opts.fixed) {
       s.x = r.x; s.v = r.v; s.t = land ?? s.t + h; steps++;
       if (kicks && dir > 0) {   // arriving at a kick forward: apply it (onStep sees both sides, engine 0.23.0)
@@ -1615,7 +1638,7 @@ function wh(sys, t1, opts) {
 }
 
 // Terms a run leaves out: opts.off, e.g. ['figure', 'tides'] or {tides: true}.
-const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp', 'thermal', 'thrust', 'push'];
+const TERMS = ['zonal', 'rings', 'figure', 'tides', 'srp', 'thermal', 'drag', 'thrust', 'push'];
 function offSet(off) {
   if (!off) return null;
   const o = Array.isArray(off) ? Object.fromEntries(off.map((q) => [q, true])) : { ...off };
@@ -1641,7 +1664,7 @@ export function unnormalise(n, m) {
 //   eihMinGM: the least GM that is a 1PN source);
 //   forces: [f(t, x, v, out, sys)] extra accelerations added to out (rkf78);
 //   off: terms the system carries but this run leaves out ('zonal', 'rings',
-//   'figure', 'tides', 'srp', 'thermal', 'thrust', 'push'), e.g. to see what each one does.
+//   'figure', 'tides', 'srp', 'thermal', 'drag' (of sunlight), 'thrust', 'push'), e.g. to see what each one does.
 export function integrate(sys, t1, opts = {}) {
   const m = opts.method || 'rkf78';
   if (m === 'rkf78') return rkf78(sys, t1, opts);

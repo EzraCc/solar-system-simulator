@@ -154,7 +154,7 @@ export function pushVector(e, x, v, t, gm0, tSpan = t) {
     const lon = Math.atan2(dot(d, e.spin.Y), dot(d, e.spin.X)) - e.spin.w * (t - e.spin.epoch);
     f *= e.spin.terms.reduce((s, [amp, l], i) => s + amp * Math.cos((i + 1) * (lon - l)), 1);
   }
-  f /= massAt(e, t);
+  f /= massAt(e, t, tSpan);
   if (e.flow) {   // drag: 1/2 cd A rho |w| w, w the stream's velocity past the craft (m/s), rho = kgS / (4 pi d^2 u)
     const dm = dist * e.L, s = d.map((c, j) => e.flow.u * c / dist - w[j] * e.L / e.T);
     const c = f * e.flow.half * e.flow.kgS / (4 * Math.PI * dm * dm * e.flow.u) * Math.hypot(...s) / e.accToSI;

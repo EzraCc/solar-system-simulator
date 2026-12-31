@@ -1,5 +1,5 @@
 {
- "engine": "0.41.0",
+ "engine": "0.42.0",
  "gmat": "R2025a",
  "date": "2026-12-31",
  "gmatFlown": true,
@@ -9,10 +9,10 @@
    "step": "sun",
    "limitS": 0.001,
    "limitKm": 0.02,
-   "alongS": 2.4e-06,
-   "offKm": 2.95e-06,
-   "missKm": 2.22e-05,
-   "gmatOwnKm": 2.3e-05,
+   "alongS": 1.18e-06,
+   "offKm": 2.92e-06,
+   "missKm": 1.02e-05,
+   "gmatOwnKm": 3.2e-05,
    "how": "ok"
   },
   {
@@ -20,10 +20,10 @@
    "step": "planets",
    "limitS": 0.002,
    "limitKm": 0.04,
-   "alongS": 2.62e-06,
-   "offKm": 1.57e-06,
-   "missKm": 1.95e-05,
-   "gmatOwnKm": 2.8e-05,
+   "alongS": 1.18e-06,
+   "offKm": 5.25e-06,
+   "missKm": 9.93e-06,
+   "gmatOwnKm": 1.8e-05,
    "how": "ok"
   },
   {
@@ -31,10 +31,10 @@
    "step": "relativity",
    "limitS": 0.012,
    "limitKm": 0.54,
-   "alongS": 1.02e-06,
-   "offKm": 1.77e-05,
-   "missKm": 1.78e-05,
-   "gmatOwnKm": 4.6e-05,
+   "alongS": 3.22e-06,
+   "offKm": 1.74e-05,
+   "missKm": 2.85e-05,
+   "gmatOwnKm": 3.6e-05,
    "how": "ok"
   },
   {
@@ -42,10 +42,10 @@
    "step": "sunlight",
    "limitS": 0.014,
    "limitKm": 0.59,
-   "alongS": 5.23e-06,
-   "offKm": 1.92e-05,
-   "missKm": 4.34e-05,
-   "gmatOwnKm": 5.9e-05,
+   "alongS": 1.64e-06,
+   "offKm": 1.32e-05,
+   "missKm": 1.49e-05,
+   "gmatOwnKm": 4.1e-05,
    "how": "ok"
   },
   {
@@ -56,7 +56,7 @@
    "alongS": 0.00418,
    "offKm": 0.0534,
    "missKm": 0.0617,
-   "gmatOwnKm": 5.9e-05,
+   "gmatOwnKm": 4.1e-05,
    "how": "ok"
   },
   {
@@ -64,10 +64,10 @@
    "step": "sun",
    "limitS": 0.001,
    "limitKm": 0.02,
-   "alongS": 1.04e-06,
-   "offKm": 5.15e-07,
-   "missKm": 7.04e-05,
-   "gmatOwnKm": 0.00061,
+   "alongS": 2.48e-06,
+   "offKm": 4.22e-07,
+   "missKm": 0.000283,
+   "gmatOwnKm": 0.00041,
    "how": "ok"
   },
   {
@@ -75,10 +75,10 @@
    "step": "planets",
    "limitS": 0.002,
    "limitKm": 0.04,
-   "alongS": 1.22e-06,
-   "offKm": 6.71e-07,
-   "missKm": 7.32e-05,
-   "gmatOwnKm": 0.00035,
+   "alongS": 3.43e-06,
+   "offKm": 1.84e-06,
+   "missKm": 0.00024,
+   "gmatOwnKm": 0.0002,
    "how": "ok"
   },
   {
@@ -100,7 +100,7 @@
    "alongS": 0.00192,
    "offKm": 0.0878,
    "missKm": 0.104,
-   "gmatOwnKm": 0.00026,
+   "gmatOwnKm": 0.00016,
    "how": "ok"
   },
   {
@@ -111,7 +111,7 @@
    "alongS": 0.00193,
    "offKm": 0.0896,
    "missKm": 0.105,
-   "gmatOwnKm": 0.00026,
+   "gmatOwnKm": 0.00016,
    "how": "ok"
   },
   {
@@ -119,10 +119,10 @@
    "step": "planets",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 8.32e-05,
-   "offKm": 0.0097,
-   "missKm": 0.0101,
-   "gmatOwnKm": 0.00096,
+   "alongS": 2.29e-06,
+   "offKm": 0.00785,
+   "missKm": 0.00785,
+   "gmatOwnKm": 0.0064,
    "how": "ok"
   },
   {
@@ -130,10 +130,10 @@
    "step": "relativity",
    "limitS": 0.02,
    "limitKm": 0.4,
-   "alongS": 1.12e-05,
-   "offKm": 0.00958,
-   "missKm": 0.00959,
-   "gmatOwnKm": 0.0036,
+   "alongS": 3.09e-05,
+   "offKm": 0.00432,
+   "missKm": 0.00445,
+   "gmatOwnKm": 0.0027,
    "how": "ok"
   },
   {
@@ -141,10 +141,10 @@
    "step": "field",
    "limitS": 0.12,
    "limitKm": 3.4,
-   "alongS": 0.000435,
-   "offKm": 0.0927,
-   "missKm": 0.0939,
-   "gmatOwnKm": 0.0042,
+   "alongS": 0.000521,
+   "offKm": 0.097,
+   "missKm": 0.0988,
+   "gmatOwnKm": 0.0051,
    "how": "ok"
   },
   {
@@ -152,10 +152,10 @@
    "step": "app",
    "limitS": 6.0,
    "limitKm": 100.0,
-   "alongS": 0.027,
+   "alongS": 0.0271,
    "offKm": 5.34,
-   "missKm": 5.42,
-   "gmatOwnKm": 0.0042,
+   "missKm": 5.43,
+   "gmatOwnKm": 0.0051,
    "how": "ok"
   },
   {
@@ -163,10 +163,10 @@
    "step": "planets",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 3.15e-05,
-   "offKm": 0.000319,
-   "missKm": 0.00104,
-   "gmatOwnKm": 0.0016,
+   "alongS": 7.44e-06,
+   "offKm": 1.88e-05,
+   "missKm": 0.000233,
+   "gmatOwnKm": 0.00017,
    "how": "ok"
   },
   {
@@ -174,10 +174,10 @@
    "step": "field",
    "limitS": 0.11,
    "limitKm": 3.2,
-   "alongS": 0.000111,
-   "offKm": 0.00856,
-   "missKm": 0.00924,
-   "gmatOwnKm": 0.00034,
+   "alongS": 0.000149,
+   "offKm": 0.00852,
+   "missKm": 0.00972,
+   "gmatOwnKm": 0.0013,
    "how": "ok"
   },
   {
@@ -188,7 +188,7 @@
    "alongS": 0.103,
    "offKm": 2.89,
    "missKm": 4.33,
-   "gmatOwnKm": 0.00034,
+   "gmatOwnKm": 0.0013,
    "how": "ok"
   },
   {
@@ -196,10 +196,10 @@
    "step": "planets",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 8.13e-07,
-   "offKm": 0.000151,
-   "missKm": 0.000152,
-   "gmatOwnKm": 0.00043,
+   "alongS": 1.85e-05,
+   "offKm": 0.000684,
+   "missKm": 0.000869,
+   "gmatOwnKm": 0.0001,
    "how": "ok"
   },
   {
@@ -207,10 +207,10 @@
    "step": "field",
    "limitS": 0.11,
    "limitKm": 3.2,
-   "alongS": 0.000564,
-   "offKm": 0.0295,
-   "missKm": 0.0338,
-   "gmatOwnKm": 0.0005,
+   "alongS": 0.000536,
+   "offKm": 0.0297,
+   "missKm": 0.0335,
+   "gmatOwnKm": 0.00025,
    "how": "ok"
   },
   {
@@ -221,7 +221,7 @@
    "alongS": 0.0378,
    "offKm": 1.63,
    "missKm": 1.97,
-   "gmatOwnKm": 0.0005,
+   "gmatOwnKm": 0.00025,
    "how": "ok"
   },
   {
@@ -229,10 +229,10 @@
    "step": "planets",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 3.01e-05,
-   "offKm": 0.00724,
-   "missKm": 0.0073,
-   "gmatOwnKm": 0.00063,
+   "alongS": 3.89e-05,
+   "offKm": 0.00144,
+   "missKm": 0.00183,
+   "gmatOwnKm": 0.0026,
    "how": "ok"
   },
   {
@@ -240,10 +240,10 @@
    "step": "field",
    "limitS": 0.11,
    "limitKm": 3.2,
-   "alongS": 0.000206,
-   "offKm": 0.0128,
-   "missKm": 0.0141,
-   "gmatOwnKm": 0.011,
+   "alongS": 2.6e-05,
+   "offKm": 0.00183,
+   "missKm": 0.00198,
+   "gmatOwnKm": 0.004,
    "how": "ok"
   },
   {
@@ -251,10 +251,10 @@
    "step": "app",
    "limitS": 6.0,
    "limitKm": 100.0,
-   "alongS": 0.0712,
-   "offKm": 8.13,
-   "missKm": 8.27,
-   "gmatOwnKm": 0.011,
+   "alongS": 0.0711,
+   "offKm": 8.12,
+   "missKm": 8.26,
+   "gmatOwnKm": 0.004,
    "how": "ok"
   },
   {
@@ -262,10 +262,10 @@
    "step": "planets",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 7.24e-05,
-   "offKm": 0.0021,
-   "missKm": 0.0049,
-   "gmatOwnKm": 0.0007,
+   "alongS": 8.68e-05,
+   "offKm": 0.00296,
+   "missKm": 0.00607,
+   "gmatOwnKm": 0.00055,
    "how": "ok"
   },
   {
@@ -273,10 +273,10 @@
    "step": "shape",
    "limitS": 0.02,
    "limitKm": 0.4,
-   "alongS": 1.8e-05,
-   "offKm": 0.0192,
-   "missKm": 0.0192,
-   "gmatOwnKm": 0.00026,
+   "alongS": 4.54e-05,
+   "offKm": 0.0179,
+   "missKm": 0.0181,
+   "gmatOwnKm": 0.00036,
    "how": "ok"
   },
   {
@@ -287,7 +287,7 @@
    "alongS": 0.0178,
    "offKm": 1.69,
    "missKm": 1.82,
-   "gmatOwnKm": 0.00026,
+   "gmatOwnKm": 0.00036,
    "how": "ok"
   },
   {
@@ -295,10 +295,10 @@
    "step": "planets",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 2.58e-06,
-   "offKm": 4.96e-05,
-   "missKm": 7.39e-05,
-   "gmatOwnKm": 0.00015,
+   "alongS": 1.74e-06,
+   "offKm": 6.98e-05,
+   "missKm": 7.52e-05,
+   "gmatOwnKm": 0.0001,
    "how": "ok"
   },
   {
@@ -309,7 +309,7 @@
    "alongS": 0.0282,
    "offKm": 0.824,
    "missKm": 1.02,
-   "gmatOwnKm": 0.00015,
+   "gmatOwnKm": 5.5e-05,
    "how": "ok"
   },
   {
@@ -320,7 +320,7 @@
    "alongS": 0.0102,
    "offKm": 1.66,
    "missKm": 1.68,
-   "gmatOwnKm": 0.00015,
+   "gmatOwnKm": 5.5e-05,
    "how": "ok"
   },
   {
@@ -328,9 +328,9 @@
    "step": "thrust",
    "limitS": 0.01,
    "limitKm": 0.2,
-   "alongS": 1.65e-06,
-   "offKm": 6.11e-07,
-   "missKm": 2.97e-05,
+   "alongS": 1.01e-06,
+   "offKm": 1.37e-06,
+   "missKm": 1.81e-05,
    "gmatOwnKm": 0.00021,
    "how": "ok"
   },
@@ -339,7 +339,7 @@
    "step": "app",
    "limitS": 6.0,
    "limitKm": 100.0,
-   "alongS": 0.000153,
+   "alongS": 0.000154,
    "offKm": 0.0211,
    "missKm": 0.0211,
    "gmatOwnKm": 0.00021,
@@ -350,10 +350,10 @@
    "step": "kick",
    "limitS": 0.001,
    "limitKm": 0.02,
-   "alongS": 3.43e-06,
-   "offKm": 2.16e-06,
-   "missKm": 6.1e-05,
-   "gmatOwnKm": 9.3e-05,
+   "alongS": 2.18e-06,
+   "offKm": 1.22e-06,
+   "missKm": 3.87e-05,
+   "gmatOwnKm": 0.00011,
    "how": "ok"
   },
   {
@@ -361,10 +361,10 @@
    "step": "app",
    "limitS": 6.0,
    "limitKm": 100.0,
-   "alongS": 0.000163,
-   "offKm": 0.000872,
-   "missKm": 0.00301,
-   "gmatOwnKm": 9.3e-05,
+   "alongS": 0.000162,
+   "offKm": 0.000873,
+   "missKm": 0.003,
+   "gmatOwnKm": 0.00011,
    "how": "ok"
   }
  ]
