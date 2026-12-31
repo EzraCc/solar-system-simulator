@@ -144,6 +144,111 @@ def part1_small():
         C.LUMPS.pop("Rock", None)
 
 
+class JupiterApart(CirclePlanets):
+    """Jupiter taken apart: a planet and one moon about their centre of mass, on a circle of Ganymede's size."""
+
+    def from_sun(self, b, et):
+        if b not in ("Jupiter", "Big moon"):
+            return super().from_sun(b, et)
+        et = np.asarray(et, float)
+        w = 2 * np.pi * et / (7.15 * 86400) + 2.0
+        off = 1070400.0 * np.stack([np.cos(w), np.sin(w), 0 * w], 1)
+        share = C.GM["Big moon"] / (C.GM["Jupiter"] + C.GM["Big moon"])
+        return super().from_sun("Jupiter", et) + off * (1 - share if b == "Big moon" else -share)
+
+
+def giant_pass(kick=None):
+    """Rows of a craft passing Jupiter at about 2.4 radii, an hour apart far out and minutes apart close in. Flown by code of its own:
+    the pull is the numerical slope of the potential (points, and J2, J4, J6 written out), in steps of 5 s or less."""
+    pl = JupiterApart()
+    j2, radius, pole, more = C.FLAT["Jupiter"]
+    names = list(C.GM)
+    gm = np.array([C.GM[b] for b in names])
+    k, pole = names.index("Jupiter"), np.array(pole)
+
+    def pull(at, x):
+        p = np.array([pl.from_sun(b, [at])[0] for b in names])
+
+        def shape(q):               # the flattening's part of the potential
+            r = np.linalg.norm(q)
+            z = (q @ pole / r) ** 2
+            return -gm[k] / r * (j2 * (radius / r) ** 2 * (3 * z - 1) / 2 + more[4] * (radius / r) ** 4 * (35 * z * z - 30 * z + 3) / 8
+                                 + more[6] * (radius / r) ** 6 * (231 * z ** 3 - 315 * z * z + 105 * z - 5) / 16)
+        a = np.sum(gm[:, None] * (p - x) / np.linalg.norm(p - x, axis=1)[:, None] ** 3, axis=0)
+        away = [i for i, b in enumerate(names) if b != "Sun"]
+        a -= np.sum(gm[away, None] * p[away] / np.linalg.norm(p[away], axis=1)[:, None] ** 3, axis=0)       # the Sun's own fall
+        q = x - p[k]
+        return a + [(shape(q + d) - shape(q - d)) / 200.0 for d in 100.0 * np.eye(3)]
+    c, on = (pl.from_sun("Jupiter", [z])[0] for z in (0.0, 1.0))
+    s = np.concatenate([c + [-900000.0, 1100000.0, 150000.0], on - c + [14.0, -9.5, -1.5]])
+    t, rows = [0.0], [s]
+    while t[-1] < 2.2 * 86400:
+        far = np.linalg.norm(s[:3] - pl.from_sun("Jupiter", [t[-1]])[0])
+        h = 3600.0 if far > 6e5 else 1200.0 if far > 4e5 else 300.0
+        n = int(h / (5.0 if far < 6e5 else 60.0))
+        d, at = h / n, t[-1]
+        for _ in range(n):
+            x, v = s[:3], s[3:]
+            a1 = pull(at, x)
+            a2 = pull(at + d / 2, x + d / 2 * v)
+            a3 = pull(at + d / 2, x + d / 2 * v + d * d / 4 * a1)
+            a4 = pull(at + d, x + d * v + d * d / 2 * a2)
+            s = np.concatenate([x + d * v + d * d / 6 * (a1 + a2 + a3), v + d / 6 * (a1 + 2 * a2 + 2 * a3 + a4)])
+            at += d
+            if kick and at - d < kick[0] <= at:
+                s[3:] += kick[1]
+        t.append(at)
+        rows.append(s)
+    return pl, np.array(t), np.array(rows)
+
+
+def part1_giants():
+    """A pass of a giant planet: its flattening, its moons, and steps short enough for how fast the craft turns."""
+    keep = C.GM["Jupiter"]
+    C.GM.update({"Jupiter": keep - 9887.8, "Big moon": 9887.8})
+    C.SYSTEMS.extend(["Jupiter", "Big moon"])
+    try:
+        case = giant_pass()
+        near = np.linalg.norm(case[2][:, :3] - case[0].from_sun("Jupiter", case[1]), axis=1).min()
+        f = found(case)
+        ok(2 < near / 71492 < 6 and f == [], f"a pass of Jupiter at {near:,.0f} km flown by separate code: nothing flagged {f}")
+        kicked = giant_pass(kick=(case[1][np.argmin(np.linalg.norm(case[2][:, :3] - case[0].from_sun('Jupiter', case[1]), axis=1))] + 100.0, [2e-4, 1e-4, 0]))
+        f = found(kicked)
+        ok(len(f) == 1 and not f[0][2] and abs(f[0][4] - 0.2236) < 0.01, f"a 0.22 m/s kick at closest approach is still found, as a burn {f}")
+        C.SYSTEMS.clear()
+        C.GM.pop("Big moon")
+        C.GM["Jupiter"] = keep
+        f = found((CirclePlanets(), *case[1:]))
+        ok(f == [], f"the same pass with the moon not in the manifest: allowed for, no burn made up {f}")
+    finally:
+        C.SYSTEMS.clear()
+        C.GM.pop("Big moon", None)
+        C.GM["Jupiter"] = keep
+
+
+def part1_one_moment():
+    """Two rows of a Hermite table a microsecond apart (JUICE's file, 2024-08-28): the slope between them is all rounding."""
+    class Table:
+        plain, types = True, [13]
+
+        def __init__(self, t):
+            self.t = t
+            s = t - 778075269.182684
+            v0, a = np.array([10.3888, 22.0133, 9.6331]), np.array([-5.4e-6, 2.4e-6, 1.04e-6])
+            self.x = np.hstack([[1.35613546e8, -6.05946365e7, -2.62079867e7] + s[:, None] * v0 + s[:, None] ** 2 / 2 * a, v0 + s[:, None] * a])
+            self.exact, self.seam = np.zeros(len(t), bool), np.zeros(len(t))
+    gap = 1.1920928955078125e-06
+    tr = Table(778075269.182684 + np.array([-2700., -1800, -900, 0, gap, 900, 1800, 2700]))
+    at = tr.t[3] + gap * np.array([0.2, 0.5, 0.8])
+    raw = C.hermite(tr.t, tr.x, 6, at)
+    got = C.between(tr, 0, len(tr.t) - 1, at)
+    off = lambda q: np.linalg.norm(q[:, 3:] - tr.x[3, 3:], axis=1).max() * 1000
+    ok(off(raw) > 10 and off(got) < 1e-3 and np.linalg.norm(got[:, :3] - tr.x[3, :3], axis=1).max() < 1e-4,
+       f"between two rows 1.2 microseconds apart the velocity is the rows' own ({off(got):.1g} m/s off; the table's slope {off(raw):,.0f})")
+    away = np.array([tr.t[3] - 0.5, tr.t[4] + 0.5, tr.t[3], tr.t[4]])
+    ok(np.array_equal(C.between(tr, 0, len(tr.t) - 1, away), C.hermite(tr.t, tr.x, 6, away)), "outside such a pair nothing changes")
+
+
 def part1_systems():
     """A planet's system taken apart, and back to one point for the next craft."""
     from spk_arrays import Planets
@@ -570,6 +675,8 @@ if __name__ == "__main__":
         sys.exit(1 if FAILS else 0)
     part1()
     part1_small()
+    part1_giants()
+    part1_one_moment()
     part1_systems()
     part1_range()
     part1_apart()

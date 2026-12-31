@@ -13,6 +13,9 @@ published package), so entries are dated instead.
 - **Sunlight also drags a little on a moving spacecraft, and now ours feel it** (engine
   0.42.0). The light comes slightly from ahead, which moves Parker Solar Probe by
   14 seconds in half a year, and the others hardly at all.
+- **Parker Solar Probe's path is closer to the mission's own record:** 86 km off on
+  average between its points, was 259 km. The sunlight on it is fitted again, with
+  the same number of points on the path.
 - **The planets' masses are JPL's latest** (DE440). Ours for Mercury was 6 parts in
   a million too heavy, which put BepiColombo 75 km off two months after a pass.
 - **When a spacecraft drops a module,** the calculated path no longer uses the new
