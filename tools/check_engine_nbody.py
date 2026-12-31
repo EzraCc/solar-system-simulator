@@ -1026,7 +1026,7 @@ JS = r"""async () => {
     // asteroids and comets outside their fixes (smallbodyfixes.js): the curve between samples against the integration itself
     const S = await import('/engine/index.js'), say = [];
     let worst = 0, far = 0;
-    for (const [q, e] of [[0.3, 0.8], [0.75, 0.2], [0.95, 0.28], [1.36, 0.62], [2.1, 0.1]]) for (const dir of [1, -1]) {
+    for (const [q, e] of [[0.3, 0.8], [0.75, 0.2], [0.95, 0.28], [1.36, 0.62], [1.36, 6.14], [2.1, 0.1]]) for (const dir of [1, -1]) {
       const v = Math.sqrt(K * (1 + e) / q), seg = S.integrateSmallBody(9000, [q, 0, 0], [0, v * 0.99, v * Math.sqrt(1 - 0.99 ** 2)], 9000 + dir * 400);
       let w = 0;
       for (let k = 0; k + 1 < seg.ts.length; k++) {

@@ -275,20 +275,26 @@ PULLS = [(1, 22031.868551), (2, 324858.592), (399, 398600.435507), (301, 4902.80
 
 
 
-def fly(st, t0, t1, steps=240, gas=None):
+WATER_ICE = {"alpha": 0.1112620426, "r0": 2.808, "m": 2.15, "n": 5.093, "k": 4.6142}
+
+
+def fly(st, t0, t1, steps=240, gas=None, sun=None, delay=0.0):
     """A free body about the Sun with the planets' and the Moon's pull (DE440), RK4. km, km/s, ET seconds.
     gas: a comet's push from its own gas, [A1, A2, A3] in AU/day^2 (away from the Sun, along the motion, out of the plane) by
-    the standard law (engine/push.js, 'water-ice'). Without it Borrelly's 60-day steps miss by 820 km."""
+    the standard law (engine/push.js, 'water-ice') or by the one in sun, its strength by the distance `delay` days earlier.
+    Without it Borrelly's 60-day steps miss by 820 km."""
+    law = WATER_ICE if sun in (None, "water-ice") else sun
     h = (t1 - t0) / steps
     tab = {i: jpl(i, 10, t0 + h / 2 * np.arange(2 * steps + 1))[:, :3] for i, _ in PULLS}
 
     def acc(k, r, v):
         a = -GM[10] * r / np.linalg.norm(r) ** 3
         if gas:
-            q = np.linalg.norm(r) / AU / 2.808
+            back = drift(GM[10], r[None], v[None], np.array([-delay * DAY]))[0] if delay else r
+            q = np.linalg.norm(back) / AU / law["r0"]
             out, n = r / np.linalg.norm(r), np.cross(r, v)
             n = n / np.linalg.norm(n)
-            a = a + 0.1112620426 * q ** -2.15 * (1 + q ** 5.093) ** -4.6142 * AU / DAY ** 2 * (gas[0] * out + gas[1] * np.cross(n, out) + gas[2] * n)
+            a = a + law["alpha"] * q ** -law["m"] * (1 + q ** law["n"]) ** -law["k"] * AU / DAY ** 2 * (gas[0] * out + gas[1] * np.cross(n, out) + gas[2] * n)
         for i, gm in PULLS:
             p = tab[i][k]; d = p - r
             a = a + gm * (d / np.linalg.norm(d) ** 3 - p / np.linalg.norm(p) ** 3)
@@ -307,7 +313,7 @@ def fly(st, t0, t1, steps=240, gas=None):
 def check_small(item):
     """One small body's waypoints: in order, and each flown to the next."""
     name, b = item
-    flags, a = [], np.array(b["fixes"])
+    flags, a, push = [], np.array(b["fixes"]), b.get("push") or {}
     for i in np.where(np.diff(a[:, 0]) <= 0)[0]:
         flags.append({"body": name, "kind": "waypoint-order", "row": int(i + 1), "at": utc(a[i + 1, 0])})
     et, st, worst = to_et(a[:, 0], "UT"), np.hstack([a[:, 1:4] * AU, a[:, 4:7] * AU / DAY]), (0.0, None)
@@ -316,7 +322,7 @@ def check_small(item):
         if len(k) < 2:
             flags.append({"body": name, "kind": "window-without-waypoints", "at": utc(w["from"] + J2000)})
         for i, j in zip(k[:-1], k[1:]):
-            km = float(np.linalg.norm(fly(st[i], et[i], et[j], gas=(b.get("push") or {}).get("accel"))[:3] - st[j, :3]))
+            km = float(np.linalg.norm(fly(st[i], et[i], et[j], gas=push.get("accel"), sun=push.get("sun"), delay=push.get("delay", 0.0))[:3] - st[j, :3]))
             worst = max(worst, (km, utc(a[i, 0])))
             if km > SMALL_KM:
                 flags.append({"body": name, "kind": "waypoint-step", "at": utc(a[i, 0]), "km": round(km, 1), "days": round(float((et[j] - et[i]) / DAY), 2)})

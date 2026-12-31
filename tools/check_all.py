@@ -45,6 +45,8 @@ QUICK = {
     "check_planned_spans": "which stretches the app draws as planned",
     "check_frames": "frame and sign conventions",
     "check_bundle": "the published copy, its code joined into one file, against the source",
+    "check_mars_moons": "Phobos and Deimos without their fixes, against held Horizons rows",
+    "check_open_orbits": "comets that pass the Sun once; 3I/ATLAS against held Horizons rows",
     "check_v2_core": "engine smoke test",
     "check_subcraft": "sub-craft paths",
     "check_v2_loader": "v2 data loader",

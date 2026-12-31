@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fits OUTER_MOONS-style mean elements for a moon to JPL Horizons ephemeris,
+r"""Fits OUTER_MOONS-style mean elements for a moon to JPL Horizons ephemeris,
 in exactly the model app.js's computeSatelliteOffset evaluates:
 
     Om(t) = OmDeg0 - 360 * t / nodalPeriodDays      (t = days since J2000)
@@ -16,9 +16,19 @@ Needs numpy only (tools/.venv has it):
 
     tools/.venv/bin/python3 tools/fit_moon_elements.py 501 599       # Io about Jupiter
     tools/.venv/bin/python3 tools/fit_moon_elements.py 503 599 --start 1995-01-01 --stop 2036-01-01
+
+--held reads the rows tools/fit_moon_fixes.py keeps in sources/horizons/ (UT, one request a year), so moons we hold
+need no request; whole years, and that tool's step. An orbit keeps its tilt to the plane it precesses about, not
+always the planet's equator: --fit-pole fits that plane's pole as well, starting from --pole. Mars's moons (engine 0.42.2):
+
+    tools/.venv/bin/python3 tools/fit_moon_elements.py 401 499 --held --step "15 m" --start 2001-01-01 --stop 2027-01-01 \
+        --pole 317.68143 52.88650 --nodal-guess 826 --apsidal-guess 413
+    tools/.venv/bin/python3 tools/fit_moon_elements.py 402 499 --held --step "60 m" --start 2001-01-01 --stop 2027-01-01 \
+        --pole 317.68143 52.88650 --fit-pole --nodal-guess 20000 --apsidal-guess 9900
 """
 
 import argparse
+import datetime as dt
 import json
 import math
 import urllib.parse
@@ -45,6 +55,13 @@ def vectors(target, center, start, stop, step):
         p = [x.strip() for x in line.split(",")]
         rows.append([float(p[0]) - J2000_JD, float(p[2]), float(p[3]), float(p[4])])
     return np.array(rows)
+
+
+def held_vectors(target, center, start, stop, step):
+    """The same rows in UT, from the local archive, by the requests fit_moon_fixes.py makes (a year each)."""
+    from check_planets_horizons import AU_KM, hz_vectors
+    a, b = dt.datetime.fromisoformat(start), dt.datetime.fromisoformat(stop)
+    return np.array([[jd - J2000_JD, *(q * AU_KM for q in pos)] for jd, pos, _ in hz_vectors(target, center, step, a, b, chunk_years=1)])
 
 
 def model(params, t):
@@ -93,14 +110,16 @@ def to_hk(p):
                      M0 + w0, wr, n], dtype=float)
 
 
-def levenberg_marquardt(resid, x, iters=60):
+STEPS = [1.0, 1e-6, 1e-6, 1e-5, 1e-5, 1e-9, 1e-5, 1e-7, 1e-9]
+
+
+def levenberg_marquardt(resid, x, iters=60, steps=STEPS):
     """Small dense LM with a forward-difference Jacobian in plain numpy (written
     when the old tools/.venv scipy silently returned its starting guess; kept
     since it works and has no scipy dependency). Works on the to_hk vector."""
     lam = 1e-3
     r = resid(x)
     cost = r @ r
-    steps = np.array([1.0, 1e-6, 1e-6, 1e-5, 1e-5, 1e-9, 1e-5, 1e-7, 1e-9])
     for _ in range(iters):
         J = np.empty((r.size, x.size))
         for k in range(x.size):
@@ -134,21 +153,28 @@ def main():
     ap.add_argument("--pole", nargs=2, type=float, metavar=("RA", "DEC"),
                     help="fit in the frame of this pole (ICRF RA/Dec deg, e.g. the planet's equator) "
                          "instead of the ecliptic; output carries refPoleRaDec")
+    ap.add_argument("--fit-pole", action="store_true", help="fit the pole too, starting from --pole")
+    ap.add_argument("--held", action="store_true", help="UT rows from the local archive (sources/horizons/), asking Horizons only for years it lacks")
     ap.add_argument("--nodal-guess", type=float, help="starting nodalPeriodDays (fast precessors like Phobos)")
     ap.add_argument("--apsidal-guess", type=float, help="starting apsidalPeriodDays")
     args = ap.parse_args()
+    if args.fit_pole and not args.pole:
+        ap.error("--fit-pole needs --pole to start from")
 
-    d = vectors(args.target, args.center, args.start, args.stop, args.step)
-    t_all, P_all = d[:, 0], d[:, 1:]
+    d = (held_vectors if args.held else vectors)(args.target, args.center, args.start, args.stop, args.step)
+    t_all, P_ecl = d[:, 0], d[:, 1:]
+    P_all = P_ecl
     if args.pole:
         B = pole_basis(*args.pole)
         P_all = P_all @ B.T   # ecliptic -> pole frame (rows of B are the frame axes)
     # Initial estimates from the first ~2000 samples (plenty for pole, node
-    # and a starting mean motion; the fit itself then uses the whole span).
+    # and a starting mean motion; the fit itself then uses the whole span),
+    # fewer where the node would turn more than a tenth of the way round.
     # Arrays are also kept small/chunked because an older tools/.venv numpy
     # (1.26 on Python 3.14) corrupted large-array results; fixed by the
     # 2026-11-17 venv rebuild, but harmless to keep.
-    t, P = t_all[:2000], P_all[:2000]
+    first = min(2000, int(np.searchsorted(t_all, t_all[0] + args.nodal_guess / 10))) if args.nodal_guess else 2000
+    t, P = t_all[:first], P_all[:first]
     r = np.linalg.norm(P, axis=1)
 
     # Orbit pole -> inclination and node (mean over span).
@@ -175,12 +201,24 @@ def main():
     wr0 = 360 / args.apsidal_guess if args.apsidal_guess else 0.0
     # The measured longitude rate n0 is node + perigee + mean-anomaly rate
     # (node rate is -Omr0 in this model), so the mean anomaly gets the rest.
-    x0 = [a0, 0.005, i0, Om0, Omr0, 0.0, wr0, u0 % 360, n0 - wr0 + Omr0]
+    OmJ = Om0 + Omr0 * tm          # Om0 is the node at tm; the model wants it at J2000
+    starts = [[a0, 0.005, i0, OmJ, Omr0, w0, wr0, (u0 + Om0 - OmJ - w0) % 360, n0 - wr0 + Omr0] for w0 in (0.0, 90.0, 180.0, 270.0)]
     # Random (not strided) subsample: a regular stride aliases against the
     # moon's period and lets the fit lock onto a wrong mean motion.
     sub = np.sort(np.random.default_rng(0).choice(len(t_all), size=min(6000, len(t_all)), replace=False))
-    ts, Ps = t_all[sub], P_all[sub]
-    best = from_hk(levenberg_marquardt(lambda q: (model(from_hk(q), ts) - Ps).ravel(), to_hk(x0)))
+    ts, Ps = t_all[sub], P_ecl[sub]
+    pole = tuple(args.pole) if args.pole else None
+
+    def resid(q):                  # the pole is q[9:] when it is fitted
+        at = tuple(q[9:]) or pole
+        return (model(from_hk(q[:9]), ts) - (Ps @ pole_basis(*at).T if at else Ps)).ravel()
+    extra, steps = (list(pole), STEPS + [1e-5, 1e-5]) if args.fit_pole else ([], STEPS)
+    fits = [levenberg_marquardt(resid, np.concatenate([to_hk(x0), extra]), steps=np.array(steps)) for x0 in starts]
+    q = min(fits, key=lambda x: float(np.sum(resid(x) ** 2)))
+    if args.fit_pole:
+        pole = (round(float(q[9]), 4), round(float(q[10]), 4))
+        P_all = P_ecl @ pole_basis(*pole).T
+    best = from_hk(q[:9])
     a, e, i, OmD, Omrate, wD, wrate, M0, n = best
     t, P = t_all, P_all
     err = np.concatenate([np.linalg.norm(model(best, t[k:k + 8000]) - P[k:k + 8000], axis=1)
@@ -191,12 +229,12 @@ def main():
     # motion over TT-UTC at mid-span (~64-69 s; leap seconds through 2017).
     mid_jd = J2000_JD + (t_all[0] + t_all[-1]) / 2
     leaps = 32 + sum(mid_jd >= j for j in (2453736.5, 2454832.5, 2456109.5, 2457204.5, 2457754.5))
-    M0_utc = M0 + n * (32.184 + leaps) / 86400
+    M0_utc = M0 if args.held else M0 + n * (32.184 + leaps) / 86400      # held rows are in UT already
     el = {"aKm": round(a, 1), "e": round(e, 6), "iDeg": round(i, 5),
           "OmDeg0": round(OmD % 360, 5), "wDeg0": round(wD % 360, 5), "M0Deg": round(M0_utc % 360, 5),
-          "periodSiderealDays": round(360 / n, 8)}
+          "periodSiderealDays": round(360 / n, 10)}
     if args.pole:
-        el["refPoleRaDec"] = [args.pole[0], args.pole[1]]
+        el["refPoleRaDec"] = list(pole)
     if abs(Omrate) > 1e-9:
         el["nodalPeriodDays"] = round(360 / Omrate, 2)
     if abs(wrate) > 1e-9:

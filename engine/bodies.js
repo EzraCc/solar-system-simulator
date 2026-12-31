@@ -188,9 +188,9 @@ export function getGAFlybyMeta(bodyKey) {
    Both Martian moons orbit almost exactly in Mars's equatorial plane
    (inclination to that plane is ~1 degree or less for each), not the
    ecliptic -- unlike the Moon, whose orbit happens to sit close to the
-   ecliptic already. Their elements are therefore measured from Mars's
-   equator (refPoleRaDec), fitted to JPL Horizons; see the note above
-   PHOBOS_ELEMENTS.
+   ecliptic already. Their elements are therefore measured from the plane
+   each precesses about, at or near Mars's equator (refPoleRaDec), fitted
+   to JPL Horizons; see the note above PHOBOS_ELEMENTS.
    Both moons have negligible mass relative to Mars, so (unlike the
    Earth-Moon pair) no combined-GM correction is needed for their period.
 ========================================================================= */
@@ -198,23 +198,24 @@ export function getGAFlybyMeta(bodyKey) {
 // GM_MARS_KM3_S2 declared above (consolidated planet GM block).
 export const GM_MARS_KM3_DAY2 = GM_MARS_KM3_S2 * SEC_PER_DAY * SEC_PER_DAY;
 
-// Phobos and Deimos: fitted 2026-11-19 to JPL Horizons over 2001-2027 (M0
-// shifted from TDB to the app's UTC clock, as for every fitted moon)
-// (tools/fit_moon_elements.py --pole, Mars's IAU pole) in Mars's equatorial
-// frame, where their J2-driven precession is linear: Phobos's node regresses
-// every ~826 d and its perigee advances every ~413 d. Max error: Phobos
-// 275 km, Deimos 285 km.
+// Phobos and Deimos: fitted 2026-12-31 (engine 0.42.2) to JPL Horizons over 2001-2027 (tools/fit_moon_elements.py
+// --pole --held; the commands are in it), each from the plane its orbit precesses about, where the precession is linear
+// (refPoleRaDec is that plane's pole): Phobos from Mars's equator (the pole of BODY_ROTATION.Mars, axes.js), its node
+// going round in ~826 d and its perigee in ~413 d; Deimos, farther out and pulled more by the Sun, from a plane 0.9 deg
+// off the equator, in ~55 yr. That pole was fitted with the orbit; JPL's own is 316.6, 53.5
+// (https://ssd.jpl.nasa.gov/sats/elem/). Max error 2001-2027: Phobos 26 km, Deimos 86 km. They were 277 and 286 about
+// a Mars pole 1.6 deg wrong. The moon fixes (data/bodies/moon_fixes.json) are corrections to exactly these elements.
 export const PHOBOS_ELEMENTS = {
-  aKm: 9373.1, e: 0.015137, iDeg: -1.10737, OmDeg0: 310.05754, wDeg0: 33.01205, M0Deg: 190.21806,
-  periodSiderealDays: 0.31903307, refPoleRaDec: [317.269, 54.432],
-  nodalPeriodDays: 826.18, apsidalPeriodDays: 413.36,
+  aKm: 9374.9, e: 0.015114, iDeg: 1.07456, OmDeg0: 128.31574, wDeg0: 216.34986, M0Deg: 190.314,
+  periodSiderealDays: 0.3190330722, refPoleRaDec: [317.68143, 52.88650],
+  nodalPeriodDays: 826.09, apsidalPeriodDays: 413.32,
 };
 export const PHOBOS_META = { color: "#9c8b7a", radiusKm: 11.08 };
 
 export const DEIMOS_ELEMENTS = {
-  aKm: 23457.4, e: 0.000248, iDeg: 2.52513, OmDeg0: 345.67784, wDeg0: 204.50163, M0Deg: 26.16795,
-  periodSiderealDays: 1.26253539, refPoleRaDec: [317.269, 54.432],
-  nodalPeriodDays: 29798.13, apsidalPeriodDays: 10761.26,
+  aKm: 23457.5, e: 0.000239, iDeg: 1.80351, OmDeg0: 12.83327, wDeg0: 191.44332, M0Deg: 13.87354,
+  periodSiderealDays: 1.2625269485, refPoleRaDec: [316.6442, 53.5324],
+  nodalPeriodDays: 19974.65, apsidalPeriodDays: 9601.76,
 };
 export const DEIMOS_META = { color: "#8a7d70", radiusKm: 6.27 };
 // GM constants for outer planets in km³/day² — needed for the orbital-period
@@ -938,6 +939,23 @@ export const SMALL_BODIES = {
     meta: { color: '#e0f5fa', radiusKm: 3 }, // nucleus never imaged; radius a literature estimate
     targetOfFlights: ['ulysses'],
     crossingWindowDays: 365,
+  },
+  // The third known visitor from another star, on an orbit so open (e 6.1) that it only bends past the Sun. Juice
+  // watched it from 2025-11-02 to 25 (https://www.esa.int/Enabling_Support/Operations/A_rare_encounter_How_Juice_came_to_observe_3I_ATLAS),
+  // closest on 2025-11-04 at 63.8 million km.
+  atlas3i: {
+    name: '3I/ATLAS (C/2025 N1)', types: ['comet'],
+    // JPL Horizons osculating elements, solution JPL#55, at 2025-11-04 00:00 TDB, 5.5 days after it passed the Sun at
+    // 1.356 AU. epochDays is that instant in UTC, the app's clock (69.184 s earlier): the comet moves 68 km a
+    // second, so a day number taken as UTC would put it 4,700 km off. Within 10 km of Horizons for the first days of
+    // November and 700 km by the 27th; its fixes (small_body_fixes.json, `push`) do better.
+    elements: { a: -0.2639347915177125, e: 6.139334197936826, iDeg: 175.1130451498751,
+                OmDeg: 322.1554162215772, wDeg: 128.0071837808727, M0Deg: 40.10692292511435,
+                epochDays: 9438.4991992593 },
+    // Radius: Hui et al. 2026 (arXiv:2601.21569, Hubble), 1.3 +- 0.2 km if it reflects 4% of the light, as comets do.
+    meta: { color: '#9fe0c0', radiusKm: 1.3 },
+    targetOfFlights: ['juice'],
+    crossingWindowDays: 60,       // drawn this long either side, as an arc: an open orbit has no ellipse to draw
   },
 };
 
