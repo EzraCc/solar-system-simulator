@@ -249,6 +249,26 @@ def body_stays():
         check([round(gap(d)) for d in (-15, 3, 0.2, 15)] == [360, 60, 5, 360], "a body that passes Earth is sampled hourly near it and every 5 minutes close in")
     finally:
         fs.local_states, fs.fetch, fs.log = was
+    # a comet named by its designation, and its own law of gas (3I/ATLAS, from the header of its Horizons table)
+    head = ("Target body name: ATLAS (C/2025 N1)               {source: JPL#55}\nCenter body name: Sun (10)\nReference frame : Ecliptic of J2000.0\n"
+            "Output units    : AU-D\n   AMRAT=  0.   DT=  28.46531\n   A1= 4.618075847626E-8   A2= -9.559184908867E-9  A3= -8.294590115547E-9\n"
+            "   ALN=  1.            NK=  0.       NM=  2.       NN=  0.       R0=  1.\nJDTDB, Calendar Date (TDB), X, Y, Z, VX, VY, VZ,\n****\n")
+    row = "$$SOE\n2460983.500000000, A.D. 2025-Nov-04 00:00:00.0000, -1.36, -0.11, 0.079, -0.0088, 0.038, -0.0021,\n$$EOE\n"
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "a.txt"), "w") as f:
+            f.write(head + row)
+        with open(os.path.join(d, "b.txt"), "w") as f:
+            f.write((head + row).replace("2025 N1", "2025 N10").replace("2460983.5", "2460984.5"))
+        was, fs.HORIZONS = fs.HORIZONS, d
+        try:
+            check(list(fs.local_states("DES=C/2025 N1;CAP")[0]) == [2460983.5], "a comet's held rows are found by its designation, and no other comet's")
+        finally:
+            fs.HORIZONS = was
+    p = fs.horizons_push(head)
+    check(p["sun"] == {"alpha": 1, "r0": 1, "m": 2, "n": 0, "k": 0} and p["delay"] == 28.46531 and p["accel"][0] == 4.618075847626e-8
+          and fs.horizons_push("A1= 1E-9 A2= 0. A3= 0. ALN= .1112620426 NK= 4.6142 NM= 2.15 NN= 5.093 R0= 2.808")["sun"] == "water-ice",
+          "a comet's gas follows the law its Horizons header gives, the standard one by its name")
+    check(fs.number_of("152830;") == "152830" and fs.number_of("DES=50602050;") == "DES=50602050", "numbered bodies are named as before")
     check(not cr.has_files("no_such_craft") and not cr.has_files("hayabusa") and cr.has_files("dawn"),
           "a craft with no check, or with no public file, has no record to measure from")
 

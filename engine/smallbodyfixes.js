@@ -65,9 +65,12 @@ const J2000 = 2451545.0;
 // nearer (engine 0.39.1). The curve between samples is off by (rate x step)^4 / 384 of r, so this keeps it a small,
 // steady share of the 1e-5 r limit: under 0.08 for our bodies, 0.12 for a made-up comet at 0.3 AU, and 0.15 where
 // Itokawa passes Earth, whose pull the rule doesn't count. 16 days everywhere left it at 3 times the limit near 1 AU.
+// On an open orbit the body goes faster than escape speed, so the days are cut by as much: 3I/ATLAS, at 1.9 times that
+// speed at 1.36 AU, would have been at 0.48. No closed orbit reaches it, so nothing changes for those.
 export const SMALL_BODY_SAMPLE_DAYS = 16;
 export const SMALL_BODY_SAMPLE_AU = 2;
-const sampleDays = (r) => SMALL_BODY_SAMPLE_DAYS * Math.min(1, r / SMALL_BODY_SAMPLE_AU) ** 1.5;
+const sampleDays = (r, v) => SMALL_BODY_SAMPLE_DAYS * Math.min(1, r / SMALL_BODY_SAMPLE_AU) ** 1.5
+  * Math.min(1, Math.sqrt(2 * GM_SUN_AU3_DAY2 / r) / v);
 const GM_MOON_KM3_S2 = 4902.800118;     // DE440; PLANET_ELEMENTS' Earth is the Earth-Moon barycentre
 const KM3S2_TO_AU3D2 = GM_SUN_AU3_DAY2 / GM_SUN_KM3_S2;
 // Exported (engine 0.18.0) for coastlegs.js, which uses the same planets.
@@ -116,7 +119,7 @@ export function integrateSmallBody(t0, pos, vel, t1, push = null) {
   const ts = [t0], P = [pos.slice()], V = [vel.slice()];
   let s = sys0;
   for (let t = t0, last = false; !last;) {
-    const h = sampleDays(Math.hypot(...P[P.length - 1]));
+    const h = sampleDays(Math.hypot(...P[P.length - 1]), Math.hypot(...V[V.length - 1]));
     last = !(Math.abs(t1 - t) > h);       // so a state that isn't a number ends the loop too
     t = last ? t1 : t + dir * h;
     s = integrate(s, t, { method: 'rkf78', tol: 1e-10, forces });
