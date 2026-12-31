@@ -1,7 +1,8 @@
 // On-screen camera controls (F17): for anyone without multi-finger gestures
 // (desktop emulators, limited mobility, switch and keyboard users, screen
 // readers). One "camera" button opens a 3x3 pad: zoom +/−, arrows that
-// rotate (or pan, with the ⇄ mode button), recentre and reset. The 3D view
+// rotate (or slide the view, with the hand mode button), center and reset.
+// Every button's name is also its mouse-over text. The 3D view
 // itself takes keys when focused: arrows rotate, Shift+arrows pan, + / −
 // zoom, 0 resets. After a control is used, a polite live region says what is
 // in view (scope, width across, what is followed).
@@ -27,20 +28,26 @@ export function mountCamera(view, index) {
   const mode = pad.querySelector('[data-cam="mode"]');
   let panMode = false;
 
+  // The name screen readers get is the text the mouse gets on hover.
+  function name(b, label, tip = label) { b.setAttribute('aria-label', label); b.title = tip; }
+  for (const b of pad.querySelectorAll('[data-cam]')) name(b, b.getAttribute('aria-label'));
+
   function setOpen(on) {
     pad.hidden = !on;
     toggle.setAttribute('aria-expanded', on);
-    toggle.setAttribute('aria-label', on ? 'Hide camera controls' : 'Camera controls');
+    name(toggle, on ? 'Hide camera controls' : 'Camera controls');
     try { localStorage.setItem(OPEN_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
   }
+  setPanMode(false);
   toggle.addEventListener('click', () => setOpen(pad.hidden));
   setOpen((() => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { return false; } })());
 
   function setPanMode(on) {
     panMode = on;
     mode.setAttribute('aria-pressed', on);
-    for (const [k, r, p] of [['left', 'Rotate left', 'Pan left'], ['right', 'Rotate right', 'Pan right'], ['up', 'Rotate up', 'Pan up'], ['down', 'Rotate down', 'Pan down']]) {
-      pad.querySelector(`[data-cam="${k}"]`).setAttribute('aria-label', on ? p : r);
+    mode.title = on ? 'Switch the arrows back to rotating the view' : 'Switch the arrows to sliding the view';
+    for (const [k, r, p] of [['left', 'Rotate left', 'Slide left'], ['right', 'Rotate right', 'Slide right'], ['up', 'Rotate up', 'Slide up'], ['down', 'Rotate down', 'Slide down']]) {
+      name(pad.querySelector(`[data-cam="${k}"]`), on ? p : r);
     }
   }
 

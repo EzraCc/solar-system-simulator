@@ -15,6 +15,21 @@ published package), so entries are dated instead.
 - **Burns planned in a craft's last months before arrival are now flown.** The tool
   stopped looking when the craft came near the planet, 13 months early for Juice, whose
   10 m/s burn of June 2030 was left out.
+- **Older orbits fade when a spacecraft is selected.** Its current orbit is strong,
+  the one before it duller, and all others faint. Around a planet, only the current
+  orbit and the one before it are drawn.
+- **"Current orbit only" is back,** under Display, from version 1.
+- **One "Timeline" on a mission's card,** where "Phases" and "Timeline" were two.
+  Tap a phase to jump there; its events and milestones are listed under it.
+- **Camera buttons:** minus is on the left and plus on the right, and each button
+  says what it does when the mouse is over it.
+- **One button makes the panel bigger,** not two. The handle still steps through
+  the sizes.
+- **The heliosphere view is offered only for missions that flew past Pluto.**
+- **JUICE's path can be worked out again** (engine 0.42.1). A trial path went through
+  the Earth, where our gravity maps, made for outside a planet, pulled without limit.
+  Inside a planet they now fade toward the centre. No path in the app moves by more
+  than 0.2 m.
 - **Sunlight also drags a little on a moving spacecraft, and now ours feel it** (engine
   0.42.0). The light comes slightly from ahead, which moves Parker Solar Probe by
   14 seconds in half a year, and the others hardly at all.

@@ -179,7 +179,7 @@ export function smallBodyPull(key) {
   if (!g || !(g.gmKm3s2 > 0)) throw new Error('coast legs: ' + key + ' has no gravity in SMALL_BODIES');
   const flat = g.j2 > 0;
   return (_pulls[key] = { name: key, gm: g.gmKm3s2 * KM3S2, reach: flat ? closeReach(1.5 * g.j2 * g.gmKm3s2 * g.radiusKm ** 2) : 0, moons: [],
-    j2: flat ? 1.5 * g.j2 * (g.radiusKm / AU_KM) ** 2 : 0, pole: flat ? poleOf(g.poleRaDecDeg) : [0, 0, 1] });
+    j2: flat ? 1.5 * g.j2 * (g.radiusKm / AU_KM) ** 2 : 0, R: g.radiusKm / AU_KM, pole: flat ? poleOf(g.poleRaDecDeg) : [0, 0, 1] });
 }
 let _close = null;   // built at first use: the modules it reads import each other, so at load time they may not be ready
 export const closeBodies = () => (_close ||= COAST_PLANETS.map(([name, gm], k) => {
@@ -191,7 +191,7 @@ export const closeBodies = () => (_close ||= COAST_PLANETS.map(([name, gm], k) =
   const field = F ? makeFigure({ R: F.R / AU_KM, J2: J2 * (R / F.R) ** 2, terms: F.terms, frame: ECL_FROM_EQ,
     rotation: { ra: [rot.ra, rot.raT || 0], dec: [rot.dec, rot.decT || 0], W: [rot.W0, rot.Wdot] } }) : null;
   return { name, k, gm: gmKm * KM3S2, reach, moons: list.map(([el, g]) => ({ el, gm: g * KM3S2, mu: g / gmKm })),
-    j2: field ? 0 : 1.5 * J2 * (R / AU_KM) ** 2, field,
+    j2: field ? 0 : 1.5 * J2 * (R / AU_KM) ** 2, field, R: field ? field.R : R / AU_KM,
     pole: poleOf([rot.ra, rot.dec]) };
 }).filter((b) => b.reach > 0));
 const MASS_KINDS = ['known', 'calculated'];
@@ -415,6 +415,11 @@ function closePull(c, t, x, out, q, buf) {
     c.moons.forEach((m, i) => { add(m.gm, [d[0] - at[i][0], d[1] - at[i][1], d[2] - at[i][2]]); left -= m.gm; });
     add(left, d); add(-c.gm, r);
   }
+  // The shape's terms hold outside the planet only: inside they grow without limit toward the centre, and the
+  // integrator with them (JUICE's trial arc fell to Earth's centre in steps of 1e-56 s). Below the radius R they are
+  // the pull straight above, at R, less in proportion to the depth, as in a solid ball; degree 2 is exactly so.
+  const n = Math.hypot(d[0], d[1], d[2]), s = n < c.R ? Math.max(n / c.R, 1e-9) : 1;
+  if (s < 1) { d = d.map((q) => q / s); left *= s; }
   if (c.field) addFigurePull(c.field, t, d, left, a);
   if (c.j2) {
     const n2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], z = d[0] * c.pole[0] + d[1] * c.pole[1] + d[2] * c.pole[2], g = c.j2 * left / n2 ** 2.5;

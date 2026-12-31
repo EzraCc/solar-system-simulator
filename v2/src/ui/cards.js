@@ -15,6 +15,7 @@ import { layout } from './layout.js';
 import { openPanel, panelOpen } from './panel.js';
 import { selectFlight, bodyColor, bodyKind } from './taps.js';
 import { chapterAt } from './chapters.js';
+import { formatDate } from './router.js';
 import { statusGroup, targetsOf } from './missions.js';
 import { bodyFacts, missionsAt, systemFor, displayName } from './bodies.js';
 
@@ -159,32 +160,79 @@ export function mountCards(index, { chapters } = {}) {
   }
 
   // ---- mission card ----
-  let phases = null; // {key, cd, ol}: the open card's phase list
+  // The open card's Timeline: {key, sec, ol, events, sig}. One list: for the
+  // selected mission its phases, each a jump, with that mission's dated events
+  // and milestones under the phase they belong to; else the events alone.
+  let timeline = null;
   function markPhase() {
-    if (!phases) return;
+    if (!timeline) return;
     const cur = get().chapter;
-    [...phases.ol.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'step' : 'false'));
+    [...timeline.ol.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'step' : 'false'));
   }
-  function fillPhases() {
-    if (!phases || get().selectedFlight !== phases.key) return;
-    const chs = chapters.chapters();
-    phases.cd.hidden = !chs.length; // the path is still loading
-    phases.ol.replaceChildren(...chs.map((c, i) => {
-      const li = el('li');
-      const b = el('button', 'row chap-row-btn');
-      b.type = 'button';
-      b.append(el('span', 'row-main'));
-      b.firstChild.append(el('span', 'row-name', c.title), el('span', 'row-sub', c.caption || ''));
-      b.addEventListener('click', () => chapters.jump(i));
-      li.append(b);
-      return li;
-    }));
+  // The phase an event is listed under: the event phase at the same body and
+  // time (the same kind first), else the phase its date falls in.
+  function phaseOf(chs, e) {
+    const near = !e.body ? [] : chs.map((c, i) => [c, i]).filter(([c]) => c.kind !== 'cruise' && bodyId(c.body) === bodyId(e.body) && Math.abs((c.t ?? c.start) - e.t) < 1);
+    const hit = near.find(([c]) => c.kind === e.kind) || near[0];
+    return hit ? hit[1] : chapterAt(chs, e.t) ?? 0;
+  }
+  // said: the phase's own title and line, which an event's row doesn't repeat.
+  function eventRow(e, said) {
+    if (said && e.body && e.label && [e.d, e.end, e.label].every((x) => said.line.includes(x))) return null;
+    const li = el('li');
+    if (e.body) { li.dataset.body = e.body; li.dataset.t = e.t; }
+    li.append(el('span', 'tl-date', e.end ? `${e.d} – ${e.end}` : e.d));
+    const own = said && e.kind === said.kind && bodyId(e.body) === bodyId(said.body); // the heading says it
+    if (!own && (!said || e.what !== said.title)) li.append(el('b', null, e.what));
+    if (e.label) li.append(el('span', 'tl-label', e.label));
+    return li;
+  }
+  function phaseRow(c, i, events) {
+    // The caption also names the milestones inside the phase's span; each has its own row in the list.
+    let line = c.caption || '';
+    for (const e of timeline.events) if (e.milestone) line = line.replace(` · ${e.what} (${formatDate(e.t)})`, '');
+    const li = el('li', 'tl-phase');
+    li.dataset.body = c.body || '';
+    const b = el('button', 'row chap-row-btn');
+    b.type = 'button';
+    b.append(el('span', 'row-main'));
+    b.firstChild.append(el('span', 'row-name', c.title), el('span', 'row-sub', line));
+    b.addEventListener('click', () => chapters.jump(i));
+    li.append(b);
+    const rows = events.map((e) => eventRow(e, { title: c.title, kind: c.kind, body: c.body, line })).filter(Boolean);
+    if (rows.length) {
+      const ul = el('ul', 'tl-sub');
+      ul.append(...rows);
+      li.append(ul);
+    }
+    return li;
+  }
+  function fillTimeline() {
+    if (!timeline) return;
+    const chs = chapters && get().selectedFlight === timeline.key ? chapters.chapters() : []; // empty while the path loads
+    // New data for the same phases keeps the list (and a row the story opened).
+    const sig = JSON.stringify(chs.map((c) => [c.title, c.caption]));
+    if (sig !== timeline.sig) {
+      timeline.sig = sig;
+      const under = chs.map(() => []);
+      if (chs.length) for (const e of timeline.events) under[phaseOf(chs, e)].push(e);
+      timeline.ol.replaceChildren(...(chs.length ? chs.map((c, i) => phaseRow(c, i, under[i])) : timeline.events.map((e) => eventRow(e))));
+      timeline.sec.hidden = !timeline.ol.children.length;
+    }
     markPhase();
     showStory();
   }
+  // An event's own line in the Timeline: the phase about that body when it is
+  // one, else the event's row under a phase (a moon passed during a flyby).
+  function ownLine(id, t) {
+    const about = (li) => li && bodyId(li.dataset.body) === id;
+    const row = [...card.querySelectorAll('.tl-list li[data-t]')].find((li) => about(li) && Math.abs(+li.dataset.t - t) < 2);
+    const phase = row && row.closest('.tl-phase');
+    return about(phase) ? phase : row;
+  }
   // The part of the open mission card about an event, scrolled into view: the
   // part of the written story about that body, else its own line in the
-  // timeline, else the story part or the phase it falls in (most moon flybys
+  // Timeline, else the story part or the phase it falls in (most moon flybys
   // of a tour have no line of their own). The date and the view stay.
   let written = null; // the open card's authored chapters: {title, body, story, start, end} in days
   let story = null; // {key, body, t} until shown: the phases may still be loading
@@ -197,17 +245,17 @@ export function mountCards(index, { chapters } = {}) {
     const named = id ? [...card.querySelectorAll('.story-part')].filter((p) => `-${p.dataset.part}-`.includes(`-${id}-`)) : [];
     let row = (id && partOf(during.find((c) => bodyId(c.body) === id)))
       || (named.length === 1 && named[0]) // a part without a chapter (Psyche's arrival)
-      || (id && [...card.querySelectorAll('.tl-list li')].find((li) => bodyId(li.dataset.body) === id && Math.abs(+li.dataset.t - story.t) < 2))
+      || (id && ownLine(id, story.t))
       || partOf(during[0]);
-    if (!row && phases && phases.key === story.key) {
+    if (!row && timeline && timeline.key === story.key && timeline.ol.querySelector('button')) {
       const i = chapterAt(chapters.chapters(), story.t);
-      row = i === null ? null : phases.ol.children[i];
+      row = i === null ? null : timeline.ol.children[i];
     }
     if (!row) return;
     story = null;
     row.closest('details').open = true;
     row.classList.add('story-at');
-    row.scrollIntoView({ block: 'center' });
+    row.scrollIntoView({ block: row.offsetHeight > body.clientHeight / 2 ? 'start' : 'center' });
     row.tabIndex = -1;
     row.focus({ preventScroll: true });
   }
@@ -229,12 +277,12 @@ export function mountCards(index, { chapters } = {}) {
     // The list is hidden now: keep the keyboard's place in the panel.
     if (from && body.contains(from)) card.querySelector('.card-back').focus({ preventScroll: true });
   }
-  if (chapters) chapters.onRebuild(fillPhases);
+  if (chapters) chapters.onRebuild(fillTimeline);
   async function openMission(key) {
     const rec = index.flights[key];
     if (!rec) return;
     const my = ++token;
-    phases = null;
+    timeline = null;
     story = null;
     written = null;
     delete card.dataset.ready;
@@ -300,35 +348,21 @@ export function mountCards(index, { chapters } = {}) {
       card.append(notes);
     }
 
-    // Chapters of the selected flight (with captions), each a jump.
-    // The phase bar shows only the events, so the whole list is open here.
-    if (chapters && get().selectedFlight === key) {
-      const [cd, cB] = acc('Phases', true);
-      const ol = el('ol', 'card-list chap-list');
-      phases = { key, cd, ol };
-      fillPhases();
-      cB.append(ol);
-      card.append(cd);
-    }
-
     const events = [];
     for (const e of info.timeline || []) {
-      events.push({ body: e.body, t: daysSinceJ2000(parseFlightDate(e.start)), d: String(e.start).slice(0, 10), end: e.end ? String(e.end).slice(0, 10) : (e.ongoing ? 'now' : ''), what: [TL_KINDS[e.kind] ? TL_KINDS[e.kind].label : e.kind, e.body].filter(Boolean).join(': '), label: plain(e.label) });
+      events.push({ body: e.body, kind: e.kind, t: daysSinceJ2000(parseFlightDate(e.start)), d: String(e.start).slice(0, 10), end: e.end ? String(e.end).slice(0, 10) : (e.ongoing ? 'now' : ''), what: [TL_KINDS[e.kind] ? TL_KINDS[e.kind].label : e.kind, e.body && e.body[0].toUpperCase() + e.body.slice(1)].filter(Boolean).join(': '), label: plain(e.label) });
     }
-    for (const m of info.milestones || []) events.push({ d: String(m.date).slice(0, 10), what: plain(m.label), label: plain(m.text) });
-    if (events.length) {
-      events.sort((a, b) => a.d.localeCompare(b.d));
-      const [td, tB] = acc('Timeline');
-      const ul = el('ul', 'card-list tl-list');
-      for (const e of events) {
-        const li = el('li');
-        if (e.body) { li.dataset.body = e.body; li.dataset.t = e.t; }
-        li.append(el('span', 'tl-date', e.end ? `${e.d} – ${e.end}` : e.d), el('b', null, e.what));
-        if (e.label) li.append(el('span', 'tl-label', e.label));
-        ul.append(li);
-      }
-      tB.append(ul);
-      card.append(td);
+    for (const m of info.milestones || []) events.push({ milestone: true, t: daysSinceJ2000(parseFlightDate(m.date)), d: String(m.date).slice(0, 10), end: '', what: plain(m.label), label: plain(m.text) });
+    events.sort((a, b) => a.d.localeCompare(b.d));
+    // The selected flight's phase bar shows only the events, so its list is open.
+    const selected = !!chapters && get().selectedFlight === key;
+    if (events.length || selected) {
+      const [sec, tB] = acc('Timeline', selected);
+      const ol = el('ol', 'card-list tl-list chap-list');
+      tB.append(ol);
+      card.append(sec);
+      timeline = { key, sec, ol, events, sig: null };
+      fillTimeline();
     }
 
     const assets = info.assets || {};

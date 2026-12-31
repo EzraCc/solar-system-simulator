@@ -180,7 +180,10 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
       items.push(item(`Exit mission${rec ? ': ' + rec.name : ''}`, 'exit'));
     }
     items.push(item('Solar System', 'solar', s.scope === 'solar'));
-    items.push(item('Heliosphere', 'heliosphere', s.scope === 'heliosphere')); // F21: v1's view above the Solar System
+    // F21: v1's view above the Solar System. With a mission selected, only if
+    // it went past Pluto, which is what having a heliosphere path means.
+    const sel = s.selectedFlight && index && index.flights[s.selectedFlight];
+    if (!sel || (sel.files && sel.files.helio)) items.push(item('Heliosphere', 'heliosphere', s.scope === 'heliosphere'));
     const rel = relevantSystems(s, index);
     const sep = (t) => { const p = document.createElement('p'); p.className = 'menu-sep'; p.textContent = t; p.setAttribute('role', 'presentation'); return p; };
     if (rel.length) {

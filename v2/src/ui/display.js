@@ -23,6 +23,7 @@ export const DISPLAY_GROUPS = [
     ['labels', 'Labels', 'Names next to planets and spacecraft'],
     ['moons', 'Moons', 'Moons around their planets'],
     ['smallBodies', 'Small bodies', 'Dwarf planets at any date; asteroids and comets around their missions'],
+    ['currentOrbitOnly', 'Current orbit only', 'Of the selected spacecraft\u2019s path, only the orbit it is on'],
   ] },
   { id: 'data', title: 'Data', items: [
     ['waypoints', 'Fitted waypoints', 'Coming later: the JPL Horizons points each path is fitted to'],
@@ -35,7 +36,7 @@ const SIMPLE = { date: true, speed: true, sunDist: true, lightTime: false, fligh
 export const PRESETS = {
   simple: SIMPLE,
   explorer: { ...SIMPLE, lightTime: true, moons: true, smallBodies: true },
-  power: Object.fromEntries(DISPLAY_KEYS.map((k) => [k, true])),
+  power: Object.fromEntries(DISPLAY_KEYS.map((k) => [k, k !== 'currentOrbitOnly'])), // hides, so no preset has it
 };
 const PRESET_LABEL = { simple: 'Simple', explorer: 'Explorer', power: 'Power' };
 const STORE = 'v2.display';

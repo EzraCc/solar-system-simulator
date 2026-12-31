@@ -63,6 +63,9 @@ Playwright. Synthetic flights only: no data/ file has a coast leg yet.
      period, and its plane turns at the rate J2 theory gives; without the name in physical.smallBodies nothing
      pulls; a body without gravity, a table made for other bodies, and fixes still on their way are refused; new
      fixes for the body solve the coast again.
+ 18. A trial arc through a planet (engine 0.42.1): past the centre of each of the eight planets, closest point 0.9 down
+     to 0.01 radii, the coast ends within 1,500 steps (Venus, Earth, and Mars ran out of ten million before); below
+     the reference radius the shape's pull is the one at the surface, less in proportion to the depth, with no jump.
 
     tools/.venv/bin/python tools/check_coast_legs.py
 """
@@ -526,6 +529,47 @@ JS = r"""async ({ FLIGHTS, FIXES }) => {
           far < 30 && gone > 1e5 && Math.abs(got / theory - 1) < 0.02 && r1 && r2 && r3 && miss < 0.1 && kept && again,
           `radius off by ${far.toFixed(2)} km of ${r} in ${days} d by mass alone (without Vesta ${gone.toFixed(0)} km away); node ${got.toFixed(4)} deg/d, theory ${theory.toFixed(4)}; ` +
           `leg miss ${miss.toExponential(1)} km; refused ${r1}, ${r2}, ${r3}; kept ${kept}, solved again ${again}`);
+  }
+  // 18. a trial arc that goes through a planet (engine 0.42.1)
+  {
+    E.setPlanetFixes(FIXES);
+    const T = 10600, z = (t, tab) => E.tableBodies(tab, t), kv = 86400 / AU;
+    const RKM = { Mercury: 2440.5, Venus: 6051, Earth: 6378.1363, Mars: 3394.2, Jupiter: 71492, Saturn: 60330, Uranus: 25559, Neptune: 24764 };
+    const at = (n, tab, t) => {   // the planet's place and velocity
+      const k = E.COAST_BODIES.findIndex((q) => q[0] === n) * 3, p = z(t, tab), a = z(t - 1e-3, tab), b = z(t + 1e-3, tab);
+      return { p: [0, 1, 2].map((j) => p[k + j]), v: [0, 1, 2].map((j) => (b[k + j] - a[k + j]) / 2e-3) };
+    };
+    let most = 0, over = [];
+    for (const c of E.closeBodies().filter((q) => q.name !== 'Pluto')) for (const q of [0.9, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01]) {
+      // a budget by counting the pulls (13 a step): without it a failure takes minutes
+      const tab = E.planetTable(T - 4, T + 4), R = RKM[c.name], gm = c.gm * AU ** 3 / 86400 ** 2, rp = q * R, r0 = 30 * R, t0 = T - 1.5;
+      let pulls = 0;
+      Object.defineProperty(tab, 'close', { get() { if (++pulls > 13 * 1500) throw new Error('over'); return true; } });
+      const b = at(c.name, tab, t0), vt = rp * Math.sqrt(100 + 2 * gm / rp) / r0, vr = -Math.sqrt(100 + 2 * gm / r0 - vt * vt);   // 10 km/s from afar
+      try {
+        const g = E.integrateCoast({ t0, t1: t0 + 3, table: tab, pos: [b.p[0] + r0 / AU, b.p[1], b.p[2]],
+          vel: [b.v[0] + vr * kv, b.v[1] + vt * Math.cos(0.4) * kv, b.v[2] + vt * Math.sin(0.4) * kv] });
+        most = Math.max(most, g.steps + g.rejected);
+      } catch (e) { if (e.message !== 'over') throw e; over.push(c.name + ' ' + q); }
+    }
+    check('a trial arc through a planet ends in a bounded number of steps, however close to the centre', !over.length && most < 1500,
+          `8 planets, 0.9 to 0.01 radii from the centre: at most ${most} steps` + (over.length ? '; over 1500: ' + over.join(', ') : ''));
+    // the shape's own pull (all less the point's) straight down
+    let jump = 0, half = 0;
+    const u = [0.48, 0.6, 0.64];
+    for (const n of ['Mercury', 'Venus', 'Earth', 'Mars']) {
+      const tab = E.planetTable(T - 1, T + 1), b = at(n, tab, T);
+      const shape = (f) => {
+        const read = (close) => E.integrateCoast({ t0: T, t1: T + 1e-6, table: { ...tab, close }, pos: b.p.map((x, j) => x + f * RKM[n] / AU * u[j]), vel: b.v }).A[0];
+        const p = read(true), w = read(false);
+        return p.map((x, j) => x - w[j]);
+      };
+      const top = shape(1 + 1e-6), low = shape(1 - 1e-6), mid = shape(0.5), size = Math.hypot(...top);
+      jump = Math.max(jump, dist(top, low) / size); half = Math.max(half, dist(top.map((x) => x / 2), mid) / size);
+    }
+    check("below a planet's reference radius the shape's pull falls in proportion to the depth, with no jump at the radius", jump < 1e-4 && half < 1e-4,
+          `just above and below: ${jump.toExponential(1)} of it apart; halfway down, off half of it by ${half.toExponential(1)}`);
+    E.setPlanetFixes(null);
   }
   return out;
 }"""
