@@ -1513,7 +1513,7 @@ def run_f20(p, base, vp, ctx_opts, ck):
     page.keyboard.press("Escape")
     ck.check(vp, "F20: Escape dismisses it", not page.locator("#intro").is_visible())
     # A launch-check line the browser has read only half of (a slow connection) has no label yet.
-    half = page.evaluate("""() => { const d = document.createElement('div'); d.id = 'launch'; d.innerHTML = '<ul><li data-k="ui">Interface</li></ul>';
+    half = page.evaluate("""() => { const d = document.createElement('div'); d.id = 'launch'; d.innerHTML = '<ul><li data-k="ui">Ground control</li></ul>';
       document.body.append(d); try { window.__boot.count(); return 'ok'; } catch (e) { return String(e); } finally { d.remove(); } }""")
     ck.check(vp, "F20: a launch-check line read only half way does no harm", half == "ok", half)
     ck.check(vp, "F20 no console errors", not errors, " | ".join(errors[:3]))
@@ -1547,6 +1547,9 @@ def run_launch(p, base, ck):
         ck.check("plain", f"Launch is on screen and has the focus; the screen says what this is ({vp})",
                  fits and focus == "bt-go" and "since 1958" in page.text_content("#launch"), f"focus={focus}")
         ck.check("plain", f"nothing plays and the URL stays behind the screen ({vp})", not state(page)["playing"] and page.url == url, page.url)
+        one_line = page.evaluate("[...document.querySelectorAll('#launch li')].every((li) => li.getBoundingClientRect().height < 32)")
+        ck.check("plain", f"the checks are named after mission control's consoles, one line each ({vp})",
+                 one_line and page.locator("#launch li").first.text_content().startswith("Flight dynamics"))
         page.screenshot(path=os.path.join(SHOTS, f"launch-{vp}-first.png"))
         page.click("#launch .bt-go")
         page.wait_for_selector("#launch", state="detached", timeout=5000)
