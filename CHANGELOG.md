@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **JUICE's path can be worked out again** (engine 0.42.1). A trial path went through
+  the Earth, where our gravity maps, made for outside a planet, pulled without limit.
+  Inside a planet they now fade toward the centre. No path in the app moves by more
+  than 0.2 m.
 - **Sunlight also drags a little on a moving spacecraft, and now ours feel it** (engine
   0.42.0). The light comes slightly from ahead, which moves Parker Solar Probe by
   14 seconds in half a year, and the others hardly at all.
