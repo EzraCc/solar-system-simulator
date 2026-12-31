@@ -43,7 +43,21 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
 
 ### What the drawn path is now (staged)
 
-**Re-placed 2026-12-23 from the checked file** (`pull_horizons.py@5d1d377ab1d7`, engine 0.31.0; the live file). The path is now read from the mission's own trajectory files, inside the stretches the data check left unflagged (`tools/clean_record.py`; `data/horizons-check/lucy/`), instead of Horizons' rows. No burn is flown where the record's position jumps; the path breaks at a jump only where a coast would otherwise leave the bound (user, 2026-12-22). **27 fixes** (it had 120, joined by two-body arcs), 18 n-body coasts, 4 midway fixes (2022-02-02, 2022-05-03, 2024-06-30, and 2026-11-05), and **21 kicks**, 17 of them named in Horizons' object page and one that no list has: 4.048 m/s on 2024-12-23 17:00 UTC.
+**Placed again 2026-12-31** (`pull_horizons.py@5c92bf702afe`, engine 0.42.1; the live file), looking for a push before adding a midway fix (`tools/unknown_force.py`). **26 fixes, 1 of them midway** (there were 27, with 4), 21 kicks, and three pushes with no known cause. The fixes at the Earth passes and asteroids are the same as before. Every tracked leg is within the bound.
+
+| Unknown force | Size, m/s² | Direction | Coast's miss before and after |
+|---|---|---|---|
+| 2021-11-12 to 2022-03-02 | 9.6e-8 (8.4e-8 to 1.6e-7) | mostly toward the Sun | 1,329 to 141 km |
+| 2024-07-31 to 2024-08-20 | 1.7e-7 (4.9e-8 to 2.5e-7) | mostly toward the Sun | 1,912 to 278 km |
+| 2026-05-01 to 2027-06-22 | 4.9e-9 (3.5e-9 to 8.9e-9) | toward the Sun | 1,254 to 468 km |
+
+- The cause isn't known. All three point toward the Sun, so our sunlight may push too hard at those dates; that is a reading, not a finding.
+- **The third is mostly in the plan.** The navigation file was made on 2026-07-31, so from then on it is a forecast: the push says what the forecast flies and we don't, not what happened to the craft.
+- **What stays:** a midway fix at 2022-04-26. A step would fit the positions, but the record's own speed shows nothing of it, so it isn't flown.
+- The path now breaks at the 2024-08-23 jump of the record, with a fix on either side, where the longer coast needed a midway fix.
+- The two long coasts of the plan still miss, by up to 32,740 and 8,574 km.
+
+**Placed 2026-12-23 from the checked file** (`pull_horizons.py@5d1d377ab1d7`, engine 0.31.0). The path is read from the mission's own trajectory files, inside the stretches the data check left unflagged (`tools/clean_record.py`; `data/horizons-check/lucy/`), instead of Horizons' rows. No burn is flown where the record's position jumps; the path breaks at a jump only where a coast would otherwise leave the bound (user, 2026-12-22). **27 fixes** (it had 120, joined by two-body arcs), 18 n-body coasts, 4 midway fixes (2022-02-02, 2022-05-03, 2024-06-30, and 2026-11-05), and **21 kicks**, 17 of them named in Horizons' object page and one that no list has: 4.048 m/s on 2024-12-23 17:00 UTC.
 
 - **Light pressure** (`physical.srp`, `tools/area_fit.py@b034b7687193`): an effective area by distance from the Sun, 80.9 m^2 at 1 AU, 70.5 at 2.2, and 100.6 at 5.5 (cr 1.3), 1.395 times that after the burn of 2024-02-03. It is a fit, not a measured area: the mass is held at its launch value, 1,550 kg, so the step carries the propellant used.
 - **Bound:** every tracked leg is inside (at 1,327 random moments a median 204 km and at most 724 km off, 0.68 of the bound). In the plan after 2026, two long coasts between flybys miss it: 2028-11-11 to 2030-12-26 by up to 33,073 km, and 2030-12-26 to 2033-02-27 by 8,611 km. No push listed there explains it; something in the plan's last year before Earth differs from our light pressure. Predictions get no extra fixes, and each flyby itself is a fix.

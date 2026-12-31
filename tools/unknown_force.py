@@ -6,7 +6,7 @@ rather than keep pulling it back to waypoints", for all craft, labelled an 'unkn
 tools/pull_horizons.py --coast calls this for every run of midway fixes; by itself it only reports.
 
     tools/.venv/bin/python tools/unknown_force.py lucy                    # the midway fixes in data/flights/lucy.json
-    tools/.venv/bin/python tools/unknown_force.py lucy --fix f130         # one of them
+    tools/.venv/bin/python tools/unknown_force.py lucy --fix f008         # one of them
     tools/.venv/bin/python tools/unknown_force.py psp --from 2024-06-30T18:00Z --to 2024-09-30T00:00Z    # any stretch
         --file FLIGHT.json  --physical FILE  --json OUT
 

@@ -36,7 +36,19 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
 
 ## Physics
 
-**Placed again 2026-12-23 from the checked files** (`pull_horizons.py`, engine 0.31.0; the live file). The path is read from the navigation team's reconstructions (`data/horizons-check/new_horizons/`), not Horizons' rows, until 2025-04-18. **27 fixes, 19 coasts, 18 burns, 6 midway fixes**, every leg within the bound (worst two-body leg 0.99 of it on day one, worst coast 0.93). The same 18 burns come out of the reconstructions, 86.5 m/s in all.
+**Placed again 2026-12-31** (`pull_horizons.py@5c92bf702afe`, engine 0.42.1; the live file), looking for a push before adding a midway fix (`tools/unknown_force.py`). **23 fixes, 2 of them midway** (there were 27, with 6), 15 coasts, the same 18 burns, and four pushes with no known cause. The fixes at the flybys are the same as before. Every leg is within the bound (worst coast 0.93 of it).
+
+| Unknown force | Size | Coast's miss before and after |
+|---|---|---|
+| 2007-09-08 to 2008-01-14 | 2.8e-9 m/s² (3e-10 to 6.7e-9) | 1,098 to 127 km |
+| 2012-05-16 to 2012-06-11 | 3.8e-8 m/s² (2.0e-9 to 3.8e-8) | 2,339 to 692 km, with the next |
+| 2014-07-23 | a step of 0.028 m/s | |
+| 2019-02-15 to 2021-07-27 | 2.2e-9 m/s² (1.8e-9 to 9.9e-9) | 1,644 to 288 km |
+
+- The cause isn't known. The first two are loose: the record allows sizes more than ten times apart.
+- **What stays:** two midway fixes, one before Pluto (half of the best push is missing from the record's own speed) and one before Arrokoth (the best push fails on rows it hadn't seen, 3.15 times the bound).
+
+**Placed 2026-12-23 from the checked files** (`pull_horizons.py`, engine 0.31.0). The path is read from the navigation team's reconstructions (`data/horizons-check/new_horizons/`), not Horizons' rows, until 2025-04-18. **27 fixes, 19 coasts, 18 burns, 6 midway fixes**, every leg within the bound (worst two-body leg 0.99 of it on day one, worst coast 0.93). The same 18 burns come out of the reconstructions, 86.5 m/s in all.
 - Horizons serves predictions where reconstructions are public: 2006 (up to 1,159 km off), 2007-03-19 to 2012-05-01 (198 km), 2019-12-14 to 2021-10-01 (4,760 km). Its jumps of 1,205 and 4,719 km come from there and are gone from our path; the largest left is 100 km (2015-09-27).
 - Near Pluto the path hangs on Horizons' Pluto, the one we draw, so the flyby distance is the navigation team's (13,676.3 km); the navigation team put Pluto itself 193 to 332 km elsewhere.
 - The light and heat model is the one fitted on 2026-12-22 to Horizons' rows. It holds on the reconstructions, so it was not refitted.
