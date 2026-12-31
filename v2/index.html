@@ -12,44 +12,98 @@
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0f1a'/%3E%3Cellipse cx='16' cy='17' rx='12' ry='6' fill='none' stroke='%233a4a6b' stroke-width='1.2'/%3E%3Ccircle cx='16' cy='14' r='4.2' fill='%23ffd27a'/%3E%3Ccircle cx='26' cy='17' r='2.1' fill='%235ab0ff'/%3E%3C/svg%3E">
 <link rel="preload" as="style" href="src/ui/style.css">
-<!-- The launch check shown while the app loads. It is inline, and ahead of the
-     stylesheet in <body>, so it paints before anything else has arrived. Each
-     part reports GO from its real event: files as they land (counted here), the
-     rest from src/main.js through __boot. -->
+<!-- The opening screen: what the app is, and the launch check while it loads.
+     It is inline, and ahead of the stylesheet in <body>, so it paints before
+     anything else has arrived. Each part reports GO from its real event: files as
+     they land (counted here), the rest from src/main.js through __boot. It stays
+     until Launch is pressed (a return visit by a link to a certain point skips it); on a first visit the list is read out one line at a
+     time, however fast the loading went. Loading never waits for it. The list
+     has id="boot" until the app is in and drawn behind the screen. -->
 <style>
-#boot { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; padding: 16px; background: #0b0f1a; color: #a7b1c8; font: 14px/1.7 ui-monospace, Menlo, Consolas, monospace; }
-#boot .bt { width: min(330px, 86vw); }
-#boot h2, #boot p, #boot ul { margin: 0; padding: 0; font: inherit; }
-#boot h2 { color: #ffd27a; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid #2a3450; padding-bottom: 6px; margin-bottom: 8px; }
-#boot ul { list-style: none; }
-#boot li { display: flex; gap: 8px; text-transform: uppercase; }
-#boot li::before { content: ""; order: 1; flex: 1; border-bottom: 1px dotted #3a4663; margin-bottom: .55em; }
-#boot li b { order: 2; min-width: 3.2em; text-align: right; font-weight: 600; color: #8a95ae; }
-#boot li[data-s="load"] { color: #e6ebf5; }
-#boot li[data-s="load"] b { color: #ffd27a; }
-#boot li[data-s="go"] b { color: #4dff88; }
-#boot li[data-s="nogo"] b { color: #ff8a8a; }
-#boot .bt-line { margin-top: 10px; color: #e6ebf5; }
-#boot.done .bt-line { color: #4dff88; }
-#boot .bt-line::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: .4em; vertical-align: -.15em; background: currentColor; animation: bt-blink 1s steps(2, jump-none) infinite; }
-#boot.done { opacity: 0; pointer-events: none; transition: opacity .5s; }
-#boot .boot-fail { margin-top: 12px; color: #e6ebf5; }
-#boot .boot-fail button { margin-top: 12px; min-height: 44px; padding: 0 18px; font: inherit; color: inherit; background: #1b2338; border: 1px solid #3a4663; border-radius: 999px; cursor: pointer; }
+#launch { position: fixed; inset: 0; z-index: 100; display: flex; overflow: auto; padding: 16px; background: #0b0f1a; color: #a7b1c8; font: 14px/1.7 ui-monospace, Menlo, Consolas, monospace; }
+#launch .bt { width: min(330px, 100%); margin: auto; }
+#launch h2, #launch p, #launch ul { margin: 0; padding: 0; font: inherit; }
+#launch h2 { color: #ffd27a; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid #2a3450; padding-bottom: 6px; margin-bottom: 8px; }
+#launch .bt-about { margin-bottom: 8px; font: 14px/1.45 system-ui, sans-serif; }
+#launch .bt-about + h2 { margin-top: 16px; }
+#launch ul { list-style: none; }
+#launch li { display: flex; gap: 8px; text-transform: uppercase; }
+#launch li::before { content: ""; order: 1; flex: 1; border-bottom: 1px dotted #3a4663; margin-bottom: .55em; }
+#launch li b { order: 2; min-width: 3.2em; text-align: right; font-weight: 600; color: #8a95ae; }
+#launch li[data-s="load"] { color: #e6ebf5; }
+#launch li[data-s="load"] b { color: #ffd27a; }
+#launch li[data-s="go"] b { color: #4dff88; }
+#launch li[data-s="nogo"] b { color: #ff8a8a; }
+#launch .bt-line { margin-top: 10px; color: #e6ebf5; }
+#launch.ready .bt-line { color: #4dff88; }
+#launch .bt-line::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: .4em; vertical-align: -.15em; background: currentColor; animation: bt-blink 1s steps(2, jump-none) infinite; }
+#launch.done { opacity: 0; pointer-events: none; transition: opacity .5s; }
+#launch button { display: block; min-height: 48px; font: inherit; border-radius: 999px; cursor: pointer; }
+#launch button:focus-visible { outline: 2px solid #e6ebf5; outline-offset: 3px; }
+html.launch-skip :is(#launch-title, #launch .bt-about, #launch .bt-go) { display: none; }
+#launch .bt-go { width: 100%; margin-top: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #0b0f1a; background: #ffd27a; border: 0; }
+#launch .boot-fail { margin-top: 12px; color: #e6ebf5; }
+#launch .boot-fail button { margin-top: 12px; padding: 0 18px; color: inherit; background: #1b2338; border: 1px solid #3a4663; }
 @keyframes bt-blink { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #boot .bt-line::after { animation: none; } #boot.done { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #launch .bt-line::after { animation: none; } #launch.done { transition: none; } }
 </style>
-<noscript><style>#boot { display: none; }</style></noscript>
+<noscript><style>#launch { display: none; }</style></noscript>
 <script>
 (() => {
   const $ = (q) => document.querySelector(q);
   const FILES = { physics: 'link[rel=modulepreload][href^="../engine/"]', ui: 'link[rel=modulepreload][href^="src/"], link[rel=stylesheet]', data: 'link[rel=preload][as=fetch]' };
+  const ORDER = ['physics', 'ui', 'data', 'missions', 'craft', 'tutorial', 'planets'];
+  const STEP = 500; // ms each line of a first visit's roll call is up before its GO
+  const stored = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const landed = new Set(), state = {};
   let over = false, lost = 'ui'; // finished or failed; the part whose file didn't arrive
+  // 'v2.launch' = 'auto' (the checks) closes the screen by itself once the app is in.
+  // So does a return visit by a link that opens a certain point (user, 2026-12-31): only the list shows, until the first frame.
+  const POINT = ['flight', 'body', 'scope', 'chapter', 'date', 'yaw', 'pitch', 'zoom', 'camx', 'camy', 'skm']; // router.js, camera.js
+  const asked = new URLSearchParams(location.search);
+  const skip = stored('v2.intro') === 'seen' && POINT.some((k) => asked.get(k));
+  if (skip) document.documentElement.classList.add('launch-skip');
+  const auto = skip || stored('v2.launch') === 'auto';
+  let paced = !auto && stored('v2.intro') !== 'seen' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let turn = 0, timer = 0; // lines read out so far
+  let ready = false, pressed = false, closed = false, failed = false;
   function paint() {
-    for (const [k, [s, text]] of Object.entries(state)) {
-      const li = $('#boot li[data-k="' + k + '"]');
-      if (li && li.lastElementChild) { li.dataset.s = s; li.lastElementChild.textContent = text; } // a line may be read only half way
+    ORDER.forEach((k, i) => {
+      const li = $('#launch li[data-k="' + k + '"]');
+      if (!li || !li.lastElementChild) return; // a line may be read only half way
+      let now = state[k];
+      if (paced && i >= turn) now = i > turn ? null : now && now[0] === 'go' ? ['load', '...'] : now;
+      li.dataset.s = now ? now[0] : '';
+      li.lastElementChild.textContent = now ? now[1] : '--';
+    });
+    if (ready && !failed && (!paced || turn >= ORDER.length) && $('#launch .bt-line')) {
+      $('#launch .bt-line').textContent = 'Go for launch';
+      $('#launch').classList.add('ready');
     }
+  }
+  // The next line gets its GO; one still loading holds the list, until the app is in.
+  function step() {
+    if (ready || (state[ORDER[turn]] || [])[0] === 'go') turn++;
+    if (turn >= ORDER.length) clearInterval(timer);
+    paint();
+  }
+  if (paced) timer = setInterval(step, STEP);
+  // Close once Launch has been pressed and the app is in behind.
+  function close() {
+    if (closed || failed || !ready || !(pressed || auto)) return;
+    closed = true;
+    clearInterval(timer);
+    try { if (!auto) localStorage.setItem('v2.intro', 'seen'); } catch (e) { /* ignore */ }
+    const el = $('#launch'), app = $('#app');
+    if (app) app.inert = false;
+    el.classList.add('done');
+    setTimeout(() => el.remove(), 600);
+  }
+  function press() {
+    if (failed || closed) return;
+    pressed = true;
+    if (!ready) $('#launch .bt-go').textContent = 'Launching\u2026';
+    close();
   }
   function count() {
     for (const [k, q] of Object.entries(FILES)) {
@@ -66,29 +120,43 @@
     count,
     load(k) { if (!over) { state[k] = ['load', '...']; paint(); } },
     go(...ks) { if (!over) { for (const k of ks) state[k] = ['go', 'GO']; paint(); } },
+    // The app behind takes no clicks or keys while the screen is up.
+    hold() { if (!closed) $('#app').inert = true; },
+    // The first frame is drawn (or isn't worth waiting for).
     done() {
-      const el = $('#boot');
-      if (over || !el) return;
-      over = true;
-      $('#boot .bt-line').textContent = 'Go for launch';
-      el.classList.add('done');
-      setTimeout(() => el.remove(), 600);
+      if (over || !$('#launch')) return;
+      over = ready = true;
+      const list = $('#boot');
+      if (list) list.removeAttribute('id');
+      paint();
+      close();
     },
     fail(k, msg) {
       if (over) return;
-      over = true;
+      over = failed = true;
+      paced = false;
+      clearInterval(timer);
       state[k] = ['nogo', 'NO GO'];
       paint();
-      $('#boot .bt-line').textContent = 'Launch on hold';
+      $('#launch .bt-line').textContent = 'Launch on hold';
+      $('#launch .bt-go').remove();
       const box = document.createElement('div'), p = document.createElement('p'), again = document.createElement('button');
       box.className = 'boot-fail'; box.setAttribute('role', 'alert');
       p.textContent = msg;
       again.type = 'button'; again.textContent = 'Try again';
       again.addEventListener('click', () => location.reload());
       box.append(p, again);
-      $('#boot .bt').append(box);
+      $('#launch .bt').append(box);
+      again.focus();
     },
   };
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#launch .bt-go')) press(); });
+  // Enter and Space press Launch wherever the focus is; the app's keys wait.
+  addEventListener('keydown', (e) => {
+    if (closed || failed || e.key === 'Tab' || !$('#launch')) return;
+    e.stopImmediatePropagation();
+    if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) press(); }
+  }, true);
   // 'load' doesn't bubble, but it can be caught on the way down.
   document.addEventListener('load', (e) => { if (e.target.tagName === 'LINK') { landed.add(e.target); count(); } }, true);
   document.addEventListener('readystatechange', count);
@@ -169,9 +237,12 @@
 <!-- /preloads -->
 </head>
 <body>
-<div id="boot"><div class="bt">
+<div id="launch" role="dialog" aria-modal="true" aria-labelledby="launch-title"><div class="bt">
+  <h2 id="launch-title">What is this?</h2>
+  <p class="bt-about">A map of every spacecraft sent beyond Earth orbit since 1958: probes, orbiters, landers and rovers, on their real trajectories, built from NASA/JPL Horizons data and orbital mechanics.</p>
+  <p class="bt-about">Follow a mission through its flybys and orbits, travel in time to any date, or explore the planets and their moons.</p>
   <h2>Launch status check</h2>
-  <ul>
+  <ul id="boot">
     <li data-k="physics">Physics<b>--</b></li>
     <li data-k="ui">Interface<b>--</b></li>
     <li data-k="data">Data<b>--</b></li>
@@ -181,6 +252,7 @@
     <li data-k="planets">Planets<b>--</b></li>
   </ul>
   <p class="bt-line" role="status">Go / no go for launch</p>
+  <button type="button" class="bt-go" autofocus>Launch</button>
 </div></div>
 <script>__boot.count();</script>
 <link rel="stylesheet" href="src/ui/style.css">
@@ -430,6 +502,7 @@
     </section>
   </div>
 </div>
+<script>__boot.hold();</script>
 <noscript><p style="padding:1em">This solar system simulator needs JavaScript to show spacecraft positions.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>

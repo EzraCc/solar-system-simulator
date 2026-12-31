@@ -746,7 +746,9 @@ export function drawSystemFrame(c, camera, opts) {
     const [sx, sy, rz] = svProject(pos);
     const rKm = Math.hypot(...pos);
     hits.push({ x: sx, y: sy, r: 10, rz, kind: "flight", key: orb.key, bodyR: 3.5 });
-    const where = rKm < 4 * meta.radiusKm
+    // v2: no height below the ground (a path that runs through the centre of the planet).
+    const where = rKm < meta.radiusKm ? ''
+      : rKm < 4 * meta.radiusKm
       ? `${Math.round(rKm - meta.radiusKm).toLocaleString()} km up`
       : `${(rKm / meta.radiusKm).toFixed(1)} ${meta.unit}`;
     items.push({ rz, draw: () => {
@@ -755,7 +757,7 @@ export function drawSystemFrame(c, camera, opts) {
       ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 2 * Math.PI); ctx.fill();
       ctx.fillStyle = "rgba(232,237,247,0.95)";
       ctx.font = "12px system-ui, sans-serif";
-      if (opts.labels !== false) placeLabel(`${orb.name}  ${where}${orb.calculated ? ' (calculated)' : ''}`, sx + 7, sy - 6);
+      if (opts.labels !== false) placeLabel(`${orb.name}  ${where}${orb.calculated ? ' (calculated)' : ''}`.trim(), sx + 7, sy - 6);
       ctx.restore();
     } });
   });
@@ -1217,6 +1219,7 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
     const rKm = Math.hypot(...pos);
     const st = earthStateAt(key, t);
     const where = st && st !== 'leg' ? `at ${st}`
+      : rKm < RE ? '' // v2: below the ground, so no height
       : rKm < 4 * RE ? `${Math.round(rKm - RE).toLocaleString()} km up`
       : rKm < 100 * RE ? `${(rKm / RE).toFixed(1)} ${meta.unit}`
       : `${Math.round(rKm / 1000).toLocaleString()} thousand km`;
@@ -1227,7 +1230,7 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
       ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 2 * Math.PI); ctx.fill();
       ctx.fillStyle = 'rgba(232,237,247,0.95)';
       ctx.font = '12px system-ui, sans-serif';
-      const label = `${raw.name}  ${where}`;
+      const label = `${raw.name}  ${where}`.trim();
       if (labelsOn && (dim === 1)) placeLabel(label, fitX(label, sx + 7, 14), sy - 6);
       ctx.restore();
     } });

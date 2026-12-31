@@ -67,6 +67,7 @@ def main():
         with sync_playwright() as p:
             br = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
             page = br.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=2).new_page()
+            page.add_init_script("localStorage.setItem('v2.launch', 'auto')")  # past the opening screen
             for sc in a.scopes:
                 q = "" if sc == "helio" else f"&scope={sc}"
                 page.goto(f"http://127.0.0.1:{port}/v2/?nosw=1&date={a.date}&viewer=open{q}", wait_until="load")

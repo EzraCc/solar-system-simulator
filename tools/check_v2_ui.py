@@ -433,7 +433,10 @@ def run_f_checks(page, base, vp, kind, ck):
              and "Solar System" in items and "Jupiter system" in items and "Earth system" in items and len(items) >= 10, f"{len(items)} items")
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-scope-menu.png"))
     page.keyboard.press("Escape")
-TIPS_OFF = "localStorage.setItem('v2.tips', 'off'); localStorage.setItem('v2.intro', 'seen')"
+# Past the opening screen: it closes by itself once the app is drawn (index.html).
+# run_launch goes through the real button.
+PAST = "localStorage.setItem('v2.launch', 'auto')"
+TIPS_OFF = PAST + "; localStorage.setItem('v2.tips', 'off'); localStorage.setItem('v2.intro', 'seen')"
 HINT_TEXT = {"row": "Tap a spacecraft to follow it", "date": "Tap the date to travel in time",
              "missions": "Search every mission here", "scope": "Switch to a planet’s system view",
              "phase-next": "Step through the mission’s phases", "mission-card": "Tap the name for the mission’s story",
@@ -1190,6 +1193,7 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
 def run_small_bodies(p, base, vp, ctx_opts, ck):
     """Asteroids and comets are reached through a mission and drawn only around it; dwarf planets at any date."""
     ctx = p.chromium.launch().new_context(**ctx_opts)
+    ctx.add_init_script(PAST)
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -1240,6 +1244,7 @@ def run_small_bodies(p, base, vp, ctx_opts, ck):
 def run_views(p, base, vp, ctx_opts, ck):
     """The planet and heliosphere views' code loads when one is opened, not before; a failed load is tried again."""
     ctx = p.chromium.launch().new_context(**ctx_opts)
+    ctx.add_init_script(PAST)
     page = ctx.new_page()
     errors, asked = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -1479,25 +1484,19 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
 
 
 def run_f20(p, base, vp, ctx_opts, ck):
-    """F20: the welcome card on a first visit only (not with Tips off); Help."""
+    """F20: the "What is this?" card never opens by itself (its text is on the opening screen); Help."""
     print(f"[{vp} F20]")
     browser = p.chromium.launch()
     errors = []
     ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(PAST)  # a first visit with Tips on
     page = ctx.new_page()
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"{base}/v2/?nosw=1&date={BOOT_DATE}", wait_until="load")
-    page.wait_for_selector("#intro:not([hidden])", timeout=10000)
-    txt = page.text_content("#intro")
-    page.screenshot(path=os.path.join(SHOTS, f"f20-{vp}-intro.png"))
-    ck.check(vp, "F20: welcome card on the first visit", "since 1958" in txt and "spacecraft" in txt and page.locator("#intro-go").is_visible())
-    page.keyboard.press("Escape")
-    gone = not page.locator("#intro").is_visible()
-    page.reload(wait_until="load")
     page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
     page.wait_for_timeout(1200)
-    ck.check(vp, "F20: Escape dismisses it; a returning visitor doesn't see it", gone and not page.locator("#intro").is_visible())
+    ck.check(vp, "F20: no welcome card over the app on a first visit", not page.locator("#intro").is_visible())
     # The Help menu (More -> Help) shows the intro text, controls, map key, Tips, sources.
     page.click("#tab-more")
     page.wait_for_timeout(350)
@@ -1509,23 +1508,124 @@ def run_f20(p, base, vp, ctx_opts, ck):
     page.screenshot(path=os.path.join(SHOTS, f"f20-{vp}-help.png"))
     page.click("#help-intro")
     ck.check(vp, "F20: Help reopens the welcome card", page.locator("#intro").is_visible() and not h.is_visible())
-    page.click("#intro-go")
-    ctx.close()
-    # Tips off: no welcome card even on a first visit.
-    ctx = browser.new_context(**ctx_opts)
-    ctx.add_init_script("localStorage.setItem('v2.tips', 'off')")
-    page = ctx.new_page()
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(f"{base}/v2/?nosw=1&date={BOOT_DATE}", wait_until="load")
-    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
-    page.wait_for_timeout(1500)
-    ck.check(vp, "F20: Tips off suppresses the welcome card", not page.locator("#intro").is_visible())
+    txt = page.text_content("#intro")
+    ck.check(vp, "F20: the card says what this is", "since 1958" in txt and "spacecraft" in txt)
+    page.keyboard.press("Escape")
+    ck.check(vp, "F20: Escape dismisses it", not page.locator("#intro").is_visible())
     # A launch-check line the browser has read only half of (a slow connection) has no label yet.
-    half = page.evaluate("""() => { const d = document.createElement('div'); d.id = 'boot'; d.innerHTML = '<ul><li data-k="ui">Interface</li></ul>';
+    half = page.evaluate("""() => { const d = document.createElement('div'); d.id = 'launch'; d.innerHTML = '<ul><li data-k="ui">Interface</li></ul>';
       document.body.append(d); try { window.__boot.count(); return 'ok'; } catch (e) { return String(e); } finally { d.remove(); } }""")
     ck.check(vp, "F20: a launch-check line read only half way does no harm", half == "ok", half)
     ck.check(vp, "F20 no console errors", not errors, " | ".join(errors[:3]))
     browser.close()
+
+
+def run_launch(p, base, ck):
+    """The opening screen through its real button, on a phone and a wide screen."""
+    print("[opening screen]")
+    b = p.chromium.launch()
+    goes = "document.querySelectorAll('#launch li[data-s=go]').length"
+    for vp, opts in (("375x667", {"viewport": {"width": 375, "height": 667}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}),
+                     ("1440x900", {"viewport": {"width": 1440, "height": 900}})):
+        ctx = b.new_context(service_workers="block", **opts)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        url = f"{base}/v2/?nosw=1&date={BOOT_DATE}&flight=cassini"
+        page.goto(url, wait_until="commit")
+        page.wait_for_selector("#launch .bt-go", timeout=20000)
+        focus = page.evaluate("document.activeElement.className")
+        page.wait_for_function("window.__v2 && !document.querySelector('#boot')", timeout=20000)
+        early = page.evaluate(goes)
+        ck.check("plain", f"first visit: the app is in behind the list, which is still being read ({vp})",
+                 early < 7 and page.evaluate("window.__v2.view.renderedBodies.length > 0 && document.getElementById('app').inert"), f"{early} GO")
+        page.wait_for_selector("#launch.ready", timeout=10000)
+        t = page.evaluate("performance.now()")
+        fits = page.evaluate("(() => { const r = document.querySelector('.bt-go').getBoundingClientRect(); return r.bottom <= innerHeight && r.height >= 44; })()")
+        ck.check("plain", f"first visit: seven GOs about 0.5 s apart, then it waits for Launch ({vp})",
+                 page.evaluate(goes) == 7 and t > 3400 and page.locator("#launch").is_visible(), f"{t:.0f} ms")
+        ck.check("plain", f"Launch is on screen and has the focus; the screen says what this is ({vp})",
+                 fits and focus == "bt-go" and "since 1958" in page.text_content("#launch"), f"focus={focus}")
+        ck.check("plain", f"nothing plays and the URL stays behind the screen ({vp})", not state(page)["playing"] and page.url == url, page.url)
+        page.screenshot(path=os.path.join(SHOTS, f"launch-{vp}-first.png"))
+        page.click("#launch .bt-go")
+        page.wait_for_selector("#launch", state="detached", timeout=5000)
+        ck.check("plain", f"Launch opens the app, paused, with no second welcome ({vp})",
+                 page.evaluate("!document.getElementById('app').inert") and not state(page)["playing"] and page.url == url
+                 and not page.locator("#intro").is_visible())
+        # Back by a link to a certain point: straight there. Held at the app's code, to see what shows meanwhile.
+        held, let_go = [], []
+        page.route("**/v2/src/main.js*", lambda r, go=let_go, held=held: r.continue_() if go else held.append(r))
+        page.goto(url, wait_until="commit")
+        page.wait_for_selector("#boot", timeout=20000)
+        quiet = page.locator("#boot").is_visible() and not page.locator(".bt-go").is_visible() and not page.locator(".bt-about").first.is_visible()
+        page.wait_for_timeout(300)
+        let_go.append(1)
+        for r in held:
+            r.continue_()
+        page.wait_for_selector("#launch", state="detached", timeout=20000)
+        ck.check("plain", f"a return visit by a link to a point skips the screen, with only the list while it loads ({vp})",
+                 quiet and state(page)["selectedFlight"] == "cassini" and page.evaluate("!document.getElementById('app').inert") and page.url == url, page.url)
+        page.goto(f"{base}/v2/?nosw=1&utm_source=x", wait_until="load")
+        page.wait_for_selector("#launch.ready", timeout=20000)
+        ck.check("plain", f"any other return visit shows the button and every GO at once ({vp})", page.evaluate(goes) == 7 and page.locator(".bt-go").is_visible())
+        page.screenshot(path=os.path.join(SHOTS, f"launch-{vp}-return.png"))
+        page.evaluate("document.activeElement.blur()")
+        page.keyboard.press("Space")
+        page.wait_for_selector("#launch", state="detached", timeout=5000)
+        ck.check("plain", f"Space presses Launch and starts nothing ({vp})", not state(page)["playing"])
+        ck.check("plain", f"no errors through the opening screen ({vp})", not errors, " | ".join(errors[:3]))
+        ctx.close()
+    # Pressed before the app's code is in: it closes by itself when the first frame is there.
+    ctx = b.new_context(service_workers="block")
+    page, held = ctx.new_page(), []
+    page.route("**/v2/src/main.js*", lambda r: held.append(r))
+    page.goto(f"{base}/v2/?nosw=1", wait_until="commit")
+    page.wait_for_selector("#launch .bt-go", timeout=20000)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(500)
+    waiting = page.locator("#launch").is_visible()
+    for r in held:
+        r.continue_()
+    page.wait_for_selector("#launch", state="detached", timeout=20000)
+    ck.check("plain", "Launch pressed early waits for the first frame, then opens", waiting and page.evaluate("window.__v2.view.renderedBodies.length > 0"))
+    ctx.close()
+    ctx = b.new_context(service_workers="block", reduced_motion="reduce")
+    page = ctx.new_page()
+    page.goto(f"{base}/v2/?nosw=1", wait_until="load")
+    page.wait_for_selector("#launch.ready", timeout=20000)
+    t = page.evaluate("performance.now()")
+    ck.check("plain", "reduced motion: a first visit's list isn't paced", page.evaluate(goes) == 7 and t < 3000, f"{t:.0f} ms")
+    ctx.close()
+    b.close()
+
+
+# Every label drawn on the canvas.
+LABELS = """(() => { const p = CanvasRenderingContext2D.prototype, text = p.fillText; window.__labels = new Set();
+  p.fillText = function (s, ...a) { window.__labels.add(String(s)); return text.call(this, s, ...a); }; })()"""
+
+
+def run_details(p, base, ck):
+    """No height below the ground; a milestone under the phase it happened in."""
+    print("[labels and timeline]")
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1280, "height": 800})
+    ctx.add_init_script(TIPS_OFF + ";" + LABELS)
+    page = ctx.new_page()
+    page.goto(f"{base}/v2/?nosw=1&date=2013-10-09T00:00&flight=juno&scope=Earth", wait_until="load")
+    page.wait_for_function("[...window.__labels].some((s) => s.startsWith('Juno'))", timeout=25000)
+    page.wait_for_timeout(1500)
+    below = page.evaluate("[...window.__labels].filter((s) => /-[\\d,]+ km up/.test(s))")
+    ck.check("plain", "no label states a height below the ground (Juno's Earth flyby)", not below, ", ".join(below[:3]))
+    page.goto(f"{base}/v2/?nosw=1&date=2005-01-01&flight=cassini", wait_until="load")
+    page.wait_for_function("window.__v2 && window.__v2.chapters().length > 3", timeout=25000)
+    page.evaluate("window.__v2.cards.openMission('cassini')")
+    name = "Huygens enters Titan's atmosphere"
+    page.wait_for_selector(".tl-phase .tl-sub li", state="attached", timeout=20000)
+    got = page.evaluate("""(n) => { const li = [...document.querySelectorAll('.tl-sub li b')].find((e) => e.textContent === n);
+      return li ? li.closest('.tl-phase').querySelector('.row-name').textContent : null; }""", name)
+    ck.check("plain", "a milestone stands under the phase of its time (Cassini, 2005-01-14)", bool(got) and got.endswith("Titan entry"), str(got))
+    b.close()
 
 
 def run_plain_boot(p, base, ck):
@@ -1535,6 +1635,7 @@ def run_plain_boot(p, base, ck):
     print("[plain /v2/]")
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 412, "height": 915})
+    page.add_init_script(PAST)
     errors = []
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -1578,6 +1679,7 @@ def run_plain_boot(p, base, ck):
     for vp, opts in (("412x915", {"viewport": {"width": 412, "height": 915}}),
                      ("375x667", {"viewport": {"width": 375, "height": 667}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2})):
         ctx = b.new_context(service_workers="block", **opts)
+        ctx.add_init_script(PAST)
         pg = ctx.new_page()
         urls = []
         pg.on("request", lambda r: urls.append(r.url))
@@ -1590,21 +1692,21 @@ def run_plain_boot(p, base, ck):
         bad.wait_for_selector(".boot-fail button", timeout=8000)
         ck.check("plain", f"a failed start says so and offers to retry ({vp})", bad.locator(".boot-fail").is_visible())
         ck.check("plain", f"a failed start marks the data NO GO on the launch check ({vp})",
-                 bad.text_content('#boot li[data-k="data"] b') == "NO GO")
+                 bad.text_content('#launch li[data-k="data"] b') == "NO GO")
         bad.close()
         # The launch check: up before the app's code, every part GO by the end, then gone.
         slow, held = ctx.new_page(), []
-        slow.add_init_script("""new MutationObserver(() => { const b = document.querySelector('#boot');
+        slow.add_init_script("""new MutationObserver(() => { const b = document.querySelector('#launch');
           if (b && b.classList.contains('done')) window.__poll = [...b.querySelectorAll('li b')].map((e) => e.textContent); })
           .observe(document, { subtree: true, childList: true, attributes: true });""")
         slow.route("**/v2/src/main.js*", lambda r: held.append(r))
         slow.goto(f"{base}/v2/?nosw=1", wait_until="commit")
-        slow.wait_for_function("document.querySelector('#boot li[data-k=\"data\"] b')?.textContent === 'GO'", timeout=8000)
+        slow.wait_for_function("document.querySelector('#launch li[data-k=\"data\"] b')?.textContent === 'GO'", timeout=8000)
         ck.check("plain", f"the launch check shows while the app's code is on its way ({vp})",
-                 slow.locator("#boot").is_visible() and slow.text_content('#boot li[data-k="planets"] b') == "--")
+                 slow.locator("#launch").is_visible() and slow.text_content('#launch li[data-k="planets"] b') == "--")
         for r in held:
             r.continue_()
-        slow.wait_for_selector("#boot", state="detached", timeout=20000)
+        slow.wait_for_selector("#launch", state="detached", timeout=20000)
         poll = slow.evaluate("window.__poll")
         ck.check("plain", f"every part reports GO before the app opens ({vp})", poll == ["GO"] * 7, str(poll))
         slow.close()
@@ -1658,6 +1760,7 @@ def run_planned(p, base, ck):
     browser = p.chromium.launch()
     for opts in ({"viewport": {"width": 412, "height": 915}, "has_touch": True, "is_mobile": True}, {"viewport": {"width": 1280, "height": 800}}):
         ctx = browser.new_context(**opts)
+        ctx.add_init_script(PAST)
         ctx.add_init_script(STROKES)
         page = ctx.new_page()
         errors = []
@@ -1760,6 +1863,8 @@ def run_part(vp, base, root, index):
     with contextlib.redirect_stdout(out), sync_playwright() as p:
         if vp == "plain":
             runs = [("", lambda: run_plain_boot(p, base, ck)),
+                    ("labels and timeline: ", lambda: run_details(p, base, ck)),
+                    ("opening screen: ", lambda: run_launch(p, base, ck)),
                     ("small bodies: ", lambda: run_small_bodies(p, base, "plain", {"viewport": {"width": 1280, "height": 800}}, ck)),
                     ("planned: ", lambda: run_planned(p, base, ck))]
         else:
