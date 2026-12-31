@@ -264,6 +264,7 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-selected.png"))
     page.go_back()
     page.wait_for_function("window.__v2.state().selectedFlight === null", timeout=3000)
+    ck.check(vp, "Back closes the details it opened", not page.locator("#card").is_visible())
     ck.check(vp, "Back clears the flight", "flight" not in qs(page) and state(page)["mode"] == "explore")
 
     # Sheet snap points (portrait phone).
@@ -431,7 +432,7 @@ def run_f_checks(page, base, vp, kind, ck):
 TIPS_OFF = "localStorage.setItem('v2.tips', 'off'); localStorage.setItem('v2.intro', 'seen')"
 HINT_TEXT = {"row": "Tap a spacecraft to follow it", "date": "Tap the date to travel in time",
              "missions": "Search every mission here", "scope": "Switch to a planet’s system view",
-             "phase-next": "Step through the mission’s phases", "mission-card": "Tap the name for the mission card",
+             "phase-next": "Step through the mission’s phases", "mission-card": "Tap the name for the mission’s story",
              "mission-exit": "This × leaves the mission", "system-back": "Back to the Solar System from here",
              "camera": "Camera buttons: zoom, rotate, pan"}
 
@@ -696,6 +697,44 @@ def check_story(browser, ctx_opts, base, vp, ck):
     ctx.close()
 
 
+def check_marks(browser, ctx_opts, base, vp, ck):
+    """The playhead's two kinds of mark, on the crowded case: large icons for events, small dots for milestones."""
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date=2004-01-01&flight=hayabusa", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.wait_for_timeout(300)
+    page.screenshot(path=os.path.join(SHOTS, f"p3-{vp}-marks.png"))
+    m = page.evaluate("""() => { const q = (s) => [...document.querySelectorAll(s)], w = (e) => e.offsetWidth;
+      return { dots: q('.chap-dot').map((e) => e.dataset.tip), dotW: Math.max(...q('.chap-dot').map(w)), iconW: Math.min(...q('.chap-mark').map(w)) }; }""")
+    ck.check(vp, "marks: milestones are dots, events clearly larger", len(m["dots"]) >= 8 and m["iconW"] >= 2.5 * m["dotW"], f"{m}")
+    x, y = page.evaluate("""() => { const b = [...document.querySelectorAll('.chap-dot')].find((e) => e.dataset.tip.startsWith('A spare engine')).getBoundingClientRect();
+      return [b.x + b.width / 2, b.y + b.height / 2]; }""")
+    page.touchscreen.tap(x, y) if ctx_opts.get("has_touch") else page.mouse.click(x, y)
+    tip = page.locator("#chap-tip")
+    ck.check(vp, "marks: a tap on a dot jumps to its day and says what it was", tip.is_visible() and "A spare engine revived · 2007-07-28" in tip.text_content()
+             and url_date(page) == "2007-07-28", f"{tip.text_content()} {url_date(page)}")
+    n = page.evaluate("""() => { const t = document.getElementById('chap-track'), r = t.getBoundingClientRect(); const out = [];
+      for (const m of document.querySelectorAll('.chap-mark')) {
+        const x = r.left + parseFloat(m.style.left) / 100 * r.width;
+        t.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, clientX: x, clientY: r.top + 16, bubbles: true, pointerType: 'touch' }));
+        t.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, clientX: x, clientY: r.top + 16, bubbles: true, pointerType: 'touch' }));
+        out.push(document.getElementById('chap-tip').textContent.startsWith(m.dataset.tip) || document.getElementById('chap-tip').textContent);
+      }
+      return out; }""")
+    dates = page.evaluate("[...document.querySelectorAll('.chap-mark')].map((m) => m.dataset.tip)")
+    ck.check(vp, "marks: a tap on an icon never lands on a dot", all(x is True or any(x.startswith(d) for d in dates) for x in n), f"{n}")
+    ck.check(vp, "marks: no page errors", not errors, " | ".join(errors[:3]))
+    page.goto(f"{base}/v2/?nosw=1&date=2008-01-01&flight=new_horizons", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    tips = page.evaluate("[...document.querySelectorAll('.chap-dot')].map((e) => e.dataset.tip)")
+    ck.check(vp, "marks: no dot for what an icon already shows (launch, flybys)", len(tips) == 1 and tips[0].startswith("Turned toward Arrokoth"), f"{tips}")
+    ctx.close()
+
+
 def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     """Phase 3 shell: mission lock, picker, chapters, scope, Missions, Display."""
     print(f"[{vp} P3]")
@@ -771,10 +810,26 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
              f"date={url_date(page)} scope={s['scope']}")
 
     check_story(browser, ctx_opts, base, vp, ck)
+    check_marks(browser, ctx_opts, base, vp, ck)
 
     # Scope chip menu: back to the Solar System, then exit the mission.
     page.click("#hud-scope")
     items = page.locator("#scope-menu [data-value]").all_text_contents()
+    ck.check(vp, "scope menu: only planets on the mission's route", [t for t in items if t.endswith(" system")] == ["Earth system", "Jupiter system", "Saturn system"], " | ".join(items))
+    route = page.evaluate("""async () => { const { relevantSystems } = await import(new URL('src/ui/hud.js', location.href));
+      return Object.fromEntries(__v2.index.order.map((k) => [k, relevantSystems({ selectedFlight: k, scope: 'solar' }, __v2.index)])); }""")
+    planets = ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
+    bad = []
+    for k in index["order"]:
+        rec = index["flights"][k]
+        want = {"Earth"} | set(rec["derived"].get("primaries") or []) | set(rec["derived"].get("passes") or {})
+        names = list(rec["derived"]["destinations"]) + [e["body"] for e in rec.get("timeline") or [] if e.get("body") and e["kind"] not in ("lost", "observation")]
+        want |= {n[:1].upper() + n[1:] for n in names} & set(planets)
+        if set(route[k]) != want:
+            bad.append(f"{k}: {route[k]} not {sorted(want)}")
+    ck.check(vp, "every mission's route: the planets it went to, no others", not bad, "; ".join(bad[:4]))
+    ck.check(vp, "routes known by hand", set(route["psp"]) == {"Earth", "Venus"} and set(route["mariner_9"]) == {"Earth", "Mars"}
+             and set(route["juice"]) == {"Earth", "Venus", "Jupiter"} and set(route["new_horizons"]) == {"Earth", "Jupiter", "Pluto"} and route["kepler"] == ["Earth"])
     ck.check(vp, "scope menu lists exit, solar and the flight's systems",
              any("Exit mission" in t for t in items) and "Solar System" in items and "Jupiter system" in items and "Saturn system" in items, " | ".join(items))
     shot("scope-menu")
@@ -830,9 +885,27 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     ck.check(vp, "missions: search narrows", n0 == total and 0 < n1 < n0 and all("Voyager" in x for x in names), f"{n0} -> {n1}")
     page.fill("#ms-q", "")
     exp_esa = sum(1 for k in index["order"] if "ESA" in index["flights"][k].get("agencies", []))
+    ck.check(vp, "missions: the filters are folded away until asked for", not page.locator("#ms-filters").is_visible())
+    page.click("#ms-fbtn")
+    ck.check(vp, "missions: Filters shows the headings, their choices still folded", page.locator("#ms-filters summary").count() == 4
+             and page.locator("#ms-filters summary").first.is_visible() and not page.locator("#ms-filters .ms-chip").first.is_visible())
+    page.locator("#ms-filters summary", has_text="Agency").click()
+    wide = page.evaluate("""() => { const c = document.querySelector('#ms-filters .ms-chips'), b = c.getBoundingClientRect();
+      return c.scrollWidth > c.clientWidth || [...c.children].some((x) => x.getBoundingClientRect().right > b.right + 1); }""")
+    ck.check(vp, "missions: the agencies wrap, nothing off to the side", not wide)
+    agencies = {a for k in index["order"] for a in index["flights"][k].get("agencies", [])}
+    for a in sorted(agencies):
+        page.click(f'#ms-filters [data-group="agency"][data-value="{a}"]')
+    full = page.locator("#ms-filters .ms-names li").all_text_contents()
+    ck.check(vp, "missions: every agency has its full name", len(full) == len(agencies) and all(": " in x for x in full), f"{full}")
+    ck.check(vp, "missions: several agencies at once, any of them", int(page.get_attribute("#ms-list", "data-count")) == total)
+    shot("missions-agencies")
+    page.click("#ms-clear")
+    ck.check(vp, "missions: Clear filters", not page.locator("#ms-clear").is_visible() and page.locator('#ms-filters [aria-pressed="true"]').count() == 0)
     page.click('#ms-filters [data-group="agency"][data-value="ESA"]')
     n2 = int(page.get_attribute("#ms-list", "data-count"))
     ck.check(vp, "missions: agency chip filters", n2 == exp_esa, f"ui={n2} python={exp_esa}")
+    page.locator("#ms-filters summary", has_text="Decade").click()
     page.click('#ms-filters [data-group="decade"][data-value="2010"]')
     exp_esa10 = sum(1 for k in index["order"] if "ESA" in index["flights"][k].get("agencies", [])
                     and 2010 <= (J2000 + datetime.timedelta(days=index["flights"][k]["derived"]["launchDays"])).year < 2020)
@@ -844,6 +917,12 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     first.click()
     s = state(page)
     ck.check(vp, "missions: row tap selects (mission mode)", s["selectedFlight"] == key and s["mode"] == "mission", key)
+    page.wait_for_selector(f'#card[data-ready="1"][data-id="{key}"]', timeout=10000)
+    ck.check(vp, "missions: the tap opens its details, the view still on screen", page.locator("#card").is_visible()
+             and page.locator("#chapbar").is_visible() and s["sheet"] != "full" and s["viewer"] != "closed", f"sheet={s['sheet']}")
+    page.wait_for_timeout(400)
+    shot("mission-opened")
+    page.click("#card .card-back")
     page.click('#ms-filters [data-group="agency"][data-value="ESA"]')
     page.click('#ms-filters [data-group="decade"][data-value="2010"]')
     page.click("#ms-sort")
@@ -879,6 +958,7 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
 
     # F4: speed follows the scope (v1 system speeds; solar speed restored).
     page.select_option("#hud-speed", label="1 mo/s")
+    page.evaluate("__v2.setState({selectedFlight: 'galileo', mode: 'mission'})")  # a mission with Jupiter on its route
     page.click("#hud-scope")
     page.click('#scope-menu [data-value="system:Jupiter"]')
     s = state(page)
@@ -1275,7 +1355,9 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     page.wait_for_timeout(500)
     if kind == "phone":
         page.click("#sheet-min")  # lower the sheet so the phase bar's controls are clear
-        t_sel = page.evaluate("performance.now()")
+    else:
+        page.click("#card .card-back")  # the details put away: the tip says how to get them back
+    t_sel = page.evaluate("performance.now()")
     page.wait_for_timeout(10000)
     after = page.evaluate(f"window.__v2.hints.log.filter(h => h.t > {t_sel})")
     early = [h for h in after if h["ctx"] in ("explore", "now-list") or h["t"] - t_sel < 8000]

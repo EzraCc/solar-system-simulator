@@ -1,8 +1,8 @@
 // Chapter bar (P3.2, docs/ux-plan.md 3.3). "Chapter" is the code name; the UI
 // calls them mission phases (F12). A flight's journey cut into
 // chapters (Launch, Cruise -> X, X flyby, At X, ..., end), a track with a
-// playhead at state.days, icons for its significant events (no coasts, as in
-// v1; the full list is in the mission card), prev/next. A jump sets
+// playhead at state.days, icons for its significant events over it and small
+// dots on it for milestones (no coasts; the full list is in the mission card), prev/next. A jump sets
 // days, chapter and scope ('system:<P>' for a flyby/orbit chapter at a
 // primary with system data, else 'solar').
 //
@@ -28,6 +28,7 @@ const MIN_CRUISE = 3; // shorter gaps between events get no cruise chapter
 // The phases that get an icon on the track: everything that happens to the
 // craft, not the coasts between or the two ends of the track.
 const isEvent = (c) => c.kind !== 'cruise' && c.kind !== 'launch' && c.kind !== 'end';
+const NEAR = 1.5; // days: a milestone this close to an event is that event (many carry a day only)
 const STAYS = new Set(['orbit', 'arrival', 'ground']);
 
 function shortName(n) { return String(n).replace(/\s*\([^)]*\)\s*$/, '').replace(/ and Charon$/, ''); }
@@ -183,6 +184,14 @@ function addCaptions(ch, rec, raw) {
   }
 }
 
+// The milestones that get a dot on the track: [{t, label}], without those an
+// icon or an end of the track already stands for (launch, a flyby).
+export function milestoneDots(chs, raw) {
+  const at = chs.flatMap((c) => (c.kind === 'cruise' ? [] : STAYS.has(c.kind) ? [c.start, c.end] : [c.t !== undefined ? c.t : c.at]));
+  return ((raw && raw.milestones) || []).map((m) => ({ t: daysSinceJ2000(parseFlightDate(m.date)), label: m.label }))
+    .filter((m) => Number.isFinite(m.t) && m.t > chs[0].start && !at.some((t) => Math.abs(t - m.t) <= NEAR));
+}
+
 // Index of the chapter at sim day t (the latest-starting one that contains
 // t; between chapters, the last one started), or null before launch.
 export function chapterAt(chs, t) {
@@ -256,6 +265,7 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
   document.getElementById('chap-exit').addEventListener('click', () => onExit && onExit());
   const app = document.getElementById('app');
 
+  let dots = []; // milestoneDots of the flight
   let key = null, chs = [], cur = null, range = [0, 1];
   let planned = false; // the date is inside a planned span (render/planned.js)
 
@@ -277,17 +287,33 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
   // ---- the track: tap or drag to scrub, tap an event's icon to jump to it ----
   const evIndex = (b) => +b.dataset.ch;
   const pctOf = (t) => Math.max(0, Math.min(100, (100 * (t - range[0])) / (range[1] - range[0])));
-  // The nearest event icon within `reach` px of clientX, or null. Icons can
-  // crowd (a tour's landings), so the track picks the nearest itself instead
-  // of letting overlapping hit areas decide.
+  // The nearest mark within `reach` px of clientX, or null. Marks can crowd
+  // (a tour's landings), so the track picks the nearest itself instead of
+  // letting overlapping hit areas decide. An event under the finger wins over
+  // a milestone's dot; farther off, the nearer of the two.
   function markNear(clientX, reach) {
     const r = track.getBoundingClientRect();
     let best = null, bd = reach;
-    for (const m of marks.querySelectorAll('.chap-mark')) {
-      const d = Math.abs(r.left + (parseFloat(m.style.left) / 100) * r.width - clientX);
+    for (const m of marks.querySelectorAll('.chap-dot, .chap-mark')) { // events last: they win a tie
+      let d = Math.abs(r.left + (parseFloat(m.style.left) / 100) * r.width - clientX);
+      if (m.matches('.chap-mark') && d <= ICON / 2) d /= ICON; // under the finger
       if (d <= bd) { bd = d; best = m; }
     }
     return best;
+  }
+  const ICON = 18; // px: an event's icon (style.css)
+  // What a mark stands for: its phase and day, or a milestone's own day.
+  function markInfo(m) {
+    if (m.dataset.ms === undefined) { const c = chs[evIndex(m)]; return { title: c.title, body: c.body, t: c.t !== undefined ? c.t : c.at }; }
+    const d = dots[+m.dataset.ms];
+    return { title: d.label, body: null, t: d.t };
+  }
+  function goTo(m) {
+    if (m.dataset.ms === undefined) { jump(evIndex(m)); return; }
+    const { t } = dots[+m.dataset.ms];
+    const i = chapterAt(chs, t);
+    set({ days: t, chapter: i, scope: i === null ? 'solar' : chs[i].scope, playing: false });
+    noteDateChosen(); // the phase alone would bring back its own first day
   }
   const reachOf = (e) => (e.pointerType === 'mouse' ? 9 : 22);
   let tipTimer = 0;
@@ -300,11 +326,11 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
     text.setAttribute('aria-hidden', 'true'); // the icon's own label says it
     tip.replaceChildren(text);
     if (pinned && onStory) {
-      const c = chs[evIndex(m)], k = key;
+      const c = markInfo(m), k = key;
       const b = el('button', null, 'Story ›');
       b.type = 'button';
       b.setAttribute('aria-label', `${c.title}: show in the story`);
-      b.addEventListener('click', () => { showTip(null); onStory(k, c.body, c.t !== undefined ? c.t : c.at); });
+      b.addEventListener('click', () => { showTip(null); onStory(k, c.body, c.t); });
       tip.append(b);
     }
     tip.hidden = false;
@@ -346,7 +372,12 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
     if (!drag) {
       if (!tapped) return;
       const m = markNear(e.clientX, reachOf(e));
-      if (m) { jump(evIndex(m)); showTip(marks.querySelector(`[data-ch="${m.dataset.ch}"]`), 6000); return; }
+      if (m) {
+        const [k, v] = m.dataset.ms === undefined ? ['ch', m.dataset.ch] : ['ms', m.dataset.ms];
+        goTo(m);
+        showTip(marks.querySelector(`[data-${k}="${v}"]`), 6000);
+        return;
+      }
       scrub(e.clientX);
     }
     noteDateChosen();
@@ -356,16 +387,16 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
   track.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !press && !pinned) showTip(null); });
   // Keyboard and screen readers: the icons are buttons (pointers go to the track).
   marks.addEventListener('click', (e) => {
-    const m = e.target.closest('.chap-mark');
-    if (m) jump(evIndex(m));
+    const m = e.target.closest('button');
+    if (m) goTo(m);
   });
-  marks.addEventListener('focusin', (e) => { if (e.target.matches('.chap-mark:focus-visible')) showTip(e.target); });
+  marks.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) showTip(e.target); });
   marks.addEventListener('focusout', () => showTip(null));
   marks.addEventListener('keydown', (e) => {
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!d) return;
     e.preventDefault();
-    const all = [...marks.querySelectorAll('.chap-mark')];
+    const all = [...marks.querySelectorAll('button')].sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left));
     const n = all[all.indexOf(e.target) + d];
     if (n) n.focus();
   });
@@ -380,6 +411,7 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
     bar.hidden = !rec;
     app.dataset.chapbar = rec ? 'on' : 'off';
     chs = [];
+    dots = [];
     cur = null;
     marks.replaceChildren();
     if (!rec) return;
@@ -405,6 +437,16 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
     range = [chs[0].start, Math.max(chs[0].start + 1, ...chs.map((c) => (Number.isFinite(c.end) ? c.end : c.at)))];
     bar.dataset.count = chs.length;
     const frag = document.createDocumentFragment();
+    dots = milestoneDots(chs, getRaw(key)).filter((m) => m.t <= range[1]);
+    dots.forEach((d, i) => {
+      const m = el('button', 'chap-dot');
+      m.type = 'button';
+      m.dataset.ms = i;
+      m.style.left = pctOf(d.t) + '%';
+      m.dataset.tip = `${isPlannedAt(key, d.t) && !/planned/i.test(d.label) ? 'Planned · ' : ''}${d.label} · ${day(d.t)}`;
+      m.setAttribute('aria-label', m.dataset.tip);
+      frag.append(m);
+    });
     chs.forEach((c, i) => {
       if (!isEvent(c)) return;
       const color = c.body ? bodyColor(shortName(c.body)) : '#ffe08a';

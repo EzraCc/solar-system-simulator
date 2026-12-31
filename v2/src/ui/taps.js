@@ -91,7 +91,7 @@ export function exitMission() {
   set({ selectedFlight: null, mode: s.lockedBody ? 'body' : 'explore', chapter: null, scope: 'solar' });
 }
 
-export function mountTaps(view, index, { chapters, openCard, openStory } = {}) {
+export function mountTaps(view, index, { chapters, openCard, openStory, follow } = {}) {
   const viewer = document.getElementById('viewer');
   const pop = document.getElementById('tap-pop');
   const pick = document.getElementById('pick');
@@ -146,7 +146,7 @@ export function mountTaps(view, index, { chapters, openCard, openStory } = {}) {
     if (h.kind === 'flyby') { showFlyby(h, x, y); return; }
     if (get().mode === 'mission' && get().selectedFlight) { showRoutePopover(h.key, x, y); return; } // beside a flyby
     const via = h.kind === 'flight' ? h : missionForSmallBody(h.key, get().days);
-    if (via) selectFlight(via.key);
+    if (via) (follow || selectFlight)(via.key);
     // In a system view the camera stays on the primary: a tap opens the card.
     else if (get().scope !== 'solar' && openCard) openCard(h.key);
     else set({ lockedBody: h.key, mode: 'body' });

@@ -12,6 +12,7 @@ import { flightColor, dateFromDaysSinceJ2000, daysSinceJ2000, parseFlightDate, T
 import * as loader from '../data/loader.js';
 import { get, set, subscribe } from '../state.js';
 import { layout } from './layout.js';
+import { openPanel, panelOpen } from './panel.js';
 import { selectFlight, bodyColor, bodyKind } from './taps.js';
 import { chapterAt } from './chapters.js';
 import { statusGroup, targetsOf } from './missions.js';
@@ -113,18 +114,16 @@ export function mountCards(index, { chapters } = {}) {
   const body = document.getElementById('sheet-body');
   let credits = null;
   const creditsP = () => credits ? Promise.resolve(credits) : loader.loadCredits().then((c) => (credits = c)).catch(() => ({}));
-  let current = null; // {kind, id}
+  let current = null; // {kind, id, followed}: followed = the card of the selected mission
   let token = 0;
 
   function show(kind, id) {
-    current = { kind, id };
+    current = { kind, id, followed: kind === 'mission' && get().selectedFlight === id };
     card.hidden = false;
     card.dataset.kind = kind;
     card.dataset.id = id;
     app.dataset.card = 'on';
-    const patch = {};
-    if (layout() !== 'desktop' && get().sheet === 'peek') patch.sheet = 'half';
-    set(patch);
+    openPanel();
     body.scrollTop = 0;
   }
   function close() {
@@ -219,6 +218,17 @@ export function mountCards(index, { chapters } = {}) {
     story = { key, body, t };
     return opened;
   }
+  // A mission picked in a list or in the view: select it and open its card
+  // (user, 2026-12-30). A phone's full-height panel drops to half, so the
+  // view and the playhead stay on screen.
+  function follow(key, opts) {
+    const from = document.activeElement;
+    selectFlight(key, opts);
+    if (layout() === 'phone' && get().sheet === 'full') set({ sheet: 'half' });
+    openMission(key);
+    // The list is hidden now: keep the keyboard's place in the panel.
+    if (from && body.contains(from)) card.querySelector('.card-back').focus({ preventScroll: true });
+  }
   if (chapters) chapters.onRebuild(fillPhases);
   async function openMission(key) {
     const rec = index.flights[key];
@@ -271,7 +281,7 @@ export function mountCards(index, { chapters } = {}) {
     sumP.textContent = summary(info.summary || info.significance);
 
     if (info.story) {
-      const [st, stB] = acc('Story');
+      const [st, stB] = acc('Story', true);
       st.classList.add('story');
       stB.append(...storyParts(info.story));
       card.append(st);
@@ -443,7 +453,10 @@ export function mountCards(index, { chapters } = {}) {
   subscribe((s, ch) => {
     if (ch.has('chapter')) markPhase();
     // The mission card's Follow button / chapters depend on the selection.
-    if (ch.has('selectedFlight') && current && current.kind === 'mission' && current.id === s.selectedFlight) openMission(s.selectedFlight);
+    if (!ch.has('selectedFlight') || !current || current.kind !== 'mission') return;
+    if (current.id === s.selectedFlight) openMission(s.selectedFlight);
+    // The followed mission's card goes with it (Back, Exit mission).
+    else if (current.followed) { if (s.selectedFlight && panelOpen(s)) openMission(s.selectedFlight); else close(); }
   });
-  return { openMission, openStory, openBody, close, current: () => current };
+  return { openMission, follow, openStory, openBody, close, current: () => current };
 }

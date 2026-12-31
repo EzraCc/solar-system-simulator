@@ -1,7 +1,7 @@
 // Missions tab (P3.2, docs/ux-plan.md 3.5): search over name, aka, agencies,
 // destinations, rocket, and every asteroid, comet or dwarf planet it met or
-// observed (a search for one lists its missions); single-choice filter chips for agency, target,
-// decade and status; A–Z by default with a launch-date sort. A row tap
+// observed (a search for one lists its missions); filters for agency, target,
+// decade and status, folded away (any of the picks in a group, all groups together); A–Z by default with a launch-date sort. A row tap
 // selects the flight (Mission mode). Index only: no path files.
 import { flightColor, SMALL_BODIES, dateFromDaysSinceJ2000, daysSinceJ2000 } from '../../../engine/index.js';
 import { get, subscribe } from '../state.js';
@@ -27,6 +27,23 @@ export function targetsOf(rec) {
   for (const p of prim) if (!t.includes(p) && !t.includes(p + ' and Charon')) t.push(p);
   return t.length ? t : d.slice(0, 1);
 }
+
+// What the agencies' short names stand for, shown under the picked ones. The
+// country in brackets only where the name doesn't say it (user, 2026-12-30).
+const AGENCY_NAMES = {
+  NASA: 'National Aeronautics and Space Administration (United States)',
+  USSR: 'Soviet space program (a country, not one agency)',
+  ESA: 'European Space Agency',
+  ISAS: 'Institute of Space and Astronautical Science (Japan), now part of JAXA',
+  JAXA: 'Japan Aerospace Exploration Agency',
+  CNSA: 'China National Space Administration',
+  'DFVLR (West Germany)': 'German Test and Research Institute for Aviation and Space Flight, now DLR',
+  ISRO: 'Indian Space Research Organisation',
+  DOD: 'Department of Defense (United States)',
+  ASI: 'Italian Space Agency',
+  Roscosmos: 'State space corporation (Russia)',
+  MBRSC: 'Mohammed Bin Rashid Space Centre (United Arab Emirates)',
+};
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -68,32 +85,70 @@ export function mountMissions(index, { cards } = {}) {
     { id: 'decade', label: 'Decade', values: [...new Set(rows.map((r) => r.decade))].sort(), get: (r) => [r.decade], fmt: (v) => `${v}s` },
     { id: 'status', label: 'Status', values: ['Active', 'Success', 'Partial', 'Failed'], get: (r) => [r.status] },
   ];
-  const active = { agency: null, target: null, decade: null, status: null };
+  const active = Object.fromEntries(GROUPS.map((g) => [g.id, new Set()])); // values as strings
   let sort = 'az';
 
+  // Folded: one Filters button, then a heading per group, then its chips.
+  const fbtn = document.getElementById('ms-fbtn');
+  const clear = document.getElementById('ms-clear');
+  const picked = {}; // group id -> the heading's list of what is picked
   for (const g of GROUPS) {
-    const row = el('div', 'ms-group');
-    row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', `Filter by ${g.label.toLowerCase()}`);
-    row.append(el('span', 'ms-glabel', g.label));
+    const box = el('details', 'acc ms-group');
+    const head = el('summary');
+    picked[g.id] = el('span', 'ms-picked');
+    head.append(el('span', null, g.label), picked[g.id]);
+    const chips = el('div', 'ms-chips');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', `Filter by ${g.label.toLowerCase()}`);
     for (const v of g.values) {
       const b = el('button', 'chip ms-chip', g.fmt ? g.fmt(v) : String(v));
       b.type = 'button';
       b.dataset.group = g.id;
       b.dataset.value = String(v);
-      b.setAttribute('aria-pressed', 'false');
-      row.append(b);
+      chips.append(b);
     }
-    filters.append(row);
+    box.append(head, chips);
+    if (g.id === 'agency') box.append(el('ul', 'ms-names'));
+    filters.append(box);
   }
+  const names = filters.querySelector('.ms-names');
+  names.setAttribute('aria-live', 'polite');
+  function showPicks() {
+    let n = 0;
+    for (const g of GROUPS) {
+      const on = active[g.id];
+      n += on.size;
+      picked[g.id].textContent = g.values.filter((v) => on.has(String(v))).map((v) => (g.fmt ? g.fmt(v) : v)).join(', ');
+    }
+    for (const b of filters.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', active[b.dataset.group].has(b.dataset.value));
+    names.replaceChildren(...GROUPS[0].values.filter((v) => active.agency.has(v)).map((v) => {
+      const li = el('li');
+      li.append(el('b', null, v), AGENCY_NAMES[v] ? `: ${AGENCY_NAMES[v]}` : '');
+      return li;
+    }));
+    fbtn.textContent = n ? `Filters (${n})` : 'Filters';
+    fbtn.classList.toggle('on', n > 0);
+    clear.hidden = !n;
+  }
+  fbtn.addEventListener('click', () => {
+    filters.hidden = !filters.hidden;
+    fbtn.setAttribute('aria-expanded', !filters.hidden);
+  });
+  clear.addEventListener('click', () => {
+    for (const on of Object.values(active)) on.clear();
+    showPicks();
+    render();
+    fbtn.focus({ preventScroll: true });
+  });
   filters.addEventListener('click', (e) => {
     const b = e.target.closest('[data-group]');
     if (!b) return;
-    const g = b.dataset.group;
-    active[g] = active[g] === b.dataset.value ? null : b.dataset.value;
-    for (const c of filters.querySelectorAll(`[data-group="${g}"]`)) c.setAttribute('aria-pressed', c.dataset.value === active[g]);
+    const on = active[b.dataset.group];
+    if (!on.delete(b.dataset.value)) on.add(b.dataset.value);
+    showPicks();
     render();
   });
+  showPicks();
   q.addEventListener('input', render);
   q.addEventListener('keydown', (e) => { if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = ''; render(); } });
   sortBtn.addEventListener('click', () => {
@@ -106,7 +161,7 @@ export function mountMissions(index, { cards } = {}) {
   function render() {
     const terms = fold(q.value).split(/\s+/).filter(Boolean);
     const hit = rows.filter((r) => terms.every((t) => r.hay.includes(t)) &&
-      GROUPS.every((g) => active[g.id] === null || g.get(r).map(String).includes(active[g.id])));
+      GROUPS.every((g) => !active[g.id].size || g.get(r).some((v) => active[g.id].has(String(v)))));
     hit.sort(sort === 'az' ? (a, b) => a.rec.name.localeCompare(b.rec.name, 'en', { sensitivity: 'base' }) : (a, b) => a.launch - b.launch);
     // With a query, name / aka matches come first (whole phrase, then a
     // name that starts with it), then the rest in the chosen order.
@@ -157,7 +212,7 @@ export function mountMissions(index, { cards } = {}) {
     const i = e.target.closest('[data-info]');
     if (i) { cards && cards.openMission(i.dataset.info); return; }
     const b = e.target.closest('[data-flight]');
-    if (b) selectFlight(b.dataset.flight, { jumpIfInactive: true });
+    if (b) (cards ? cards.follow : selectFlight)(b.dataset.flight, { jumpIfInactive: true });
   });
   render();
   subscribe((s, ch) => {
