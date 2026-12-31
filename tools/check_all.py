@@ -27,6 +27,7 @@ LOGS = os.path.join(HERE, ".cache", "checks")
 QUICK = {
     "check_v2_planet_states": "planet states shipped with each flight",
     "check_engine_nbody": "n-body integrator",
+    "check_engine_gmat": "the physics against NASA's GMAT; recorded for this engine version",
     "check_v2_parity": "built v2 data against data/",
     "check_earth_moon_coasts": "coasts near Earth against Horizons",
     "check_encounters": "planets at every encounter; flybys flown against Horizons",
@@ -97,7 +98,7 @@ def main():
                 bad = [ln for ln in lines if "FAIL" in ln or "Error" in ln] or lines[-5:]
                 print("\n".join("       " + ln.strip()[:240] for ln in bad[:8]) + f"\n       log: {os.path.relpath(log)} (exit {rc})")
     for n in skipped:
-        print(f"skip {n:26}          needs the local Horizons archive")
+        print(f"skip {n:26}          needs the local Horizons archive (docs/local-files.md)")
     print(f"\n{len(names) - len(failed)}/{len(names)} checks passed in {time.time() - t0:.0f} s" + (f"; failed: {', '.join(failed)}" if failed else ""))
     return 1 if failed else 0
 

@@ -1,5 +1,7 @@
 # Trajectory validation tooling
 
+Large files that some tools and checks need, and how to download them: [docs/local-files.md](../docs/local-files.md).
+
 Optional dev-only tooling. **Not part of the shipped site** — the browser
 app has no server component and never touches Python; nothing here is a
 runtime dependency.
@@ -476,6 +478,16 @@ The Pages workflow builds it on each push to `main`: tracked files, v2's code jo
 modules v2 needs at the start become one `v2/src/main.js`; the views loaded on demand stay separate files and share the same
 running modules. Code and styles are asked for with `?v=` and a hash, so a returning phone can't mix old files with new ones. No Node. The source isn't touched, so `python -m http.server` on the repo still runs
 the separate modules. `check_bundle.py` compares both copies: exports, and every flight's positions, to the last digit.
+
+## `check_engine_gmat.py`, `gmat_run.py`, `physics_gaps.py` — the physics against GMAT
+
+What was found, the limits, and what to do when the engine changes: [docs/physics-tests](../docs/physics-tests/README.md).
+
+- `check_engine_gmat.py` compares the engine with GMAT, flown on the spot where it is installed (in `check_all.py`); `--record` writes the results.
+- `gmat_cases.py` holds the flights, the limits, and the known misses.
+- `gmat_run.py [case ...]` flies the cases in GMAT, for new or changed ones.
+- `physics_gaps.py [--record]` measures the forces we leave out. It and `gmat_run.py` need GMAT and the mission files:
+  [docs/local-files.md](../docs/local-files.md) says how to get them.
 
 ## `work.py` — the to-do folder
 
