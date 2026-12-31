@@ -27,6 +27,9 @@ in the engine, the tools, the app, or shared data, they ask for:
                                                  nothing is committed. Two builds run side by side unless they change
                                                  the same files (tools/work.py, the to-do folder, keeps track)
 
+    pipeline.py tell moon-labels "TEXT"          a message for an agent that is working (or mission/job): it gets it after
+                                                 its next step, and before it ends (tools/agent_inbox.py)
+
 Everything is in staging/pipeline/ (not in git): LOG.md (all reports), ELEVATED.md (requests for the user to decide, at
 once), REVIEW.md (for the user at the end), REQUESTS.jsonl, and a folder per mission and per request built. A job may
 start when the jobs it needs say "done" in their done.json, so an interrupted run goes on from the files.
@@ -38,6 +41,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -160,6 +164,44 @@ def coordinator_only(what):
         raise SystemExit(f"{what} is the coordinator's; you are {os.environ[INSIDE]}. Use `request` or `report`.")
 
 
+def inbox_of(key, job):
+    """(the inbox, the mark of what was read) of one agent. The inbox lies outside its folder, where it can't write."""
+    return os.path.join(PIPE, "inbox", f"{key.replace(os.sep, '-')}-{job}.jsonl"), os.path.join(folder(key, job), ".inbox-read")
+
+
+def inbox_hooks(key, job):
+    """The settings that make Claude Code give an agent its messages (tools/agent_inbox.py)."""
+    inbox, mark = inbox_of(key, job)
+    os.makedirs(os.path.dirname(inbox), exist_ok=True)
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_inbox.py")
+    # "|| true": Claude Code takes some errors of a hook as a no to the step, and an inbox must never stop an agent
+    look = {"hooks": [{"type": "command", "timeout": 10, "command": shlex.join([sys.executable, script, inbox, mark]) + " || true"}]}
+    return ["--settings", json.dumps({"hooks": {e: [look] for e in ("UserPromptSubmit", "PostToolUse", "Stop")}})]
+
+
+def tell(name, text):
+    """Leave a message for the agent of a build (a request or task) or of a mission's job (mission/job)."""
+    import work
+    coordinator_only("leaving a message")
+    if "/" in name:
+        key, job = name.split("/", 1)
+        if job not in JOBS or not os.path.isdir(folder(key, job)):
+            raise SystemExit(f"no such job: {name}")
+        running = held(os.path.join(folder(key, job), ".running"))
+    else:
+        lead, _ = work.claim_of(name)
+        if not lead or not os.path.isdir(folder(os.path.join("requests", lead), "build")):
+            raise SystemExit(f"{name} isn't being built")
+        key, job = os.path.join("requests", lead), "build"
+        running = held(os.path.join(folder(key), ".running"))
+    inbox, _ = inbox_of(key, job)
+    os.makedirs(os.path.dirname(inbox), exist_ok=True)
+    with locked("inbox"), open(inbox, "a") as f:
+        f.write(json.dumps({"at": now(), "text": text}) + "\n")
+    append("LOG.md", f"- {now()} [COORDINATOR] to {name}: {' '.join(text.split())}")
+    print("left for it: it gets this after its next step" if running else "left for it: it isn't running, so it gets this when it goes on (--again)")
+
+
 def requests():
     """{id: request}, each with its latest answer. The file is only ever added to."""
     out = {}
@@ -269,7 +311,7 @@ def claude(agent, name, model=None):
 
 def command(mission, job, sid, again, model=None):
     j = JOBS[job]
-    cmd = claude(j["agent"], f"{mission}-{job}", model)
+    cmd = claude(j["agent"], f"{mission}-{job}", model) + inbox_hooks(mission, job)
     if again:
         return cmd + ["--resume", sid]
     if j["base"]:
@@ -435,7 +477,7 @@ def build(names, note=None, again=False, model=None):
                 for n in names:
                     work.release(n)
                 raise
-        cmd = claude(area["agent"], f"{lead}-{area['agent']}", model) + (["--resume", sid] if again else ["--session-id", sid])
+        cmd = claude(area["agent"], f"{lead}-{area['agent']}", model) + inbox_hooks(key, "build") + (["--resume", sid] if again else ["--session-id", sid])
         text = "\n".join(map(asked_for, todo))
         text += (f"Work in this folder, a worktree of its own: {tree}\nYour report goes in: {here}\n"
                  f"Files that are yours: {', '.join(touches)}. Others may be changing the rest right now: a new file, a check for your change, "
@@ -565,6 +607,9 @@ def main():
     a.add_argument("--note")
     a.add_argument("--again", action="store_true")
     a.add_argument("--model")
+    a = sub.add_parser("tell")
+    a.add_argument("name", help="a request or task being built, or mission/job")
+    a.add_argument("text")
     a = p.parse_args()
     if not re.fullmatch(r"[a-z0-9_]+", getattr(a, "mission", None) or "x"):
         raise SystemExit("a mission's name is its flight id: small letters, digits, and _")
@@ -580,6 +625,8 @@ def main():
         list_requests(a.all)
     elif a.cmd == "decide":
         decide(a.id, a.answer, a.why)
+    elif a.cmd == "tell":
+        tell(a.name, a.text)
     elif a.cmd == "build":
         sys.exit(build(a.ids, a.note, a.again, a.model))
     else:
