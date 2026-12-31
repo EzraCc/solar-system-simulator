@@ -57,7 +57,7 @@ JPL updates some craft's paths, so an answer fetched today can differ from ours;
 | Tool or check | Needs | Without it |
 |---|---|---|
 | `check_engine_gmat.py` | GMAT, `de440s.bsp`, `jup365.bsp` | runs against GMAT's kept answers, and says so |
-| `gmat_run.py` (new comparison flights), `physics_gaps.py` | GMAT, both files above, and the files of lucy, psp, osiris_rex, bepicolombo, new_horizons, and psyche | stops |
+| `gmat_run.py` (new comparison flights), `physics_gaps.py`, `build_gravity_fields.py` | GMAT, both files above, and the files of lucy, psp, osiris_rex, bepicolombo, new_horizons, and psyche | stops |
 | `check_body_data.py` | both files above and Horizons' answers | skipped by `check_all.py`; by itself it checks only what is held |
 | `check_earth_moon_coasts.py` | Horizons' answers | fetches them |
 | `check_asteroid_gravity.py` | the files of dawn | skipped |
