@@ -81,8 +81,9 @@ ROWS = {
 JS = """async (jobs) => {
   const E = await import('/engine/index.js'), of = Object.fromEntries(E.systemMoons('Mars').map((m) => [m.name, m.elements]));
   const r = E.BODY_ROTATION.Mars;
+  E.setMoonFixes(await (await fetch('/data/bodies/moon_fixes.json')).json());
   return { equator: [r.ra, r.dec], moons: Object.fromEntries(Object.entries(jobs).map(([n, ts]) =>
-    [n, { pole: of[n].refPoleRaDec, pos: ts.map((t) => E.computeSatelliteOffsetAnalytic(of[n], t).posAU) }])) };
+    [n, { pole: of[n].refPoleRaDec, pos: ts.map((t) => E.computeSatelliteOffsetAnalytic(of[n], t).posAU), drawn: ts.map((t) => E.computeSatelliteOffset(of[n], t).posAU) }])) };
 }"""
 
 
@@ -105,9 +106,11 @@ def main():
         m = got["moons"][n]
         off = np.linalg.norm(np.array(m["pos"]) * AU_KM - np.array([r[1:] for r in rows]), axis=1)
         check(off.max() < LIMIT_KM[n], f"{n}: {off.max():.0f} km from Horizons at worst, {len(rows)} dates in 2001 to 2027 (limit {LIMIT_KM[n]})")
+        off = np.linalg.norm(np.array(m["drawn"]) * AU_KM - np.array([r[1:] for r in rows]), axis=1)
+        check(off.max() < 10, f"{n}, as drawn, with its fixes: {off.max():.1f} km off at worst (limit 10; more means the fixes were fitted to other elements)")
         want, name = (LAPLACE[n], "JPL's Laplace plane") if n in LAPLACE else (got["equator"], "Mars's equator")
         check(apart(m["pole"], want) < 0.1, f"{n}: its orbit is measured from {name} ({apart(m['pole'], want):.3f} deg off)")
-    print(f"{'FAILED' if bad else 'passed'}: {2 * len(ROWS) - bad}/{2 * len(ROWS)}")
+    print(f"{'FAILED' if bad else 'passed'}: {3 * len(ROWS) - bad}/{3 * len(ROWS)}")
     return 1 if bad else 0
 
 
