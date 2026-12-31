@@ -1144,7 +1144,8 @@ def run_small_bodies(p, base, vp, ctx_opts, ck):
     for r in held:
         r.continue_()
     # Every one of them, not a count: a craft with no path file (MMX) is real from the start.
-    page.wait_for_function("(early) => { const real = " + marks % "!b.provisional" + "; return early.every((k) => real.includes(k)); }", arg=early, timeout=40000)
+    # And the queue is empty: the craft get their paths one a frame, and MMX, the last, may still wait for its turn.
+    page.wait_for_function("(early) => { const real = " + marks % "!b.provisional" + "; return early.every((k) => real.includes(k)) && !__v2.view.craftWaiting; }", arg=early, timeout=40000)
     real = page.evaluate(marks % "!b.provisional")
     ck.check(vp, "all active paths on: craft show from the startup file, then from their paths", len(held) > 5 and page.evaluate("__v2.view.renderedPaths.filter((p) => p.flightKey).length > 5") and set(early) <= set(real) and not page.evaluate(marks % "b.provisional"), f"{len(early)} early: {early}")
     ck.check(vp, "small bodies: no page errors", not errors, "; ".join(errors[:2]))
