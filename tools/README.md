@@ -454,7 +454,7 @@ Before a midway fix is added, `--coast` looks for a push that explains the miss 
 "unknown force". `--no-forces` skips that. To look at the midway fixes of a flight file without changing it:
 
 ```
-tools/.venv/bin/python tools/unknown_force.py lucy --fix f130
+tools/.venv/bin/python tools/unknown_force.py lucy --fix f008
 ```
 
 For a craft whose record has been checked (`data/horizons-check/<craft>/`), `--coast` reads the path from the

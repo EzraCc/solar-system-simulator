@@ -11,7 +11,9 @@ published package), so entries are dated instead.
   single nudge, or a steady one with a start and an end) and flies that, labelled
   "unknown force", instead of pulling the path back at a point halfway. It has to hold
   on parts of the record it never saw, and it is never placed on a jump in the record or
-  close to a planet. No mission's file has changed yet (`tools/unknown_force.py`).
+  close to a planet. Lucy now needs 1 waypoint between
+  its flybys, was 4, and New Horizons 2, was 6, with paths as close as before
+  (`tools/unknown_force.py`).
 - **Burns planned in a craft's last months before arrival are now flown.** The tool
   stopped looking when the craft came near the planet, 13 months early for Juice, whose
   10 m/s burn of June 2030 was left out.
