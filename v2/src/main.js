@@ -3,6 +3,7 @@
 // Mission paths load when asked for. Kept thin: the shell lives in ui/, the view in render/.
 import * as engine from '../../engine/index.js';
 import * as loader from './data/loader.js';
+import { startSolver, warmSolver, onSolved } from './data/pathsolver.js';
 import * as state from './state.js';
 import { get, set, subscribe } from './state.js';
 import { requestRedraw, onFrame } from './clock.js';
@@ -26,6 +27,7 @@ import { mountDisplay, mountReadouts } from './ui/display.js';
 import { watchInsets } from './ui/insets.js';
 import { layout } from './ui/layout.js';
 import { mountHints } from './ui/hints.js';
+import { mountSignal } from './ui/signal.js';
 
 // The launch check on screen while this runs (index.html, inline): each part
 // reports GO here when it is really in. The files count themselves there.
@@ -49,6 +51,7 @@ loader.loadStartup().then(() => boot.go('craft'), (e) => console.warn('v2: start
 // (A tab in the background gets no frames, hence the timer.)
 await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 100); });
 
+startSolver(); // paths are worked out in the background
 startRouter({ hasFlight: (k) => k in index.flights, missionForBody: missionForSmallBody });
 mountViewer();
 mountTabs();
@@ -70,9 +73,16 @@ const help = mountHelp({ hints, closeOthers: (w) => closeOthers(w) });
 closers.help = () => help.close();
 boot.go('tutorial');
 
+const signal = mountSignal(index); // "Acquiring signal from ..." while a mission loads
+// A flight's path file; one with coasts also gets the worker going meanwhile.
+function loadPath(key) {
+  if (engine.hasPart(key, 'path')) return Promise.resolve();
+  if (index.flights[key].coastPlanets) warmSolver();
+  return signal.track(key, loader.loadPath(key));
+}
 // A selected flight's chapters need its path and info (tier 1, by intent).
 function ensure(key) {
-  for (const load of [loader.loadPath, loader.loadInfo]) {
+  for (const load of [loadPath, (k) => signal.track(k, loader.loadInfo(k))]) {
     load(key).catch((e) => console.warn('v2: load', key, e)).finally(requestRedraw);
   }
 }
@@ -109,6 +119,7 @@ function uncover() {
 boot.load('planets');
 onFrame(() => {
   view.render();
+  signal.update();
   if (covered && craftIn && view.renderedBodies.length) { boot.go('planets'); uncover(); }
 });
 if (get().viewer === 'closed') uncover();
@@ -118,7 +129,7 @@ const sharePermalink = () => permalink(view.camera.toURLParams());
 mountShare(sharePermalink);
 // Paths of flights that become visible load in the background.
 view.onNeedData((keys) => {
-  for (const key of keys) loader.loadPath(key).catch((e) => console.warn('v2: path', key, e)).finally(requestRedraw);
+  for (const key of keys) loadPath(key).catch((e) => console.warn('v2: path', key, e)).finally(requestRedraw);
 });
 // Visible area for framing: the sheet, chapter bar and drawer cover the view.
 // Planet-system data (system scope): planet-centred legs and fitted
@@ -159,7 +170,7 @@ subscribe((s, ch) => {
     else view.camera.frameFlight(s.selectedFlight);
   } catch (e) { console.warn('v2: frame', e); }
 });
-engine.onFlightChange((k) => { if (!k || k === get().selectedFlight) readouts.refresh(); });
+for (const on of [engine.onFlightChange, onSolved]) on((k) => { if (!k || k === get().selectedFlight) readouts.refresh(); });
 // F21: a selected flight with a heliosphere path needs the helio tier for
 // its position past the Sol-view cutoff (readouts, the heliosphere scope).
 function helioForSelection(s) {

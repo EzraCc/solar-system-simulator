@@ -320,6 +320,19 @@ a { color: var(--accent); }
 .lock-hint.fade { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .lock-hint { transition: none; } }
 
+/* "Acquiring signal from ...": a mission is loading (signal.js). Just above the playhead. */
+.signal {
+  position: absolute; z-index: 3; left: 50%; bottom: calc(var(--sheet-px, var(--peek-h)) + 72px); transform: translateX(-50%); max-width: calc(100% - 24px);
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; pointer-events: none;
+  background: rgba(18, 24, 41, .88); border: 1px solid var(--line); color: var(--fg-2); font-size: 13px;
+}
+.signal[hidden] { display: none; }
+.signal span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.signal i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: signal 1.2s ease-in-out infinite; }
+@keyframes signal { 50% { opacity: .25; } }
+#app[data-viewer="mini"] .signal { bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .signal i { animation: none; } }
+
 /* Readout cards (top-left of the viewer) */
 .readouts { position: absolute; z-index: 2; top: 8px; left: calc(8px + var(--sal)); display: flex; flex-direction: column; gap: 4px; pointer-events: none; max-width: 52%; }
 .ro-card { background: rgba(18, 24, 41, .82); border: 1px solid var(--line); border-radius: 10px; padding: 3px 9px 4px; display: flex; flex-direction: column; line-height: 1.2; }
@@ -393,12 +406,14 @@ a { color: var(--accent); }
   .display-menu { left: auto; right: 0; top: var(--hud-h); bottom: 0; width: min(380px, 62vw); max-height: none; border-radius: 0; }
   .readouts { left: 8px; }
   .lock-hint { top: 12px; }
+  .signal { bottom: 76px; }
 }
 @media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
   .chapbar { left: calc(var(--rail-w) + var(--dock-w)); bottom: 0; padding: 6px 12px 4px; }
   .display-menu { left: auto; right: 12px; top: calc(var(--hud-h) + 6px); bottom: auto; width: 360px; max-height: calc(100dvh - var(--hud-h) - 24px); border-radius: 12px; }
   .readouts { top: calc(var(--hud-h) + 8px); left: 12px; }
   .lock-hint { top: calc(var(--hud-h) + 16px); }
+  .signal { bottom: 80px; }
 }
 
 /* =====================================================================

@@ -19,6 +19,7 @@ There is no build step for the app: plain ES modules, no framework, no Node.
 |---|---|
 | `../engine/` | The physics engine: Kepler propagation, Lambert solver, patched-conic gravity assists, planet/moon ephemerides, multi-leg flights. Pure ES modules; it imports nothing outside itself. See `engine/README.md`. |
 | `src/state.js`, `src/clock.js` | App store (get / set / subscribe) and the single animation loop. |
+| `src/data/pathsolver.js`, `pathworker.js` | Works paths out in a worker, one stretch at a time: the selected craft first, and first where it is now. |
 | `src/data/loader.js` | Tiered, lazy data loading: index first, flight paths when visible, planet-system detail when entered. |
 | `src/render/` | Canvas solar view ported from v1: camera, gestures, orbits, flight arcs, pick, lazy WebGL spheres. |
 | `src/ui/` | Shell: HUD, viewer (full / mini / closed), bottom sheet, tabs, URL router, Now tab. |
@@ -35,6 +36,7 @@ There is no build step for the app: plain ES modules, no framework, no Node.
 | `tools/check_v2_parity.py` | Full parity with v1, every flight and body (currently 0 km on 117 flights) |
 | `tools/check_v2_render.py` | Solar view: drawing, pick, gestures, on-demand data; screenshots against v1 |
 | `tools/check_v2_ui.py` | Shell and Now tab on phone, landscape and desktop sizes; URL and Back |
+| `tools/check_v2_paths.py` | Paths from the worker: the same to the last digit, in the right order, and without a worker |
 | `tools/check_v2_views.py` | Every view of every mission opened while playing: one animation loop, no errors, the clock keeps going |
 
 ## Plans

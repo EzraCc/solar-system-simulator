@@ -23,6 +23,7 @@ import { PLANET_ELEMENTS, PLANET_META } from './bodies.js';
 import { computeFlightPosition, computeGeocentricOffsetKm, geocentricLegElements, getLegBoundaries, getSolvedFlight, isMultiLeg, flightPositionAt, launchWaypoint } from './flights.js';
 import { primaryUnitKm, sunPlanetLagrangeKm } from './planetocentric.js';
 import { BODY_ROTATION, iauBodyAxes } from './axes.js';
+import { coastsReady } from './coastlegs.js';
 
 // ---- model constants
 export const PARKING_ALT_KM = 200;       // typical low parking orbit (Delta II, Atlas V ~185-200 km)
@@ -225,6 +226,9 @@ export function getDepartureModel(key, opts = {}) {
   if (ck in _depCache) return _depCache[ck];
   const info = launchInfo(key);
   if (!info) return (_depCache[ck] = null);
+  // Made from the path's first two stretches: not before they are solved (engine 0.41.0).
+  const first = isMultiLeg(getRaw(key)) ? getLegBoundaries(key).filter((b) => b.type === 'lambert').slice(0, 2) : [];
+  if (first.length && !coastsReady(key, info.t0, first[first.length - 1].aDays)) return null;
   const res = opts.site ? { site: opts.site, siteCase: 'given' } : resolveLaunchSite(key, opts.table, info.t0);
   const site = res.site;
   const mu = EARTH_GM_KM3_DAY2();

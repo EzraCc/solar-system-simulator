@@ -35,7 +35,7 @@ import {
   computeSatelliteOffset, refPoleBasis, iauBodyAxes, moonAxesAt, dateFromDaysSinceJ2000,
   BODY_ROTATION, AU_KM,
   // v2 (P3.1b): the Earth system
-  isMultiLeg, getFlightDates, getVersion, planetFixesGeneration, planetFixesMissing, moonFixesMissing, flightPositionAt, lastContactDays, computeStateVector,
+  isMultiLeg, getFlightDates, getVersion, coastsReady, planetFixesGeneration, planetFixesMissing, moonFixesMissing, flightPositionAt, lastContactDays, computeStateVector,
   sunPlanetLagrangeKm, earthMoonLagrangeKm, PLANET_ELEMENTS, EARTH_SYSTEM_AU, flightColor,
   getDepartureModel, // v2 (P3.1c): physical Earth departures (engine/departure.js)
   moonFixesGeneration, // v2: moon orbit lines kept between frames
@@ -793,7 +793,7 @@ export function fitSystemFlight(camera, primary, key, t) {
   if (primary === 'Earth') {
     // v2 (P3.1b): the craft's near-Earth path within +/-30 days, else all of it.
     const raw = getRaw(key);
-    if (!raw || pathPending(raw)) return false;
+    if (!raw || pathPending(raw) || !coastsReady(key)) return false;
     const ep = earthPath(key).pts.filter(Boolean);
     let win = ep.filter((p) => Math.abs(p[0] - t) <= EARTH_WINDOW_DAYS);
     if (!win.length) win = ep;
@@ -934,11 +934,12 @@ function splitCalculated(list) {
 // stepped (parking orbits every 30 min) and bisected near Earth until the
 // midpoint sits within ~0.2 deg of the chord, seen from Earth (v1's
 // getPlanetTours refinement); far from Earth nothing is refined or kept.
-const _earthPathCache = {};
+const _earthPathCache = {}, NO_PATH = { pts: [], calc: [], ascent: null };
 export function earthPath(key) {
   const v = getVersion(key) + ':' + planetFixesGeneration(); // planet-fix chunks move Earth (PL1)
   const c = _earthPathCache[key];
   if (c && c.v === v && c.table === launchTable) return c;
+  if (!coastsReady(key)) return NO_PATH; // not kept: made when its last coast is in
   const raw = getRaw(key);
   const spans = [];
   if (isMultiLeg(raw)) {

@@ -1567,7 +1567,8 @@ def run_planned(p, base, ck):
 
         def go(q, key):
             page.goto(f"{base}/v2/?nosw=1&{q}")
-            page.wait_for_function("(k) => window.__v2 && __v2.view.renderedPaths.some((x) => x.flightKey === k)", arg=key, timeout=30000)
+            page.wait_for_function("(k) => window.__v2 && __v2.view.renderedPaths.some((x) => x.flightKey === k && x.segments.some(Boolean))"
+                                   " && document.getElementById('signal').hidden", arg=key, timeout=30000)  # the whole path is in
             page.wait_for_timeout(600)
 
         def segments(key):

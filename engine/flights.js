@@ -5,7 +5,7 @@
 // parameters, planet_stay placeholders). See ./README.md.
 
 import { getRaw, registerCache } from './registry.js';
-import { coastElementsAt, isNbodyLeg } from './coastlegs.js';
+import { coastElementsAt, coastsReady, isNbodyLeg, readyNbodyLeg } from './coastlegs.js';
 import { AU_KM, D2R, GM_SUN_AU3_DAY2, SEC_PER_DAY } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { computeSmallBodyState, computeStateVector, solveKepler, solveKeplerHyperbolic, stateVectorToElements } from './kepler.js';
@@ -146,6 +146,7 @@ export function coastAfterPath(key) {
         elements = { a: o.a, e: o.e, i: o.i, Om: o.Om, w: o.w, M0: o.M, epochDays: last.aDays };
       }
       if (!elements && raw.legs.some((l) => l.type === 'gravity_assist')) {
+        if (!coastsReady(key)) return null; // not kept: not known yet (engine 0.41.0)
         const seg = getGAChain(key).find((x) => x.legIndex === last.index);
         if (seg) elements = seg.elements;
       }
@@ -549,6 +550,7 @@ export function getCurrentOrbitElements(flightKey, daysSinceEpoch) {
     for (const { leg, i } of lambertEntries) {
       const b = getLegBoundaries(flightKey).find((x) => x.index === i);
       if (b && daysSinceEpoch >= b.dDays && daysSinceEpoch <= b.aDays) {
+        if (isNbodyLeg(leg) && !readyNbodyLeg(flightKey, i)) return null;
         const bodyLabel = (b) => (typeof b === 'string' ? b : 'deep space');
         return {
           elements: isNbodyLeg(leg) ? coastElementsAt(flightKey, i, daysSinceEpoch) : getSolvedLeg(flightKey, i).elements,

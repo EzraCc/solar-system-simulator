@@ -19,7 +19,7 @@ import {
   isEarthSystemLeg, splitBySilence, coastAfterPath, computeFlightPosition, computeSmallBodyState,
   computeStateVector, solveKepler, solveKeplerHyperbolic, refPoleBasis, getLagrangePositions,
   PLANET_ELEMENTS, PLANET_META, BODY_ROTATION, GALACTIC_MOTION_DIR_ECLIPTIC,
-  GM_SUN_AU3_DAY2, HELIO_CUTOFF_AU, DAYS_PER_CENTURY, D2R, AU_KM, getNbodyLeg, nbodyLegState,
+  GM_SUN_AU3_DAY2, HELIO_CUTOFF_AU, DAYS_PER_CENTURY, D2R, AU_KM, readyNbodyLeg, coastsReady, nbodyLegState,
 } from '../../../engine/index.js';
 import { legSamples, sliceSamples, slidingGrids } from './pathcache.js'; // v2
 import { splitByPlanned, strokePlanned } from './planned.js'; // v2
@@ -585,14 +585,17 @@ export function drawMultiLegArcs(flightKey, opts) {
     const followsGA = !!(prevLeg && prevLeg.type === 'gravity_assist');
     if (leg.model === 'nbody') {
       // engine 0.18.0: a coast drawn by physics. Integrated the first time
-      // it is drawn (getNbodyLeg keeps it); only legs in the window get here.
+      // it is drawn, in the worker (data/pathsolver.js): not drawn until it is
+      // in. Only legs in the window get here.
       const bd = getLegBoundaries(flightKey).find((q) => q.index === i);
       if (windowStart !== undefined && bd && (bd.aDays < windowStart || bd.dDays > windowEnd)) return;
-      const solved = getNbodyLeg(flightKey, i);
+      const solved = readyNbodyLeg(flightKey, i);
+      if (!solved) return;
       legStart = solved.tStart; legEnd = solved.tEnd;
       drawFn = (t0, t1) => drawNbodyLeg(solved, t0, t1);
     }
     if (!drawFn && hasGA) {
+      if (!coastsReady(flightKey)) return; // the chain needs the coasts beside its flybys
       const segs = getGAChain(flightKey);
       const seg  = segs.find(s => s.legIndex === i);
       if (seg && seg.isPatched) {

@@ -9,6 +9,8 @@ import { declareSmallBodyFixes, addSmallBodyFixes, declareSmallBodyWindows, addD
 
 let base = null;          // URL of v2/data/
 let index = null;
+let source = null;        // {base, indexFile}: where init() found the data
+export const dataSource = () => source;
 let startupFile = null;   // manifest.startup
 let initPromise = null;
 let usePlanetFixes = true; // init opts.planetFixes
@@ -46,12 +48,14 @@ function files(key) {
 // PL1b: the exact planet states a flight's legs use come with the flight
 // (path file, or the index record for flat-schema flights) and are given
 // to the engine before the legs, so paths are right at any view date.
-export function init(baseUrl = new URL('../../data/', import.meta.url), { planetFixes = true } = {}) {
+export function init(baseUrl = new URL('../../data/', import.meta.url), { planetFixes = true, indexFile = null } = {}) {
   if (initPromise) return initPromise;
   base = new URL(baseUrl, import.meta.url);
   initPromise = (async () => {
-    const manifest = await fetchJson('manifest.json', { cache: 'no-cache' });
+    // The worker (pathworker.js) is told the page's index, so both read the same data.
+    const manifest = indexFile ? { index: indexFile } : await fetchJson('manifest.json', { cache: 'no-cache' });
     startupFile = manifest.startup || null;
+    source = { base: base.href, indexFile: manifest.index };
     index = await fetchJson(manifest.index);
     usePlanetFixes = !!(planetFixes && index.planets && index.planets.chunks);
     if (usePlanetFixes) declarePlanetFixChunks(index.planets.chunks, { meta: index.planets.meta });

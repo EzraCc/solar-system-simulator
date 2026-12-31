@@ -9,6 +9,7 @@ import { daysSinceJ2000, parseFlightDate } from './time.js';
 import { SMALL_BODIES } from './bodies.js';
 import { computeFlightPosition, getFlightDates, getSolvedFlight, isMultiLeg, lastContactDays } from './flights.js';
 import { computeMultiLegPosition } from './multileg.js';
+import { coastsReady } from './coastlegs.js';
 
 /* =========================================================================
    HELIOSPHERE LAYER -- the view above the Solar System view, the way a
@@ -83,6 +84,7 @@ export function helioInnerPath(key) {
   if (_helioInner[key]) return _helioInner[key];
   const { launchDays } = getFlightDates(key);
   const t1 = helioPathPoints(key)._t[0];
+  if (!coastsReady(key)) return []; // not kept: made when they are in (engine 0.41.0)
   const pts = [];
   for (let t = launchDays; t <= t1; t += 10) {
     const p = isMultiLeg(getRaw(key)) ? computeMultiLegPosition(key, t) : computeFlightPosition(getSolvedFlight(key), t);

@@ -27,6 +27,7 @@ POSITIONS = """async () => {
   const E = await import('/engine/index.js'), L = await import('/v2/src/data/loader.js');
   const index = window.__v2.index, out = {};
   await Promise.all(index.order.map((k) => L.loadPath(k)));
+  E.setCoastSolver(null); // every position now, worked out here
   const today = window.__v2.state().days, t0 = performance.now();
   for (const k of index.order) {
     const [a, b] = index.flights[k].derived.span, end = b ?? today;
@@ -36,6 +37,21 @@ POSITIONS = """async () => {
     });
   }
   return { out, ms: performance.now() - t0 };
+}"""
+
+# One mission's path, worked out by the worker, in this copy: how many of its stretches came from there.
+WORKER = """async () => {
+  const E = await import('/engine/index.js'), S = await import('/v2/src/data/pathsolver.js'), st = await import('/v2/src/state.js');
+  let n = 0;
+  const legs = () => E.getRaw('psyche').legs.map((l, i) => i).filter((i) => E.isNbodyLeg(E.getRaw('psyche').legs[i]));
+  // A page may have asked for some before now: count from here.
+  const had = E.hasPart('psyche', 'path') ? legs().filter((i) => E.readyNbodyLeg('psyche', i)).length : 0;
+  S.onSolved((k) => { if (k === 'psyche') n++; });
+  st.set({ selectedFlight: 'psyche', mode: 'mission' });
+  for (const t0 = performance.now(); performance.now() - t0 < 20000 && !(E.hasPart('psyche', 'path') && E.coastsReady('psyche'));) await new Promise((r) => setTimeout(r, 20));
+  const want = legs().length - had;
+  st.set({ selectedFlight: null, mode: 'explore' });
+  return [n, want];
 }"""
 
 
@@ -88,7 +104,8 @@ def look(p, root, paths):
     page.on("request", lambda r: r.url.split("?")[0].endswith(".js") and code.append(r.url.split("?")[0].split("/", 3)[3]))
     page.goto(f"http://127.0.0.1:{srv.server_port}/v2/?nosw=1&date=2026-12-11")
     page.wait_for_function("window.__v2 && !document.querySelector('#boot')", timeout=30000)
-    got = {"code": sorted(set(code)), "exports": page.evaluate(EXPORTS, paths), "errors": errors, **page.evaluate(POSITIONS)}
+    at_start = sorted(set(code))  # before a check imports a stand-in
+    got = {"code": at_start, "worker": page.evaluate(WORKER), "exports": page.evaluate(EXPORTS, paths), "errors": errors, **page.evaluate(POSITIONS)}
     browser.close()
     srv.shutdown()
     return got
@@ -120,6 +137,7 @@ def main():
     check("no errors in either copy", not src["errors"] and not joined["errors"], " | ".join((src["errors"] + joined["errors"])[:3]))
     check("the joined copy starts from one code file", joined["code"] == ["v2/src/main.js"],
           f"{len(joined['code'])}, the source {len(src['code'])}")
+    check("the worker solves a path in both copies", all(c["worker"][0] == c["worker"][1] > 0 for c in (src, joined)), f"{src['worker']} {joined['worker']}")
     diff = [m for m in paths if src["exports"][m] != joined["exports"][m]]
     check("every module has the same exports", not diff, f"{len(paths)} modules {' '.join(diff[:5])}".rstrip())
     diff = [k for k in src["out"] if src["out"][k] != joined["out"].get(k)]

@@ -13,6 +13,7 @@ import { CHARON_ELEMENTS, CHARON_META, DEIMOS_ELEMENTS, DEIMOS_META, MOON_ELEMEN
 import { getLagrangePositions } from './lagrange.js';
 import { computeFlightPosition, flightPositionAt, getLegBoundaries, isMultiLeg, pathPending } from './flights.js';
 import { planetFixesGeneration } from './planetfixes.js';
+import { coastsReady } from './coastlegs.js';
 import { computeFlightVelocity } from './gravityAssist.js';
 import { flightColor } from './timeline.js';
 
@@ -272,6 +273,7 @@ function planetPasses(primary) {
     const raw = getRaw(key);
     const times = raw && flightPasses(raw)[primary];
     if (!times || pathPending(raw)) return;
+    if (!times.map((tc) => coastsReady(key, tc - PASS_MAX_DAYS, tc + PASS_MAX_DAYS)).every(Boolean)) return; // made when they are in
     times.forEach((tc) => {
       const at = (t) => { const o = passOffsetKm(key, primary, t); return o && [t, o[0], o[1], o[2]]; };
       const r = (p) => Math.hypot(p[1], p[2], p[3]);
