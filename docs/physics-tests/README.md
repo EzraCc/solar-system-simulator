@@ -6,11 +6,71 @@ flights of craft we have already audited. Started 2026-12-30 with engine 0.39.1 
 Both programs start from the same point with the same speed, masses, and planet positions (JPL's DE440). Forces are
 switched on one at a time, so a difference points at one force.
 
+- **[Results](results.md):** every flight, for the engine version named at its top.
+- **[What we leave out](what-we-leave-out.md):** each force we don't have, and what it would change.
+
+## What we found (engine 0.39.1, 2026-12-30)
+
+**The mathematics is right.** With the same inputs the two programs agree to within 20 m on every flight, and to a few
+centimeters or better on most: a year between planets, Parker's closest pass of the Sun, passes 360 km above Earth and
+235 km above Mercury, an ion engine, and a burn. The one larger difference in this group, 88 m at the Sun, is a force GMAT
+has and we don't (the Sun's spin); with it added, the difference is 0.2 m.
+
+**Where the models differ, the difference is small:** 7 km for Earth's flattening on Lucy's pass, 1 km for Jupiter's moons on
+New Horizons'.
+
+**One thing must be fixed: the path is drawn wrongly beside an engine switch.** When an ion engine goes on or off, the app
+reads the path between two calculated points up to 4 days apart, and uses the push from after the switch for the time
+before it. The calculated points are right. In between, the drawn craft is off by up to 550 km on the audited missions (Dawn
+94 steps over 100 km, Psyche 66, Deep Space 1 25, Hayabusa2 20; Hayabusa and BepiColombo stay under 100 km). No waypoint
+changes with the fix: the tools that place them use the calculated points.
+
+**Four things we leave out are big enough to consider** (a tenth or more of the 60 s and 1,000 km a path may miss by):
+
+| What | Where it matters | What it changes | Our recommendation |
+|---|---|---|---|
+| A planet's full gravity field, not only its flattening | Low passes: Psyche at Mars, Lucy at Earth | 30 s and 940 km, and 21 s and 220 km, after 180 days | Add, for Earth, Mars, and Venus, only near the planet |
+| The air, at the lowest passes | Lucy, 360 km above Earth | about 25 s and 790 km after 180 days, for a guess at the craft's size and drag | Don't model the air; let the pass carry one fitted "unknown force" |
+| Sunlight's drag on a moving craft (the light comes slightly from ahead) | Parker | 14 s in 180 days | Add: two lines, no new data, and it needs Parker's sunlight fitted again |
+| The latest masses (JPL's DE440) | BepiColombo at Mercury (ours is 6 parts in a million too heavy) | 6 s and 75 km after 60 days | Change the numbers |
+
+These passes now have a waypoint at the closest point, and most have another within days, which
+hides the error. With the forces in, the waypoints just after a pass are the ones to try without: Lucy 2022-10-17, OSIRIS-REx
+2017-09-23, and Hayabusa2 2015-12-13. Not tried yet. Psyche's 0.07 m/s push four days after Mars is about the size of the
+missing Mars field, so it may be that and not a burn; that needs its own check.
+
+**Safe to leave out for craft:** the Sun's flattening and spin, Ceres and Vesta for craft that only pass through the belt,
+relativity near the planets, tides, and light from a planet. The solar wind and a planet's shadow are small; the solar wind
+pushes like sunlight, so the sunlight we fit to each craft already holds it.
+
+**What GMAT does that this didn't test:** other air models, full craft shapes under sunlight (we have flat plates, GMAT has
+its own), and engines whose power changes with distance. **What we do that GMAT can't check here:** planets and moons moving
+under each other's pull (checked against JPL Horizons, [nbody.md](../fit-reports/nbody.md)), the push of a comet's gas, a
+craft's own heat, and asteroids' gravity (checked against Dawn's record).
+
+## When the engine changes
+
+`tools/check_all.py` runs the comparison every time. It fails if a flight is past its limit, if a difference more than doubled
+since the last record, or if `engine/VERSION` is newer than the recorded results. Then:
+
+1. Run `tools/.venv/bin/python tools/check_engine_gmat.py` and find out why anything moved.
+2. Write it down with `--record`: this updates [results.md](results.md) and the version in it. Commit both with the change.
+3. New force in the engine: add a step for it in `tools/gmat_cases.py`, with its limit and reason first, then fly GMAT
+   (`tools/gmat_run.py`), then compare.
+
+It takes about 5 seconds and needs neither GMAT nor the mission files: GMAT's answers are kept in `tools/gmat_reference/`. Only new
+cases need GMAT, a local tool that isn't in this repository. Tested with 7 small errors planted in the engine, such as 0.03% more
+sunlight and a relativity factor of 3.99 for 4, and with a new version number: it caught all of them.
+
 ## How close is close enough
 
 These limits were written down, with their reasons, and committed before the first comparison. The rule is the
 maintainer's: "math is a lot less messy than the solar system. We should have things right there, then broaden the
 tolerance as we get to terms that are less controlled or that we aren't modeling."
+
+**Changed after the first run:** limits now add up. Each flight adds one force at a time, so a step still holds the
+differences of the steps before it. Parker's sunlight step went past its own limit (88 m, limit 50 m) only by the 88 m that
+the relativity step had already shown and was allowed. No number in this table was changed.
 
 A real craft's path may miss its record by 60 seconds along the path and 1,000 km off it. These limits are for the
 engine alone, so they are much tighter.
@@ -18,7 +78,7 @@ engine alone, so they are much tighter.
 | Kind | Along the path | Off the path | Why |
 |---|---|---|---|
 | math | 0.001 s | 0.02 km | Same equations and same inputs. All that is left is rounding and the step size: under 0.02 m a step, a few hundred steps. 0.001 s is 0.03 km at 30 km/s. |
-| math-flyby | 0.01 s | 0.2 km | As above, but a close pass bends the path, and whatever small difference came before grows with the days after it: about 200 times for Lucy, 350 km above Earth. |
+| math-flyby | 0.01 s | 0.2 km | As above, but a close pass bends the path, and whatever small difference came before grows with the days after it: about 200 times for Lucy, 360 km above Earth. |
 | relativity | 0.01 s | 0.5 km | The same formula for the Sun's main term. GMAT may add the drag of the Sun's own spin on space (Lense-Thirring), which we leave out: at Parker's closest, about 1e-9 m/s2 for a day and a half. |
 | sunlight | 0.002 s | 0.05 km | The same formula, with the Sun's output, the speed of light, and the area and mass made equal. Twice the first limit, for the constants' last digits. |
 | thrust | 0.01 s | 0.2 km | The same push and fuel use. Our mass falls in straight lines between points, GMAT's step by step. |
@@ -32,9 +92,9 @@ engine alone, so they are much tighter.
 |---|---|---|
 | A quiet year between planets (Lucy, 2026-2027) | sun, planets, relativity, sunlight | math, math, relativity, sunlight |
 | Parker Solar Probe's closest pass of the Sun (2024-12-24, 6.1 million km from its surface) | sun, planets, relativity, sunlight | math, math, relativity, sunlight |
-| Lucy 350 km above Earth (2022-10-16) | planets, relativity, shape | math-flyby, math-flyby, shape |
-| OSIRIS-REx 17,000 km above Earth (2017-09-22) | planets, shape | math-flyby, shape |
-| BepiColombo 236 km above Mercury (2023-06-19) | planets, shape | math-flyby, math-flyby |
+| Lucy 360 km above Earth (2022-10-16) | planets, relativity, shape | math-flyby, math-flyby, shape |
+| OSIRIS-REx 17,200 km above Earth (2017-09-22) | planets, shape | math-flyby, shape |
+| BepiColombo 235 km above Mercury (2023-06-19) | planets, shape | math-flyby, math-flyby |
 | New Horizons 2.3 million km from Jupiter (2007-02-28) | planets, moons | math-flyby, moons |
 | An ion engine on for 50 of 60 days (Psyche, 2025) | thrust | thrust |
 | One burn of 50 m/s, set by the direction of flight (Psyche, 2025) | kick | math |

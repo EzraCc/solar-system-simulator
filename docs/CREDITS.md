@@ -414,6 +414,15 @@ Each value names its source id in the flight file's `sources[]`:
 
 Facts only. No text or images were taken from these sources.
 
+### Physics comparison (`docs/physics-tests/`, `tools/gmat_reference/`)
+
+| Source | Used for |
+|---|---|
+| General Mission Analysis Tool (GMAT) R2025a, NASA Goddard Space Flight Center, Apache License 2.0, https://sourceforge.net/projects/gmat/ (downloaded 2026-12-30) | the answers our engine is compared with (`*.json`); its gravity fields (JGM-2, Mars50c, MGNP180U) and air model (Jacchia-Roberts) for what we leave out. No GMAT code or files are included |
+| JPL planetary ephemeris DE440 (`de440s.bsp`), Park et al. 2021, https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/ | short pieces with the planets' positions for each flight (`*.bsp`); masses |
+| JPL satellite ephemeris JUP365, https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ | Jupiter's moons in GMAT |
+| The missions' trajectory files (`data/horizons-check/<craft>/files.json`) | each flight's start |
+
 ## Software
 
 The app itself has no third-party runtime libraries. The developer tools

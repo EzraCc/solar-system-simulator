@@ -6,6 +6,11 @@ published package), so entries are dated instead.
 
 ## 2026-12-30
 
+- **Our physics agrees with NASA's.** The engine now flies eight real stretches of
+  audited missions beside GMAT, NASA Goddard's mission tool, one force at a time.
+  With the same inputs the two agree to within 20 m, but for one tiny force at
+  the Sun that we leave out (88 m). It is checked again whenever the engine
+  changes. Results and what we leave out: `docs/physics-tests/`.
 - **A tap on a mission opens its story.** Picking a mission in a list, or its
   spacecraft in the view, now opens its details below the playhead, with the
   written story unfolded where there is one. The view stays on screen.
