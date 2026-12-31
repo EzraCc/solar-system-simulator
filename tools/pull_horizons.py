@@ -66,12 +66,19 @@ The launch window and bracketed burns keep two-body fix chains.
 A coast over the bound that crosses a position jump of the record breaks there
 (a fix either side, `why: seam`) before any midway fix is tried.
 
+Unknown forces before midway fixes (--no-forces for the old placement; user, 2026-12-28): each run of
+midway fixes is tested for a push that explains the miss (tools/unknown_force.py: what is tried, and when it
+counts). One that does is flown, labelled "unknown force", and its fixes go; the push, its ranges, and its evidence are in
+calculated.unknownForces. Where none does the fix stays, with the reason in calculated.provisional ("noForce").
+
 Encounters are found from the track (--encounters auto, the default with
 --coast): every closest approach to a planet within the distance where 1,000 km
 of error in the planet's position would push the craft by 1e-9 m/s^2 (by mass:
 planet_encounters.closest_passes), and to the Moon within its sphere of
 influence. Each closest approach is a fix and the coasts fly through the
-rest; the burn detector skips the 1.5 days either side of a flyby. A pass
+rest; the burn detector skips the 1.5 days either side of a flyby, and an arrival from the
+planet's 1% sphere on (it knows the Sun's pull only). The data check's burns are fitted there too, up to 1.5 days
+before the record's end (JUICE, 2030-06-24: 13 months before Jupiter). A pass
 inside the sphere of influence, not in orbit about the body, gets the
 gravity_assist marker. The plan's hand-typed zones, passes, and sphere edges
 are used with --encounters typed, and without --coast.
@@ -135,6 +142,7 @@ import fit_horizons_path as h1
 import horizons_fit as hf
 import clean_record as cr
 import planet_encounters as pe
+import unknown_force as uf
 from source_store import horizons_dir
 
 ROOT = hf.ROOT
@@ -808,6 +816,14 @@ def tour_start(flight, plan):
     raise SystemExit("pull_horizons: no tour leg after the cruise stop")
 
 
+def arrival_from(ds, jd, pos, kicks=False):
+    """The first row left out where a record ends coming down on a planet (len(ds) if it doesn't): from the planet's 1% sphere
+    on for the burn detector, which knows the Sun's pull only; for the kicks, fitted against the engine's coast, the last 1.5
+    days, as at a flyby."""
+    k = pe.arrival([hf.engine_days(d) for d in ds], pos)
+    return max(k, int(np.searchsorted(jd, jd[-1] - 1.5))) if kicks else k
+
+
 # ------------------------------------------------------------------ cruise
 def cruise(args, plan, flight):
     c = plan["cruise"]
@@ -827,13 +843,15 @@ def cruise(args, plan, flight):
     # The burn detector knows the Sun's pull only, so a planet's reads as a burn (Parker at Venus: two real
     # burns fitted days off, one invented). It skips the days around each automatic flyby, which the coast still
     # flies through: a burn in there shows as a coast that misses. Loops about a body stay in: STEREO-A burned there.
-    def flyby_mask():
+    # arrival: for the detector, the whole stretch in the planet's 1% sphere. The kicks are fitted against the engine's
+    # coast, which flies the planet, so they are barred from the last days only, as at a flyby.
+    def flyby_mask(arrival=True):
         m = np.zeros(tr.n, bool)
         for ca in cas if auto else []:
             if not ca["bound"]:
                 m |= np.array([ca["zone"]["d0"] <= d <= ca["zone"]["d1"] for d in ds])
         if auto and not c.get("handover"):          # the record ends coming down on a planet
-            m[pe.arrival([hf.engine_days(d) for d in ds], pos):] = True
+            m[arrival_from(ds, jd, pos, kicks=not arrival):] = True
         return m
     burn_mask = zone_mask | flyby_mask()
 
@@ -942,7 +960,7 @@ def cruise(args, plan, flight):
     # (tools/coast_kicks.py); one that fits needs no fixes, one that doesn't keeps
     # its bracket below.
     if use_kicks:
-        kicks, kick_fail = burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, burn_mask, launch_win,
+        kicks, kick_fail = burn_kicks(args, c, tr, pull, ds, jd, burns, thr_ms, floor_ms, zone_mask | flyby_mask(arrival=False), launch_win,
                                       seam_fix, bounds)
         for f in kick_fail:
             i0, i1 = f["i0"], f["i1"]
@@ -1156,6 +1174,10 @@ def cruise(args, plan, flight):
                 provisional[k] = {"missKm": round(lg["maxKm"], 1), "alongKm": round(lg["alongKm"], 1),
                                   "crossKm": round(lg["crossKm"], 1), "timingS": round(lg["timingS"], 1),
                                   "ratio": round(lg["ratioPosTiming"], 3), "coast": [a, b]}
+    forces = []
+    if provisional and getattr(args, "forces", False):
+        pts, coast, forces = push_not_fix(args, tr, pts, coast, provisional, jump_steps=all_jumps(args.flight), bounds=bounds, fly=lambda p, c: engine_errors(
+            args.flight, build_cruise_flight(flight, plan, tr, p, ds, legs_after, anchors, cas=cas, coast=c), tr, bounds, speed_on, p), over=over_legs)
     for i in pts:
         if i not in anchors:
             why[i] = "provisional" if i in provisional else ("drift" if hz.get(i, 0) < 60 else "fit")
@@ -1164,7 +1186,86 @@ def cruise(args, plan, flight):
     return {"pull": pull, "track": tr, "pts": pts, "horizons": hz, "why": why, "zones": zones, "cas": cas, "tH": t_h,
             "burns": burns, "bigBurns": burn_fix, "floorMs": floor_ms, "thrMs": thr_ms, "engine": res,
             "candidate": cand, "bounds": bounds, "speedOn": speed_on, "ds": ds, "coast": coast, "provisional": provisional,
-            "predictedMiss": predicted_miss, "kicks": kicks, "kickFail": kick_fail}
+            "predictedMiss": predicted_miss, "kicks": kicks, "kickFail": kick_fail, "forces": forces}
+
+
+def push_not_fix(args, tr, pts, coast, provisional, jump_steps, bounds, fly, over):
+    """Each run of midway fixes, replaced by a push that explains the miss where there is one (tools/unknown_force.py).
+    fly(pts, coast): engine_errors of that placement; over: its legs over the bound. Returns (pts, coast, forces); `provisional`
+    loses the fixes replaced, the others get the reason ("noForce"). PHYSICAL gets the pushes."""
+    import coast_kicks as ck
+    ends, runs = dict(coast), []
+    for a in sorted(ends):
+        if a not in provisional and ends[a] in provisional:
+            run = [a, ends[a]]
+            while run[-1] in provisional and run[-1] in ends:
+                run.append(ends[run[-1]])
+            if run[-1] not in provisional:
+                runs.append(run)
+    forces = []
+    base = over(fly(pts, coast))
+    for run in runs:
+        def attempt(i, j, lo, hi):
+            a, b = run[lo + 1], run[hi + 1]  # noqa: B023
+            pull = PULL_ROWS["cruise"]
+            with ck.Engine() as eng:       # closed before `fly`, which opens its own
+                c = uf.Coast(eng.page, json.loads(json.dumps(PHYSICAL)), tr.ds[a:b + 1], [raw_pos(pull, d) for d in tr.ds[a:b + 1]],
+                             [raw_vel(pull, d) for d in tr.ds[a:b + 1]], bounds, jump_steps,
+                             None if tr.enc_km is None else tr.enc_km[a:b + 1])
+                r = c.explain(uf.FIX_NUMBERS * (j - i + 1) - 1)
+                if eng.errors:
+                    raise RuntimeError("engine page errors: " + "; ".join(eng.errors))
+            what = f"{hf.iso(tr.ds[a])} .. {hf.iso(tr.ds[b])}, {j - i + 1} midway fix{'es' if j > i else ''}"
+            if not r["explained"]:
+                log(f"  no unknown force: {what}: {r['why']}")
+                if i == j:
+                    provisional[run[i + 1]]["noForce"] = r["why"]  # noqa: B023
+                return r
+            # the whole flight with it, at every row: the pushes, and the fixes out
+            nonlocal pts, coast
+            was = json.loads(json.dumps(PHYSICAL))
+            new = uf.add(was, r["pushes"], c.path, {"fitKm": r["missKmAfter"]})
+            th = new.get("thrust")
+            if th and any(p["form"] == "step" for p in r["pushes"]):
+                kf = th.setdefault("kickFit", {"tool": "pull_horizons.py --coast (tools/unknown_force.py)", "engine": hf.engine_version(),
+                                               "how": "steps found where a coast misses the record (calculated.unknownForces)"})
+                kf["count"] = sum(1 for q in th["kicks"] if "timeFrom" in q)
+            PHYSICAL.clear()
+            PHYSICAL.update(new)
+            mid = run[i + 1:j + 2]  # noqa: B023
+            t_pts = [k for k in pts if k not in mid]
+            t_coast = {(u, v) for u, v in coast if u not in mid and v not in mid} | {(a, b)}
+            now = over(fly(t_pts, t_coast)) - base  # noqa: B023
+            if now:
+                PHYSICAL.clear()
+                PHYSICAL.update(was)
+                r = {**r, "explained": False, "why": "with it the whole flight's check has a leg over the bound"}
+                log(f"  no unknown force: {what}: {r['why']} ({', '.join(' .. '.join(q) for q in sorted(now))})")
+                if i == j:
+                    provisional[mid[0]]["noForce"] = r["why"]
+                return r
+            pts, coast = t_pts, t_coast
+            for k in mid:
+                del provisional[k]
+            forces.append({"coast": [a, b], "replaced": len(mid), **{k: r[k] for k in ("numbers", "missKmBefore", "missKmAfter", "ofBoundBefore", "ofBoundAfter",
+                                                                                     "ofBoundLeftOut", "cut")}, "pushes": r["records"]})
+            log(f"  unknown force in place of {what}: misses {r['missKmBefore']:,.1f} -> {r['missKmAfter']:,.1f} km ({r['ofBoundAfter']:.2f} of the bound)")
+            for q in r["records"]:
+                log("    " + uf.say(q))
+            return r
+        uf.replace_run(len(run) - 2, attempt)
+    # a fix replaced lengthens its neighbours' coasts
+    before, after = {b: a for a, b in coast}, dict(coast)
+    for f in forces:
+        f["coast"] = [max(k for k in pts if k <= f["coast"][0]), min(k for k in pts if k >= f["coast"][1])]
+    for k, v in provisional.items():
+        a, b = before[k], after[k]
+        if v["coast"] != [a, b]:
+            r = fly([q for q in pts if q != k], (coast - {(a, k), (k, b)}) | {(a, b)})
+            lg = next(lg for lg in r["legs"] if lg["kind"] == "coast" and tuple(lg["pair"]) == (a, b))
+            v.update(missKm=round(lg["maxKm"], 1), alongKm=round(lg["alongKm"], 1), crossKm=round(lg["crossKm"], 1),
+                     timingS=round(lg["timingS"], 1), ratio=round(lg["ratioPosTiming"], 3), coast=[a, b])
+    return pts, coast, forces
 
 
 NOSTEP = []      # burns the engine's coast explains (no step left to fit): reported, no kick, no fixes
@@ -2073,6 +2174,8 @@ def main():
                          "files behind it, tools/clean_record.py)")
     ap.add_argument("--no-kicks", dest="kicks", action="store_false",
                     help="with --coast: bracket every burn with fixes instead of fitting it as a kick (the old placement)")
+    ap.add_argument("--no-forces", dest="forces", action="store_false",
+                    help="with --coast: midway fixes without looking for an unknown force first (the old placement)")
     ap.add_argument("--kick-list", metavar="FILE",
                     help="an operator's dated burn list (e.g. staging/stereo_a/dumps.json: date, hhmm, n): times for the "
                          "kicks it names, and kicks of its own where the data show a step")
@@ -2107,7 +2210,7 @@ def main():
         ap.error("--kick-list and --kick-list-source go together: the flight file cites the list by its source id")
     if args.physical:
         doc = json.load(open(args.physical))
-        PHYSICAL.update(doc.get("physical", doc))
+        PHYSICAL.update(uf.without(doc.get("physical", doc)))        # an earlier run's unknown forces are looked for again
         log(f"craft properties for coast legs from {args.physical}: {', '.join(sorted(PHYSICAL))}")
     h1.REFRESH[0] = args.refresh
     plan = plan_for(args.flight, args.plan)
@@ -2227,8 +2330,11 @@ def main():
                 {"fix": ids[k], "reason": "the n-body coast from " + ids[v["coast"][0]] + " to " + ids[v["coast"][1]]
                  + " misses the bound without it (light law, thrust and mass as in physical)",
                  "missKm": v["missKm"], "alongKm": v["alongKm"], "crossKm": v["crossKm"], "timingS": v["timingS"],
-                 "ofBound": v["ratio"], "engine": ev, "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)"}
+                 "ofBound": v["ratio"], "engine": ev, "retestWhen": "each engine minor version (tools/check_provisional_fixes.py)",
+                 **({"noForce": v["noForce"]} if v.get("noForce") else {})}
                 for k, v in sorted(R["provisional"].items())]
+            if R["forces"]:
+                calc["unknownForces"] = [{**q, "coast": [ids[k] for k in q["coast"]], "engine": ev} for q in R["forces"]]
             if R["predictedMiss"]:
                 calc["predictedCoastMisses"] = R["predictedMiss"]
         if BREAKS:
@@ -2236,7 +2342,7 @@ def main():
             calc["breaks"] = [{"fixes": [ids[at[b["from"]]], ids[at[b["to"]]]], "from": hf.iso(b["from"]), "to": hf.iso(b["to"]),
                                "km": round(b["km"], 1), "ms": round(b["ms"], 3), "why": b["why"]} for b in BREAKS]
         if R["coast"] or R["provisional"]:
-            report["coast"] = {"legs": len(R["coast"]), "provisional": len(R["provisional"]), "fixes": len(pts),
+            report["coast"] = {"legs": len(R["coast"]), "provisional": len(R["provisional"]), "fixes": len(pts), "unknownForces": len(R["forces"]),
                                "predictedMisses": len(R["predictedMiss"]), "bound": make_bounds(args).as_json()}
         if A is None:
             out["legs"] = cand["legs"]
@@ -2404,7 +2510,7 @@ def main():
         mine = lambda fid: fid[0] in {"cruise": "fs", "subcraft": "h"}.get(args.part, "fsh")
         have = {f["id"] for f in merged}
         kept_rows = [r for r in was.get("fixes", []) if r[0] in have and r[0] not in calc_fixes and not mine(r[0])]
-        carried = {k: was[k] for k in ("legColumns", "legs", "provisional", "predictedCoastMisses", "breaks") if k in was} if "cruise" not in parts else {}
+        carried = {k: was[k] for k in ("legColumns", "legs", "provisional", "unknownForces", "predictedCoastMisses", "breaks") if k in was} if "cruise" not in parts else {}
         if "cruise" not in parts:
             calc_burns = was.get("burns", [])
         out["calculated"] = {
@@ -2419,7 +2525,7 @@ def main():
             "fixColumns": ["id", "why", "horizonDays"],
             "fixes": [[fid, c["why"], c["horizonDays"]] for fid, c in calc_fixes.items()] + kept_rows,
             "burns": calc_burns,
-            **carried, **{k: calc[k] for k in ("legColumns", "legs", "provisional", "predictedCoastMisses", "breaks") if k in calc}}
+            **carried, **{k: calc[k] for k in ("legColumns", "legs", "provisional", "unknownForces", "predictedCoastMisses", "breaks") if k in calc}}
         # Sub-craft paths go on their craft[] entry (created minimal if absent;
         # names, agencies, events and the landed state are curated there).
         for ck, path_legs in sub_paths.items():
@@ -2468,6 +2574,7 @@ def print_report(R):
                   f"{max(lg['ratioPosTiming'] for lg in cl):.2f}")
     if "coast" in R:
         print(f"coast placement: {R['coast']['fixes']} fixes, {R['coast']['legs']} coast legs, {R['coast']['provisional']} provisional midway fixes, "
+              f"{R['coast']['unknownForces']} coasts with an unknown force in place of them, "
               f"{R['coast']['predictedMisses']} predicted coasts over the bound (kept); bound {R['coast']['bound']}")
     if "kicks" in R:
         k = R["kicks"]
