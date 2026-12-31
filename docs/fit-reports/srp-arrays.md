@@ -40,6 +40,8 @@ All coasting arcs of the craft's arc fit (tracked data only: `--until` Horizons'
 | quadratic in distance | 4.186 + 0.513 r + 0.753 r^2 | 153.9 km | 5 |
 | five points in distance | 3.98, 4.15, 3.24, 5.46, 4.65 m^2 at 0.05-0.95 AU | 152.8 km | 4 |
 
+**Replaced 2026-12-31** by a two-point law fitted with `area_fit.py` on engine 0.42.0: 4.1 m^2 at 0.05 AU, 4.8 m^2 at 0.75 AU (`docs/audits/psp.md`). What follows is the choice of 2026-12-21.
+
 The linear law is adopted: it cuts the error by 16% overall and by half or more on the arcs with the widest distance range (2018-12 to 2019-08: 494 to 203 km; 2020-01 to 2020-07: 458 to 216 km; 2024-09 to 2025-03: 271 to 78 km). It is physically sensible: 4.17 m^2 near the Sun is the heat shield's 4.155 m^2 (2.3 m across), and the extra 0.76 m^2 at aphelion (0.73 AU) is about half of the arrays' 1.6 m^2 (press kit) partly opened out. The quadratic gains nothing; five free points overfit (the dip at 0.35 AU is not physical).
 
 The arcs still failing (2020-07 to 2021-03, 2022-11 to 2023-05, 2023-05 to 2023-11, 2025-06 to 2025-11) miss by up to about 1,000 km whatever the law. The navigation paper names the other main force: autonomous momentum dumps on unbalanced thrusters inside 0.25 AU (residual about [1.5, 0, 9.6] mm/s each, Jones et al. 2017 p. 5). That is thrust, for the thrust tools (TODO).
