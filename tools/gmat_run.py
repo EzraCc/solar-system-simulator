@@ -51,13 +51,13 @@ def constants():
     return run_engine_js("""async () => {
       const E = await import('/engine/index.js'), C = await import('/engine/coastlegs.js'), N = await import('/engine/nbody.js'), P = await import('/engine/planetfixes.js'), X = await import('/engine/axes.js');
       const k = E.GM_SUN_AU3_DAY2 / E.GM_SUN_KM3_S2, gm = Object.fromEntries(C.COAST_BODIES.map(([n, g]) => [n, g / k]));
-      const close = Object.fromEntries(C.closeBodies().map((b) => [b.name, { j2r2: b.j2 / 1.5 * E.AU_KM ** 2, moons: b.moons.length }]));
+      const close = Object.fromEntries(C.closeBodies().map((b) => [b.name, { j2r2: b.j2 / 1.5 * E.AU_KM ** 2, moons: b.moons.length, field: b.field && { r: b.field.R * E.AU_KM, terms: b.field.terms } }]));
       return { gm: { Sun: E.GM_SUN_KM3_S2, ...gm }, close, moons: P.MOON_GM, luminosityW: N.SOLAR_LUMINOSITY_W,
                poles: Object.fromEntries(Object.entries(X.BODY_ROTATION).map(([n, r]) => [n, [r.ra, r.dec]])) }; }""", None)
 
 
 # the radius each body's J2 goes with in engine/coastlegs.js (J2_KM), km
-RADIUS = {"Mercury": 2440.5, "Earth": 6378.1366, "Jupiter": 71492.0}
+RADIUS = {"Mercury": 2440.5, "Jupiter": 71492.0}
 
 
 def tdb_mjd(d, spice):
@@ -66,11 +66,26 @@ def tdb_mjd(d, spice):
     return et / 86400 + 21545.0, et
 
 
-def potential(path, body, gm_km, j2r2):
-    r = RADIUS[body]
-    c20 = -(j2r2 / r ** 2) / math.sqrt(5)
+def norm(n, m):
+    """A field's coefficient as we keep it, over the fully normalised one GMAT reads."""
+    return math.sqrt((1 if m == 0 else 2) * (2 * n + 1) * math.factorial(n - m) / math.factorial(n + m))
+
+
+def potential(path, body, gm_km, close):
+    """Our own numbers for a planet's shape, as a field file GMAT reads. Returns the degree."""
+    if close["field"]:
+        r, terms = close["field"]["r"], close["field"]["terms"]
+    else:
+        r = RADIUS[body]
+        terms = [[2, 0, -close["j2r2"] / r ** 2, 0]]
+    top = max(q[0] for q in terms)
     with open(path, "w") as f:
-        f.write(f"POTFIELD  2  0  1 {gm_km * 1e9:.14e} {r * 1000:.14e} 1.00000000000000e+00\nRECOEF    2  0   {c20:.14e}\nEND\n")
+        f.write(f"POTFIELD{top:3d}{top if close['field'] else 0:3d}  1 {gm_km * 1e9:.14e} {r * 1000:.14e} 1.00000000000000e+00\n")
+        for n, m, c, s in sorted(terms):
+            q = norm(n, m)
+            f.write(f"RECOEF{n:5d}{m:3d}   {c / q:21.14e}" + (f"{s / q:21.14e}" if m else "") + "\n")
+        f.write("END\n")
+    return top
 
 
 def script(case, step, K, integ, out):
@@ -110,8 +125,8 @@ def script(case, step, K, integ, out):
         points.remove(b)
         gm = K["gm"][b] - (sum(K["moons"][m] for m in MOONS) if s.get("moons") else 0)
         pot = os.path.join(WORK, f"{case}-{b}.cof")
-        potential(pot, b, gm, K["close"][b]["j2r2"])
-        fm += [f"FM.GravityField.{b}.Degree = 2", f"FM.GravityField.{b}.Order = 0", f"FM.GravityField.{b}.PotentialFile = '{pot}'", f"FM.GravityField.{b}.TideModel = 'None'"]
+        top = potential(pot, b, gm, K["close"][b])
+        fm += [f"FM.GravityField.{b}.Degree = {top}", f"FM.GravityField.{b}.Order = {top if K['close'][b]['field'] else 0}", f"FM.GravityField.{b}.PotentialFile = '{pot}'", f"FM.GravityField.{b}.TideModel = 'None'"]
     L += [fm[0], fm[1], "FM.PrimaryBodies = {" + ", ".join(shaped) + "}", "FM.PointMasses = {" + ", ".join(points) + "}", *fm[2:],
           f"FM.RelativisticCorrection = {'On' if s.get('relativity') else 'Off'}", f"FM.SRP = {'On' if s.get('srp') else 'Off'}"]
     if s.get("srp"):

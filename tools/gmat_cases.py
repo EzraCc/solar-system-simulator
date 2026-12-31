@@ -18,8 +18,9 @@ LIMITS = {
     "sunlight": (0.002, 0.05, "The same formula, with the Sun's output, the speed of light, and the area and mass made equal. Twice the "
                               "first limit, for the constants' last digits."),
     "thrust": (0.01, 0.2, "The same push and fuel use. Our mass falls in straight lines between points, GMAT's step by step."),
-    "shape": (1.0, 30.0, "Not the same model. Ours holds a planet's pole still at its place in the year 2000; GMAT turns it. Earth's has "
-                         "moved 0.13 degrees by 2022, about 0.3% of a push of some 10 m/s: a few cm/s, 20 km after 5 days."),
+    "field": (0.1, 3.0, "The same field, degree 8, but each program turns the planet its own way: ours by the IAU's straight-line formulas, GMAT Earth "
+                        "by its full rotation, with a nod of up to 0.005 degrees that we leave out. That is 0.8 mm/s on Lucy's push of some 10 m/s: "
+                        "under 1 km after 5 days, a few with what the pass adds."),
     "moons": (0.5, 10.0, "Not the same positions. Ours come from simple orbits, a few hundred km off; GMAT's from JPL's file JUP365. About "
                          "0.1% of a push of 0.2 m/s."),
     "app": (6.0, 100.0, "What the app really flies: its own planet positions (up to 1,000 km off away from encounters), its own Moon, coarser "
@@ -27,7 +28,7 @@ LIMITS = {
 }
 
 # Craft: only audited ones. `kernels` are the mission files the start is read from (sources/naif/).
-# days: length of the flight. srp: (cr, area m2, mass kg). A step's keys: planets, relativity, srp, shape (bodies with J2),
+# days: length of the flight. srp: (cr, area m2, mass kg). A step's keys: planets, relativity, srp, shape (bodies taken by their shape: J2, or the engine's fuller field where it has one),
 # moons (Jupiter apart from its four big moons), thrust (N, inertial equatorial J2000; on, off days), kick (day, R T N m/s).
 ALL = {"planets": True, "relativity": True}
 CASES = {
@@ -46,12 +47,21 @@ CASES = {
         "what": "Lucy 360 km above Earth (2022-10-16)", "craft": -49, "kernels": ["lucy/lcy_211016_330313_260731_v3.bsp"],
         "start": "2022-10-13T00:00:00", "days": 8, "tol": 1e-13, "srp": (1.3, 80.0, 1550.0),
         "steps": [("planets", "math-flyby", {"planets": True}), ("relativity", "math-flyby", ALL),
-                  ("shape", "shape", {**ALL, "shape": ["Earth"]})]},
+                  ("field", "field", {**ALL, "shape": ["Earth"]})]},
     "osiris-rex-earth": {
         "what": "OSIRIS-REx 17,200 km above Earth (2017-09-22)", "craft": -64,
         "kernels": ["osiris_rex/orx_170501_180710_171005_od027_v1.bsp"],
         "start": "2017-09-19T00:00:00", "days": 8, "srp": (1.3, 16.0, 2110.0),
-        "steps": [("planets", "math-flyby", {"planets": True}), ("shape", "shape", {**ALL, "shape": ["Earth"]})]},
+        "steps": [("planets", "math-flyby", {"planets": True}), ("field", "field", {**ALL, "shape": ["Earth"]})]},
+    "psyche-mars": {
+        "what": "Psyche 4,600 km above Mars (2026-05-15)", "craft": -255, "kernels": ["psyche/psyche_rec_260501-260713_260804_v1.bsp"],
+        "start": "2026-05-12T00:00:00", "days": 8, "tol": 1e-13, "srp": (1.3, 80.0, 2500.0),
+        "steps": [("planets", "math-flyby", {"planets": True}), ("field", "field", {**ALL, "shape": ["Mars"]})]},
+    "bepicolombo-venus": {
+        "what": "BepiColombo 550 km above Venus (2021-08-10)", "craft": -121,
+        "kernels": ["bepicolombo/bc_mpo_fcp_00253_20181020_20270411_v02.bsp"],
+        "start": "2021-08-08T00:00:00", "days": 8, "tol": 1e-13, "srp": (1.3, 60.0, 3900.0),
+        "steps": [("planets", "math-flyby", {"planets": True}), ("field", "field", {**ALL, "shape": ["Venus"]})]},
     # tol: here and for Lucy at Earth, GMAT crawls at its usual 1e-14
     "bepicolombo-mercury": {
         "what": "BepiColombo 235 km above Mercury (2023-06-19)", "craft": -121,

@@ -10,14 +10,17 @@ import { computeSatelliteOffset } from './kepler.js';
 // IAU WGCCRE 2015 (Archinal et al. 2018) pole and prime meridian, without
 // the small periodic terms: pole RA/Dec (deg, ICRF) at J2000, and
 // W = W0 + Wdot * d (deg; d in days from J2000). flattening = 1 - polar
-// radius / equatorial radius. Jupiter's W is System III; its cloud
+// radius / equatorial radius. raT, decT: the pole's drift, deg per century,
+// used by gravity fields only. Mars is the 2009 report's (Archinal et al.
+// 2011) straight-line form: 2015 moves 1.6 deg of its pole into a term with
+// a period of 71,000 years, which can't be left out (until 0.40.0 it was). Jupiter's W is System III; its cloud
 // features drift against it, so the Great Red Spot's position on the
 // map is illustrative, not a prediction.
 export const BODY_ROTATION = {
   Mercury: { ra: 281.0103, dec: 61.4155, W0: 329.5988, Wdot: 6.1385108, flattening: 0 },
   Venus:   { ra: 272.76,   dec: 67.16,   W0: 160.20,   Wdot: -1.4813688, flattening: 0 },
-  Earth:   { ra: 0.0,      dec: 90.0,    W0: 190.147,  Wdot: 360.9856235, flattening: 0.00335 },
-  Mars:    { ra: 317.269202, dec: 54.432516, W0: 176.049863, Wdot: 350.891982443297, flattening: 0.00589 },
+  Earth:   { ra: 0.0,      dec: 90.0,    raT: -0.641, decT: -0.557,    W0: 190.147,  Wdot: 360.9856235, flattening: 0.00335 },
+  Mars:    { ra: 317.68143, dec: 52.88650, raT: -0.1061, decT: -0.0609, W0: 176.630, Wdot: 350.89198226, flattening: 0.00589 },
   Jupiter: { ra: 268.056595, dec: 64.495303, W0: 284.95, Wdot: 870.5360000, flattening: 0.06487 },
   Saturn:  { ra: 40.589,   dec: 83.537,  W0: 38.90,    Wdot: 810.7939024, flattening: 0.09796 },
   Uranus:  { ra: 257.311,  dec: -15.175, W0: 203.81,   Wdot: -501.1600928, flattening: 0.02293 },

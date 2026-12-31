@@ -23,10 +23,11 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
 
 ## Path
 
-45 fixes, 33 coasts, 2 midway fixes. All fixes are from the tracked record.
+44 fixes, 32 coasts, 1 midway fix (45, 33, and 2 until engine 0.40.0). All fixes are from the tracked record.
 
 - Every coast is inside the bound (60 s along the path, 1,000 km to the side): the worst is at 0.83 of it, 948 km.
-- **Midway fixes:** 2009-01-31, on the coast to Mars (without it, 1.18 of the bound), and 2014-11-10, between two jumps of the record (1.58).
+- **Midway fix:** 2014-11-10, between two jumps of the record (without it, 1.58 of the bound).
+- **Mars, corrected 2026-12-31 (engine 0.40.0):** a 1.38 m/s push three hours after the pass, and a midway fix on 2009-01-31, were taken out. They stood for our errors at Mars: its pole was 1.6 degrees off and only its flattening pulled. Without them the path is 36 km off ten days after the pass (1,198 km with the old engine).
 - **Jumps:** the path breaks at them. No burn is flown across one.
 - **Vesta and Ceres:** the craft follows the asteroid from capture to escape (user, 2026-12-23). The path ends about 3 days before each capture and starts again 3 days after leaving Vesta. The plain curves that join them are off the record by up to 2,279 km.
 - Vesta has 9 fixes and Ceres 10, from the mission's own files, at most 2,196 and 3,581 km off (0.65 and 0.87 of the bound).

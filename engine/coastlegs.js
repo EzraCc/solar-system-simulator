@@ -119,7 +119,8 @@
 import { getRaw } from './registry.js';
 import { AU_KM, GM_SUN_AU3_DAY2 } from './constants.js';
 import { daysSinceJ2000, parseFlightDate } from './time.js';
-import { makeSystem, integrate, keplerDrift, accelerations } from './nbody.js';
+import { makeSystem, integrate, keplerDrift, accelerations, makeFigure, addFigurePull } from './nbody.js';
+import { GRAVITY_FIELDS } from './gravityfields.js';
 import { PLANET_PERTURBERS, missionSmallBodyState, smallBodyFixesEpoch, smallBodyPending } from './smallbodyfixes.js';
 import { stateVectorToElements, computeSatelliteOffsetAnalytic } from './kepler.js';
 import { BODY_ROTATION, eqToEcl } from './axes.js';
@@ -150,6 +151,8 @@ const NEAR_K = COAST_BODIES.map(([, gm]) => nearK(gm));
 // that passes CLOSE_ACC (the size at which planet_encounters.py calls a pass an encounter) the planet is taken
 // apart: its centre, its moons, its J2 about its pole. By mass and shape alone, no distance is typed in:
 // Jupiter 19 million km, Saturn 15, Uranus 4.4, Neptune 5.2, Earth 0.4 (J2; the Moon is always apart), Pluto 0.5.
+// Venus, Earth, and Mars pull with their gravity field to degree 8 there (engine 0.40.0, gravityfields.js), turning
+// with the planet about a pole that drifts: the lumps past J2 moved Psyche 940 km in 180 days after Mars.
 // The change is phased in over the next half radius, so the integrator meets no step.
 // Why it matters though the miss during a pass is small: the push stays with the craft. New Horizons, 2.3 million km
 // from Jupiter in 2007, left it 0.1-0.2 m/s wrong with one point: under 600 km then, 27,000 by Pluto.
@@ -162,6 +165,7 @@ const J2_KM = { Mercury: [5.03e-5, 2440.5], Venus: [4.458e-6, 6051.8], Earth: [1
   Uranus: [3.508966976546036e-3, 25559], Neptune: [3.536205996177839e-3, 24764] };
 const D2R = Math.PI / 180;
 const poleOf = ([ra, dec]) => eqToEcl([Math.cos(dec * D2R) * Math.cos(ra * D2R), Math.cos(dec * D2R) * Math.sin(ra * D2R), Math.sin(dec * D2R)]);
+const ECL_FROM_EQ = [0, 1, 2].map((r) => [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => eqToEcl(e)[r]));
 const closeReach = (q) => (q / (CLOSE_ACC / 1000)) ** 0.25 / AU_KM;   // q: 3 S + 1.5 J2 GM R^2, km^5/s^2
 // Asteroids that pull (engine 0.32.0): the flight names them in physical.smallBodies (Dawn: vesta, ceres), and
 // SMALL_BODIES gives each a `gravity` {gmKm3s2, j2, radiusKm, poleRaDecDeg}. They stand in the table after the
@@ -183,9 +187,11 @@ export const closeBodies = () => (_close ||= COAST_PLANETS.map(([name, gm], k) =
   const [J2, R] = J2_KM[name] || [0, 0], rot = BODY_ROTATION[name];
   const gmKm = name === 'Earth' ? GM_EARTH_KM3_S2 : gm / KM3S2;
   const S = list.reduce((s, [el, g]) => s + g * el.aKm * el.aKm, 0), q = 3 * S + 1.5 * J2 * gmKm * R * R;
-  const reach = closeReach(q);
+  const reach = closeReach(q), F = GRAVITY_FIELDS[name];
+  const field = F ? makeFigure({ R: F.R / AU_KM, J2: J2 * (R / F.R) ** 2, terms: F.terms, frame: ECL_FROM_EQ,
+    rotation: { ra: [rot.ra, rot.raT || 0], dec: [rot.dec, rot.decT || 0], W: [rot.W0, rot.Wdot] } }) : null;
   return { name, k, gm: gmKm * KM3S2, reach, moons: list.map(([el, g]) => ({ el, gm: g * KM3S2, mu: g / gmKm })),
-    j2: 1.5 * J2 * (R / AU_KM) ** 2,
+    j2: field ? 0 : 1.5 * J2 * (R / AU_KM) ** 2, field,
     pole: poleOf([rot.ra, rot.dec]) };
 }).filter((b) => b.reach > 0));
 const MASS_KINDS = ['known', 'calculated'];
@@ -409,6 +415,7 @@ function closePull(c, t, x, out, q, buf) {
     c.moons.forEach((m, i) => { add(m.gm, [d[0] - at[i][0], d[1] - at[i][1], d[2] - at[i][2]]); left -= m.gm; });
     add(left, d); add(-c.gm, r);
   }
+  if (c.field) addFigurePull(c.field, t, d, left, a);
   if (c.j2) {
     const n2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], z = d[0] * c.pole[0] + d[1] * c.pole[1] + d[2] * c.pole[2], g = c.j2 * left / n2 ** 2.5;
     for (let j = 0; j < 3; j++) a[j] += g * ((5 * z * z / n2 - 1) * d[j] - 2 * z * c.pole[j]);

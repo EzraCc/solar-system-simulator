@@ -1,5 +1,5 @@
 {
- "engine": "0.39.2",
+ "engine": "0.40.0",
  "gmat": "R2025a",
  "date": "2026-12-31",
  "gmatFlown": true,
@@ -138,13 +138,13 @@
   },
   {
    "case": "lucy-earth",
-   "step": "shape",
-   "limitS": 1.02,
-   "limitKm": 30.4,
-   "alongS": 0.00415,
-   "offKm": 6.85,
-   "missKm": 6.86,
-   "gmatOwnKm": 0.002,
+   "step": "field",
+   "limitS": 0.12,
+   "limitKm": 3.4,
+   "alongS": 0.000435,
+   "offKm": 0.0927,
+   "missKm": 0.0939,
+   "gmatOwnKm": 0.0042,
    "how": "ok"
   },
   {
@@ -152,10 +152,10 @@
    "step": "app",
    "limitS": 6.0,
    "limitKm": 100.0,
-   "alongS": 0.0224,
-   "offKm": 8.87,
-   "missKm": 8.9,
-   "gmatOwnKm": 0.002,
+   "alongS": 0.027,
+   "offKm": 5.34,
+   "missKm": 5.42,
+   "gmatOwnKm": 0.0042,
    "how": "ok"
   },
   {
@@ -171,13 +171,13 @@
   },
   {
    "case": "osiris-rex-earth",
-   "step": "shape",
-   "limitS": 1.01,
-   "limitKm": 30.2,
-   "alongS": 0.000707,
-   "offKm": 0.0279,
-   "missKm": 0.0356,
-   "gmatOwnKm": 8.6e-05,
+   "step": "field",
+   "limitS": 0.11,
+   "limitKm": 3.2,
+   "alongS": 0.000111,
+   "offKm": 0.00856,
+   "missKm": 0.00924,
+   "gmatOwnKm": 0.00034,
    "how": "ok"
   },
   {
@@ -185,10 +185,76 @@
    "step": "app",
    "limitS": 6.0,
    "limitKm": 100.0,
-   "alongS": 0.102,
-   "offKm": 2.91,
+   "alongS": 0.103,
+   "offKm": 2.89,
    "missKm": 4.33,
-   "gmatOwnKm": 8.6e-05,
+   "gmatOwnKm": 0.00034,
+   "how": "ok"
+  },
+  {
+   "case": "psyche-mars",
+   "step": "planets",
+   "limitS": 0.01,
+   "limitKm": 0.2,
+   "alongS": 8.13e-07,
+   "offKm": 0.000151,
+   "missKm": 0.000152,
+   "gmatOwnKm": 0.00043,
+   "how": "ok"
+  },
+  {
+   "case": "psyche-mars",
+   "step": "field",
+   "limitS": 0.11,
+   "limitKm": 3.2,
+   "alongS": 0.000564,
+   "offKm": 0.0295,
+   "missKm": 0.0338,
+   "gmatOwnKm": 0.0005,
+   "how": "ok"
+  },
+  {
+   "case": "psyche-mars",
+   "step": "app",
+   "limitS": 6.0,
+   "limitKm": 100.0,
+   "alongS": 0.0378,
+   "offKm": 1.63,
+   "missKm": 1.97,
+   "gmatOwnKm": 0.0005,
+   "how": "ok"
+  },
+  {
+   "case": "bepicolombo-venus",
+   "step": "planets",
+   "limitS": 0.01,
+   "limitKm": 0.2,
+   "alongS": 3.01e-05,
+   "offKm": 0.00724,
+   "missKm": 0.0073,
+   "gmatOwnKm": 0.00063,
+   "how": "ok"
+  },
+  {
+   "case": "bepicolombo-venus",
+   "step": "field",
+   "limitS": 0.11,
+   "limitKm": 3.2,
+   "alongS": 0.000206,
+   "offKm": 0.0128,
+   "missKm": 0.0141,
+   "gmatOwnKm": 0.011,
+   "how": "ok"
+  },
+  {
+   "case": "bepicolombo-venus",
+   "step": "app",
+   "limitS": 6.0,
+   "limitKm": 100.0,
+   "alongS": 0.0712,
+   "offKm": 8.13,
+   "missKm": 8.27,
+   "gmatOwnKm": 0.011,
    "how": "ok"
   },
   {

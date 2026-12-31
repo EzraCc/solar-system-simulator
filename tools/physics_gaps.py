@@ -155,7 +155,7 @@ def close_passes():
         case = f"pass{i}"
         CASES[case] = {"start": begin, "days": days, "srp": srp, "_state": (list(s[:3]), list(s[3:]))}
         pot = f"../data/gravity/{folder[body]}/{field}"
-        variants = {"flat": (2, 0, ""), "field": (20, 20, "")}
+        variants = {"ours": (8, 8, ""), "field": (20, 20, "")}
         if body == "Earth":
             variants["tides"] = (20, 20, "tide")
             if src == "earth-pass":
@@ -183,7 +183,7 @@ def close_passes():
         ends = dict(pool.map(one, jobs))
     res = {}
     for (what, name), row in ends.items():
-        base = {"field": "flat", "tides": "field", "air": "noair"}.get(name)
+        base = {"field": "ours", "tides": "field", "air": "noair"}.get(name)
         if base:
             b = ends[(what, base)]
             res[(what + f", and {next(q[3] for q in PASSES if q[0] == what)} days after", name)] = split(np.array(b[1:4]), np.array(b[4:7]), row[1:4])
@@ -208,7 +208,7 @@ def main():
     for key, got in long.items():
         for t, (s, km) in got.items():
             rows.append((TERMS[t], STRETCHES[key][0], s, km, "our engine, with and without"))
-    label = {"field": "The planet's full gravity field (20 x 20), past its flattening", "tides": "Earth's tides", "air": "The air at the lowest point (Jacchia-Roberts, medium Sun)"}
+    label = {"field": "The planet's finer gravity (degree 9 to 20), past the degree 8 we use", "tides": "Earth's tides", "air": "The air at the lowest point (Jacchia-Roberts, medium Sun)"}
     for (what, name), (s, km) in near.items():
         rows.append((label[name], what, s, km, "GMAT, with and without"))
     rows.sort(key=lambda q: -max(q[2] / BOUND_S, q[3] / BOUND_KM))

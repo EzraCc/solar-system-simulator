@@ -6,6 +6,14 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Venus, Earth, and Mars pull as they really are, close up** (engine 0.40.0).
+  A craft that passes them now feels their uneven gravity (to degree 8), turning
+  with the planet, and not only their flattening. Checked against NASA's GMAT on
+  four real passes: within 0.1 km.
+- **Mars's pole was 1.6 degrees off**, for its pull and on its globe and map.
+  Fixed. Two small engine burns we had worked out from the record right after
+  Mars, for Dawn (2009) and Psyche (2026), were only making up for these two
+  errors. They are gone, and Dawn needs one waypoint less.
 - **Paths beside an ion engine's switch are drawn right** (engine 0.39.2). For a
   few days around each time an ion engine went on or off, the craft was drawn up
   to 550 km off its calculated path (Dawn, Psyche, Deep Space 1, and Hayabusa2

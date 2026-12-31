@@ -4,7 +4,7 @@
 |---|---|
 | Audit date | 2026-12-27 |
 | Text checked | 2026-12-27, by a reviewer that saw only the output and the sources |
-| Engine checked against | 0.38.0 (`engine/VERSION`) |
+| Engine checked against | 0.38.0 (`engine/VERSION`); the way out solved again with 0.40.0 on 2026-12-31 (Earth's gravity field): the same path, every figure here unchanged |
 | Tools | `tools/horizons_data_check.py`, `tools/anchor_path.py`, `tools/thrust_fit.py`, `tools/thrust_model.py`, `tools/thrust_pieces.py`, `tools/fit_small_body_fixes.py`, `tools/pull_horizons.py`, `tools/assemble_flight.py` |
 | Record | JPL Horizons, 2009-01-26 to 2010-06-13 13:00 UTC only: plans until 2010-06-09 06:04, tracked through June 12, a prediction on June 13 |
 | Data check | `data/horizons-check/hayabusa/`: jumps of 443,709 km and 1,757 km where the files meet |
