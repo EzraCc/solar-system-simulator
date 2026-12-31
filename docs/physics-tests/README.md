@@ -19,11 +19,12 @@ has and we don't (the Sun's spin); with it added, the difference is 0.2 m.
 **Where the models differ, the difference is small:** 7 km for Earth's flattening on Lucy's pass, 1 km for Jupiter's moons on
 New Horizons'.
 
-**One thing must be fixed: the path is drawn wrongly beside an engine switch.** When an ion engine goes on or off, the app
-reads the path between two calculated points up to 4 days apart, and uses the push from after the switch for the time
-before it. The calculated points are right. In between, the drawn craft is off by up to 550 km on the audited missions (Dawn
-94 steps over 100 km, Psyche 66, Deep Space 1 25, Hayabusa2 20; Hayabusa and BepiColombo stay under 100 km). No waypoint
-changes with the fix: the tools that place them use the calculated points.
+**One bug found, fixed in engine 0.39.2: the path was drawn wrongly beside an engine switch.** When an ion engine goes on or
+off, the app reads the path between two calculated points up to 4 days apart, and it used the push from after the switch for
+the time before it. The calculated points were right. In between, the drawn craft was off by up to 550 km on the audited missions (Dawn
+94 steps over 100 km, Psyche 66, Deep Space 1 25, Hayabusa2 20; Hayabusa and BepiColombo stayed under 100 km). Now each side of a switch
+has its own push: at most 7 km off on those missions, and 0.02 km in the comparison with GMAT (684 km before). The calculated
+points are the same to the last digit, so no waypoint changed.
 
 **Four things we leave out are big enough to consider** (a tenth or more of the 60 s and 1,000 km a path may miss by):
 

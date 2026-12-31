@@ -1,4 +1,4 @@
-# Results: engine 0.39.1 against GMAT R2025a
+# Results: engine 0.39.2 against GMAT R2025a
 
 Written 2026-12-31 by `tools/check_engine_gmat.py --record`. Don't edit by hand. What the limits mean and why: [README](README.md).
 
@@ -32,10 +32,6 @@ The worst of 40 times along each flight. "app" is the same flight the way the ap
 | New Horizons 2.3 million km from Jupiter (2007-02-28) | moons | 0.028 s | 0.51 s | 0.82 km | 10.2 km | ok |
 | New Horizons 2.3 million km from Jupiter (2007-02-28) | app | 0.01 s | 6 s | 1.7 km | 100 km | ok |
 | An ion engine on for 50 of 60 days (Psyche, 2025) | thrust | < 0.00001 s | 0.01 s | < 0.00001 km | 0.2 km | ok |
-| An ion engine on for 50 of 60 days (Psyche, 2025) | app | 14.2 s | 6 s | 643.0 km | 100 km | known miss, below |
+| An ion engine on for 50 of 60 days (Psyche, 2025) | app | 0.00015 s | 6 s | 0.021 km | 100 km | ok |
 | One burn of 50 m/s, set by the direction of flight (Psyche, 2025) | kick | < 0.00001 s | 0.001 s | < 0.00001 km | 0.02 km | ok |
 | One burn of 50 m/s, set by the direction of flight (Psyche, 2025) | app | 0.00016 s | 6 s | 0.00087 km | 100 km | ok |
-
-**Known misses**
-
-- An ion engine on for 50 of 60 days (Psyche, 2025), app: Beside a thrust switch the app reads the path wrongly between two samples (engine/coastlegs.js, coastSample): a sample at the switch holds the push after it, also for the step before it. The flight itself is right.

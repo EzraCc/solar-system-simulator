@@ -220,7 +220,8 @@ def write_report(version, results, live):
     for r in results:
         word = {"ok": "ok", "known": "known miss, below", "past": "**past its limit**"}[r["how"]]
         L.append(f"| {CASES[r['case']]['what']} | {r['step']} | {num(r['alongS'])} s | {r['limitS']:g} s | {num(r['offKm'])} km | {r['limitKm']:g} km | {word} |")
-    L += ["", "**Known misses**", ""] + [f"- {CASES[c]['what']}, {n}: {why}" for (c, n), (_, _, why) in KNOWN.items()]
+    if KNOWN:
+        L += ["", "**Known misses**", ""] + [f"- {CASES[c]['what']}, {n}: {why}" for (c, n), (_, _, why) in KNOWN.items()]
     with open(REPORT, "w") as f:
         f.write("\n".join(L) + "\n")
 

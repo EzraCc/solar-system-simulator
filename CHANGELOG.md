@@ -4,6 +4,14 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2026-12-31
+
+- **Paths beside an ion engine's switch are drawn right** (engine 0.39.2). For a
+  few days around each time an ion engine went on or off, the craft was drawn up
+  to 550 km off its calculated path (Dawn, Psyche, Deep Space 1, and Hayabusa2
+  the most). Found by the comparison with NASA's GMAT, where the difference on
+  Psyche's test flight went from 684 km to 0.02 km. No waypoint changed.
+
 ## 2026-12-30
 
 - **Our physics agrees with NASA's.** The engine now flies eight real stretches of

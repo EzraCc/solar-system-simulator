@@ -79,11 +79,7 @@ REPORTS = 40    # rows a flight is compared at, evenly spaced
 
 # Misses we know about, each with its cause and its own task: (seconds, km) it may not pass, and why. The check says KNOWN
 # and doesn't fail, fails if one grows past this, and asks for the entry's removal once the flight is within its limit.
-KNOWN = {
-    ("psyche-thrust", "app"): (15.0, 700.0, "Beside a thrust switch the app reads the path wrongly between two samples (engine/coastlegs.js, "
-                                            "coastSample): a sample at the switch holds the push after it, also for the step before it. The "
-                                            "flight itself is right."),
-}
+KNOWN = {}
 # DE440 (Park et al. 2021, Table 2; the file header), km^3/s^2: Earth and Moon apart
 GM440 = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507, "Mars": 42828.375816, "Jupiter": 126712764.1,
          "Saturn": 37940584.8418, "Uranus": 5794556.4, "Neptune": 6836527.10058, "Pluto": 975.5, "Moon": 4902.800118}

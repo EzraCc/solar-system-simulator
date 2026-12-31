@@ -415,6 +415,26 @@ JS = r"""async ({ FLIGHTS, FIXES }) => {
           nearA > 50 && mA < 1 && mB < 10 && mB0 > 50 * mB && two && backTwo && mC < 0.01 && mC2 < 1,
           `Earth's well ${mA.toFixed(3)} km (${nearA} of ${segA.ts.length} samples near); thrust ${mB.toFixed(3)} km (${mB0.toFixed(0)} km without the acceleration term); kick: two samples ${two}/${backTwo} backward, just before it ${mC.toExponential(1)} km, between samples ${mC2.toFixed(3)} km`);
   }
+  // 13b. a thrust switch between two samples up to 4 days apart (engine 0.39.2): each side reads its own push, forward, backward,
+  //      and blended; so does a step in the craft's area
+  {
+    const tt = (d) => d + E.ttMinusUtcSeconds(d) / 86400, k = 86400 / (AU * 1000), a = tt(d0), b = tt(d0 + 60);
+    const spans = [[11, 24], [31, 52]].map(([p, q]) => ({ t0: tt(d0 + p), t1: tt(d0 + q), acc: [0, 6e-5 * 86400 * k, 0] }));
+    const run = { relativity: false, planets: false, tol: 1e-13, thrust: { frame: 'rtn', spans, kicks: [] } };
+    const fine = { ...run, maxStepDays: 0.2, dTheta: 0.004 }, S = { t0: a, pos: s0.pos, vel: s0.vel, t1: b };
+    const mids = (seg, want) => { let w = 0; for (let i = 0; i + 1 < seg.ts.length; i++) for (const u of [0.25, 0.5, 0.75]) { const t = seg.ts[i] + u * (seg.ts[i + 1] - seg.ts[i]); w = Math.max(w, dist(E.coastSample(seg, t).pos, want(t)) * AU); } return w; };
+    const F = E.integrateCoast({ ...run, ...S }), ref = E.integrateCoast({ ...fine, ...S }), z = ref.ts.length - 1;
+    const back = { t0: b, pos: ref.P[z], vel: ref.V[z], t1: a }, at = (t) => E.coastSample(ref, t).pos;
+    const mF = mids(F, at), mB = mids(E.integrateCoast({ ...run, ...back }), at), mOne = mids({ ...F, B: null }, at);
+    const state = (p, v) => ({ fixedPos: p, fixedVel: v });
+    const leg = { type: 'lambert', model: 'nbody', departDate: iso(d0), arrivalDate: iso(d0 + 60), fromBody: state(s0.pos, s0.vel), toBody: state(ref.P[z], ref.V[z]) };
+    const L = E.solveCoast(leg, { ...run, srp: null, thermal: null, moon: true, bodies: [] }), mL = mids({ ...L, ts: L.tt }, at);
+    const areaM2 = [[a, 6000], [tt(d0 + 30), 6000], [tt(d0 + 30), 1]], light = { ...run, thrust: null, srp: { cr: 1.5, areaM2, massKg: 600 } };
+    const segA = E.integrateCoast({ ...light, ...S }), iA = segA.ts.indexOf(tt(d0 + 30)), len = (q) => Math.hypot(...q), ratio = len(segA.B[iA]) / len(segA.A[iA]);
+    check('reading beside a thrust switch or a step in area: each side has its own push (forward, backward, blend)',
+          mF < 5 && mB < 5 && mL < 5 && mOne > 100 && Math.abs(ratio / 6000 - 1) < 1e-6,
+          `forward ${mF.toFixed(2)} km, backward ${mB.toFixed(2)} km, blend ${mL.toFixed(2)} km (one push for both sides: ${mOne.toFixed(0)} km); area 6,000 to 1: light before / after ${ratio.toFixed(1)}`);
+  }
   // 14-16. the audited flights' own coasts (engine 0.25.0)
   E.setPlanetFixes(FIXES);
   for (const [key, rec] of Object.entries(FLIGHTS)) {
