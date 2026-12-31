@@ -315,13 +315,17 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
         page.wait_for_timeout(300)
         ck.check(vp, "flick down snaps to peek", state(page)["sheet"] == "peek", state(page)["sheet"])
 
-        # F5b: the panel's ^ and × live in its header; × minimizes.
-        ck.check(vp, "panel header: ^ shown, × hidden at peek", page.locator("#sheet-up").is_visible() and not page.locator("#sheet-min").is_visible()
-                 and not page.locator(".viewer-ctrls").is_visible())
-        page.click("#sheet-up")
-        ck.check(vp, "panel ^ expands (peek -> half)", state(page)["sheet"] == "half")
-        page.click("#sheet-up")
-        ck.check(vp, "panel ^ expands (half -> full)", state(page)["sheet"] == "full" and not page.locator("#sheet-up").is_visible())
+        # F5b: the panel's buttons live in its header: full screen and ×, no
+        # expand chevron (the handle sizes the panel); × minimizes.
+        ck.check(vp, "panel header: full screen only at peek (no ^ button, × hidden)", page.locator("#sheet-up").count() == 0
+                 and page.locator("#sheet-full").is_visible() and not page.locator("#sheet-min").is_visible()
+                 and page.locator(".sheet-btns button:visible").count() == 1 and not page.locator(".viewer-ctrls").is_visible())
+        page.focus("#sheet-handle")
+        page.keyboard.press("Enter")
+        page.keyboard.press("Enter")
+        ck.check(vp, "the handle is a button: Enter steps peek -> half -> full", state(page)["sheet"] == "full"
+                 and page.evaluate("document.getElementById('sheet-handle').tagName") == "BUTTON"
+                 and page.get_attribute("#sheet-handle", "aria-label") == "Panel size: full. Collapse")
         page.wait_for_timeout(300)
         page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-panel-full.png"))
         page.click("#sheet-min")
@@ -697,6 +701,77 @@ def check_story(browser, ctx_opts, base, vp, ck):
     ctx.close()
 
 
+def check_timeline(browser, ctx_opts, base, vp, ck):
+    """The card's one Timeline: the phases (tap to jump, where you are, captions) with the events and milestones under them."""
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date=2005-01-01&flight=cassini", wait_until="load")
+    page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.click("#chap-name")
+    page.wait_for_selector('#card[data-ready="1"] .tl-phase', timeout=10000)
+    # Every timeline entry and milestone of the info file is in the one list.
+    missing = page.evaluate("""async () => { const i = await (await fetch(new URL('data/' + __v2.index.flights.cassini.files.info, location.href))).json();
+      const text = document.querySelector('#card .tl-list').textContent;
+      return [...i.timeline.flatMap((e) => [e.label, e.start.slice(0, 10)]), ...i.milestones.flatMap((m) => [m.label, m.text, m.date.slice(0, 10)])].filter((s) => s && !text.includes(s)); }""")
+    n = page.locator("#card .tl-phase").count()
+    ck.check(vp, "timeline: a row per phase, with every event, date, and milestone in the list",
+             n == page.evaluate("__v2.chapters().length") and not missing, f"{n} phases; missing {missing[:4]}")
+    lines = page.locator("#card .tl-phase > button .row-sub").all_text_contents()
+    ck.check(vp, "timeline: a phase's caption doesn't repeat the milestones listed under the phases",
+             all(lines) and not any("Huygens enters Titan's atmosphere (" in t for t in lines), " | ".join(lines[:4]))
+    i = page.evaluate("__v2.chapters().findIndex((c) => c.title === 'Jupiter flyby')")
+    page.locator("#card .tl-phase > button").nth(i).click()
+    s = state(page)
+    ck.check(vp, "timeline: a tap on a phase jumps there and marks it", s["chapter"] == i and url_date(page)[:4] == "2000"
+             and page.locator('#card .tl-list button[aria-current="step"]').inner_text().startswith("Jupiter flyby"), f"{s['chapter']} {url_date(page)}")
+    # A mission that isn't selected: the events alone, one list.
+    page.evaluate("__v2.cards.openMission('voyager_1')")
+    page.wait_for_selector('#card[data-ready="1"][data-id="voyager_1"] .tl-list li', state="attached", timeout=10000)
+    ck.check(vp, "timeline: a mission that isn't selected lists its events, with no jumps",
+             page.locator("#card .tl-list li").count() >= 5 and page.locator("#card .tl-list button").count() == 0)
+    # "Show in the story" without a written story, at a moon passed during a flyby: its row under that phase.
+    page.evaluate("__v2.cards.openStory('voyager_1', 'Europa', -7606.5)")
+    page.wait_for_selector("#card .tl-sub li.story-at", timeout=10000)
+    ck.check(vp, "timeline: the story lands on a moon's row under its flyby", "Europa" in page.locator("#card .story-at").inner_text())
+    ck.check(vp, "timeline: no page errors", not errors, " | ".join(errors[:3]))
+    ctx.close()
+
+
+def check_helio_offer(browser, ctx_opts, base, vp, index, ck):
+    """The heliosphere view is offered only with a mission that went past Pluto, or with none."""
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(TIPS_OFF)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}/v2/?nosw=1&date=1979-09-01", wait_until="load")
+    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+
+    def offered(key):
+        page.evaluate("(k) => __v2.setState({ selectedFlight: k, mode: k ? 'mission' : 'explore', chapter: null })", key)
+        page.click("#hud-scope")
+        n = page.locator('#scope-menu [data-value="heliosphere"]').count()
+        page.keyboard.press("Escape")
+        return n
+
+    got = [k for k in index["order"] if offered(k)]
+    want = [k for k in index["order"] if index["flights"][k]["files"].get("helio")]
+    ck.check(vp, "heliosphere in the view menu: only the missions that went past Pluto", got == want
+             and set(want) == {"pioneer_10", "voyager_1", "voyager_2", "new_horizons"}, f"{got}")
+    ck.check(vp, "heliosphere in the view menu with no mission selected", offered(None) == 1)
+    for key in ("pioneer_11", "mariner_9"):
+        page.goto(f"{base}/v2/?nosw=1&date=1979-09-01&flight={key}&scope=Heliosphere", wait_until="load")
+        page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+        s = state(page)
+        ck.check(vp, f"a heliosphere link with {key} opens the Solar System with it", s["scope"] == "solar" and s["selectedFlight"] == key
+                 and "scope" not in qs(page), f"{s['scope']} {s['selectedFlight']}")
+    ck.check(vp, "heliosphere offer: no page errors", not errors, " | ".join(errors[:3]))
+    ctx.close()
+
+
 def check_marks(browser, ctx_opts, base, vp, ck):
     """The playhead's two kinds of mark, on the crowded case: large icons for events, small dots for milestones."""
     ctx = browser.new_context(**ctx_opts)
@@ -811,6 +886,8 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
 
     check_story(browser, ctx_opts, base, vp, ck)
     check_marks(browser, ctx_opts, base, vp, ck)
+    check_timeline(browser, ctx_opts, base, vp, ck)
+    check_helio_offer(browser, ctx_opts, base, vp, index, ck)
 
     # Scope chip menu: back to the Solar System, then exit the mission.
     page.click("#hud-scope")
@@ -1053,7 +1130,8 @@ def run_p4b(p, base, vp, ctx_opts, kind, index, ck):
              and page.text_content("#chap-flight") == "Voyager 1" and not page.locator("#sheet-sel").is_visible())
     page.click("#chap-name")
     page.wait_for_selector('#card[data-ready="1"][data-id="voyager_1"]', timeout=10000)
-    ck.check(vp, "F11: title opens the mission card (with Phases)", page.locator("#card summary", has_text="Phases").count() == 1)
+    ck.check(vp, "F11: title opens the mission card (one Timeline, no Phases)", page.locator("#card summary", has_text="Timeline").count() == 1
+             and page.locator("#card summary", has_text="Phases").count() == 0)
     ck.check(vp, "F12: no user-visible 'chapter'", not no_chapter_text(page), no_chapter_text(page))
 
     # Bodies tab.
@@ -1301,6 +1379,17 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     shot("camera")
     small = touch_target_audit(page)
     ck.check(vp, "F17: touch targets >= 44px (camera pad)", not small, ", ".join(small))
+    x = {k: page.locator(f'#cam-pad [data-cam="{k}"]').bounding_box()["x"] for k in ("zoom-out", "zoom-in")}
+    ck.check(vp, "camera pad: minus on the left, plus on the right", x["zoom-out"] < x["zoom-in"], str(x))
+    tips = lambda: page.evaluate("""[...document.querySelectorAll('#camctl button')].map((b) => [b.dataset.cam || 'toggle', b.title, b.getAttribute('aria-label')])""")
+    t0 = tips()
+    page.click('#cam-pad [data-cam="mode"]')
+    t1 = tips()
+    page.click('#cam-pad [data-cam="mode"]')
+    ck.check(vp, "camera buttons say what they do on hover, the mode button and arrows as they are now",
+             len(t0) == 10 and all(t and (k == "mode" or t == a) for k, t, a in t0 + t1)
+             and dict((k, t) for k, t, _ in t0)["left"] == "Rotate left" and dict((k, t) for k, t, _ in t1)["left"] == "Slide left"
+             and dict((k, t) for k, t, _ in t0)["mode"] != dict((k, t) for k, t, _ in t1)["mode"], f"{t0}")
     moved = []
     for k in ["zoom-in", "zoom-out", "left", "right", "up", "down"]:
         a = cam_snap(page)

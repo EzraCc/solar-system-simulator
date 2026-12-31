@@ -6,6 +6,13 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **One "Timeline" on a mission's card,** where "Phases" and "Timeline" were two.
+  Tap a phase to jump there; its events and milestones are listed under it.
+- **Camera buttons:** minus is on the left and plus on the right, and each button
+  says what it does when the mouse is over it.
+- **One button makes the panel bigger,** not two. The handle still steps through
+  the sizes.
+- **The heliosphere view is offered only for missions that flew past Pluto.**
 - **JUICE's path can be worked out again** (engine 0.42.1). A trial path went through
   the Earth, where our gravity maps, made for outside a planet, pulled without limit.
   Inside a planet they now fade toward the centre. No path in the app moves by more
