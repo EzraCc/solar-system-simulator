@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 import check_engine_gmat as G  # noqa: E402
 import gmat_run as R  # noqa: E402
 from check_planets_horizons import run_engine_js  # noqa: E402
-from gmat_cases import CASES  # noqa: E402
+from gmat_cases import CASES, GM440  # noqa: E402
 
 REPORT = os.path.join(ROOT, "docs", "physics-tests", "what-we-leave-out.md")
 BOUND_S, BOUND_KM = 60.0, 1000.0        # what a real path may miss by
@@ -105,9 +105,6 @@ JS = r"""async ({ s, terms, gm440 }) => {
   };
   return Object.fromEntries(['base', ...terms].map((q) => [q, fly(q)]));
 }"""
-# DE440 (Park et al. 2021, Table 2; the file header), km^3/s^2: Earth and Moon apart
-GM440 = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507, "Mars": 42828.375816, "Jupiter": 126712764.1,
-         "Saturn": 37940584.8418, "Uranus": 5794556.4, "Neptune": 6836527.10058, "Pluto": 975.5, "Moon": 4902.800118}
 
 
 def split(p, v, q):

@@ -7,7 +7,11 @@ the results were last written down for. Then look at what moved, and record it:
     tools/.venv/bin/python tools/check_engine_gmat.py              # compare; exit code 1 if anything is past its limit
     tools/.venv/bin/python tools/check_engine_gmat.py --record     # the same, and write docs/physics-tests/results.md
 
-GMAT itself isn't needed: its answers are kept in tools/gmat_reference/ (tools/gmat_run.py). For each flight and each
+Every answer our engine is held against was calculated by GMAT, never by us. Where GMAT is installed (docs/local-files.md) this
+flies it again, now, and fails if its answers aren't the kept ones (tools/gmat_reference/). Where it isn't, the kept ones are
+used, and the output says so (--kept does that on purpose). GMAT is handed our masses, so those are held against JPL's DE440.
+
+For each flight and each
 force added, our engine flies from the same start, with the same planet positions, and is compared at 40 times. The miss is
 split into time along the path and distance off it. Then the most complete step is flown once more the way the app does it
 ("app"): its own planets and Moon, its tables and steps, one run read between its samples.
@@ -27,8 +31,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import gmat_run  # noqa: E402
 from check_planets_horizons import run_engine_js  # noqa: E402
-from gmat_cases import CASES, KNOWN, LIMITS  # noqa: E402
+from gmat_cases import CASES, GM440, KNOWN, LIMITS, MASS_LIMIT  # noqa: E402
 
 REF = os.path.join(HERE, "gmat_reference")
 RECORD = os.path.join(REF, "results.json")
@@ -61,6 +66,7 @@ JS = r"""async ({ runs, fixes }) => {
 }"""
 
 
+SAME_KM = 0.02                  # GMAT now against GMAT then: its own error is 0.007 km at worst
 GREW, GREW_KM = 2.0, 0.005      # a miss this many times the recorded one, and this much larger, has moved
 
 
@@ -124,10 +130,20 @@ def miss(ref, ours):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--record", action="store_true", help="write the results down for this engine version")
+    ap.add_argument("--kept", action="store_true", help="use GMAT's kept answers even if it is installed")
     a = ap.parse_args()
     version = engine_version()
     with open(os.path.join(ROOT, "data", "bodies", "planet_fixes.json")) as f:
         fixes = json.load(f)
+    lack = gmat_run.missing()
+    live = None if a.kept or lack else gmat_run.fly_now()
+    failed = 0
+    print("GMAT: " + ("flown now" if live else "its kept answers" + (", not installed here: no " + ", ".join(os.path.basename(p) for p in lack) if lack else "")))
+    gm = gmat_run.constants()["gm"]
+    worst = max(GM440, key=lambda n: abs(gm[n] / GM440[n] - 1))
+    off = abs(gm[worst] / GM440[worst] - 1)
+    failed += off > MASS_LIMIT
+    print(f"{'ok' if off <= MASS_LIMIT else 'FAIL':5} our masses against JPL's DE440: {worst} is furthest, off by {off:.1g} of itself (limit {MASS_LIMIT:g})")
     runs, keys = [], []
     for case, c in CASES.items():
         with open(os.path.join(REF, case + ".json")) as f:
@@ -140,6 +156,13 @@ def main():
         for name, limit, s in c["steps"]:
             most = most + LIMITS[limit][:2]
             rows = np.array(ref["steps"][name]["rows"])
+            if live:
+                now = np.array(live[(case, name)])
+                apart = float(np.linalg.norm(now[:, 1:4] - rows[:, 1:4], axis=1).max())
+                if apart > SAME_KM:
+                    failed += 1
+                    print(f"FAIL  {case} {name}: GMAT now is {apart:.3g} km from its kept answer. A number we hand it changed, or the file did: "
+                          "find out which, then run tools/gmat_run.py")
             run = {**base, **forces(case, s, t0), "times": (rows[:, 0] / DAY).tolist()}
             runs.append({**run, "table": tab, "close": bool(s.get("shape"))})
             keys.append((case, name, most.tolist(), rows, ref["steps"][name]["ownErrorKm"]))
@@ -150,7 +173,7 @@ def main():
     if os.path.exists(RECORD):
         with open(RECORD) as f:
             old = json.load(f)
-    results, failed, moved = [], 0, 0
+    results, moved = [], 0
     for (case, name, (ls, lkm), rows, own), ours in zip(keys, got):
         s, off, km = miss(rows, ours)
         ok, known = s <= ls and off <= lkm, KNOWN.get((case, name))
@@ -171,9 +194,9 @@ def main():
         print(f"known: {case} {name}: {why}")
     if a.record:
         with open(RECORD, "w") as f:
-            json.dump({"engine": version, "gmat": "R2025a", "date": dt.date.today().isoformat(), "results": results}, f, indent=1)
+            json.dump({"engine": version, "gmat": "R2025a", "date": dt.date.today().isoformat(), "gmatFlown": bool(live), "results": results}, f, indent=1)
             f.write("\n")
-        write_report(version, results)
+        write_report(version, results, bool(live))
         print("written:", os.path.relpath(REPORT, ROOT))
     elif old.get("engine") != version:
         print(f"FAIL results were last written down for engine {old.get('engine')}: look at what moved, then run with --record")
@@ -188,9 +211,10 @@ def num(q):
     return "< 0.00001" if q < 1e-5 else f"{q:.1f}" if q >= 10 else np.format_float_positional(float(f"{q:.2g}"), trim="-")
 
 
-def write_report(version, results):
+def write_report(version, results, live):
     L = [f"# Results: engine {version} against GMAT R2025a", "",
          f"Written {dt.date.today().isoformat()} by `tools/check_engine_gmat.py --record`. Don't edit by hand. What the limits mean and why: [README](README.md).", "",
+         ("GMAT was flown again for this record." if live else "GMAT was not flown again for this record: its kept answers were used.") + " Every row is our engine against GMAT.", "",
          "The worst of 40 times along each flight. \"app\" is the same flight the way the app draws it.", "",
          "| Flight | Force added | Along the path | Limit | Off the path | Limit | |", "|---|---|---|---|---|---|---|"]
     for r in results:

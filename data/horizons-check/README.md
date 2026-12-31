@@ -114,6 +114,8 @@ One folder per craft:
   across one. Lucy and BepiColombo need no cleaned copy: use the mission's file with `flags.json`. Parker's cleaned file exists only to
   replace the planned stretch.
 
+All local files, what needs them, and how to get them: [docs/local-files.md](../../docs/local-files.md).
+
 What each flag means is explained at the top of `tools/horizons_data_check.py`.
 
     tools/.venv/bin/python tools/fetch_trajectory_files.py stereo_a      # fetch the raw files (35 to 360 MB a craft, not in git)

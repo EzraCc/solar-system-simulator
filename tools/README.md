@@ -1,5 +1,7 @@
 # Trajectory validation tooling
 
+Large files that some tools and checks need, and how to download them: [docs/local-files.md](../docs/local-files.md).
+
 Optional dev-only tooling. **Not part of the shipped site** — the browser
 app has no server component and never touches Python; nothing here is a
 runtime dependency.
@@ -481,11 +483,11 @@ the separate modules. `check_bundle.py` compares both copies: exports, and every
 
 What was found, the limits, and what to do when the engine changes: [docs/physics-tests](../docs/physics-tests/README.md).
 
-- `check_engine_gmat.py` compares the engine with GMAT's stored answers (in `check_all.py`); `--record` writes the results.
+- `check_engine_gmat.py` compares the engine with GMAT, flown on the spot where it is installed (in `check_all.py`); `--record` writes the results.
 - `gmat_cases.py` holds the flights, the limits, and the known misses.
 - `gmat_run.py [case ...]` flies the cases in GMAT, for new or changed ones.
-- `physics_gaps.py [--record]` measures the forces we leave out. It and `gmat_run.py` need GMAT and the mission files; in a worktree
-  set `NAIF_DIR` to the main checkout's `sources/naif`.
+- `physics_gaps.py [--record]` measures the forces we leave out. It and `gmat_run.py` need GMAT and the mission files:
+  [docs/local-files.md](../docs/local-files.md) says how to get them.
 
 ## `work.py` — the to-do folder
 

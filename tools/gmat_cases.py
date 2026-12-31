@@ -44,7 +44,7 @@ CASES = {
                   ("sunlight", "sunlight", {**ALL, "srp": True})]},
     "lucy-earth": {
         "what": "Lucy 360 km above Earth (2022-10-16)", "craft": -49, "kernels": ["lucy/lcy_211016_330313_260731_v3.bsp"],
-        "start": "2022-10-13T00:00:00", "days": 8, "srp": (1.3, 80.0, 1550.0),
+        "start": "2022-10-13T00:00:00", "days": 8, "tol": 1e-13, "srp": (1.3, 80.0, 1550.0),
         "steps": [("planets", "math-flyby", {"planets": True}), ("relativity", "math-flyby", ALL),
                   ("shape", "shape", {**ALL, "shape": ["Earth"]})]},
     "osiris-rex-earth": {
@@ -52,7 +52,7 @@ CASES = {
         "kernels": ["osiris_rex/orx_170501_180710_171005_od027_v1.bsp"],
         "start": "2017-09-19T00:00:00", "days": 8, "srp": (1.3, 16.0, 2110.0),
         "steps": [("planets", "math-flyby", {"planets": True}), ("shape", "shape", {**ALL, "shape": ["Earth"]})]},
-    # tol: GMAT crawls at its usual 1e-14 here
+    # tol: here and for Lucy at Earth, GMAT crawls at its usual 1e-14
     "bepicolombo-mercury": {
         "what": "BepiColombo 235 km above Mercury (2023-06-19)", "craft": -121,
         "kernels": ["bepicolombo/bc_mpo_fcp_00253_20181020_20270411_v02.bsp"],
@@ -84,3 +84,9 @@ KNOWN = {
                                             "coastSample): a sample at the switch holds the push after it, also for the step before it. The "
                                             "flight itself is right."),
 }
+# DE440 (Park et al. 2021, Table 2; the file header), km^3/s^2: Earth and Moon apart
+GM440 = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507, "Mars": 42828.375816, "Jupiter": 126712764.1,
+         "Saturn": 37940584.8418, "Uranus": 5794556.4, "Neptune": 6836527.10058, "Pluto": 975.5, "Moon": 4902.800118}
+# GMAT is handed our masses, so it can't tell whether they are right: they are held against JPL's instead. The share they may be
+# off by: Mercury's, 6e-6, moves BepiColombo 75 km in 60 days after a pass. To be made tighter once our masses are DE440's.
+MASS_LIMIT = 1e-5

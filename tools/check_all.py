@@ -98,7 +98,7 @@ def main():
                 bad = [ln for ln in lines if "FAIL" in ln or "Error" in ln] or lines[-5:]
                 print("\n".join("       " + ln.strip()[:240] for ln in bad[:8]) + f"\n       log: {os.path.relpath(log)} (exit {rc})")
     for n in skipped:
-        print(f"skip {n:26}          needs the local Horizons archive")
+        print(f"skip {n:26}          needs the local Horizons archive (docs/local-files.md)")
     print(f"\n{len(names) - len(failed)}/{len(names)} checks passed in {time.time() - t0:.0f} s" + (f"; failed: {', '.join(failed)}" if failed else ""))
     return 1 if failed else 0
 

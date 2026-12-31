@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Fly the cases of tools/gmat_cases.py in GMAT and keep its answers for tools/check_engine_gmat.py.
 
-Only needed when a case is added or changed: the answers are in tools/gmat_reference/ (in git), so the check itself needs
-neither GMAT nor the mission files. GMAT is a local test tool: download R2025a for Linux from
-https://sourceforge.net/projects/gmat/files/GMAT/GMAT-R2025a/ and unpack it into tools/.cache/gmat/ (git-ignored), or say
-where it is with GMAT_HOME (the folder that has bin/GmatConsole).
+Needed when a case is added or changed, or when a number we hand to GMAT changes (a mass, a flattening, the Sun's light).
+The answers are in tools/gmat_reference/ (in git), so the check can also run where GMAT isn't installed. GMAT is a local test tool: docs/local-files.md
+says where to get it and where it goes (GMAT_HOME: another place, the folder that has bin/GmatConsole).
 
     tools/.venv/bin/python tools/gmat_run.py [case ...]
 
@@ -28,12 +27,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import source_store  # noqa: E402
 from gmat_cases import CASES, REPORTS  # noqa: E402
 
 REF = os.path.join(HERE, "gmat_reference")
 WORK = os.path.join(HERE, ".cache", "gmat-runs")
-GMAT = os.environ.get("GMAT_HOME") or os.path.join(HERE, ".cache", "gmat", "GMAT", "R2025a")
-NAIF = os.environ.get("NAIF_DIR") or os.path.join(ROOT, "sources", "naif")
+# both in the main checkout, also when run from a git worktree
+GMAT = os.environ.get("GMAT_HOME") or os.path.join(os.path.dirname(source_store.SOURCES), "tools", ".cache", "gmat", "GMAT", "R2025a")
+NAIF = os.path.join(source_store.SOURCES, "naif")
 AU_KM = 149597870.7
 G0 = 9.80665
 PLANETS = {"Mercury": ("Mercury", 199), "Venus": ("Venus", 299), "Earth": ("Earth", 399), "Moon": ("Luna", 301), "Mars": ("Mars", 4),
@@ -165,6 +166,26 @@ def fly(case, step, K, integ):
     if len(rows) != len(marks):
         raise SystemExit(f"{name}: {len(rows)} rows, not {len(marks)}")
     return [[t, *row[1:]] for t, row in zip(marks, rows)]
+
+
+def missing():
+    """What a live run needs and doesn't find (empty: GMAT can fly)."""
+    need = [os.path.join(GMAT, "bin", "GmatConsole"), *(os.path.join(NAIF, "generic", f) for f in ("de440s.bsp", "jup365.bsp"))]
+    return [p for p in need if not os.path.exists(p)]
+
+
+def fly_now():
+    """Every step flown in GMAT now, from the kept starts, with our engine's numbers of today: {(case, step): rows}."""
+    os.makedirs(WORK, exist_ok=True)
+    K, jobs = constants(), {}
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        for case, c in CASES.items():
+            with open(os.path.join(REF, case + ".json")) as f:
+                s = json.load(f)["stateKmKmS"]
+            c["_state"] = (s[:3], s[3:])
+            for step in c["steps"]:
+                jobs[(case, step[0])] = pool.submit(fly, case, step, K, INTEGRATORS[0])
+    return {k: q.result() for k, q in jobs.items()}
 
 
 def main():
