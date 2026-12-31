@@ -1,7 +1,7 @@
 ---
 name: engine
 description: Makes one change to the engine or the tools that a mission audit asked for, in its own worktree, for the pipeline in tools/pipeline.py. Started by that tool, not by hand.
-model: opus
+model: sonnet
 tools: Bash, Read, Write, Edit, WebFetch, WebSearch
 ---
 

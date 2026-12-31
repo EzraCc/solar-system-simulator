@@ -172,6 +172,9 @@ export function mountCards(index, { chapters } = {}) {
   // The phase an event is listed under: the event phase at the same body and
   // time (the same kind first), else the phase its date falls in.
   function phaseOf(chs, e) {
+    // A milestone at the very time of a phase's event goes under that phase (a day can hold several).
+    const at = e.milestone ? chs.findIndex((c) => c.kind !== 'cruise' && Math.abs(c.t - e.t) < 1 / 1440) : -1;
+    if (at >= 0) return at;
     const near = !e.body ? [] : chs.map((c, i) => [c, i]).filter(([c]) => c.kind !== 'cruise' && bodyId(c.body) === bodyId(e.body) && Math.abs((c.t ?? c.start) - e.t) < 1);
     const hit = near.find(([c]) => c.kind === e.kind) || near[0];
     return hit ? hit[1] : chapterAt(chs, e.t) ?? 0;
