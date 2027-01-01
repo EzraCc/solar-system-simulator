@@ -6,6 +6,9 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Deep Space 1 needs 6 waypoints between its flybys, was 13.** One small steady push,
+  cause unknown, explains its eight months without the ion engine in 1999 and 2000. A
+  burn that never happened is gone: it was a jump between two of JPL's solutions.
 - **"Show in the story" keeps its place** when a mission's path is still loading: the
   list was rebuilt as the path arrived, and the event's row was lost.
 - **A false second line out of Earth is gone.** Just after launch, New Horizons had a
