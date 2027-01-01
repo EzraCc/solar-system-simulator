@@ -30,7 +30,7 @@ in the engine, the tools, the app, or shared data, they ask for:
     pipeline.py tell moon-labels "TEXT"          a message for an agent that is working (or mission/job): it gets it after
                                                  its next step, and before it ends (tools/agent_inbox.py)
 
-    pipeline.py context                          how full the coordinator's context is. From 150,000 tokens on it starts
+    pipeline.py context                          how full the coordinator's context is. Once it is full (`FULL`) it starts
                                                  nothing new (`build`, `run`, and work.py `start` refuse; --again still
                                                  works): finish and merge what is under way, then the user clears
 
@@ -169,10 +169,11 @@ def coordinator_only(what):
         raise SystemExit(f"{what} is the coordinator's; you are {os.environ[INSIDE]}. Use `request` or `report`.")
 
 
-# Every step reads the whole context again, and a clear costs a new start (about 70,000 tokens until it can work). Replayed on
-# the long session of 2026-12-31, clearing anywhere from 150,000 to 200,000 costs least. New work stops at the low end, because
-# finishing and merging what runs takes room too (that day about 45,000 tokens a merged pull request, talk included).
-FULL = 150_000
+# Every step reads the whole context again, and a clear costs a new start (an estimated 52,000 tokens until it can work, since the
+# cuts of 2027-01-01; 70,000 before). Replayed on the long session of 2026-12-31, clearing anywhere from 120,000 to 170,000 costs least,
+# within 2%. New work stops near the low end, because finishing and merging what runs takes room too (that day about 45,000 tokens a
+# merged pull request, talk included). If the start gets larger or smaller, this moves with it by about as much.
+FULL = 130_000
 
 
 def context_size():

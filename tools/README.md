@@ -550,8 +550,8 @@ they ask for, and the coordinator (the session the maintainer talks to) answers:
 - `pipeline.py tell moon-labels "message"` (or `tell hayabusa/text "message"`) leaves a message for an agent that is working.
   It gets it after its next step, and once more before it ends, so nothing is missed (`agent_inbox.py`, a Claude Code hook).
   If it has ended, it gets it when it goes on with `--again`. Agents can't write to an inbox.
-- **Batches and clears:** start a batch of two or three independent builds, let them finish and merge, then clear. From 150,000 tokens of
-  context on, `build`, `run`, and `work.py start` refuse to start anything new (`--again` still goes on with what is under way).
+- **Batches and clears:** start a batch of two or three independent builds, let them finish and merge, then clear. Once the
+  context is full, `build`, `run`, and `work.py start` refuse to start anything new (`--again` still goes on with what is under way).
   `pipeline.py context` says how full it is. The reason for the number is beside `FULL` in `pipeline.py`.
 - **To an agent (`build`):** a clear bug with a clear fix. `engine` changes `engine/` and `tools/`, `ui` changes `v2/`. Each
   works in a git worktree (branch `agents/r001`, from `main`) and commits nothing. Two builds run side by side unless they
