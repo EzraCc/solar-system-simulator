@@ -1312,13 +1312,16 @@ def in_refit(stretches, j0, j1, gone=()):
     return any(hf.jd_utc(hf.utc(a)) <= j0 and j1 <= hf.jd_utc(hf.utc(b)) for a, b in stretches or [])
 
 
-def kicks_on_jumps(kicks, jumps, days=0.5, share=1 / 3):
+def kicks_on_jumps(kicks, jumps, days=0.5, share=1 / 3, same=0.1):
     """The times of another tool's kicks that are, in a third or more, the velocity step of a position jump within half a
-    day. The path breaks there, so the kick would count the step twice; a real burn beside the jump is fitted afresh."""
+    day. The path breaks there, so the kick would count the step twice; a real burn beside the jump is fitted afresh.
+    Up to twice as far, a kick of the jump's own size (within a tenth) is its step too: daily fits put it up to a day off
+    (Deep Space 1, 1999-11-04: 5.80 m/s, a day after a jump of 5.75)."""
     out = []
     for q in kicks:
         j = hf.jd_utc(hf.utc(q["t"]))
-        if any(a - days <= j <= b + days and ms >= share * math.hypot(*q["dvMs"]) for a, b, _, ms in jumps):
+        v = math.hypot(*q["dvMs"])
+        if any(a - days <= j <= b + days and ms >= share * v or a - 2 * days <= j <= b + 2 * days and abs(ms - v) <= same * v for a, b, _, ms in jumps):
             out.append(q["t"])
     return out
 
