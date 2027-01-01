@@ -119,6 +119,24 @@ export function mountHud({ onDateChip, index, exitMission, closeOthers } = {}) {
   const menu = document.getElementById('scope-menu');
 
   play.addEventListener('click', () => set({ playing: !get().playing }));
+  // Space plays and pauses, except in a field or on a control reached with
+  // the keyboard: there it does what the control does. A control that only
+  // has the focus from a click or tap doesn't keep Space.
+  let clicked = null, ours = false;
+  addEventListener('pointerdown', (e) => { clicked = e.target; }, true);
+  addEventListener('focusin', (e) => { if (clicked && !e.target.contains(clicked)) clicked = null; }, true);
+  addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const a = document.activeElement;
+    if (a && a.matches('select, textarea, [contenteditable], input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"])')) return;
+    const control = a && a.matches('button, a, summary, input, [role], [tabindex]:not(#viewer)');
+    if (control && a !== play && !(clicked && a.contains(clicked))) return;
+    e.preventDefault(); // no page scroll, no second press of the clicked control
+    ours = true;
+    if (!e.repeat) set({ playing: !get().playing });
+  });
+  // A button is pressed when Space comes up: not after one that played or paused.
+  addEventListener('keyup', (e) => { if (e.key === ' ' && ours) { ours = false; e.preventDefault(); } }, true);
   date.addEventListener('click', () => onDateChip && onDateChip());
 
   // ---- F3: speed select ----

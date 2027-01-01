@@ -670,7 +670,10 @@ a { color: var(--accent); }
 .cam-pad[hidden] { display: none; }
 .cam-pad .icon-btn { width: 44px; height: 44px; border-radius: 8px; }
 .cam-pad .icon-btn svg { width: 22px; height: 22px; }
-.cam-mode[aria-pressed="true"] { background: #1f4a75; color: var(--fg); }
+/* Both modes of the arrows: the active one large in front, the other small in the corner. */
+.cam-mode { position: relative; }
+.cam-pad .cam-mode svg { position: absolute; left: 6px; top: 6px; width: 25px; height: 25px; }
+.cam-pad .cam-mode[aria-pressed="false"] .i-move, .cam-pad .cam-mode[aria-pressed="true"] .i-turn { left: 28px; top: 28px; width: 13px; height: 13px; opacity: .6; }
 #app[data-viewer="closed"] .camctl { display: none; }
 @media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {
   .camctl { top: calc(var(--hud-h) + 64px); right: 12px; }
