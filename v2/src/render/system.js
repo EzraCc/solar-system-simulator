@@ -1184,7 +1184,8 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
     });
     // The stretch touching now goes through the craft itself, however far
     // apart the samples are there (not across a break in the path, and not on
-    // the climb, which is drawn apart).
+    // the climb, which is drawn apart). Only a run that goes on past its end
+    // does: one that stops at a break, however near in time, isn't the craft's.
     const onLeg = !!pos && earthStateAt(key, t) === 'leg' && !(dep && t < dep.tI);
     const goesOn = (p, dir) => !!ep[ep.indexOf(p) + dir];
     const nowPoint = (before) => { const now = [t, ...pos]; now.calc = isCalculatedAt(calc, (before + t) / 2); return now; };
@@ -1194,8 +1195,8 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
           if (onLeg && level === 0) {
             const i = run.findIndex((p) => p[0] > t), last = run[run.length - 1];
             if (i > 0) run.splice(i, 0, nowPoint(run[i - 1][0]));
-            else if (i < 0 && (last[0] >= t - 0.5 || goesOn(last, 1))) run.push(nowPoint(last[0]));
-            else if (i === 0 && (run[0][0] <= t + 0.5 || goesOn(run[0], -1))) run.unshift([t, ...pos]);
+            else if (i < 0 && goesOn(last, 1)) run.push(nowPoint(last[0]));
+            else if (i === 0 && goesOn(run[0], -1)) run.unshift([t, ...pos]);
           }
           stroke(run, ORBIT_ALPHA[level], ORBIT_WIDTH[level], false, level);
         });
@@ -1206,8 +1207,8 @@ function drawEarthNeighbourhood({ t, opts, dimOf, strokePath, placeLabel, items,
         runs(a, b).forEach((run) => {
           if (onLeg) {
             const last = run[run.length - 1];
-            if (b === t && (last[0] >= t - 0.5 || goesOn(last, 1))) run.push(nowPoint(last[0]));
-            if (a === t && (run[0][0] <= t + 0.5 || goesOn(run[0], -1))) run.unshift([t, ...pos]);
+            if (b === t && goesOn(last, 1)) run.push(nowPoint(last[0]));
+            if (a === t && goesOn(run[0], -1)) run.unshift([t, ...pos]);
           }
           stroke(run, alpha, lw);
         });

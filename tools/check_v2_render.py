@@ -166,6 +166,31 @@ LINE_CASES = [
     ("line-mariner4-out", "date=1964-11-29&flight=mariner_4&scope=system:Earth&svkm=3000", "mariner_4", True),
     ("line-juno-out", "date=2011-08-07&flight=juno&scope=system:Earth&svkm=3000", "juno", False),
 ]
+# The craft's own place in the Earth view's line: name, v2 query, flight. It is
+# drawn to the samples either side of it and to nothing else: a run that stops
+# at a break in the path, however near in time, isn't joined to it (that drew a
+# second line out of Earth for New Horizons). `flight=` in the query selects it.
+CRAFT_LINE_CASES = [
+    ("craft-nh-climb", "date=2006-01-19T19:37Z&flight=new_horizons&scope=system:Earth&svkm=60", "new_horizons"),
+    ("craft-nh-unselected", "date=2006-01-19T19:37Z&scope=system:Earth&svkm=60", "new_horizons"),
+    ("craft-voyager2-out", "date=1977-08-20T16:00Z&flight=voyager_2&scope=system:Earth&svkm=600", "voyager_2"),
+    ("craft-voyager2-unselected", "date=1977-08-20T16:00Z&scope=system:Earth&svkm=600", "voyager_2"),
+    ("craft-mom-orbit", "date=2013-11-07T12:00Z&flight=mom_mangalyaan&scope=system:Earth&svkm=250", "mom_mangalyaan"),
+    ("craft-mom-unselected", "date=2013-11-07T12:00Z&scope=system:Earth&svkm=250", "mom_mangalyaan"),
+]
+# Where the drawn line goes straight from the craft: how many places, and the
+# farthest of them on screen, px.
+CRAFT_LINE_JS = """(k) => {
+  const m = __RT__.bodyAt(k), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const to = [];
+  for (const s of (__RT__.view.renderedPaths.find((p) => p.flightKey === k) || { segments: [] }).segments) {
+    s.forEach((p, i) => {
+      if (d(p, [m.x, m.y]) > 0.01) return;
+      for (const q of [s[i - 1], s[i + 1]]) if (q && d(q, p) > 0.01 && !to.some((o) => d(o, q) < 0.01)) to.push(q);
+    });
+  }
+  return { sides: to.length, far: Math.max(0, ...to.map((q) => d(q, [m.x, m.y]))) };
+}"""
 LINE_JS = """async (k) => {
   const P = CanvasRenderingContext2D.prototype, stroke = P.stroke, seen = [];
   const hex = __RT__.engine.flightColor(k).toLowerCase();
@@ -1124,6 +1149,21 @@ def main():
                       f"{name}: {key} stroked {'dashed' if calculated else 'solid but for the climb'} (dash patterns {r['dashes']})")
                 check(r["solid"] == 0 if calculated else r["solid"] > 0, f"{name}: the hover glow gets the same styles ({r['solid']} of {r['reached']} segments from the pad solid)")
                 check(r["reached"] > 1 and r["atCraft"], f"{name}: the line runs unbroken from the pad to the craft ({r})")
+                check(not errs, f"{name}: no page errors ({errs[:2]})")
+                page.close()
+            for name, q2, key in CRAFT_LINE_CASES:
+                page = b.new_page(viewport={"width": 412, "height": 915}, device_scale_factor=1)
+                errs = []
+                page.on("pageerror", lambda e: errs.append(str(e)))
+                page.goto(f"{base}/v2/dev/render-test.html?{q2}")
+                page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+                page.evaluate("window.__RT__.settle()")
+                page.wait_for_timeout(300); page.evaluate("window.__RT__.settle()")
+                r = page.evaluate(CRAFT_LINE_JS, key)
+                path = os.path.join(OUT, f"render-{name}.png")
+                page.screenshot(path=path); shots.append(path)
+                check(r["sides"] == 2 and r["far"] < 20,
+                      f"{name}: the line goes through {key}, to its neighbours only ({r['sides']} ways, the farthest {r['far']:.1f} px)")
                 check(not errs, f"{name}: no page errors ({errs[:2]})")
                 page.close()
             b.close()
