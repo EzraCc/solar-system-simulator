@@ -4,7 +4,7 @@
 session left). At the end of a piece of work, bring `work/HANDOFF.md` up to date; new to-dos become tasks in `work/`, not lines in it.
 
 **Work in batches, then clear (user, 2027-01-01):** start a batch of tasks, let them finish and merge, and stop for the user to `/clear`
-once the context is at 150,000 tokens (`tools/pipeline.py context`; the tools refuse new work from there). A fresh session goes on down the board.
+once the context is full (`tools/pipeline.py context` says when; the tools refuse new work from there). A fresh session goes on down the board.
 
 **Never commit `work/`, `docs/NOW.md`, or `docs/TODO.md`,** or put them in a pull request: they are the user's own and git-ignored.
 NOW and TODO are an archive since 2026-12-29: look things up there, don't add to them.
