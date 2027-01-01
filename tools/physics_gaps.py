@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 import check_engine_gmat as G  # noqa: E402
 import gmat_run as R  # noqa: E402
 from check_planets_horizons import run_engine_js  # noqa: E402
-from gmat_cases import CASES, GM440  # noqa: E402
+from gmat_cases import CASES  # noqa: E402
 
 REPORT = os.path.join(ROOT, "docs", "physics-tests", "what-we-leave-out.md")
 BOUND_S, BOUND_KM = 60.0, 1000.0        # what a real path may miss by
@@ -40,10 +40,8 @@ STRETCHES = {
 TERMS = {
     "sunJ2": "The Sun's flattening (J2 2.2e-7, DE440)",
     "sunSpin": "The Sun's spin dragging space (Lense-Thirring, 1.90e41 kg m2/s)",
-    "drag": "Sunlight's drag on a moving craft (Poynting-Robertson)",
     "wind": "The solar wind's pressure (2e-9 N/m2 at 1 AU)",
     "ceresVesta": "The pull of Ceres and Vesta, on craft that don't name them",
-    "de440": "DE440's masses in place of ours (Sun, planets, Moon)",
     "planetRel": "Relativity near the planets (each planet's own term)",
     "shadow": "A planet's shadow switching sunlight off",
     "shine": "Light and heat from the planet passed",
@@ -55,7 +53,7 @@ PASSES = [("Lucy 360 km above Earth", "earth-pass", "Earth", 180, "JGM2.cof"),
           ("BepiColombo 550 km above Venus (2021-08-10)", (-121, ["bepicolombo/bc_mpo_fcp_00253_20181020_20270411_v02.bsp"], "2021-08-08T00:00:00", (1.3, 60.0, 3900.0)), "Venus", 45,   # it meets Mercury 52 days later
             "MGNP180U.cof")]
 
-JS = r"""async ({ s, terms, gm440 }) => {
+JS = r"""async ({ s, terms }) => {
   const E = await import('/engine/index.js'), C = await import('/engine/coastlegs.js'), N = await import('/engine/nbody.js');
   const mu0 = E.GM_SUN_AU3_DAY2, KM = E.AU_KM, k3 = mu0 / E.GM_SUN_KM3_S2, c = N.C_AU_PER_DAY, names = C.COAST_BODIES.map((q) => q[0]), nb = names.length;
   const tab = { ...s.table, X: Float64Array.from(s.table.X), M: Float64Array.from(s.table.M), np: 9, moon: true, small: [], gms: C.COAST_BODIES.map((q) => q[1]) };
@@ -70,7 +68,7 @@ JS = r"""async ({ s, terms, gm440 }) => {
   const orbit = (key, t) => { const e = E.SMALL_BODIES[key].elements, R = E.D2R, n = Math.sqrt(mu0 / e.a ** 3);
     return N.elementsToState(mu0, { a: e.a, e: e.e, i: e.iDeg * R, Om: e.OmDeg * R, w: e.wDeg * R, M: ((e.M0Deg * R + n * (t - e.epochDays)) % (2 * Math.PI)) }).pos; };
   const fly = (term) => {
-    const gms = term === 'de440' ? names.map((n) => gm440[n] * k3) : tab.gms, mu = term === 'de440' ? gm440.Sun * k3 : mu0;
+    const gms = tab.gms, mu = mu0;
     const j2 = (g, R, j, pole, d, out) => { const n2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, z = d[0] * pole[0] + d[1] * pole[1] + d[2] * pole[2], f = 1.5 * j * g * (R / KM) ** 2 / n2 ** 2.5;
       for (let q = 0; q < 3; q++) out[3 + q] += f * ((5 * z * z / n2 - 1) * d[q] - 2 * z * pole[q]); };
     const force = (t, x, v, out) => {
@@ -82,11 +80,11 @@ JS = r"""async ({ s, terms, gm440 }) => {
       let lit = 1;
       if (term === 'shadow') lit = N.shadowFraction([0, 0, 0], 695700 / KM, [{ pos: [0, 1, 2].map((q) => buf[3 * near + q]), R: RADIUS[s.near] / KM }], r);
       const P = beta * mu0 / (R * R);
-      for (let j = 0; j < 3; j++) out[3 + j] += lit * P * r[j] / R;
+      const vr = (r[0] * u[0] + r[1] * u[1] + r[2] * u[2]) / R;                            // with the light's drag (nbody.js movingLight)
+      for (let j = 0; j < 3; j++) out[3 + j] += lit * P * (r[j] / R - (vr * r[j] / R + u[j]) / c);
       if (term === 'sunJ2') j2(mu0, 696000, 2.1961e-7, sun, r, out);
       if (term === 'sunSpin') { const Jv = sun.map((q) => q * J), h = E.vCross(r, u), vj = E.vCross(u, Jv), rj = r[0] * Jv[0] + r[1] * Jv[1] + r[2] * Jv[2];
         for (let j = 0; j < 3; j++) out[3 + j] += 2 * mu0 / (c * c * R ** 3) * (3 / (R * R) * h[j] * rj + vj[j]); }
-      if (term === 'drag') { const vr = (r[0] * u[0] + r[1] * u[1] + r[2] * u[2]) / R; for (let j = 0; j < 3; j++) out[3 + j] -= P / c * (vr * r[j] / R + u[j]); }
       if (term === 'wind') for (let j = 0; j < 3; j++) out[3 + j] += 2e-9 * perArea / (R * R) * r[j] / R;
       if (term === 'ceresVesta') for (const [key, g] of [['ceres', 62.6289], ['vesta', 17.2882]]) { const p = orbit(key, t), d = p.map((q, j) => q - r[j]), d3 = Math.hypot(...d) ** 3, p3 = Math.hypot(...p) ** 3;
         for (let j = 0; j < 3; j++) out[3 + j] += g * k3 * (d[j] / d3 - p[j] / p3); }
@@ -131,7 +129,7 @@ def long_stretches():
         terms = [t for t in TERMS if near or t not in ("shadow", "shine")]
         arg = {"t0": t0, "days": days, "srp": srp, "near": near, "pos": (G.ECL @ s[:3] / G.AU_KM).tolist(), "vel": (G.ECL @ s[3:] * G.DAY / G.AU_KM).tolist(),
                "table": G.tables(os.path.join(R.NAIF, "generic", "de440s.bsp"), t0, days, (0.25, 0.1))}
-        out = run_engine_js(JS, {"s": arg, "terms": terms, "gm440": GM440})
+        out = run_engine_js(JS, {"s": arg, "terms": terms})
         p, v = np.array(out["base"][0]) * G.AU_KM, np.array(out["base"][1]) * G.AU_KM / G.DAY
         return key, {t: split(p, v, np.array(out[t][0]) * G.AU_KM) for t in terms}
     jobs = {k: (craft, days, srp, *start(craft, kern, begin)) for k, (_, craft, kern, begin, days, srp) in STRETCHES.items()}

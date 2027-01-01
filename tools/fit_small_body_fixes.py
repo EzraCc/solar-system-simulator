@@ -85,12 +85,13 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import fit_horizons_path as h1  # noqa: E402
 import horizons_fit as hf  # noqa: E402
+from engine_gm import GM  # noqa: E402
 from source_store import HORIZONS, horizons_dir  # noqa: E402
 from check_planets_horizons import run_engine_js  # noqa: E402
 
 AU_KM = 149597870.7
 J2000 = 2451545.0
-GM_SUN = 1.32712440018e11 * 86400.0 ** 2 / AU_KM ** 3     # engine/constants.js GM_SUN_AU3_DAY2
+GM_SUN = GM["Sun"] * 86400.0 ** 2 / AU_KM ** 3     # engine/constants.js GM_SUN_AU3_DAY2
 OUT_DEFAULT = os.path.join(ROOT, "data", "bodies", "small_body_fixes.json")
 IDS = json.load(open(os.path.join(HERE, "horizons_ids.json")))
 FRACTION, FLOOR_KM, REL = 0.02, 10.0, 1e-5

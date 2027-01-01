@@ -47,11 +47,12 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 from source_store import horizons_dir  # noqa: E402
+from engine_gm import GM as ENGINE_GM  # noqa: E402
 CACHE = horizons_dir("extend_path")
 HZ = "https://ssd.jpl.nasa.gov/api/horizons.api"
 UA = "solar-simulator-catalog-check/1.0"
 AU_KM = 1.495978707e8
-GM = 1.32712440018e11 * 86400.0 ** 2 / AU_KM ** 3  # AU^3/day^2, as app.js
+GM = ENGINE_GM["Sun"] * 86400.0 ** 2 / AU_KM ** 3  # AU^3/day^2, as the engine
 PLANETS = {"Venus": ("299", 0.05), "Earth": ("399", 0.05), "Mars": ("499", 0.05), "Jupiter": ("599", 0.3)}
 J2000 = dt.datetime(2000, 1, 1, 12)
 
@@ -188,7 +189,7 @@ def lambert_best(r1, r2, tof, v_ref, flyby, v_target=None):
     return best[1], best[2], best[3]
 
 
-GM_KM = {"Venus": 324858.592, "Earth": 398600.4418, "Mars": 42828.37, "Jupiter": 126686534.0}
+GM_KM = {body: ENGINE_GM[body] for body in ("Venus", "Earth", "Mars", "Jupiter")}
 R_KM = {"Venus": 6051.8, "Earth": 6378.137, "Mars": 3396.2, "Jupiter": 71492.0}
 
 

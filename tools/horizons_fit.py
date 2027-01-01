@@ -35,6 +35,7 @@ import subprocess
 import numpy as np
 
 import fit_horizons_path as h1   # hz_get (cache, back-off), parse_header, run_engine
+from engine_gm import GM, GM_SYSTEM
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -43,13 +44,9 @@ SEC_PER_DAY = 86400.0
 J2000_JD = 2451545.0
 EPOCH = dt.datetime(2000, 1, 1, 12, tzinfo=dt.timezone.utc)
 
-# GM (km^3/s^2): the engine's own values (engine/constants.js), so the
-# arcs placed here are the arcs the engine draws. Titan from JPL SSD
-# (sat441: 8978.14 km^3/s^2); the engine has no Titan GM (Huygens fixes only).
-# Mercury: engine/constants.js. Moon: DE440 (the engine has no separate Moon GM).
-GM_KM3_S2 = {"Sun": 1.32712440018e11, "Mercury": 2.2032e4, "Venus": 3.24859e5, "Earth": 3.986004418e5,
-             "Moon": 4902.800118, "Mars": 4.282837e4, "Jupiter": 1.26686534e8, "Saturn": 3.7931187e7, "Titan": 8978.14,
-             "Uranus": 5.793951e6, "Neptune": 6.836529e6, "Pluto": 975.5}
+# GM (km^3/s^2): the engine's own (tools/engine_gm.py), so the arcs placed here are the arcs the engine draws. The
+# planets alone, Pluto with Charon. Titan from JPL SSD (sat441: 8978.14 km^3/s^2); the engine has no constant for it.
+GM_KM3_S2 = {**GM, "Titan": 8978.14, "Pluto": GM_SYSTEM["Pluto"]}
 HZ_CENTRE = {"Sun": "500@10", "Saturn": "500@699", "Titan": "500@606", "Mercury": "500@199", "Moon": "500@301",
              "Venus": "500@299", "Earth": "500@399", "Mars": "500@499", "Jupiter": "500@599", "Uranus": "500@799",
              "Neptune": "500@899", "Pluto": "500@999"}
