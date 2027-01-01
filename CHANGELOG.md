@@ -6,6 +6,9 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **A false second line out of Earth is gone.** Just after launch, New Horizons had a
+  straight line to a later part of its path; Mars Orbiter Mission had one from its
+  Earth orbit.
 - **A "Launch" button opens the app.** The first screen says what the app is and reads
   out the launch check, one GO at a time, while everything loads behind it. On later
   visits it is quick, and a link to a mission, date, or view goes straight there.
