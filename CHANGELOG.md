@@ -10,6 +10,14 @@ published package), so entries are dated instead.
   used to switch to the planet's view. Now only the date moves, and a one-time hint
   points to the control that switches views.
 - **No more X on the 3D view.** It closed the view and left a button to find again.
+- **Deep Space 1 needs 6 waypoints between its flybys, was 13.** One small steady push,
+  cause unknown, explains its eight months without the ion engine in 1999 and 2000. A
+  burn that never happened is gone: it was a jump between two of JPL's solutions.
+- **"Show in the story" keeps its place** when a mission's path is still loading: the
+  list was rebuilt as the path arrived, and the event's row was lost.
+- **A false second line out of Earth is gone.** Just after launch, New Horizons had a
+  straight line to a later part of its path; Mars Orbiter Mission had one from its
+  Earth orbit.
 - **The launch check polls mission control.** Its seven lines are named after consoles
   in NASA's mission control: Flight Dynamics, Ground Control, Navigation, and so on.
 - **A "Launch" button opens the app.** The first screen says what the app is and reads

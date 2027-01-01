@@ -132,6 +132,9 @@ def clean():
           "STEREO-B: a fit that lands minutes beside a jump is the jump's step; A2+, with none near, is a burn")
     b = [hf.iso(hf.dt_of_jd_utc(q["jd0"]))[:10] for q in cr.burns("lucy")]
     check("2024-12-23" in b and "2025-01-24" in b, "Lucy's burn ten days after Earth is handed to the fit")
+    ds1 = [{"t": "1999-05-27T19:59:28Z", "dvMs": [0.123, 0, 0]}, {"t": "1999-07-27T19:37:58Z", "dvMs": [3.418, 0, 0]}, {"t": "1999-11-04T23:58:56Z", "dvMs": [3.7985, 3.5263, 2.6024]}]
+    check(ph.kicks_on_jumps(ds1, cr.jumps("deep_space_1")) == ["1999-11-04T23:58:56Z"],
+          "Deep Space 1: a kick a day after a jump and of its size is the jump's step; a small one as near, and one farther off, stay")
     d = cr.jumps("dawn")
     check(len(d) > 100 and sum(q[3] == 0 for q in d) >= 8, "Dawn: the jumps low over Vesta and Ceres, where no velocity step is measured, are still jumps")
     # a craft with files made on older planets, and a gap left to our own flown path

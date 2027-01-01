@@ -217,6 +217,8 @@ export function mountCards(index, { chapters } = {}) {
     const sig = JSON.stringify(chs.map((c) => [c.title, c.caption]));
     if (sig !== timeline.sig) {
       timeline.sig = sig;
+      // The phases came after the story opened a row of the plain list: open it again in the new one.
+      if (timeline.ol.querySelector('.story-at')) story = shown;
       const under = chs.map(() => []);
       if (chs.length) for (const e of timeline.events) under[phaseOf(chs, e)].push(e);
       timeline.ol.replaceChildren(...(chs.length ? chs.map((c, i) => phaseRow(c, i, under[i])) : timeline.events.map((e) => eventRow(e))));
@@ -239,6 +241,7 @@ export function mountCards(index, { chapters } = {}) {
   // of a tour have no line of their own). The date and the view stay.
   let written = null; // the open card's authored chapters: {title, body, story, start, end} in days
   let story = null; // {key, body, t} until shown: the phases may still be loading
+  let shown = null; // the one shown last
   function showStory() {
     if (!story || !current || current.id !== story.key || !card.dataset.ready) return;
     const id = bodyId(story.body);
@@ -255,6 +258,7 @@ export function mountCards(index, { chapters } = {}) {
       row = i === null ? null : timeline.ol.children[i];
     }
     if (!row) return;
+    shown = story;
     story = null;
     row.closest('details').open = true;
     row.classList.add('story-at');

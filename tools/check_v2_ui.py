@@ -1714,6 +1714,25 @@ def run_details(p, base, ck):
     got = page.evaluate("""(n) => { const li = [...document.querySelectorAll('.tl-sub li b')].find((e) => e.textContent === n);
       return li ? li.closest('.tl-phase').querySelector('.row-name').textContent : null; }""", name)
     ck.check("plain", "a milestone stands under the phase of its time (Cassini, 2005-01-14)", bool(got) and got.endswith("Titan entry"), str(got))
+    # "Show in the story" while the path is on its way: the phases come later and replace the list; the row stays open.
+    ctx = b.new_context(viewport={"width": 412, "height": 915}, service_workers="block")
+    ctx.add_init_script(TIPS_OFF)
+    page, held, let_go = ctx.new_page(), [], []
+    page.route("**/data/paths/voyager_1.*", lambda r: r.continue_() if let_go else held.append(r))
+    page.goto(f"{base}/v2/?nosw=1&date={BOOT_DATE}", wait_until="load")
+    page.wait_for_selector("#launch", state="detached", timeout=20000)
+    page.evaluate("__v2.cards.openStory('voyager_1', 'Europa', -7606.5)")
+    page.wait_for_selector("#card .tl-list > li.story-at", timeout=20000)
+    early = page.locator("#card .tl-phase").count()
+    let_go.append(1)
+    for r in held:
+        r.continue_()
+    page.wait_for_selector("#card .tl-phase", state="attached", timeout=20000)
+    page.wait_for_timeout(200)
+    at = page.locator("#card .tl-sub li.story-at")
+    ck.check("plain", "the story's row stays open when the phases arrive after it", bool(held) and early == 0 and at.count() == 1 and "Europa" in at.inner_text()
+             and at.evaluate("(e) => document.activeElement === e"), f"held {len(held)}, phases before {early}, rows {at.count()}")
+    ctx.close()
     b.close()
 
 

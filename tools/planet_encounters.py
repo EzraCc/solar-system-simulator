@@ -42,11 +42,15 @@ POS_KM = 1000.0         # the planet fixes' general bound (fit_planet_fixes.py):
                         # pixel at the solar view's closest zoom. Until 2026-12-22 it was 1e-5 of the Sun distance (69 km to 45,000 km), which no physics asks for
 EPOCH = dt.datetime(2000, 1, 1, 12)
 
+# the masses, from the engine; Earth with the Moon, the outer systems with theirs
+GM_JS = ("const GM = { Mercury: E.GM_MERCURY_KM3_S2, Venus: E.GM_VENUS_KM3_S2, Earth: E.GM_EARTH_KM3_S2 + E.GM_MOON_KM3_S2, "
+         "Mars: E.GM_MARS_KM3_S2, ...E.GM_SYSTEM_KM3_S2 };")
+
 PATH_JS = r"""async ({ flights, aTol, posKm }) => {
   const E = await import('/engine/index.js');
   E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
   const AU = E.AU_KM, out = {};
-  const GM = { Mercury: 22031.9, Venus: 324858.6, Earth: 403503.2, Mars: 42828.4, ...E.GM_SYSTEM_KM3_S2 };
+  """ + GM_JS + r"""
   const where = (n, t) => (n === 'Pluto' ? E.computeSmallBodyState(E.SMALL_BODIES.pluto.elements, t) : E.computeStateVector(E.PLANET_ELEMENTS[n], t)).pos;
   const radius = (n) => Math.cbrt(2 * GM[n] * posKm / (aTol / 1000)) / AU;   // AU
   for (const [key, raw] of Object.entries(flights)) {
@@ -86,7 +90,7 @@ NEAR_JS = r"""async ({ t, pos, aTol, posKm }) => {
   const E = await import('/engine/index.js');
   E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
   const { moonGeocentricKm } = await import('/engine/lunar.js');
-  const GM = { Mercury: 22031.9, Venus: 324858.6, Earth: 403503.2, Mars: 42828.4, ...E.GM_SYSTEM_KM3_S2 };
+  """ + GM_JS + r"""
   const state = (n, d) => (n === 'Pluto' ? E.computeSmallBodyState(E.SMALL_BODIES.pluto.elements, d) : E.computeStateVector(E.PLANET_ELEMENTS[n], d)).pos;
   const moonSoi = 384400 * Math.pow(E.GM_MOON_KM3_S2 / E.GM_EARTH_KM3_S2, 0.4);
   const out = [];
@@ -120,7 +124,7 @@ def closest_passes(t, pos, apart_days=3.0):
 ARRIVE_JS = r"""async ({ t, pos }) => {
   const E = await import('/engine/index.js');
   E.setPlanetFixes(await (await fetch('/data/bodies/planet_fixes.json')).json());
-  const GM = { Mercury: 22031.9, Venus: 324858.6, Earth: 403503.2, Mars: 42828.4, ...E.GM_SYSTEM_KM3_S2 };
+  """ + GM_JS + r"""
   let first = t.length;
   for (const n of Object.keys(GM)) {
     if (n === 'Pluto') continue;

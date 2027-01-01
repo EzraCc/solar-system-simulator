@@ -85,6 +85,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 from source_store import horizons_dir  # noqa: E402
+from engine_gm import GM  # noqa: E402
 CACHE = horizons_dir("fit_horizons_path")
 HZ = "https://ssd.jpl.nasa.gov/api/horizons.api"
 # Generic client name: no project or personal details in requests.
@@ -92,9 +93,9 @@ UA = "horizons-vector-client/1.0 (python-urllib)"
 AU_KM = 149597870.7
 SEC_PER_DAY = 86400.0
 J2000_JD = 2451545.0
-# The engine's own GM (engine/constants.js), so the dry-run Lambert arcs are
+# The engine's own GM (tools/engine_gm.py), so the dry-run Lambert arcs are
 # the ones the engine would draw.
-GM_SUN_KM3_S2 = 1.32712440018e11
+GM_SUN_KM3_S2 = GM["Sun"]
 MU = GM_SUN_KM3_S2 * SEC_PER_DAY ** 2 / AU_KM ** 3  # AU^3/day^2
 # TDB - UTC since 2017-01-01 (37 leap s + 32.184 s), the offset between a
 # Horizons clock reading and the same reading taken as UTC. Constant over
@@ -104,8 +105,8 @@ TDB_MINUS_UTC_S = 69.184
 PLANETS = {"Venus": "299", "Earth": "399"}
 # Sphere-of-influence radii (AU), as engine/bodies.js computeSOIAU gives
 # them: inside these a heliocentric two-body arc can't follow the flyby bend.
-SOI_AU = {"Venus": 0.72333199 * (324858.592 / GM_SUN_KM3_S2) ** 0.4,
-          "Earth": 1.00000011 * (398600.435436 / GM_SUN_KM3_S2) ** 0.4}
+SOI_AU = {"Venus": 0.72333199 * (GM["Venus"] / GM_SUN_KM3_S2) ** 0.4,
+          "Earth": 1.00000011 * (GM["Earth"] / GM_SUN_KM3_S2) ** 0.4}
 MONTHS = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
 
 # §7.1 default bounds (maintainer, 2026-12-11).
