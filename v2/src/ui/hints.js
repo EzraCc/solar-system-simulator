@@ -9,6 +9,9 @@
 // in it, after they have been idle there for its `idle` seconds, and never
 // within QUIET ms of any user input (pointer, key, wheel). Leaving the
 // context hides it (not done; it can come back later).
+// The 'closer' hint answers a chosen event that another view shows better
+// (offerView): it doesn't wait for an idle time, it is shown once, and not at
+// all to someone who has used the view control.
 // F18: Tips on/off ('v2.tips' = 'off' hides all), toggled from More and the
 // Display menu. ?hints=reset clears the memory and turns tips on (testing).
 import { get, subscribe } from '../state.js';
@@ -17,6 +20,13 @@ import { layout } from './layout.js';
 const STORE = 'v2.hints', TIPS = 'v2.tips';
 const QUIET = 8000;
 const viewerOn = (s) => s.viewer !== 'closed';
+let offer = null; // {scope, key, start, end}: the view that shows the chosen event better
+let offerChanged = () => {};
+export function offerView(next) { offer = next; offerChanged(); }
+const offered = (s) => !!offer && s.selectedFlight === offer.key && s.scope !== offer.scope
+  && s.days >= offer.start - 0.5 && s.days <= offer.end + 0.5;
+const closerText = () => (offer.scope === 'heliosphere' ? 'See where it is: switch to Heliosphere'
+  : `See it up close: switch to ${offer.scope.slice(7)}`);
 const panelOpen = (s) => layout() === 'desktop' ? document.getElementById('app').dataset.panel !== 'closed' : s.sheet !== 'peek';
 const explore = (s) => !s.selectedFlight && s.mode !== 'lesson';
 const mission = (s) => !!s.selectedFlight && !document.getElementById('chapbar').hidden;
@@ -26,10 +36,12 @@ const CTX = {
   mission: (s) => mission(s) && viewerOn(s),
   system: (s) => s.scope.startsWith('system:') && viewerOn(s),
   viewer: (s) => viewerOn(s),
+  closer: (s) => offered(s) && viewerOn(s),
 };
 // The details open with the mission: only once they are put away is it worth saying how to get them back.
 const cardAway = (s) => document.getElementById('app').dataset.card !== 'on' || !panelOpen(s);
 export const HINTS = [
+  { id: 'closer', ctx: 'closer', idle: 0, now: true, sel: '#hud-scope', text: closerText },
   { id: 'row', ctx: 'now-list', idle: 3, sel: '#active-list [data-flight]', text: 'Tap a spacecraft to follow it' },
   { id: 'date', ctx: 'explore', idle: 5, sel: '#hud-date', text: 'Tap the date to travel in time' },
   { id: 'missions', ctx: 'explore', idle: 12, sel: '#tab-missions', text: 'Search every mission here' },
@@ -66,11 +78,14 @@ export function mountHints() {
     tip.hidden = true;
   }
   function use(id) {
+    if (cur && cur.id === id) clear();
     if (done[id]) return;
     done[id] = true;
     save();
-    if (cur && cur.id === id) clear();
   }
+  // Done for good? Someone who has used the view control knows where it is.
+  const known = (id) => !!done[id] || (id === 'closer' && !!(done.scope || done['system-back']));
+  offerChanged = () => { if (cur && cur.id === 'closer' && (!offer || closerText() !== text.textContent)) clear(); };
   close.addEventListener('click', () => { if (cur) use(cur.id); });
 
   // The first match wholly on screen and not covered (centre and edge midpoints hit it).
@@ -148,6 +163,8 @@ export function mountHints() {
     if (!enabled) { if (cur) clear(); return; }
     // Not while the welcome card or Help is open (F20).
     if (!document.getElementById('intro').hidden || !document.getElementById('help').hidden) { if (cur) clear(); return; }
+    // The answer to what was just tapped takes another hint's place.
+    if (cur && !cur.now && !known('closer') && CTX.closer(s) && visibleTarget('#hud-scope')) clear();
     if (cur) {
       // Keep it attached; drop it (for now) if its context or control went away.
       const e = cur.ctx in since && (!cur.when || cur.when(s)) ? visibleTarget(cur.sel) : null;
@@ -158,19 +175,19 @@ export function mountHints() {
       }
       return;
     }
-    if (now - lastAction < QUIET) return;
     for (const h of HINTS) {
-      if (done[h.id] || !(h.ctx in since) || (h.when && !h.when(s))) continue;
-      if (now - Math.max(since[h.ctx], lastAction) < h.idle * 1000) continue;
+      if (known(h.id) || !(h.ctx in since) || (h.when && !h.when(s))) continue;
+      if (!h.now && (now - lastAction < QUIET || now - Math.max(since[h.ctx], lastAction) < h.idle * 1000)) continue;
       const e = visibleTarget(h.sel);
       if (!e) continue;
       cur = h; target = e;
-      text.textContent = h.text;
+      text.textContent = typeof h.text === 'function' ? h.text() : h.text;
       tip.dataset.hint = h.id;
       tip.dataset.target = h.sel;
       tip.dataset.ctx = h.ctx;
       if (!place()) { cur = null; target = null; tip.hidden = true; continue; } // try the next hint
       e.classList.add('hint-target');
+      if (h.id === 'closer') { done.closer = true; save(); } // once, used or not
       log.push({ id: h.id, ctx: h.ctx, t: now, sinceAction: now - lastAction, inCtx: now - since[h.ctx] });
       break;
     }
@@ -186,11 +203,16 @@ export function mountHints() {
     if (ch.has('selectedFlight') && s.selectedFlight) use('row');
     if (ch.has('tab') && s.tab === 'missions') use('missions');
     if (ch.has('scope')) { use(s.scope === 'solar' ? 'system-back' : 'scope'); }
+    // A jump only ever falls back to 'solar': any other view was chosen.
+    if (ch.has('scope') && s.scope !== 'solar') use('closer');
     if (ch.has('selectedFlight') && !s.selectedFlight) use('mission-exit');
     if (cur && !CTX[cur.ctx](s)) clear();
   });
   document.getElementById('hud-date').addEventListener('click', () => use('date'));
-  document.getElementById('hud-scope').addEventListener('click', () => use(get().scope === 'solar' ? 'scope' : 'system-back'));
+  document.getElementById('hud-scope').addEventListener('click', () => {
+    use(get().scope === 'solar' ? 'scope' : 'system-back');
+    use('closer');
+  });
   document.getElementById('chap-name').addEventListener('click', () => use('mission-card'));
   document.getElementById('chap-next').addEventListener('click', () => use('phase-next'));
   document.getElementById('chap-prev').addEventListener('click', () => use('phase-next'));
@@ -212,7 +234,7 @@ export function mountHints() {
   function why() {
     const now = performance.now(), out = {};
     for (const h of HINTS) {
-      if (done[h.id]) { out[h.id] = 'done'; continue; }
+      if (known(h.id)) { out[h.id] = 'done'; continue; }
       if (!(h.ctx in since)) { out[h.id] = 'not in ' + h.ctx; continue; }
       const idle = now - Math.max(since[h.ctx], lastAction);
       if (idle < h.idle * 1000) { out[h.id] = `idle ${Math.round(idle)} ms`; continue; }

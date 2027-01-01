@@ -3,8 +3,9 @@
 // chapters (Launch, Cruise -> X, X flyby, At X, ..., end), a track with a
 // playhead at state.days, icons for its significant events over it and small
 // dots on it for milestones (no coasts; the full list is in the mission card), prev/next. A jump sets
-// days, chapter and scope ('system:<P>' for a flyby/orbit chapter at a
-// primary with system data, else 'solar').
+// days and chapter and keeps the view the user is in (keptView). A chapter's
+// own `scope` ('system:<P>' for a flyby/orbit chapter at a primary with system
+// data, 'heliosphere' past the cutoff) is only offered, by a hint.
 //
 // Chapters are generated here from the index record plus the engine's
 // getFlightTimeline (gravity assists, planet stays/tours, explicit timeline
@@ -20,6 +21,7 @@ import { isPlannedAt } from '../render/planned.js';
 import { get, set, subscribe } from '../state.js';
 import { formatDate, noteDateChosen } from './router.js';
 import { onLayoutChange } from './layout.js';
+import { offerView } from './hints.js';
 import { bodyColor } from './taps.js';
 
 const POINT = 2;   // days either side of a point event (flyby, landing) that count as "in" it
@@ -40,8 +42,9 @@ export function chaptersReady(key) {
 
 // System scope for a body at this flight, or null: the primary must be on the
 // flight's derived.primaries or have a files.sys entry (system data exists).
+const primaryOf = (body) => systemPrimaryForBodyName(body) || (body === 'Pluto and Charon' ? 'Pluto' : null);
 function systemScopeFor(rec, body) {
-  const p = systemPrimaryForBodyName(body) || (body === 'Pluto and Charon' ? 'Pluto' : null);
+  const p = primaryOf(body);
   if (!p) return null;
   const sys = (rec.files && rec.files.sys) || {};
   const prim = (rec.derived && rec.derived.primaries) || [];
@@ -50,7 +53,8 @@ function systemScopeFor(rec, body) {
 }
 
 // [{title, kind, body, start, end, at, scope}] in time order. `at` is where a
-// jump lands (a flyby: one day before closest approach).
+// jump lands (a flyby: one day before closest approach), `scope` the view that
+// shows it best.
 export function buildChapters(key, rec, today = daysSinceJ2000(new Date())) {
   rec = rec || getRaw(key);
   const { launchDays } = getFlightDates(key);
@@ -231,10 +235,26 @@ export function phaseAt(key, t) {
   return i === null ? null : { index: i, ...chs[i] };
 }
 
-// What a jump to chapter i sets.
-export function jumpPatch(chs, i) {
-  const c = chs[i];
-  return { days: c.at, chapter: i, scope: c.scope, playing: false };
+// The view after choosing an event at day t in chapter c: the one the user is
+// in. Only their own choice of a view, or a link that names one, changes it
+// (user, 2026-12-31). But a planet's view the event has nothing to do with, or
+// the heliosphere view of a craft that has no path there, gives way to the
+// Solar System.
+export function keptView(chs, c, t, view, hasHelio) {
+  if (view === 'heliosphere') return hasHelio ? view : 'solar';
+  if (!view.startsWith('system:')) return view;
+  const here = (p) => !!p.body && primaryOf(p.body) === view.slice(7);
+  const there = c.scope === view || (c.kind !== 'cruise' && here(c))
+    || chs.some((p) => STAYS.has(p.kind) && here(p) && t >= p.start && t <= p.end); // still in orbit
+  return there ? view : 'solar';
+}
+
+// What a jump to chapter i (or to day t in it) sets.
+export function jumpPatch(chs, i, t = chs[i].at) {
+  const s = get();
+  const raw = getRaw(s.selectedFlight);
+  const scope = keptView(chs, chs[i], t, s.scope, !!(raw && raw.files && raw.files.helio));
+  return { days: t, chapter: i, scope, playing: false };
 }
 
 function el(tag, cls, text) {
@@ -269,9 +289,13 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
   let key = null, chs = [], cur = null, range = [0, 1];
   let planned = false; // the date is inside a planned span (render/planned.js)
 
-  function jump(i) {
-    if (!chs[i]) return;
-    set(jumpPatch(chs, i));
+  function jump(i, t) {
+    const c = chs[i];
+    if (!c) return;
+    set(jumpPatch(chs, i, t));
+    // A view that shows it better is offered, not opened (ui/hints.js).
+    offerView(c.scope !== 'solar' && c.scope !== get().scope
+      ? { scope: c.scope, key, start: c.start, end: c.end } : null);
   }
   prev.addEventListener('click', () => {
     if (!chs.length) return;
@@ -312,7 +336,8 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
     if (m.dataset.ms === undefined) { jump(evIndex(m)); return; }
     const { t } = dots[+m.dataset.ms];
     const i = chapterAt(chs, t);
-    set({ days: t, chapter: i, scope: i === null ? 'solar' : chs[i].scope, playing: false });
+    if (i === null) set({ days: t, chapter: i, playing: false });
+    else jump(i, t);
     noteDateChosen(); // the phase alone would bring back its own first day
   }
   const reachOf = (e) => (e.pointerType === 'mouse' ? 9 : 22);
@@ -510,7 +535,7 @@ export function mountChapters(index, { ensure, onTitle, onExit, onStory } = {}) 
 
   return {
     chapters: () => chs,
-    jump,
+    jump: (i) => jump(i),
     onRebuild: (fn) => listeners.push(fn), // the mission card's list follows
     // First chapter about a body (flyby / arrival / orbit), or -1.
     chapterForBody(name) {

@@ -13,7 +13,7 @@ loads /v2/?date=2026-12-11 and checks:
   - tapping an active row puts flight=<key> in the URL (Back clears it);
   - sheet snap points (tap, keyboard, drag) on a portrait phone; docked
     sheet on desktop; side drawer in landscape;
-  - viewer mini / closed, and the reopen FAB when closed;
+  - the 3D view has no close button; an old viewer=closed link opens with it;
   - visible controls are at least 44 px (touch targets).
 Phase 3 (P3.2), per viewport in a fresh context (run_p3):
   - Mission mode: canvas taps (real and synthetic hits) never change the
@@ -341,29 +341,16 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
         page.wait_for_timeout(350)
         page.click("#sheet-min")
         page.wait_for_timeout(350)
-    if kind != "desktop":
-        page.goto(f"{base}/v2/?date={BOOT_DATE}&viewer=closed", wait_until="load")
-        page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
-        ck.check(vp, "viewer=closed -> FAB", page.locator("#viewer-fab").is_visible() and not page.locator("#viewer").is_visible())
-        page.click("#viewer-fab")
-        ck.check(vp, "FAB reopens the viewer", state(page)["viewer"] == "full" and page.locator("#viewer").is_visible())
-        speed_and_errors(page, vp, ck, errors)
-        ctx.browser.close()
-        return
-
-    # Viewer closed -> FAB (desktop: the × in the viewer closes the 3D view).
-    page.click("#viewer-close")
-    page.wait_for_timeout(300)
-    ck.check(vp, "viewer closed -> FAB visible", qs(page).get("viewer") == ["closed"] and page.locator("#viewer-fab").is_visible() and not page.locator("#viewer").is_visible())
-    page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-closed.png"))
-    small = touch_target_audit(page)
-    ck.check(vp, "touch targets >= 44px (closed)", not small, ", ".join(small))
-    page.go_back()
-    page.wait_for_function("window.__v2.state().viewer !== 'closed'", timeout=3000)
-    ck.check(vp, "Back reopens the viewer", page.locator("#viewer").is_visible() and not page.locator("#viewer-fab").is_visible())
-    page.click("#viewer-close")
-    page.click("#viewer-fab")
-    ck.check(vp, "FAB reopens the viewer", state(page)["viewer"] == "full" and page.locator("#viewer").is_visible())
+    # The view has no close button, and a link from when it had one opens it.
+    def no_close(when):
+        ck.check(vp, f"no close button for the 3D view{when}", page.locator("#viewer-close, #viewer-fab").count() == 0
+                 and page.get_by_role("button", name=re.compile("(Close|Open) the 3D view")).count() == 0)
+    no_close("")
+    page.goto(f"{base}/v2/?date={BOOT_DATE}&viewer=closed", wait_until="load")
+    page.wait_for_selector("#now-count[data-count]", state="attached", timeout=20000)
+    ck.check(vp, "a viewer=closed link opens with the 3D view", state(page)["viewer"] == "full" and page.locator("#viewer").is_visible()
+             and "viewer" not in qs(page), f"{state(page)['viewer']} {page.url}")
+    no_close(" after that link")
 
     speed_and_errors(page, vp, ck, errors)
     ctx.browser.close()
@@ -582,16 +569,25 @@ def run_helio(p, base, vp, ctx_opts, ck):
         tap_mark(page, '[aria-label^="Interstellar space"]')
         page.wait_for_timeout(600)
         s = state(page)
+        ck.check(vp, "F21: the interstellar phase keeps the Solar System view", s["scope"] == "solar" and "scope" not in qs(page), s["scope"])
+        page.click("#hud-scope")
+        page.click('#scope-menu [data-value="heliosphere"]')
+        page.click("#chap-prev")
+        tap_mark(page, '[aria-label^="Interstellar space"]')
+        page.wait_for_timeout(600)
+        s = state(page)
         follow = page.evaluate("window.__v2.view.camera.state.helio.follow")
-        ck.check(vp, "F21: the interstellar phase opens the heliosphere scope, craft followed",
+        ck.check(vp, "F21: the interstellar phase in the heliosphere stays there, craft followed",
                  s["scope"] == "heliosphere" and follow == "voyager_1" and qs(page).get("scope") == ["Heliosphere"], f"scope={s['scope']} follow={follow}")
         page.screenshot(path=os.path.join(SHOTS, f"f21-{vp}-heliosphere.png"))
     # F22: at the heliopause date (crowded labels), every helio label stays
     # inside the canvas; the four crossing labels and the craft labels show.
     # (Via the phase chip: a boot straight into ?scope=Heliosphere draws at a
     # near-zero scale, a render issue reported separately.)
-    page.goto(f"{base}/v2/?nosw=1&date=2012-08-25&flight=voyager_1", wait_until="load")
+    page.goto(f"{base}/v2/?nosw=1&date=2012-01-01&flight=voyager_1", wait_until="load")
     page.wait_for_selector("#chapbar[data-count]", timeout=20000)
+    page.click("#hud-scope")
+    page.click('#scope-menu [data-value="heliosphere"]')
     tap_mark(page, '[aria-label^="Interstellar space"]')
     page.wait_for_function("window.__v2.state().scope === 'heliosphere'", timeout=10000)
     page.wait_for_timeout(1500)
@@ -730,6 +726,9 @@ def check_timeline(browser, ctx_opts, base, vp, ck):
     s = state(page)
     ck.check(vp, "timeline: a tap on a phase jumps there and marks it", s["chapter"] == i and url_date(page)[:4] == "2000"
              and page.locator('#card .tl-list button[aria-current="step"]').inner_text().startswith("Jupiter flyby"), f"{s['chapter']} {url_date(page)}")
+    # Jupiter's view loads both Voyagers' paths, which the story below needs: a
+    # list filled before the path arrives loses its mark (ui/cards.js).
+    page.evaluate("__v2.setState({ scope: 'system:Jupiter' })")
     # A mission that isn't selected: the events alone, one list.
     page.evaluate("__v2.cards.openMission('voyager_1')")
     page.wait_for_selector('#card[data-ready="1"][data-id="voyager_1"] .tl-list li', state="attached", timeout=10000)
@@ -813,6 +812,89 @@ def check_marks(browser, ctx_opts, base, vp, ck):
     ctx.close()
 
 
+def check_keeps_view(browser, ctx_opts, base, vp, ck):
+    """Choosing an event changes the date, never the view (user, 2026-12-31),
+    except that a planet's view it has nothing to do with gives way to the
+    Solar System. The closer view is offered by a hint, once."""
+    ctx = browser.new_context(**ctx_opts)
+    ctx.add_init_script(PAST + "; localStorage.setItem('v2.intro', 'seen')")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def go(query):
+        page.goto(f"{base}/v2/?nosw=1&{query}", wait_until="load")
+        page.wait_for_selector("#chapbar[data-count]", timeout=30000)
+        page.wait_for_timeout(300)
+
+    def index_of(title):
+        return page.evaluate("(t) => __v2.chapters().findIndex((c) => c.title === t)", title)
+
+    def pick(view):
+        page.click("#hud-scope")
+        page.click(f'#scope-menu [data-value="{view}"]')
+
+    def jump(title):
+        page.evaluate("(i) => __v2.jumpPhase(i)", index_of(title))
+        return state(page)["scope"]
+
+    closer = '#hint[data-hint="closer"]:not([hidden])'
+    go("date=1997-11-01&flight=cassini&hints=reset")
+    days = state(page)["days"]
+    tap_mark(page, f'[data-ch="{index_of("Venus flyby")}"]')
+    s = state(page)
+    ck.check(vp, "an assist tapped in the Solar System view: the date moves, the view stays", s["scope"] == "solar"
+             and "scope" not in qs(page) and s["days"] - days > 100, f"{s['scope']} {s['days'] - days:.0f} days on")
+    try:
+        page.wait_for_selector(closer, timeout=5000)
+    except Exception:
+        pass
+    text = page.text_content("#hint-text") if page.locator(closer).count() else None
+    ck.check(vp, "the closer view is offered at the view control", text == "See it up close: switch to Venus"
+             and page.get_attribute("#hint", "data-target") == "#hud-scope"
+             and "hint-target" in page.get_attribute("#hud-scope", "class"), f"{text} {page.evaluate('__v2.hints.why().closer')}")
+    page.screenshot(path=os.path.join(SHOTS, f"p3-{vp}-closer-hint.png"))
+    jump("Earth flyby")
+    page.wait_for_timeout(1200)
+    ck.check(vp, "the offer is made once", not page.locator(closer).count() and len(page.evaluate("__v2.hints.log.filter((h) => h.id === 'closer')")) == 1)
+    go("date=1997-11-01&flight=cassini")
+    jump("Venus flyby")
+    page.wait_for_timeout(1200)
+    ck.check(vp, "... and not again after a reload", not page.locator(closer).count())
+    page.evaluate("localStorage.removeItem('v2.hints')")
+    go("date=1997-11-01&flight=cassini")
+    page.click("#hud-scope")
+    page.keyboard.press("Escape")
+    jump("Venus flyby")
+    page.wait_for_timeout(1200)
+    ck.check(vp, "... nor to someone who has used the view control", not page.locator(closer).count())
+
+    # A view the user chose.
+    pick("system:Venus")
+    ck.check(vp, "in Venus's view a Venus flyby stays there", jump("Venus flyby") == "system:Venus")
+    page.click("#chap-next")
+    s = state(page)
+    ck.check(vp, "the next button out to a cruise gives way to the Solar System", s["scope"] == "solar"
+             and page.evaluate("__v2.chapters()[__v2.state().chapter].kind") == "cruise", s["scope"])
+    page.click("#chap-prev")
+    ck.check(vp, "the previous button doesn't open a planet's view", state(page)["scope"] == "solar")
+    pick("system:Venus")
+    ck.check(vp, "another planet's event from Venus's view goes to the Solar System", jump("Jupiter flyby") == "solar")
+    pick("system:Saturn")
+    got = [jump(t) for t in ("At Saturn", "End of mission")]
+    ck.check(vp, "in Saturn's view its tour and the end in orbit stay there", got == ["system:Saturn"] * 2, str(got))
+    go("date=1997-11-01&flight=cassini&scope=Saturn")
+    ck.check(vp, "a link that names a view opens it", state(page)["scope"] == "system:Saturn")
+    go(f"date=1997-11-01&flight=cassini&chapter={index_of('Venus flyby')}")
+    ck.check(vp, "a link to a phase that names no view opens the Solar System", state(page)["scope"] == "solar")
+    t = page.evaluate("(i) => __v2.chapters()[i].start", index_of("Venus flyby"))
+    page.evaluate("(t) => __v2.setState({ days: t - 3, speed: 5, playing: true })", t)
+    page.wait_for_function("(t) => __v2.state().days > t + 2", arg=t, timeout=10000)
+    ck.check(vp, "playing into an event keeps the view", state(page)["scope"] == "solar")
+    ck.check(vp, "keeping the view: no page errors", not errors, " | ".join(errors[:3]))
+    ctx.close()
+
+
 def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     """Phase 3 shell: mission lock, picker, chapters, scope, Missions, Display."""
     print(f"[{vp} P3]")
@@ -854,13 +936,13 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     s = state(page)
     chs = page.evaluate("window.__v2.chapters()")
     c = chs[s["chapter"]] if s["chapter"] is not None else {}
-    ck.check(vp, "popover: go to chapter -> Jupiter flyby, system scope", c.get("title") == "Jupiter flyby"
-             and s["scope"] == "system:Jupiter" and c["start"] <= s["days"] <= c["end"] and qs(page).get("scope") == ["Jupiter"],
+    ck.check(vp, "popover: go to chapter -> Jupiter flyby, view unchanged", c.get("title") == "Jupiter flyby"
+             and s["scope"] == "solar" and c["start"] <= s["days"] <= c["end"] and "scope" not in qs(page),
              f"chapter={c.get('title')} scope={s['scope']}")
     page.wait_for_timeout(500)
     shot("chapter-jupiter")
 
-    # Chapter chip jump: Saturn flyby, then Launch (solar scope).
+    # Chapter chip jump: Saturn flyby, then Launch.
     sat = titles.index("Saturn flyby")
     n_cruise = page.evaluate("() => { const c = __v2.chapters(); return [...document.querySelectorAll('.chap-mark')].filter((m) => ['cruise', 'launch', 'end'].includes(c[+m.dataset.ch].kind)).length; }")
     ck.check(vp, "playhead: icons for events only, no coasts", n_cruise == 0 and page.locator(".chap-mark").count() >= 4, f"{page.locator('.chap-mark').count()} icons")
@@ -870,12 +952,12 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     shot("event-tip")
     s = state(page)
     c = chs[sat]
-    ck.check(vp, "chapter chip jump: date + chapter + scope", s["chapter"] == sat and c["start"] <= s["days"] <= c["end"]
-             and s["scope"] == "system:Saturn" and qs(page).get("chapter") == [str(sat)] and url_date(page)[:4] == "1980",
+    ck.check(vp, "chapter chip jump: date + chapter, view unchanged", s["chapter"] == sat and c["start"] <= s["days"] <= c["end"]
+             and s["scope"] == "solar" and qs(page).get("chapter") == [str(sat)] and url_date(page)[:4] == "1980",
              f"date={url_date(page)} scope={s['scope']}")
     page.evaluate("__v2.jumpPhase(0)")
     s = state(page)
-    ck.check(vp, "chapter jump to Launch -> solar scope", s["chapter"] == 0 and s["scope"] == "solar" and url_date(page) == "1977-09-05",
+    ck.check(vp, "chapter jump to Launch", s["chapter"] == 0 and s["scope"] == "solar" and url_date(page) == "1977-09-05",
              f"date={url_date(page)}")
     page.click("#chap-next")
     ck.check(vp, "next chapter button", state(page)["chapter"] == 1)
@@ -884,11 +966,12 @@ def run_p3(p, base, vp, ctx_opts, kind, index, ck):
     page.go_back()
     page.wait_for_function(f"window.__v2.state().chapter === {sat}", timeout=3000)
     s = state(page)
-    ck.check(vp, "Back restores chapter, its date and scope", s["scope"] == "system:Saturn" and url_date(page)[:4] == "1980",
+    ck.check(vp, "Back restores chapter and its date", s["scope"] == "solar" and url_date(page)[:4] == "1980",
              f"date={url_date(page)} scope={s['scope']}")
 
     check_story(browser, ctx_opts, base, vp, ck)
     check_marks(browser, ctx_opts, base, vp, ck)
+    check_keeps_view(browser, ctx_opts, base, vp, ck)
     check_timeline(browser, ctx_opts, base, vp, ck)
     check_helio_offer(browser, ctx_opts, base, vp, index, ck)
 
