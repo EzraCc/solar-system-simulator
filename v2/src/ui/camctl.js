@@ -1,7 +1,7 @@
 // On-screen camera controls (F17): for anyone without multi-finger gestures
 // (desktop emulators, limited mobility, switch and keyboard users, screen
 // readers). One "camera" button opens a 3x3 pad: zoom +/−, arrows that
-// rotate (or slide the view, with the hand mode button), center and reset.
+// rotate (or slide the view: the mode button shows the active one large, the other small), center and reset.
 // Every button's name is also its mouse-over text. The 3D view
 // itself takes keys when focused: arrows rotate, Shift+arrows pan, + / −
 // zoom, 0 resets. After a control is used, a polite live region says what is

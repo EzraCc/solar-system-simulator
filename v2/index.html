@@ -297,7 +297,7 @@ html.launch-skip :is(#launch-title, #launch .bt-about, #launch .bt-go) { display
     <div class="lock-hint" id="lock-hint" role="status" hidden></div>
     <div class="signal" id="signal" role="status" hidden><i aria-hidden="true"></i><span></span></div>
     <p class="vh" id="share-live" aria-live="polite"></p>
-    <p class="vh" id="cam-keys">Arrow keys rotate, Shift with arrows pans, plus and minus zoom, 0 resets the view, Escape stops following a body.</p>
+    <p class="vh" id="cam-keys">Arrow keys rotate, Shift with arrows pans, plus and minus zoom, 0 resets the view, Space plays or pauses, Escape stops following a body.</p>
     <div class="camctl" id="camctl">
       <button type="button" class="icon-btn cam-toggle" id="cam-toggle" aria-expanded="false" aria-controls="cam-pad" aria-label="Camera controls">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>
@@ -309,7 +309,7 @@ html.launch-skip :is(#launch-title, #launch .bt-about, #launch .bt-go) { display
         <button type="button" class="icon-btn" data-cam="left" aria-label="Rotate left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg></button>
         <button type="button" class="icon-btn" data-cam="recentre" aria-label="Center the view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></button>
         <button type="button" class="icon-btn" data-cam="right" aria-label="Rotate right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 6.4 10 5l7 7-7 7-1.4-1.4 5.6-5.6z"/></svg></button>
-        <button type="button" class="icon-btn cam-mode" data-cam="mode" aria-pressed="false" aria-label="Arrows slide the view instead of rotating it"><svg class="i-hand" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 14V6.5a1.5 1.5 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V5.500a1.500 1.500 0 0 1 3 0V12V8.500a1.500 1.500 0 0 1 3 0V15c0 4-2.700 6.500-6.500 6.500-3 0-4.500-1.200-6-3.600L3.600 13.800a1.500 1.500 0 0 1 2.400-1.700z"/></svg></button>
+        <button type="button" class="icon-btn cam-mode" data-cam="mode" aria-pressed="false" aria-label="Arrows slide the view instead of rotating it"><svg class="i-turn" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 11A7.9 7.9 0 0 1 18 6.7V3.5h2V10h-6.5V8h3A5.9 5.9 0 0 0 6.2 11zM19.8 13A7.9 7.9 0 0 1 6 17.3v3.2H4V14h6.5v2h-3a5.9 5.9 0 0 0 10.3-3z"/></svg><svg class="i-move" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 8.5 5.5h2.5V11H5.5V8.5L2 12l3.5 3.5V13H11v5.5H8.5L12 22l3.5-3.5H13V13h5.5v2.5L22 12l-3.5-3.5V11H13V5.5h2.5z"/></svg></button>
         <button type="button" class="icon-btn" data-cam="down" aria-label="Rotate down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 8.6 18 10l-6 6-6-6 1.4-1.4 4.6 4.6z"/></svg></button>
         <button type="button" class="icon-btn" data-cam="reset" aria-label="Reset the view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.7 10h2.1A6 6 0 1 0 12 6v3L7.5 5 12 1z"/></svg></button>
       </div>
@@ -470,6 +470,7 @@ html.launch-skip :is(#launch-title, #launch .bt-about, #launch .bt-go) { display
       <ul class="help-list">
         <li><b>Drag</b> to rotate the view; <b>pinch</b> or scroll to zoom; <b>two fingers</b> (or right-drag) to pan.</li>
         <li>The <b>camera button</b> in the view opens on-screen buttons: zoom, rotate, slide, center, and reset. With the view focused: arrow keys rotate, Shift+arrows pan, + and − zoom, 0 resets.</li>
+        <li><b>Space</b> plays and pauses.</li>
         <li><b>Tap a spacecraft</b> (or a row in Now) to follow its journey phase by phase; tap the <b>date</b> to time-travel; the <b>scope</b> chip switches to a planet's system or the heliosphere.</li>
       </ul>
     </section>

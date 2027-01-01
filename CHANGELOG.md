@@ -4,6 +4,13 @@ All notable changes to this project, grouped by day. This project has no
 version numbers (it's a continuously-deployed single-page app, not a
 published package), so entries are dated instead.
 
+## 2027-01-01
+
+- **Space plays and pauses.** It works anywhere except in a text field, or on a control
+  reached with the keyboard.
+- **The camera arrows' switch shows both modes.** Circling arrows rotate the view, the
+  four-way arrows slide it; the active one is large, the other small in the corner.
+
 ## 2026-12-31
 
 - **Launches bend the way they really did.** In the Earth view a craft used to stop feeling

@@ -128,8 +128,8 @@ user-visible text says "phase(s)" (F12).
   drag handle on its right edge (`role="separator"`, arrow keys ±16 px, Shift ±64, Home/End), clamped per layout and
   remembered in `localStorage['v2.panelW']`.
 - **Camera controls (F17, `camctl.js`).** A camera button in the view opens a 3×3 pad (zoom +/−, arrows, recentre,
-  reset, and the hand to make the arrows slide the view). The focused 3D view (`#viewer`, tabindex 0) takes arrows (rotate),
-  Shift+arrows (pan), +/− and 0. A polite live region (`#cam-live`) says the scope, the width across, what is
+  reset, and a toggle between rotating and sliding with the arrows: the active mode's icon is large, the other small in the corner). The focused 3D view (`#viewer`, tabindex 0) takes arrows (rotate),
+  Shift+arrows (pan), +/− and 0. Space plays and pauses anywhere (`hud.js`), except in a field or on a control reached by keyboard. A polite live region (`#cam-live`) says the scope, the width across, what is
   followed and the tilt after each use. Moves go through render's `view.camera.step({zoom, yaw, pitch, panX, panY})`
   and `view.camera.recentre()` (added to render/solar.js for this); in mission mode the follow keeps the craft
   centred, so zoom and rotate act around it, and a pan holds the frame like the gesture does. The pad's open state

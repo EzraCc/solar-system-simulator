@@ -1478,6 +1478,11 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
              len(t0) == 10 and all(t and (k == "mode" or t == a) for k, t, a in t0 + t1)
              and dict((k, t) for k, t, _ in t0)["left"] == "Rotate left" and dict((k, t) for k, t, _ in t1)["left"] == "Slide left"
              and dict((k, t) for k, t, _ in t0)["mode"] != dict((k, t) for k, t, _ in t1)["mode"], f"{t0}")
+    icons = lambda: page.evaluate("""['i-turn', 'i-move'].map((c) => document.querySelector('#cam-pad .' + c).getBoundingClientRect().width)""")
+    i0 = icons(); page.click('#cam-pad [data-cam="mode"]'); i1 = icons()
+    shot("camera-slide")
+    page.click('#cam-pad [data-cam="mode"]')
+    ck.check(vp, "camera mode button: the active mode's icon is the large one", i0[0] > 1.5 * i0[1] > 0 and i1[1] > 1.5 * i1[0] > 0, f"{i0} {i1}")
     moved = []
     for k in ["zoom-in", "zoom-out", "left", "right", "up", "down"]:
         a = cam_snap(page)
@@ -1517,6 +1522,22 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     ck.check(vp, "F17: keyboard: arrows rotate, Shift pans, +/- zoom, 0 resets",
              k1[1] != k0[1] and (k2[3] != k1[3] or k2[4] != k1[4]) and k3[0] > k2[0] and k4[0] < k3[0] and k5[0] == 70 and k5[1] == 0,
              f"{k0[:3]} -> {k5[:3]}")
+    # Space: play and pause, from the view or after a click on a control; a control reached by keyboard keeps it.
+    playing = lambda: state(page)["playing"]
+    p0 = playing(); page.keyboard.press("Space"); p1 = playing(); page.keyboard.press("Space"); p2 = playing()
+    page.click('#cam-pad [data-cam="mode"]')
+    m0 = page.get_attribute('#cam-pad [data-cam="mode"]', "aria-pressed")
+    page.keyboard.press("Space"); p3 = playing(); page.keyboard.press("Space"); p4 = playing()
+    m1 = page.get_attribute('#cam-pad [data-cam="mode"]', "aria-pressed")
+    ck.check(vp, "Space plays and pauses, also right after a click on a button", [p0, p1, p2, p3, p4] == [False, True, False, True, False] and m0 == m1, f"{[p0, p1, p2, p3, p4]} {m0} {m1}")
+    page.keyboard.press("Tab"); page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Space")
+    ck.check(vp, "Space on a button reached by keyboard presses it and plays nothing",
+             page.get_attribute('#cam-pad [data-cam="mode"]', "aria-pressed") != m1 and not playing())
+    page.evaluate("document.activeElement.blur(); document.body.insertAdjacentHTML('beforeend', '<input id=space-test>')")
+    page.focus("#space-test"); page.keyboard.press("Space")
+    ck.check(vp, "Space in a text field types a space", page.input_value("#space-test") == " " and not playing())
+    page.evaluate("document.getElementById('space-test').remove()")
     page.click("#cam-toggle")
     ck.check(vp, "F17: pad collapses into the camera button", not page.locator("#cam-pad").is_visible())
 
