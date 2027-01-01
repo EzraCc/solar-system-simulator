@@ -86,19 +86,31 @@ export function drawOrbitEllipse(elements, daysSinceEpoch) {
     return [X, Y, Z];
   }
 
+  // v2: the half beyond the Sun is fainter, the more the steeper the view:
+  // without perspective nothing else says which half is the near one.
   const N = 180;
   const points = [];
-  ctx.beginPath();
+  const halves = [new Path2D(), new Path2D()]; // near, far
+  let side = -1;
   for (let k = 0; k <= N; k++) {
     const E = (k / N) * 2 * Math.PI;
     const xOrb = a * (Math.cos(E) - e);
     const yOrb = a * Math.sqrt(1 - e * e) * Math.sin(E);
     const [X, Y, Z] = rotate(xOrb, yOrb);
-    const [sx, sy] = worldToScreen(X, Y, Z);
+    const [sx, sy, depth] = worldToScreen(X, Y, Z);
     points.push([sx, sy]);
-    if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    if (k > 0) {
+      const s = depth > 0 ? 1 : 0;
+      if (s !== side) halves[s].moveTo(points[k - 1][0], points[k - 1][1]);
+      halves[s].lineTo(sx, sy);
+      side = s;
+    }
   }
-  ctx.stroke();
+  const alpha = ctx.globalAlpha;
+  ctx.stroke(halves[0]);
+  ctx.globalAlpha = alpha * (1 - 0.6 * Math.abs(Math.sin(cam.pitch)));
+  ctx.stroke(halves[1]);
+  ctx.globalAlpha = alpha;
   return points; // reused for click/hover hit-testing (hitTestPaths) -- no extra sampling cost
 }
 

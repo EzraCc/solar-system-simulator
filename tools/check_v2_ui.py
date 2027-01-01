@@ -1511,6 +1511,24 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     said = page.text_content("#cam-live")
     ck.check(vp, "F17: live region announces the view", "across" in said and "Solar System" in said, said)
     page.click('#cam-pad [data-cam="mode"]')
+    # From straight above, past edge-on, to straight below, north up all the way; both ends stop.
+    tilt = page.evaluate("""() => { const v = window.__v2.view.camera, c = v.state, out = [];
+      const look = () => { const r = c.viewBasisRows(); out.push([Math.round(c.pitch * 180 / Math.PI), r[1][2], r[2][2]]); };
+      v.step({ pitch: 9 }); look(); v.step({ pitch: -Math.PI / 4 }); look(); v.step({ pitch: -Math.PI / 4 }); look(); v.step({ pitch: -Math.PI / 4 }); look(); v.step({ pitch: -9 }); look();
+      return out; }""")
+    ck.check(vp, "the view tilts from above to below with north up", [t[0] for t in tilt] == [0, -45, -90, -135, -180]
+             and all(t[1] > -1e-9 for t in tilt) and tilt[1][2] > 0.7 and tilt[3][2] < -0.7, str(tilt))
+    page.wait_for_timeout(300)
+    shot("camera-below")
+    page.evaluate("window.__v2.view.camera.reset()")
+    # A link from when the tilt went above 0: same viewpoint, turned upright, the pan with it.
+    old = page.evaluate("""() => { const v = window.__v2.view.camera, c = v.state;
+      const dir = (yaw, p) => [Math.sin(yaw) * Math.sin(p), Math.cos(yaw) * Math.sin(p), Math.cos(p)];
+      v.setFromURL('yaw=133.61&pitch=55.39&zoom=70&hold=1&camx=13&camy=-78');
+      const d = dir(133.61 * Math.PI / 180, 55.39 * Math.PI / 180), r = c.viewBasisRows();
+      const res = [Math.max(...d.map((x, i) => Math.abs(x - r[2][i]))), r[1][2], c.camX, c.camY];
+      v.reset(); return res; }""")
+    ck.check(vp, "an old upside-down link opens upright from the same side", old[0] < 1e-9 and old[1] > 0 and old[2:] == [-13, 78], str(old))
     # Keyboard on the focused 3D view.
     page.focus("#viewer")
     k0 = cam_snap(page)

@@ -21,8 +21,11 @@
 export const DEFAULT_PX_PER_AU = 70;
 export const DEFAULT_YAW = 0;
 export const DEFAULT_PITCH = -0.45; // start tilted so 3D is visible immediately
-export const MAX_PITCH = Math.PI / 2 - 0.02;
-export const MIN_PITCH = -(Math.PI / 2 - 0.02);
+// v2: from straight above (north, 0) past edge-on (-90 degrees) to straight
+// below (south, -180), with north up on the screen all the way. v1 went from
+// 89 to -89: never below the plane, and upside down above 0.
+export const MAX_PITCH = 0;
+export const MIN_PITCH = -Math.PI;
 // v2: v1 clamps pxPerAU to [2, 20000] in its wheel/pinch handlers (zooming
 // out past 2 opened the heliosphere view; that's a P3 scope here).
 export const MIN_PX_PER_AU = 2;
@@ -179,7 +182,18 @@ export function createCamera() {
       // v2: system-scope zoom (km per px) and pan, applied when that scope
       // is entered (solar.js syncScope), which otherwise picks defaults.
       if (num('skm') !== null && num('skm') > 0) cam.pendingSys = { kmPerPx: num('skm'), panX: num('spx') || 0, panY: num('spy') || 0 };
+      cam.turnUpright();
       cam.clampPitch();
+    },
+
+    // v2: a link from when the tilt went above 0 showed the system upside
+    // down. Same viewpoint, picture turned half a circle: north is up again.
+    turnUpright() {
+      if (!(cam.pitch > 0)) return;
+      cam.pitch = -cam.pitch; cam.yaw += cam.yaw > 0 ? -Math.PI : Math.PI;
+      cam.camX = -cam.camX; cam.camY = -cam.camY;
+      const s = cam.pendingSys;
+      if (s) { s.panX = -s.panX; s.panY = -s.panY; }
     },
 
     // v2: the inverse of setFromURL, for the router (same param names and

@@ -74,7 +74,7 @@ export function mountCamera(view, index) {
     else if (s.lockedBody && !c.hold) parts.push(`centred on ${s.lockedBody}`);
     else if (c.hold) parts.push('camera held');
     const tilt = Math.round(-c.pitch * 180 / Math.PI);
-    parts.push(`tilted ${tilt}°`);
+    parts.push(`tilted ${tilt}°${tilt > 90 ? ', seen from below' : ''}`);
     return parts.join(', ') + '.';
   }
   let sayT = 0;

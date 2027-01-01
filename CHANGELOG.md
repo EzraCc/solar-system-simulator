@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2027-01-01
 
+- **Look from below.** The view now tilts all the way from straight above to straight
+  below, with north up throughout. It used to stop at the planets' plane and turn
+  upside down the other way, which made near planets look far and lit on the wrong side.
+- **The far half of a planet's orbit is fainter,** so you can tell near from far.
 - **Space plays and pauses.** It works anywhere except in a text field, or on a control
   reached with the keyboard.
 - **The camera arrows' switch shows both modes.** Circling arrows rotate the view, the
