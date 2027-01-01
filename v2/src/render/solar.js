@@ -5,7 +5,7 @@
 //
 //   createSolarView(canvas, { engine, state, assets }) -> {
 //     resize(w, h, dpr), render(), pick(x, y) -> [{kind, key, distPx, via}],
-//     camera: { reset(), frameBody(name), frameFlight(key), step({zoom, yaw, pitch, panX, panY}), recentre(), setFromURL(params) },
+//     camera: { reset(), frameBody(name), frameFlight(key), step({zoom, yaw, pitch, panX, panY}), recentre(), home(), setFromURL(params) },
 //     onNeedData(fn), onNeedParts(fn), onTap(fn), onHover(fn), setInsets(i), destroy() }
 //
 // P3.1: state.scope 'system:<Primary>' draws that planet's system
@@ -32,7 +32,7 @@ import {
   BODY_ROTATION,
 } from '../../../engine/index.js';
 import { requestRedraw } from '../clock.js';
-import { createCamera } from './camera.js';
+import { HELIO_PAN_Y, createCamera } from './camera.js';
 import { attachGestures } from './gestures.js';
 import {
   visStateFrom, isFlightVisible, isSatelliteVisible, isSmallBodyVisible, isSmallBodyOrbitVisible,
@@ -1353,6 +1353,20 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       recentre() {
         cam.hold = false; cam.target = null; pendingFit = null;
         cam.panX = 0; cam.panY = 0;
+        requestRedraw();
+      },
+      // v2: center on the scope's own center (the Sun, or the planet of a
+      // planet's view) and stay there. What was followed stays selected; if it
+      // would leave the screen, zoom out just enough to keep it in view.
+      home() {
+        const base = cam.scope === 'helio' ? HELIO_PAN_Y : 0;
+        const dx = Math.abs(cam.panX), dy = Math.abs(cam.panY - base), M = 40;
+        if (!cam.hold) { // following: the pan is its offset from that center
+          const f = Math.min(1, (cam.visibleW() / 2 - M) / dx, (cam.visibleH() / 2 - M) / dy);
+          if (f > 0 && f < 1) cam.zoom *= f;
+        }
+        cam.panX = 0; cam.panY = base;
+        cam.hold = true; cam.target = null; cam.helio.follow = null; pendingFit = null;
         requestRedraw();
       },
       setFromURL(params) { cam.setFromURL(params); requestRedraw(); },

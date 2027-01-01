@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2027-01-01
 
+- **Center on the Sun or the planet.** A new button in the 3D view. It zooms out as far as
+  needed to keep what you follow in sight, so you can see where Voyager 2's path leads.
+- **Events keep you close.** In a planet's view, tapping another planet's event opens that
+  planet's view instead of jumping out to the Solar System.
 - **Look from below.** The view now tilts all the way from straight above to straight
   below, with north up throughout. It used to stop at the planets' plane and turn
   upside down the other way, which made near planets look far and lit on the wrong side.

@@ -814,8 +814,8 @@ def check_marks(browser, ctx_opts, base, vp, ck):
 
 def check_keeps_view(browser, ctx_opts, base, vp, ck):
     """Choosing an event changes the date, never the view (user, 2026-12-31),
-    except that a planet's view it has nothing to do with gives way to the
-    Solar System. The closer view is offered by a hint, once."""
+    except that from a planet's view another planet's event opens that planet's
+    view, and a cruise the Solar System. The closer view is offered by a hint, once."""
     ctx = browser.new_context(**ctx_opts)
     ctx.add_init_script(PAST + "; localStorage.setItem('v2.intro', 'seen')")
     page = ctx.new_page()
@@ -879,7 +879,7 @@ def check_keeps_view(browser, ctx_opts, base, vp, ck):
     page.click("#chap-prev")
     ck.check(vp, "the previous button doesn't open a planet's view", state(page)["scope"] == "solar")
     pick("system:Venus")
-    ck.check(vp, "another planet's event from Venus's view goes to the Solar System", jump("Jupiter flyby") == "solar")
+    ck.check(vp, "another planet's event from Venus's view opens that planet's view", jump("Jupiter flyby") == "system:Jupiter")
     pick("system:Saturn")
     got = [jump(t) for t in ("At Saturn", "End of mission")]
     ck.check(vp, "in Saturn's view its tour and the end in orbit stay there", got == ["system:Saturn"] * 2, str(got))
@@ -1460,6 +1460,11 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
 
     # F17: camera controls (sheet lowered on a phone so the view is clear).
     if kind == "phone":
+        sheet = state(page)["sheet"]
+        page.evaluate("__v2.setState({ sheet: 'half' })"); page.wait_for_timeout(350)
+        ck.check(vp, "above a half sheet the center button is there, the other camera buttons not",
+                 page.locator("#cam-home").is_visible() and not page.locator("#cam-toggle").is_visible())
+        page.evaluate("(s) => __v2.setState({ sheet: s })", sheet); page.wait_for_timeout(350)
         page.click("#sheet-min"); page.wait_for_timeout(350)
     page.click("#cam-toggle")
     ck.check(vp, "F17: camera button opens the pad", page.locator("#cam-pad").is_visible()
@@ -1468,8 +1473,10 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     small = touch_target_audit(page)
     ck.check(vp, "F17: touch targets >= 44px (camera pad)", not small, ", ".join(small))
     x = {k: page.locator(f'#cam-pad [data-cam="{k}"]').bounding_box()["x"] for k in ("zoom-out", "zoom-in")}
+    fit = page.evaluate("""() => { const p = document.getElementById('cam-pad').getBoundingClientRect(), v = document.getElementById('viewer').getBoundingClientRect(); return [p.bottom, v.bottom]; }""")
+    ck.check(vp, "the whole camera pad fits in the 3D view", fit[0] <= fit[1] + 0.5, str(fit))
     ck.check(vp, "camera pad: minus on the left, plus on the right", x["zoom-out"] < x["zoom-in"], str(x))
-    tips = lambda: page.evaluate("""[...document.querySelectorAll('#camctl button')].map((b) => [b.dataset.cam || 'toggle', b.title, b.getAttribute('aria-label')])""")
+    tips = lambda: page.evaluate("""[...document.querySelectorAll('#camctl button:not(#cam-home)')].map((b) => [b.dataset.cam || b.id.slice(4), b.title, b.getAttribute('aria-label')])""")
     t0 = tips()
     page.click('#cam-pad [data-cam="mode"]')
     t1 = tips()
@@ -1511,6 +1518,26 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     said = page.text_content("#cam-live")
     ck.check(vp, "F17: live region announces the view", "across" in said and "Solar System" in said, said)
     page.click('#cam-pad [data-cam="mode"]')
+    # Center on the Sun or the view's planet, with what was followed still on the screen.
+    before = state(page)
+    page.evaluate("__v2.setState({ selectedFlight: 'voyager_2', mode: 'mission', scope: 'solar' })")
+    page.wait_for_function("__v2.chapters().length && (() => { const c = __v2.view.camera.state; return Math.hypot(c.camX, c.camY) > 200; })()", timeout=15000)
+    off = page.evaluate("(() => { const c = __v2.view.camera.state; return [c.camX, c.camY, c.pxPerAU]; })()")
+    label = page.get_attribute("#cam-home", "aria-label")
+    page.click("#cam-home")
+    at = page.evaluate("(() => { const c = __v2.view.camera.state; return [c.camX, c.camY, c.pxPerAU, c.visibleW(), c.visibleH()]; })()")
+    f = at[2] / off[2]
+    ck.check(vp, "Sun button: the Sun is centered and the craft is still in view", label == "Center on the Sun" and at[:2] == [0, 0]
+             and (abs(off[0]) * f < at[3] / 2 and abs(off[1]) * f < at[4] / 2 or at[2] <= 2) and state(page)["selectedFlight"] == "voyager_2", f"{label} {off} {at}")
+    shot("camera-sun")
+    page.evaluate("__v2.setState({ scope: 'system:Jupiter' })"); page.wait_for_timeout(600)
+    page.evaluate("__v2.view.camera.step({ panX: 90, panY: 40 })")
+    page.click("#cam-home")
+    sysc = page.evaluate("(() => { const c = __v2.view.camera.state; return [c.sys.panX, c.sys.panY]; })()")
+    ck.check(vp, "in a planet's view the button centers on that planet", page.get_attribute("#cam-home", "aria-label") == "Center on Jupiter" and sysc == [0, 0], str(sysc))
+    page.evaluate("(s) => __v2.setState({ selectedFlight: s.selectedFlight, mode: s.mode, scope: s.scope, days: s.days, chapter: s.chapter, tab: s.tab, sheet: s.sheet })", before)
+    page.wait_for_timeout(300)
+    page.evaluate("window.__v2.view.camera.reset()")
     # From straight above, past edge-on, to straight below, north up all the way; both ends stop.
     tilt = page.evaluate("""() => { const v = window.__v2.view.camera, c = v.state, out = [];
       const look = () => { const r = c.viewBasisRows(); out.push([Math.round(c.pitch * 180 / Math.PI), r[1][2], r[2][2]]); };

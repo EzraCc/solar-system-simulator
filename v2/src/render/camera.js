@@ -34,7 +34,7 @@ export const MAX_PX_PER_AU = 20000;
 export const SYS_MIN_KM_PER_PX = 20;
 export const SYS_MAX_KM_PER_PX = 2e5;
 
-const HELIO_PAN_Y = -20; // the heliosphere scope's resting pan (v1)
+export const HELIO_PAN_Y = -20; // the heliosphere scope's resting pan (v1)
 
 export function createCamera() {
   const cam = {
