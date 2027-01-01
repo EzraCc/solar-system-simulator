@@ -11,15 +11,15 @@
 
 ## Launch
 
-It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27, and again 2026-12-31 on engine 0.43.0, which works the moment of leaving back from the path.
 
 | Minutes | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | 21.4 | 28.5 |
-| Leaves, after liftoff | 33.8 to 40.6 | 38.5 |
+| Wait in parking orbit | 21.4 | 31.1 |
+| Leaves, after liftoff | 33.8 to 40.6 | 41.1 |
 
 - **Source:** planned times, United Launch Alliance brochure, https://www.ulalaunch.com/docs/default-source/default-document-library/av_osirisrex_mob.pdf. Separation at 55.6.
-- **Result:** The same kind of launch; our instant falls inside the burn.
+- **Result:** The same kind of launch; we leave half a minute after the planned burn ends.
 
 ## Path
 

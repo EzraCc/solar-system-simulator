@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Launches bend the way they really did.** In the Earth view a craft used to stop feeling
+  Earth's gravity at its first known point, up to 2,600 km off JPL's record. Now it feels it
+  all the way out, within a few kilometers of the record, and leaves its parking orbit
+  during the published burn, or within a minute of it.
 - **Tapping an event keeps your view.** A gravity assist tapped in the Solar System view
   used to switch to the planet's view. Now only the date moves, and a one-time hint
   points to the control that switches views.

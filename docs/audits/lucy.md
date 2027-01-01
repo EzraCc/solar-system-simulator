@@ -29,15 +29,15 @@ The pilot of the full audit (docs/flight-audit-checklist.md; user, 2026-12-18). 
 
 ## Launch
 
-It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27, and again 2026-12-31 on engine 0.43.0, which works the moment of leaving back from the path.
 
 | Minutes | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | 27.5 | 30.3 |
-| Leaves, after liftoff | 40.7 to 46.7 | 40.3 |
+| Wait in parking orbit | 27.5 | 33.8 |
+| Leaves, after liftoff | 40.7 to 46.7 | 43.8 |
 
 - **Source:** planned times, United Launch Alliance brochure, https://ulalaunch.com/docs/default-source/launch-booklets/lucymobrochure.pdf. Separation at 58.0.
-- **Result:** The same kind of launch; we leave as the second burn starts.
+- **Result:** The same kind of launch; our instant falls in the middle of the burn.
 
 ## Physics
 

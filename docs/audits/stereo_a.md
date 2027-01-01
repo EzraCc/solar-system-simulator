@@ -29,15 +29,15 @@ Second mission of the full audit (docs/flight-audit-checklist.md; pilot: docs/au
 
 ## Launch
 
-It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27, and again 2026-12-31 on engine 0.43.0, which works the moment of leaving back from the path.
 
 | Minutes | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | 5.4 | 10.0 |
-| Leaves, after liftoff | 17.2 to 20.1 (second stage off at 17.2, third stage 18.6 to 20.1) | 20.0 |
+| Wait in parking orbit | 5.4 | 8.7 |
+| Leaves, after liftoff | 17.2 to 20.1 (second stage off at 17.2, third stage 18.6 to 20.1) | 18.7 |
 
 - **Source:** planned times, https://www.issfd.org/ISSFD_2007/21-3.pdf (Table 1). Separation at 25 minutes agrees with the APL and NASA releases.
-- **Result:** The same kind of launch. The real wait was about 5 minutes shorter; we leave as the third stage burns out.
+- **Result:** The same kind of launch. The real wait was about 3 minutes shorter; we leave as the third stage lights.
 
 ## Physics
 

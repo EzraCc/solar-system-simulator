@@ -11,15 +11,15 @@
 
 ## Launch
 
-It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27, and again 2026-12-31 on engine 0.43.0, which works the moment of leaving back from the path.
 
 | Minutes | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | 42.6 | 42.5 |
-| Leaves, after liftoff | 51.6 to 57.2 (second stage 51.6 to 54.2, third stage 55.8 to 57.2) | 52.5 |
+| Wait in parking orbit | 42.6 | 45.4 |
+| Leaves, after liftoff | 51.6 to 57.2 (second stage 51.6 to 54.2, third stage 55.8 to 57.2) | 55.4 |
 
 - **Source:** planned times, NASA press kit of September 2007, https://www.jpl.nasa.gov/news/press_kits/dawn-launch.pdf.
-- **Result:** The same kind of launch, and the same wait.
+- **Result:** The same kind of launch; our instant falls between the two burns, half a minute before the third stage lights.
 
 ## Path
 

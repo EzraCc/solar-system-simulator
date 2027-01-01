@@ -11,15 +11,15 @@
 
 ## Launch
 
-It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27, and again 2026-12-31 on engine 0.43.0, which works the moment of leaving back from the path.
 
 | Minutes | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | 45.6 | 37.2 |
-| Leaves, after liftoff | 54.0 to 56.2 | 47.2 |
+| Wait in parking orbit | 45.6 | 45.6 |
+| Leaves, after liftoff | 54.0 to 56.2 | 55.6 |
 
 - **Source:** planned times, NASA launch blog, https://science.nasa.gov/blogs/psyche/2023/10/13/key-milestones-for-todays-psyche-launch. Separation at 62.4.
-- **Result:** The same kind of launch. We leave 7 to 9 minutes early.
+- **Result:** The same kind of launch, and the same wait; our instant falls inside the burn.
 
 ## Path
 
