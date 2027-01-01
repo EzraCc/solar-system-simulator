@@ -6,6 +6,8 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **"Show in the story" keeps its place** when a mission's path is still loading: the
+  list was rebuilt as the path arrived, and the event's row was lost.
 - **A false second line out of Earth is gone.** Just after launch, New Horizons had a
   straight line to a later part of its path; Mars Orbiter Mission had one from its
   Earth orbit.
