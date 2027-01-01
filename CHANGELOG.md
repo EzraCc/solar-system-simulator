@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Tapping an event keeps your view.** A gravity assist tapped in the Solar System view
+  used to switch to the planet's view. Now only the date moves, and a one-time hint
+  points to the control that switches views.
+- **No more X on the 3D view.** It closed the view and left a button to find again.
 - **Deep Space 1 needs 6 waypoints between its flybys, was 13.** One small steady push,
   cause unknown, explains its eight months without the ion engine in 1999 and 2000. A
   burn that never happened is gone: it was a jump between two of JPL's solutions.
