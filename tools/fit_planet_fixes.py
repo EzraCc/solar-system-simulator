@@ -38,6 +38,9 @@ arc from a fix stays within the bounds.
   --report   (default) print counts and errors
   --write    write data/bodies/planet_fixes.json (refuses with uncommitted
              changes in engine/ or tools/; records HEAD in the tool stamp)
+  --only X,Y refit these bodies alone; with --write the others stay as they
+             are in planet_fixes.json, each with the stamp it was fitted under
+             (calculated.bodies[name].fittedWith)
 """
 import argparse
 import datetime as dt
@@ -243,6 +246,22 @@ def closure(bodies):
         print(f"| {name} | {np.linalg.norm(tp, axis=1).max():,.1f} | {err.max():,.2f} | {bydec} |")
 
 
+def keep_others(doc, held):
+    """A refit of some bodies: every other body of the held file goes into doc unchanged, with its source and summary.
+    doc's stamp is this run's, so a kept body carries the one it was fitted under (fittedWith)."""
+    if not held:
+        return
+    was, now = held["calculated"], doc["calculated"]
+    kept = [n for n in held["bodies"] if n not in doc["bodies"]]
+    order = [b[0] for b in BODIES]
+    in_order = lambda d: dict(sorted(d.items(), key=lambda kv: order.index(kv[0])))
+    doc["bodies"] = in_order({**doc["bodies"], **{n: held["bodies"][n] for n in kept}})
+    ids = {held["bodies"][n]["source"] for n in kept}
+    doc["sources"] = sorted(doc["sources"] + [s for s in held["sources"] if s["id"] in ids], key=lambda s: int(s["target"]))
+    stamp = {k: was[k] for k in ("engine", "tool", "generated", "tolerances")}
+    now["bodies"] = in_order({**now["bodies"], **{n: {"fittedWith": stamp, **was["bodies"][n]} for n in kept}})
+
+
 def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
@@ -277,10 +296,11 @@ def main():
         print(f"  {name}: {len(truth[name])} Horizons rows ({step})", file=sys.stderr)
     base = run_engine_js(BASE_JS, {"jobs": jobs})
     enc = pe.encounters()
-    held = {}
+    held_doc = None
     if os.path.exists(OUT):
         with open(OUT) as f:
-            held = {n: b.get("missionFixes") or {} for n, b in json.load(f)["bodies"].items()}
+            held_doc = json.load(f)
+    held = {n: b.get("missionFixes") or {} for n, b in held_doc["bodies"].items()} if held_doc else {}
     out_bodies, summary = {}, {}
     print("| Body | Fixes | Mean spacing (d) | Max km after | Max / r | Max timing | Two-body horizon median / min (d) | Before: max km |")
     print("|---|---|---|---|---|---|---|---|")
@@ -367,6 +387,7 @@ def main():
             "bodies": summary,
         },
     }
+    keep_others(doc, held_doc)
     out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as f:
