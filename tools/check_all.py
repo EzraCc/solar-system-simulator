@@ -44,6 +44,7 @@ QUICK = {
     "check_assemble_flight": "one flight file from calculated stretches, stays, and Horizons stretches",
     "check_departure": "calculated flights and launches straight out leave from the pad and join their path",
     "check_launch_jpl": "launches near Earth against JPL: New Horizons, Parker, STEREO; when each left against the published burn",
+    "check_planet_refit": "refitting one planet's waypoints keeps the others'",
     "check_planned_spans": "which stretches the app draws as planned",
     "check_frames": "frame and sign conventions",
     "check_bundle": "the published copy, its code joined into one file, against the source",

@@ -10,6 +10,8 @@ published package), so entries are dated instead.
   Earth's gravity at its first known point, up to 2,600 km off JPL's record. Now it feels it
   all the way out, within a few kilometers of the record, and leaves its parking orbit
   during the published burn, or within a minute of it.
+- **The launch check polls mission control.** Its seven lines are named after consoles
+  in NASA's mission control: Flight Dynamics, Ground Control, Navigation, and so on.
 - **A "Launch" button opens the app.** The first screen says what the app is and reads
   out the launch check, one GO at a time, while everything loads behind it. On later
   visits it is quick, and a link to a mission, date, or view goes straight there.
