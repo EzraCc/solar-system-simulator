@@ -182,7 +182,7 @@ PLANS = {
             # short heliocentric arcs near Saturn. The planetocentric legs
             # are drawn around the engine's analytic Saturn, so the
             # handover carries that planet's ephemeris error (see report).
-            "handover": {"body": "Saturn", "au": 9.53707032 * (3.7931187e7 / 1.32712440018e11) ** 0.4},
+            "handover": {"body": "Saturn", "au": 9.53707032 * (hf.GM_KM3_S2["Saturn"] / hf.GM_KM3_S2["Sun"]) ** 0.4},
         },
         "subcraft": [
             {"key": "huygens", "target": "-150",

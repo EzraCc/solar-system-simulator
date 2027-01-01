@@ -94,5 +94,6 @@ KNOWN = {}
 GM440 = {"Sun": 132712440041.279419, "Mercury": 22031.868551, "Venus": 324858.592, "Earth": 398600.435507, "Mars": 42828.375816, "Jupiter": 126712764.1,
          "Saturn": 37940584.8418, "Uranus": 5794556.4, "Neptune": 6836527.10058, "Pluto": 975.5, "Moon": 4902.800118}
 # GMAT is handed our masses, so it can't tell whether they are right: they are held against JPL's instead. The share they may be
-# off by: Mercury's, 6e-6, moves BepiColombo 75 km in 60 days after a pass. To be made tighter once our masses are DE440's.
-MASS_LIMIT = 1e-5
+# off by: ours are DE440's digits, so only rounding is left (2e-16). For scale, 6e-6 on Mercury's, which we had until 0.42.0,
+# moves BepiColombo 75 km in 60 days after a pass.
+MASS_LIMIT = 1e-9
