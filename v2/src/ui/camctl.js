@@ -10,7 +10,7 @@
 // Camera moves go through the view's camera API (render/solar.js:
 // step({zoom, yaw, pitch, panX, panY}), recentre(), reset()); in mission
 // mode the view keeps following the craft, so zoom and rotate act around it.
-import { get } from '../state.js';
+import { get, subscribe } from '../state.js';
 
 const OPEN_KEY = 'v2.camPad';
 const ZOOM = 1.4, TURN = Math.PI / 18, PAN = 60; // 10° per press, 60 px per pan
@@ -51,6 +51,25 @@ export function mountCamera(view, index) {
     }
   }
 
+  // Center on the Sun, or on the planet of a planet's view.
+  const home = document.getElementById('cam-home');
+  const homeName = () => { const s = get().scope; return s.startsWith('system:') ? s.slice(7) : 'the Sun'; };
+  let named = '';
+  function nameHome() {
+    const n = homeName();
+    if (n === named) return;
+    named = n;
+    home.dataset.home = n === 'the Sun' ? 'sun' : 'planet';
+    name(home, `Center on ${n}`);
+  }
+  nameHome();
+  subscribe(nameHome);
+  home.addEventListener('click', () => {
+    view.camera.home();
+    clearTimeout(sayT);
+    sayT = setTimeout(() => { live.textContent = `Centered on ${homeName()}. ${describe()}`; }, 350);
+  });
+
   // What's in view, in words.
   function describe() {
     const s = get();
@@ -74,7 +93,7 @@ export function mountCamera(view, index) {
     else if (s.lockedBody && !c.hold) parts.push(`centred on ${s.lockedBody}`);
     else if (c.hold) parts.push('camera held');
     const tilt = Math.round(-c.pitch * 180 / Math.PI);
-    parts.push(`tilted ${tilt}°`);
+    parts.push(`tilted ${tilt}°${tilt > 90 ? ', seen from below' : ''}`);
     return parts.join(', ') + '.';
   }
   let sayT = 0;

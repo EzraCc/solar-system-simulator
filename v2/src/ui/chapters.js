@@ -237,16 +237,17 @@ export function phaseAt(key, t) {
 
 // The view after choosing an event at day t in chapter c: the one the user is
 // in. Only their own choice of a view, or a link that names one, changes it
-// (user, 2026-12-31). But a planet's view the event has nothing to do with, or
-// the heliosphere view of a craft that has no path there, gives way to the
-// Solar System.
+// (user, 2026-12-31). From a planet's view, an event at another planet opens
+// that planet's view (same level; user, 2027-01-01); a cruise, or an event with
+// no planet's view, and the heliosphere view of a craft that has no path there,
+// give way to the Solar System.
 export function keptView(chs, c, t, view, hasHelio) {
   if (view === 'heliosphere') return hasHelio ? view : 'solar';
   if (!view.startsWith('system:')) return view;
   const here = (p) => !!p.body && primaryOf(p.body) === view.slice(7);
   const there = c.scope === view || (c.kind !== 'cruise' && here(c))
     || chs.some((p) => STAYS.has(p.kind) && here(p) && t >= p.start && t <= p.end); // still in orbit
-  return there ? view : 'solar';
+  return there ? view : c.scope.startsWith('system:') ? c.scope : 'solar';
 }
 
 // What a jump to chapter i (or to day t in it) sets.
