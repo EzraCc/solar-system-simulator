@@ -6,6 +6,9 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Deep Space 1 needs 6 waypoints between its flybys, was 13.** One small steady push,
+  cause unknown, explains its eight months without the ion engine in 1999 and 2000. A
+  burn that never happened is gone: it was a jump between two of JPL's solutions.
 - **The launch check polls mission control.** Its seven lines are named after consoles
   in NASA's mission control: Flight Dynamics, Ground Control, Navigation, and so on.
 - **A "Launch" button opens the app.** The first screen says what the app is and reads
