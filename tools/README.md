@@ -520,7 +520,7 @@ code, and adds it with `sort` (kept in `work/sorted.json`). Notes in the inbox b
 - `after: 2027-01-15` in a task's header keeps it off the board until that day has passed. "Data pull due" comes on by itself.
 - `work/HANDOFF.md` is the coordinator's page for the next session: open pull requests, what is half done, what to watch. Short, and
   rewritten at every pause. What to do next is on the board, not there.
-- Merges stay one at a time, each with the maintainer's yes. Tests: `check_pipeline.py`.
+- Merges stay one at a time, when all checks pass. Tests: `check_pipeline.py`.
 
 ## `pipeline.py` — mission audits by agents
 
@@ -550,6 +550,9 @@ they ask for, and the coordinator (the session the maintainer talks to) answers:
 - `pipeline.py tell moon-labels "message"` (or `tell hayabusa/text "message"`) leaves a message for an agent that is working.
   It gets it after its next step, and once more before it ends, so nothing is missed (`agent_inbox.py`, a Claude Code hook).
   If it has ended, it gets it when it goes on with `--again`. Agents can't write to an inbox.
+- **Batches and clears:** start a batch of two or three independent builds, let them finish and merge, then clear. From 150,000 tokens of
+  context on, `build`, `run`, and `work.py start` refuse to start anything new (`--again` still goes on with what is under way).
+  `pipeline.py context` says how full it is. The reason for the number is beside `FULL` in `pipeline.py`.
 - **To an agent (`build`):** a clear bug with a clear fix. `engine` changes `engine/` and `tools/`, `ui` changes `v2/`. Each
   works in a git worktree (branch `agents/r001`, from `main`) and commits nothing. Two builds run side by side unless they
   change the same files (`work.py`, below); `build R019 R021` gives one agent several at once.

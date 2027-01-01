@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 TMP = tempfile.TemporaryDirectory()
 os.environ["SS_PIPELINE_DIR"] = TMP.name
 os.environ["SS_WORK_DIR"] = os.path.join(TMP.name, "work")
+os.environ.pop("CLAUDE_CODE_SESSION_ID", None)  # the session that runs this check may itself be full
 os.environ.pop("SS_PIPELINE_AGENT", None)       # the engine and UI agents run this check too
 import audit_text  # noqa: E402
 import launch_report  # noqa: E402
@@ -148,6 +149,35 @@ def models():
     ok("an agent that goes on keeps the model it was given", first == "opus" and on == "opus")
     ok("  unless another is asked for, and a new start forgets it",
        P.model_for("m", "text", "sonnet", True) == "sonnet" and P.model_for("m", "text", None, False) is None and P.model_for("m", "text", None, True) is None)
+
+
+def full_context():
+    """A coordinator whose context is full starts nothing new, but can finish."""
+    home = os.path.join(TMP.name, "claude")
+    path = os.path.join(home, "projects", "x", "sid.jsonl")
+    os.makedirs(os.path.dirname(path))
+
+    def says(n, **more):
+        u = {"input_tokens": 2, "cache_read_input_tokens": n - 1002, "cache_creation_input_tokens": 1000} if n else {"input_tokens": 0}
+        return json.dumps({"type": "assistant", "message": {"usage": u}, **more}) + "\n"
+
+    def holds(*lines):
+        with open(path, "w") as f:
+            f.write("".join(lines))
+        return P.context_size()
+    ok("outside a Claude Code session nothing is held back", P.context_size() is None and stops(P.room_for_more) is None)
+    os.environ.update(CLAUDE_CODE_SESSION_ID="sid", CLAUDE_CONFIG_DIR=home)
+    try:
+        ok("the context is the last step's, whatever came before", holds(says(300_000), says(90_000)) == 90_000 and stops(P.room_for_more) is None)
+        ok("  not a subagent's, a message without tokens, or a line half written",
+           holds(says(90_000), says(200_000, isSidechain=True), says(0), '{"type": "assistant", "message": {"usage"') == 90_000)
+        holds(says(P.FULL))
+        new = [stops(P.build, ["R001"]), stops(P.run, "m", "base"), stops(W.start, ["R001"])]
+        ok("a full coordinator starts no build, job, or task", all("Start nothing new" in (x or "") for x in new))
+        on = [stops(P.build, ["R001"], again=True), stops(P.run, "no_such", "base", again=True)]
+        ok("  but can go on with one", not any("Start nothing new" in (x or "") for x in on))
+    finally:
+        del os.environ["CLAUDE_CODE_SESSION_ID"], os.environ["CLAUDE_CONFIG_DIR"]
 
 
 def inbox():
@@ -388,6 +418,7 @@ if __name__ == "__main__":
     runner()
     lock()
     models()
+    full_context()
     inbox()
     asked()
     todo_folder()
