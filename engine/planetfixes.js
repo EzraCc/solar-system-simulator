@@ -33,11 +33,11 @@
 // planet that pulls. Interpolation runs in TT: a leap second between two
 // fixes moves nothing.
 
-import { DAYS_PER_CENTURY, D2R, AU_KM, GM_SYSTEM_KM3_S2 } from './constants.js';
+import { DAYS_PER_CENTURY, D2R, AU_KM, GM_EARTH_KM3_S2, GM_SYSTEM_KM3_S2 } from './constants.js';
 import { computeStateVectorAnalytic, computeSmallBodyStateAnalytic, computeSatelliteOffsetAnalytic, stateVectorToElements } from './kepler.js';
 import { computeFlightPosition } from './flights.js';
 import { computeFlightVelocity } from './gravityAssist.js';
-import { PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, CHARON_ELEMENTS } from './bodies.js';
+import { PLANET_ELEMENTS, SMALL_BODIES, OUTER_MOONS, CHARON_ELEMENTS, GM_MOON_KM3_S2 } from './bodies.js';
 import { clearCaches } from './registry.js';
 import { clearLagrangeCache } from './lagrange.js';
 import { moonGeocentricKm } from './lunar.js';
@@ -94,8 +94,8 @@ export function moonLowPrecisionGeocentricKm(tTT) {
   const L = (lam - 5029.0966 / 3600 * T) * D2R, B = bet * D2R;
   return [r * Math.cos(B) * Math.cos(L), r * Math.cos(B) * Math.sin(L), r * Math.sin(B)];
 }
-// Moon / (Earth + Moon) by GM (DE440 values as in bodies.js).
-const MU_MOON = 4902.800118 / (398600.435436 + 4902.800118);
+// Moon / (Earth + Moon) by GM.
+const MU_MOON = GM_MOON_KM3_S2 / (GM_EARTH_KM3_S2 + GM_MOON_KM3_S2);
 
 // The outer planets' analytic elements (and Pluto's) are for the system
 // barycentre; Horizons' planet (x99) is the planet's centre, which the

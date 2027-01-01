@@ -1,4 +1,4 @@
-# Results: engine 0.42.2 against GMAT R2025a
+# Results: engine 0.42.3 against GMAT R2025a
 
 Written 2026-12-31 by `tools/check_engine_gmat.py --record`. Don't edit by hand. What the limits mean and why: [README](README.md).
 
