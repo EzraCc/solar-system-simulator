@@ -260,7 +260,8 @@ DEPARTURE_JS = """async (cases) => {
     const bs = multi ? E.getLegBoundaries(k).filter((b) => b.type === 'lambert' || b.type === 'geocentric_orbit') : [];
     const goesOn = multi ? bs.some((b) => b.dDays <= m.tEnd && b.aDays > m.tEnd + 1e-3) : E.getFlightDates(k).arrivalDays > m.tEnd + 1e-3;
     const j = ep.findIndex((p) => p && Math.abs(p[0] - m.tEnd) < 1e-9 && d3(p.slice(1), end) < 1);
-    if (goesOn && !(j >= 0 && ep[j + 1])) breaks.push(k);
+    // (past 1.5 x EARTH_NEAR_KM the view keeps no points to run on to)
+    if (goesOn && Math.hypot(...end) <= 1.5 * S.EARTH_NEAR_KM && !(j >= 0 && ep[j + 1])) breaks.push(k);
     const inLeg = (t) => multi ? E.getLegBoundaries(k).some((b) => raw.legs[b.index].estimate && t >= b.dDays && t <= b.aDays) : !!raw.estimate;
     let n = 0, wrong = 0;
     for (let i = 1; i < ep.length; i++) {

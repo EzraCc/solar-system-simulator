@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Launches bend the way they really did.** In the Earth view a craft used to stop feeling
+  Earth's gravity at its first known point, up to 2,600 km off JPL's record. Now it feels it
+  all the way out, within a few kilometers of the record, and leaves its parking orbit
+  during the published burn, or within a minute of it.
 - **A "Launch" button opens the app.** The first screen says what the app is and reads
   out the launch check, one GO at a time, while everything loads behind it. On later
   visits it is quick, and a link to a mission, date, or view goes straight there.

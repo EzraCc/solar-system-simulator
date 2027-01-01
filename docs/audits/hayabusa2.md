@@ -11,15 +11,15 @@
 
 ## Launch
 
-It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27, and again 2026-12-31 on engine 0.43.0, which works the moment of leaving back from the path.
 
 | Minutes | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | 88.1 | 80.4 |
-| Leaves, after liftoff | 99.4 to 103.5 | 90.4 |
+| Wait in parking orbit | 88.1 | 91.7 |
+| Leaves, after liftoff | 99.4 to 103.5 | 101.7 |
 
 - **Source:** as flown, quick review by Mitsubishi Heavy Industries, https://www.mhi.com/notice/pdf/notice_20141203.pdf. Separation at 107.4.
-- **Result:** The same kind of launch: the long wait is real, nearly a whole turn. We leave 9 to 13 minutes early.
+- **Result:** The same kind of launch: the long wait is real, a whole turn. Our instant falls in the middle of the burn.
 
 ## Path
 

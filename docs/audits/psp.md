@@ -26,15 +26,15 @@ Third mission of the full audit (docs/flight-audit-checklist.md; format: docs/au
 
 ## Launch
 
-It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27.
+It circled Earth first, then burned again to leave. Ours leaves in one instant, so the published burn is given from start to end (`tools/launch_report.py`). Checked 2026-12-27, and again 2026-12-31 on engine 0.43.0, which works the moment of leaving back from the path.
 
 | Minutes | Published | Ours |
 |---|---|---|
-| Wait in parking orbit | 11.8 | 22.4 |
-| Leaves, after liftoff | 22.4 to 39.0 (second stage 22.4 to 36.6, third stage 37.5 to 39.0) | 32.4 |
+| Wait in parking orbit | 11.8 | 24.2 |
+| Leaves, after liftoff | 22.4 to 39.0 (second stage 22.4 to 36.6, third stage 37.5 to 39.0) | 34.2 |
 
 - **Source:** planned times, United Launch Alliance brochure, https://www.ulalaunch.com/docs/default-source/launch-booklets/divh_parkersolarprobe_mob.pdf. Separation at 43.3.
-- **Result:** The same kind of launch. The real wait was about 11 minutes shorter, but the burns took 17 minutes, and our single instant falls inside them.
+- **Result:** The same kind of launch. The real wait was about 12 minutes shorter, but the burns took 17 minutes, and our single instant falls inside them.
 
 ## Physics
 
