@@ -47,6 +47,7 @@ QUICK = {
     "check_planet_refit": "refitting one planet's waypoints keeps the others'",
     "check_planned_spans": "which stretches the app draws as planned",
     "check_frames": "frame and sign conventions",
+    "check_engine_gm": "the tools' masses are the engine's own",
     "check_bundle": "the published copy, its code joined into one file, against the source",
     "check_mars_moons": "Phobos and Deimos without their fixes, against held Horizons rows",
     "check_open_orbits": "comets that pass the Sun once; 3I/ATLAS against held Horizons rows",

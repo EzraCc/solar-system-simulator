@@ -43,6 +43,9 @@ one fix can give way to one push, two fixes to two.
   and a step of 2 m/s 40 minutes before it "explained" the whole coast.
 - It doesn't undo a burn we fly there already: that burn is wrong then, and is to be fitted again (Deep Space 1's kick of
   1999-11-04, 5.8 m/s, is the step of the jump the day before; a push of 5.7 m/s the other way "explained" it).
+- The craft's own ion engine is off (on for at most a tenth of it, UNDER_THRUST). A push while it runs can't be told from an error
+  in our thrust or in the record's (Deep Space 1, July 2000: the record has a sideways push the engine could not have made, and
+  the next orbit solution drops it).
 
 Otherwise the answer is 'not explained', with the reason, and the midway fix stays.
 
@@ -71,6 +74,7 @@ import planet_encounters as pe  # noqa: E402
 
 KIND = "unknown force"
 SHARE = 0.5              # a push explains a miss when this share of it goes, and when it is in the record's own speed to this share
+UNDER_THRUST = 0.1       # a push isn't looked for where the craft's own (ion) engine is on for more of it than this
 CLEAR_DAYS = 0.5         # kept clear of a position jump
 FIX_NUMBERS = 6
 NUMBERS = {"step": 4, "steady": 5}
@@ -584,6 +588,10 @@ class Coast:
             return f"it takes away {100 * t['cut']:.0f}% of the miss on the rows left out"
         if t["notInRecord"] > SHARE:
             return f"it isn't in the record's own speed ({100 * t['notInRecord']:.0f}% of it is missing there)"
+        # a step has no length: the day before and after it
+        on = max(self.under_thrust(*((p["t0"], p["t1"]) if p["form"] == "steady" else (p["t0"] - 1, p["t1"] + 1))) for p in t["pushes"])
+        if on > UNDER_THRUST:
+            return f"the craft's own engine is on for {100 * on:.0f}% of it, so it may be an error in the thrust"
         return ""
 
     def record(self, p, r, hidden):
@@ -601,8 +609,6 @@ class Coast:
                 out["mayStartEarlier"] = True             # it began at the coast's start, or at a jump: the data can't say since when
             if p["t1"] >= p["win"][1] - slack:
                 out["mayEndLater"] = True
-            if (on := self.under_thrust(p["t0"], p["t1"])) > 0.1:
-                out["engineOn"] = round(on, 2)           # our own thrust law may be what is off
         size = "sizeMs" if step else "sizeMs2"
         return {**out, size: num(np.linalg.norm(a)), size + "Range": [num(x) for x in r["size"]],
                 "plusMinus": [num(x) for x in r["plusMinus"]], "inRecord": round(1 - hidden, 2), "cause": "not known"}
@@ -616,8 +622,7 @@ def say(r):
     if r["form"] == "step":
         return f"step {r['t']} ({r['tRange'][0][:10]} .. {r['tRange'][1][:10]}): {r['sizeMs']:.3g} m/s ({parts}); {100 * r['inRecord']:.0f}% seen in the record"
     return (f"steady {r['from'][:16]} .. {r['to'][:16]} (start {r['fromRange'][0][:10]} .. {r['fromRange'][1][:10]}, end {r['toRange'][0][:10]} .. "
-            f"{r['toRange'][1][:10]}): {r['sizeMs2']:.3g} m/s2, {r['axes']} ({parts}), {r['gaveMs']:.3g} m/s in all; {100 * r['inRecord']:.0f}% seen in the record"
-            + (f"; our engine on for {100 * r['engineOn']:.0f}% of it" if r.get("engineOn") else ""))
+            f"{r['toRange'][1][:10]}): {r['sizeMs2']:.3g} m/s2, {r['axes']} ({parts}), {r['gaveMs']:.3g} m/s in all; {100 * r['inRecord']:.0f}% seen in the record")
 
 
 # ------------------------------------------------------------------ a flight file's midway fixes

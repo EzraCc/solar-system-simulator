@@ -23,16 +23,18 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
 
 ## Path
 
-54 fixes, 32 coasts. 13 of the fixes are midway ones.
+**Placed again 2026-12-31** (engine 0.42.2; the live file), looking for a push before adding a midway fix (`tools/unknown_force.py`). 47 fixes, 25 coasts; 6 of the fixes are midway ones (there were 54, with 13). The 47 are the same points as before.
 
 - **Every leg is inside the bound** (60 s along the path, 1,000 km to the side). The worst are at 1.00 of it, just after launch; the worst coast is at 0.92.
 - **Most of the fixes sit on jumps.** No burn is flown across one.
-- **Eight months without the engine still drift** (November 1999 to June 2000). The craft had lost its star tracker and held its direction with its small thrusters, whose pushes are in the record but have no published sizes. Seven midway fixes carry the path; one leg across it would miss by 35,000 km.
+- **Eight months without the engine, now one push** (4 November 1999 to 15 June 2000). Something steady pushed the craft by 7.5e-7 m/s² (7.46e-7 to 7.55e-7), 14.6 m/s in all. It points away from the Sun and turns with the line to Earth. With it, the coast misses by 898 km (0.79 of the bound), was 24,650; seven midway fixes are gone. 99% of it is in the record's own speed.
+  - **The cause is not known.** It is about five times what sunlight gives. Our best guess is the small thrusters: the craft had lost its star tracker and held its direction with them, and no source gives the size of their pushes.
+  - **A burn that never was is gone.** The 5.8 m/s kick of 1999-11-04 was the step of the 610 km jump in the record a day earlier (5.75 m/s). It had hidden this push.
 - **Braille and Borrelly** have 4 fixes each, at most 331 and 697 km off, and exact at the flyby.
 
 ## Forces
 
-- **Ion engine:** 162 stretches of thrust and 28 short burns, fitted inside each solution, each stretch within 0.18 of the bound. The most is 73 mN; the engine could give 92.
+- **Ion engine:** 162 stretches of thrust and 27 short burns, fitted inside each solution, each stretch within 0.18 of the bound. The most is 73 mN; the engine could give 92.
 - **Speed given and xenon used, ours and published:**
 
 | Up to | Ours | Published |
@@ -47,7 +49,7 @@ It circled Earth first, then burned again to leave. Ours leaves in one instant, 
   - **The path after 18 July doesn't follow from it.** Carried on with the whole push, the path misses the next solution by 9,036 km and 60.7 m/s sideways. With the sideways part left out from 8 July, it misses by 6,268 km and 3.9 m/s. Along the plane both agree with it to about 1 m/s and 1,100 km. So the sideways push is an error of that solution, not thrust.
   - **It starts earlier.** From 29 June to 5 July the record has 55 mN: again 40 in the plane, and 7 m/s a day to the south. At the level flown in the following weeks (about 41 mN in all) most of that can't be real either. But without any of it the next solution is missed by 39 m/s, so some push to the south did happen; about 10 mN over the whole time would do, and the engine could give that.
   - **Probable cause:** the sideways direction was at right angles to the line to Earth (within 0.1 degrees), where radio tracking measures no motion directly. And from 28 June the craft thrust with its antenna away from Earth, with contact about once a week for 6 to 8 hours (JPL's mission logs of 4 July and 8 August 2000). The sideways push changes sign at those contacts: 5, 11, and 18 July. The logs mention no navigation problem. They do say the craft once lost its star for about two days and took several to recover, with no date given.
-  - **What we fly:** the 40 mN in the plane; five fixes follow the record's sideways swing. The days from 29 June to 5 July are within the engine's range, so they are flown as recorded.
+  - **What we fly:** the 40 mN in the plane; five fixes follow the record's sideways swing. No unknown push is put there: while the engine runs, one can't be told from an error in the thrust or in the record (2026-12-31). The days from 29 June to 5 July are within the engine's range, so they are flown as recorded.
 - **Specific impulse:** 2,960 s to October 1999 and 2,550 s after June 2000, from the published xenon and speed. The engine's own range was 1,975 to 3,180 s.
 - **Mass:** 486.3 kg at launch, about 389 at the end. Hydrazine is run in straight lines between its published amounts (31.1 kg at launch, 16 at the end of January 2000, 9 at the end of September 2000); the last 4 kg are our guess.
 - **Sunlight** (reflectivity factor 1.3): 17 m². The two wings make 14.5 (eight panels of 160 by 113 cm, NSSDCA); the rest is our estimate for the body. The record can't test it, since the small thrusters hide it.

@@ -79,6 +79,9 @@ def search(eng):
           f"a steady push fixed in space, days 25 to 90: found from day {p['t0'] - here(0):.0f} to {p['t1'] - here(0):.0f}, {np.linalg.norm(p['a']):.2e} m/s2 of {np.linalg.norm(a):.2e}")
     check(r["explained"] and r["numbers"] == 5 < uf.FIX_NUMBERS and r["records"][0]["cause"] == "not known" and r["records"][0]["kind"] == uf.KIND,
           "  with 5 numbers, fewer than the midway fix's 6, and no cause named")
+    burning = {**SRP, "thrust": {"frame": "rtn", "kicks": [], "arcs": [{"tRef": hf.iso(at(50)), "on": [[hf.iso(at(30)), hf.iso(at(80))]], "thrustMn": [0.0], "alphaDeg": [0.0], "betaDeg": [0.0]}]}}
+    r = coast(eng, burning, held).explain(5)
+    check(not r["explained"] and "own engine is on" in r["why"], f"  not while the craft's own engine is on: it may be an error in the thrust ({r['why'][:60]})")
     check(not coast(eng, SRP, held).explain(3)["explained"], "  not with fewer numbers allowed than a push has")
 
     ds, P, V = plain

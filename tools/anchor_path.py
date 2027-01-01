@@ -63,9 +63,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import coast_kicks as ck  # noqa: E402
+from engine_gm import GM  # noqa: E402
 
 AU_KM, DAY, G0 = 149597870.7, 86400.0, 9.80665
-GM_SUN = 132712440041.94
+GM_SUN = GM["Sun"]
 KMS = AU_KM / DAY                          # AU/day -> km/s
 MEET_KM, MEET_MS = 100.0, 0.02             # how well two halves must meet: one unit of residual
 MET_KM, MET_MS = 1000.0, 1.0               # a path at all: the halves meet, and each leg flown whole reaches its far end
