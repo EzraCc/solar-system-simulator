@@ -1,15 +1,22 @@
-// Viewer panel (P2.2): full / mini (~30 vh) / closed, plus the reopen FAB.
-// F5b: the phone has no viewer buttons any more (the panel's own ^ and ×
-// are in the sheet header); mini and closed stay reachable by URL, and the
-// desktop keeps the × that closes the 3D view.
+// Viewer panel (P2.2): full / mini (~30 vh) / closed. The view has no close
+// button (user, 2026-12-31): 'closed' is only the full-screen panel (its ⇄,
+// ui/panel.js), and mini is reachable by URL.
 // It owns the canvas size (device pixels) and tells listeners on resize;
 // the renderer (P2.4) subscribes with onResize. A closed viewer is
 // display:none and the clock stops (clock.js), so it costs nothing.
-import { get, set, subscribe } from '../state.js';
+import { get, subscribe } from '../state.js';
 import { layout, onLayoutChange } from './layout.js';
 
 const resizeFns = new Set();
 let size = { w: 0, h: 0, dpr: 1 };
+
+// A link from when the view could be closed (or a reload of a full-screen
+// panel) opens with the view. Runs on import, before the router reads the URL.
+const boot = new URL(location.href);
+if (boot.searchParams.get('viewer') === 'closed') {
+  boot.searchParams.delete('viewer');
+  history.replaceState(history.state, '', boot);
+}
 
 // fn(w, h, dpr) in CSS pixels; called now if the canvas has a size.
 export function onResize(fn) {
@@ -22,20 +29,12 @@ export function mountViewer() {
   const app = document.getElementById('app');
   const viewer = document.getElementById('viewer');
   const canvas = document.getElementById('scene');
-  const closeBtn = document.getElementById('viewer-close');
-  const fab = document.getElementById('viewer-fab');
-
-  closeBtn.addEventListener('click', () => set({ viewer: 'closed' }));
-  fab.addEventListener('click', () => { set({ viewer: 'full' }); closeBtn.focus(); });
 
   // Mini has no meaning beside a docked sheet or a side drawer: show full.
   function effective(v) { return v === 'mini' && layout() !== 'phone' ? 'full' : v; }
 
   function render(s) {
-    const v = effective(s.viewer);
-    app.dataset.viewer = v;
-    fab.hidden = v !== 'closed';
-    if (v === 'closed' && viewer.contains(document.activeElement)) fab.focus();
+    app.dataset.viewer = effective(s.viewer);
   }
 
   const ro = new ResizeObserver(() => {

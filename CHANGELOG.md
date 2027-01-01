@@ -6,6 +6,10 @@ published package), so entries are dated instead.
 
 ## 2026-12-31
 
+- **Tapping an event keeps your view.** A gravity assist tapped in the Solar System view
+  used to switch to the planet's view. Now only the date moves, and a one-time hint
+  points to the control that switches views.
+- **No more X on the 3D view.** It closed the view and left a button to find again.
 - **The launch check polls mission control.** Its seven lines are named after consoles
   in NASA's mission control: Flight Dynamics, Ground Control, Navigation, and so on.
 - **A "Launch" button opens the app.** The first screen says what the app is and reads

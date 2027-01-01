@@ -6,7 +6,7 @@ orbital mechanics. Plain ES modules, no framework, no build step. Contract:
 
 | File | Does |
 |---|---|
-| `../../index.html` | All shell markup: HUD (+ scope menu, speed slider, Display menu), viewer + canvas (+ readouts, tap popover, picker, lock hint), chapter bar, FAB, sheet with tab panels, tab bar |
+| `../../index.html` | All shell markup: HUD (+ scope menu, speed slider, Display menu), viewer + canvas (+ readouts, tap popover, picker, lock hint), chapter bar, sheet with tab panels, tab bar |
 | `style.css` | Dark theme on CSS custom properties. Phone portrait is the base; landscape phone (side drawer) and desktop ≥ 900 px (rail + docked 360 px sheet) override it. `#app[data-viewer/-sheet/-tab/-chapbar]` drive the layout; `--sheet-px` is the sheet's live height (the phone chapter bar rides on it) |
 | `layout.js` | `layout()` → `'phone' \| 'landscape' \| 'desktop'` (media queries mirror style.css) |
 | `router.js` | URL ↔ state: `date` (`YYYY-MM-DD[THH:MM]`, UTC), `flight`, `body`, `tab`, `viewer`, `chapter`, `scope`; camera keys (`yaw`, `pitch`, `zoom`, `hold`, `camx`, `camy`, `skm`, `spx`, `spy`) read at boot. The URL changes only on pane choices (user, 2026-12-17): pushState for tab/flight/body/viewer/scope and for a chapter jump (chapter + days in one `set()`); the date picker and chapter track write the date (`noteDateChosen`, replace). Playing, the playhead and the camera never write it; `permalink(camera)` builds the full link for Share. popstate restores navigation, never the date, except when the chapter changes: then it restores that entry's exact sim time (`history.state.days`). A `date=` at boot pauses (v1 rule). Also `parseDate`/`formatDate`/`formatDateMinute` |
@@ -20,7 +20,7 @@ orbital mechanics. Plain ES modules, no framework, no build step. Contract:
 | `cards.js` | Mission card (index + info file: summary, Why it matters, Mission notes, Chapters, Timeline, Images with credits, Sources) and body card (bodies catalog + engine facts + Missions here + Open system view), shown in the sheet over the panels; `plain()` turns data text (entities, inline tags) into plain text |
 | `bodies.js` | Bodies tab (Sun, planets each followed by its moons, then dwarf planets / asteroids / comets with their moons), `bodyFacts`, `missionsAt`, `systemFor` |
 | `insets.js` | `watchInsets(fn)`: the part of the viewer covered by the sheet, chapter bar or drawer, for `view.setInsets` |
-| `viewer.js` | full / mini (30 dvh) / closed + reopen FAB; canvas device-pixel sizing; `onResize(fn)` |
+| `viewer.js` | full / mini (30 dvh) / closed (only behind the full-screen panel; a link with `viewer=closed` opens the view); canvas device-pixel sizing; `onResize(fn)` |
 | `sheet.js` | Snap points peek/half/full; handle tap cycles, keys, drag with flick; landscape drawer closes on an outside tap (`drawerClosedAt()` lets taps.js ignore that tap) |
 | `tabs.js` | ARIA tabs (arrow keys), opens the sheet from peek, `setBadge(tab, n)` |
 | `now.js` | Now tab: date chip + form, presets, active list with phase chips, entry cards, selection strip (✕ = Exit mission), landscape peek pill |
@@ -43,9 +43,10 @@ is a test hook: `tap({x, y, hits})` feeds synthetic pick hits to the shell's tap
   over 3 days, "X flyby", "At X" (arrival merged with the orbit after it), "On X" / "Landing: X" / "X entry" /
   "X impact", "Termination shock" / "Interstellar space", and an end chapter "Ongoing" (at today; left out while planned events are still ahead) / "Last contact" /
   "End of mission". Moon flybys inside a tour are left out (Earth's Moon kept); a GA leg and its planet stay within
-  5 days are one flyby. A jump sets `days` (flyby: 1 day before closest approach), `chapter`, `scope`, pauses, and
+  5 days are one flyby. A jump sets `days` (flyby: 1 day before closest approach) and `chapter`, keeps the view the user is in
+  (`keptView`; a planet's view the event doesn't belong to gives way to the Solar System), pauses, and
   frames the view (`frameBody(P)` in a system scope, else `frameFlight`). Flyby/orbit chapters at a primary with
-  system data (`files.sys[P]` or `derived.primaries`) set `scope: 'system:P'`. While playing, `chapter` follows the
+  system data (`files.sys[P]` or `derived.primaries`) carry `scope: 'system:P'`, which a hint offers once. While playing, `chapter` follows the
   playhead (replaceState) but the scope does not switch on its own.
 - **Missions tab.** Search folds case and accents over name, `aka` (when the index has it), agencies, targets,
   destinations and rocket. Status groups: Active (span open or past today and no lastContact, or "En Route"),
@@ -89,13 +90,12 @@ user-visible text says "phase(s)" (F12).
 - **Speed select (F3).** `#hud-speed` is a native `<select>` with the presets for the scope (solar: real time,
   1 h/s, 1 d/s, 1 yr/min, 1 mo/s, 1 yr/s; systems: real time, 1/10 min/s, 1/6 h/s, 1 d/s, 1 wk/s). A non-preset
   speed (URL) shows as an extra option. The long-press slider is gone.
-- **Speed follows scope (F4).** Entering a system (menu, phase jump, URL) sets v1's `SYSTEM_DEFAULT_SPEED`
+- **Speed follows scope (F4).** Entering a system (menu, URL) sets v1's `SYSTEM_DEFAULT_SPEED`
   (render/system.js, read-only); returning to solar restores the solar speed the user had.
 - **Scope chip (F5)** always opens a menu: Solar System, the systems on the followed route ("On this route"), then
   every planet system.
 - **Panel buttons (F5b).** Phone/landscape: ^ (expand one step) and × (minimize to peek) sit in the sheet header;
-  the viewer-corner buttons are hidden there. Desktop keeps the × in the viewer (closes the 3D view); `viewer=mini`
-  / `closed` still work from the URL and the FAB.
+  the view itself has no close button (user, 2026-12-31). `viewer=mini` still works from the URL.
 - **Date sheet (F6)** is only a native `<input type="date">` (+ Close). This supersedes the earlier ISO exact-entry
   rule for v2: the native picker is the entry; a typed ISO date still works via `?date=`.
 - **Hints (F7, `hints.js`).** First-run tips replace the tutorial cards: one at a time, a pulse ring on an unused
@@ -182,7 +182,7 @@ Gaps:
 - "Show in the story" (a flyby diamond's popover) (also the button in a tapped playhead icon's tip, and in a route body's popover) opens the mission card at the part of the written `story` about that body (audited missions; the authored `chapters[]` tie the parts to dates), else at the flyby's own timeline line, or at the phase it falls in: most moon flybys of a tour have no line of their own.
 - Moons have almost no "Missions here" from the index (flybys inside tours need the info timelines of every flight).
 - Chapters have no findings or hand-authored stories; no "play chapter" button; no gravity-well gauge.
-- The scope doesn't switch automatically when the playhead enters a flyby chapter (only on a jump or from the menu).
+- The scope doesn't switch automatically when the playhead enters a flyby chapter (only from the menu or a link).
 - The Display menu has no "i" glossary links, no Lagrange/other-flights/true-size toggles, no `hud=` share key; the
   readouts don't grey out per scope (speed relative to the primary in a system view is not done).
 - Readout speed uses a finite difference; swap for an engine velocity helper when one exists.
