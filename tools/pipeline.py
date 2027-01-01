@@ -30,6 +30,10 @@ in the engine, the tools, the app, or shared data, they ask for:
     pipeline.py tell moon-labels "TEXT"          a message for an agent that is working (or mission/job): it gets it after
                                                  its next step, and before it ends (tools/agent_inbox.py)
 
+    pipeline.py context                          how full the coordinator's context is. From 150,000 tokens on it starts
+                                                 nothing new (`build`, `run`, and work.py `start` refuse; --again still
+                                                 works): finish and merge what is under way, then the user clears
+
 Everything is in staging/pipeline/ (not in git): LOG.md (all reports), ELEVATED.md (requests for the user to decide, at
 once), REVIEW.md (for the user at the end), REQUESTS.jsonl, and a folder per mission and per request built. A job may
 start when the jobs it needs say "done" in their done.json, so an interrupted run goes on from the files.
@@ -38,6 +42,7 @@ import argparse
 import contextlib
 import datetime as dt
 import fcntl
+import glob
 import json
 import os
 import re
@@ -162,6 +167,45 @@ def report(mission, job, kind, text):
 def coordinator_only(what):
     if os.environ.get(INSIDE):
         raise SystemExit(f"{what} is the coordinator's; you are {os.environ[INSIDE]}. Use `request` or `report`.")
+
+
+# Every step reads the whole context again, and a clear costs a new start (about 70,000 tokens until it can work). Replayed on
+# the long session of 2026-12-31, clearing anywhere from 150,000 to 200,000 costs least. New work stops at the low end, because
+# finishing and merging what runs takes room too (that day about 45,000 tokens a merged pull request, talk included).
+FULL = 150_000
+
+
+def context_size():
+    """Tokens in this Claude Code session's context at its last step, or None outside one (or if its record can't be read)."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    size = None
+    for path in glob.glob(os.path.join(home, "projects", "*", glob.escape(sid) + ".jsonl")) if sid else []:
+        with open(path, errors="replace") as f:
+            for line in f:
+                if '"usage"' not in line:
+                    continue
+                with contextlib.suppress(ValueError, AttributeError, TypeError):      # a line half written, or of another shape
+                    d = json.loads(line)
+                    u = d["message"].get("usage") if d.get("type") == "assistant" and not d.get("isSidechain") else None
+                    n = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) if u else 0
+                    size = n or size                       # a message Claude Code wrote itself says 0
+    return size
+
+
+def context_line():
+    n = context_size()
+    if n is None:
+        return "context: unknown (not in a Claude Code session)"
+    return f"context: {n:,} of {FULL:,} tokens. " + (
+        "Start nothing new: finish and merge what is under way, bring work/HANDOFF.md up to date, and end with \"ready to clear\"."
+        if n >= FULL else "Room for more work.")
+
+
+def room_for_more():
+    """New work waits for a clear once the coordinator's context is full."""
+    if (context_size() or 0) >= FULL:
+        raise SystemExit(context_line())
 
 
 def inbox_of(key, job):
@@ -377,6 +421,8 @@ def launch(mission, job, cmd, text, sid, parent=None, cwd=ROOT):
 
 def run(mission, job, note=None, again=False, model=None):
     coordinator_only("starting a job")
+    if not again:
+        room_for_more()
     if not os.path.exists(os.path.join(folder(mission), "brief.md")):
         raise SystemExit(f"no brief: pipeline.py new {mission}, then fill in {folder(mission)}/brief.md")
     missing = [n for n in JOBS[job]["needs"] if state(mission, n) != "done"]
@@ -448,6 +494,8 @@ def asked_for(t):
 def build(names, note=None, again=False, model=None):
     import work
     coordinator_only("building a request")
+    if not again:
+        room_for_more()
     lead, old = work.claim_of(names[0])
     if again:
         if old and names != [lead] and names != old["members"]:
@@ -591,6 +639,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("new")
     a.add_argument("mission")
+    sub.add_parser("context")
     a = sub.add_parser("status")
     a.add_argument("mission", nargs="?")
     a = sub.add_parser("run")
@@ -629,6 +678,8 @@ def main():
         raise SystemExit("a mission's name is its flight id: small letters, digits, and _")
     if a.cmd == "new":
         new(a.mission)
+    elif a.cmd == "context":
+        print(context_line())
     elif a.cmd == "status":
         status(a.mission)
     elif a.cmd == "report":

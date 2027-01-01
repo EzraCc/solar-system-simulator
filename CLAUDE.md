@@ -4,6 +4,9 @@
 `work/HANDOFF.md` (what the last session left: open pull requests, what is half done). At the end of a piece of work,
 bring `work/HANDOFF.md` up to date; new to-dos become tasks in `work/`, not lines in it.
 
+**Work in batches, then clear (user, 2027-01-01):** start a batch of tasks, let them finish and merge, and stop for the user to `/clear`
+once the context is at 150,000 tokens (`tools/pipeline.py context`; the tools refuse new work from there). A fresh session goes on down the board.
+
 `docs/NOW.md` and `docs/TODO.md` are the archive of the notes used until 2026-12-29: look things up there, don't add to
 them. They and `work/` are the user's own and git-ignored ("They are for me, not anyone else and don't need to be on
 git"): never commit them or put them in a pull request.

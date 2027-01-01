@@ -273,6 +273,7 @@ def startable(names, again=False):
 
 def start(names):
     P.coordinator_only("starting a task")
+    P.room_for_more()
     todo = startable(names)
     names = [t["name"] for t in todo]
     if claim_of(names[0])[0]:
