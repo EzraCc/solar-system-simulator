@@ -24,6 +24,7 @@
 | `system.js` | 8925–8962, 9236–9239, 9715–9724, 9922–9937, 9955–10398 | system scope: `drawSystemFrame`, `systemNeeds` (data requests), `fitSystemFlight`, `NARROW_RINGS`, Sun marker, scale bar |
 | `helio.js` | 9358–9628 | heliosphere scope: `drawHelioFrame`, `helioNeeds` (data requests) |
 | `scopes.js` | parts of the two above | the light part of both views, loaded at the start: names, starting zoom, default speeds. `system.js` and `helio.js` load with `import()` when a view is first opened (`wantView` in `solar.js`) |
+| `stays.js` | new (v2) | a stay of 30 days or more at a body between two stretches around the Sun (Dawn at Vesta): drawn along the body's orbit, in its color, with long dashes |
 | `pathcache.js` | new (v2) | paths kept between frames: `legSamples`/`sliceSamples` (a solved leg sampled once, in a WeakMap on the engine's memoized object; a window is a slice with exact ends), `slidingGrid` (moon orbit lines, orbiter rings: samples on a fixed grid, only the ones entering the window computed as the date moves; a jump or new data rebuilds). Paths match the per-frame sampling to 0.14 px; at a 4x CPU slowdown, frames went from 42 to 20 ms (Voyager 1 selected) and 20 to 12 ms (Saturn system) (2026-12-14) |
 | `sphere.js` | 8597–8925 | WebGL lit/textured spheres; loaded with `import()` only when a body is drawn at ≥ `sphereMinPx` |
 

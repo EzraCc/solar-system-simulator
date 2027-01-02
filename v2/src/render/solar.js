@@ -20,6 +20,7 @@
 import * as E from '../../../engine/index.js';
 import { startupPos, startupCovers } from '../data/startup.js';
 import { splitByPlanned, strokePlanned, isPlannedAt, PLANNED_GLOW_DASH } from './planned.js';
+import { drawStays, STAY_DASH } from './stays.js';
 import {
   getRaw, hasFlight, listFlights, hasPart, onFlightChange, isMultiLeg, pathPending, getFlightDates,
   getSolvedFlight, computeFlightPosition, computeMultiLegPosition, getBodyPositionAtDays,
@@ -490,6 +491,7 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
       ctx.lineWidth = ORBIT_WIDTH[level];
       if (isMultiLeg(raw)) {
         const drawn = drawMultiLegArcs(key, { windowStart: from, windowEnd: to, fade: false, coast: false });
+        drawn.push(...drawStays(ctx, cam.worldToScreen, key, from, to, (c) => { ctx.strokeStyle = onSky(c, ORBIT_ALPHA[level]); ctx.lineWidth = ORBIT_WIDTH[level] + 0.6; }));
         drawn.forEach((pts) => { pts.level = level; segments.push(pts); });
         continue;
       }
@@ -591,6 +593,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
           windowEnd: daysSinceEpoch + TRAJECTORY_WINDOW_DAYS,
           alphaScale: 0.55 * dim,
         });
+        segments.push(...drawStays(ctx, cam.worldToScreen, key, daysSinceEpoch - TRAJECTORY_WINDOW_DAYS, daysSinceEpoch + TRAJECTORY_WINDOW_DAYS,
+          (c) => { ctx.strokeStyle = c; ctx.globalAlpha = 0.55 * dim; }));
       } else {
         const flight = getSolvedFlight(key);
         const estimate = !!getRaw(key).estimate; // whole arc is a projection (see ESTIMATE_DASH)
@@ -1026,7 +1030,8 @@ export function createSolarView(canvas, { engine = E, state, assets = {}, sphere
           if (!seg) continue;
           // A calculated (dashed) path glows dashed too, so hovering doesn't
           // make an estimate look like a measured path.
-          ctx.setLineDash(seg.estimate ? [12, 9] : seg.planned ? PLANNED_GLOW_DASH : []);
+          ctx.strokeStyle = hexWithAlpha(seg.color || liveEntry.color, 0.35);
+          ctx.setLineDash(seg.stay ? STAY_DASH : seg.estimate ? [12, 9] : seg.planned ? PLANNED_GLOW_DASH : []);
           ctx.lineCap = seg.planned ? 'round' : 'butt'; // planned: dots, not dashes
           ctx.beginPath();
           seg.forEach(([x, y], k) => { if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });

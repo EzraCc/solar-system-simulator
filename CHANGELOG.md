@@ -6,6 +6,9 @@ published package), so entries are dated instead.
 
 ## 2027-01-01
 
+- **No more gap while a craft stays at a body.** Dawn's 14 months at Vesta are now drawn
+  along Vesta's orbit, in Vesta's color with long dashes; so are Hayabusa at Itokawa,
+  Hayabusa2 at Ryugu, and OSIRIS-REx at Bennu.
 - **Top, front, side.** A new button in the 3D view shows which way is up, and turns the
   view to top, front, side, bottom, or tilted, as in CAD programs. In a planet's view they
   follow its equator, where its rings and most of its moons are.
