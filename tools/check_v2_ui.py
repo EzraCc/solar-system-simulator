@@ -46,6 +46,7 @@ import datetime
 import gzip
 import io
 import json
+import math
 import re
 import os
 import socket
@@ -1490,7 +1491,7 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     fit = page.evaluate("""() => { const p = document.getElementById('cam-pad').getBoundingClientRect(), v = document.getElementById('viewer').getBoundingClientRect(); return [p.bottom, v.bottom]; }""")
     ck.check(vp, "the whole camera pad fits in the 3D view", fit[0] <= fit[1] + 0.5, str(fit))
     ck.check(vp, "camera pad: minus on the left, plus on the right", x["zoom-out"] < x["zoom-in"], str(x))
-    tips = lambda: page.evaluate("""[...document.querySelectorAll('#camctl button:not(#cam-home)')].map((b) => [b.dataset.cam || b.id.slice(4), b.title, b.getAttribute('aria-label')])""")
+    tips = lambda: page.evaluate("""[...document.querySelectorAll('#camctl button:not(#cam-home, #cam-orient, [data-view])')].map((b) => [b.dataset.cam || b.id.slice(4), b.title, b.getAttribute('aria-label')])""")
     t0 = tips()
     page.click('#cam-pad [data-cam="mode"]')
     t1 = tips()
@@ -1549,6 +1550,41 @@ def run_f2(p, base, vp, ctx_opts, kind, ck):
     page.click("#cam-home")
     sysc = page.evaluate("(() => { const c = __v2.view.camera.state; return [c.sys.panX, c.sys.panY]; })()")
     ck.check(vp, "in a planet's view the button centers on that planet", page.get_attribute("#cam-home", "aria-label") == "Center on Jupiter" and sysc == [0, 0], str(sysc))
+    # Orientation buttons: measured from Jupiter's equator here, from the ecliptic in the Solar System view.
+    look = """() => { const c = __v2.view.camera.state; return { from: c.viewBasisRows()[2], up: c.viewBasisRows()[1], on: [...document.querySelectorAll('#cam-views [aria-pressed="true"]')].map((b) => b.dataset.view) }; }"""
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    page.click("#cam-orient")
+    small = touch_target_audit(page)
+    fit = page.evaluate("""() => { const p = document.getElementById('cam-views').getBoundingClientRect(), v = document.getElementById('viewer').getBoundingClientRect(); return p.left >= v.left && p.bottom <= v.bottom; }""")
+    ck.check(vp, "orientation buttons: open, fit in the view, and are large enough", fit and not small, ", ".join(small))
+    shot("orient")
+    for sc, pole in (("system:Jupiter", None), ("system:Saturn", None), ("system:Uranus", None), ("solar", [0, 0, 1])):
+        page.evaluate("(s) => __v2.setState({ scope: s, selectedFlight: null })", sc); page.wait_for_timeout(300)
+        # The pole from its published direction (IAU), turned to the ecliptic here, not by the app.
+        if pole is None:
+            ra, dec = (math.radians(v) for v in {"Jupiter": (268.057, 64.495), "Saturn": (40.589, 83.537), "Uranus": (257.311, -15.175)}[sc[7:]])
+            e = math.radians(23.4392911)
+            q = (math.cos(dec) * math.cos(ra), math.cos(dec) * math.sin(ra), math.sin(dec))
+            pole = (q[0], q[1] * math.cos(e) + q[2] * math.sin(e), -q[1] * math.sin(e) + q[2] * math.cos(e))
+        bad, seen = [], {}
+        for k, want in (("top", 1), ("front", 0), ("side", 0), ("bottom", -1), ("tilted", math.cos(0.45))):
+            if not page.locator("#cam-views").is_visible():
+                page.click("#cam-orient")
+            page.click(f'#cam-views [data-view="{k}"]')
+            try:
+                page.wait_for_function("(k) => document.querySelector(`#cam-views [data-view=${k}]`).getAttribute('aria-pressed') === 'true'", arg=k, timeout=4000)
+            except Exception:
+                bad.append(f"{k} not reached")
+            page.wait_for_timeout(60)
+            r = page.evaluate(look); seen[k] = r["from"]
+            if abs(dot(r["from"], pole) - want) > 0.002 or r["up"][2] < -1e-6 or r["on"] != [k]:
+                bad.append(f"{k}: {dot(r['from'], pole):.4f} {r['on']}")
+        if abs(dot(seen["front"], seen["side"])) > 0.002:
+            bad.append("side isn't a quarter turn from front")
+        ck.check(vp, f"orientation buttons turn the view as they say ({sc})", not bad, "; ".join(bad))
+    if kind != "phone":  # there a choice closes them: open, they cover the middle of the view
+        page.click("#cam-orient")
+    ck.check(vp, "orientation buttons close again", not page.locator("#cam-views").is_visible())
     page.evaluate("(s) => __v2.setState({ selectedFlight: s.selectedFlight, mode: s.mode, scope: s.scope, days: s.days, chapter: s.chapter, tab: s.tab, sheet: s.sheet })", before)
     page.wait_for_timeout(300)
     page.evaluate("window.__v2.view.camera.reset()")

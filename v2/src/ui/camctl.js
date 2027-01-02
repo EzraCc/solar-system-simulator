@@ -11,6 +11,7 @@
 // step({zoom, yaw, pitch, panX, panY}), recentre(), reset()); in mission
 // mode the view keeps following the craft, so zoom and rotate act around it.
 import { get, subscribe } from '../state.js';
+import { mountOrient } from './orient.js';
 
 const OPEN_KEY = 'v2.camPad';
 const ZOOM = 1.4, TURN = Math.PI / 18, PAN = 60; // 10° per press, 60 px per pan
@@ -101,6 +102,8 @@ export function mountCamera(view, index) {
     clearTimeout(sayT);
     sayT = setTimeout(() => { live.textContent = describe(); }, 350);
   }
+
+  mountOrient(view, { onTurned: () => { clearTimeout(sayT); sayT = setTimeout(() => { live.textContent = describe(); }, 700); } });
 
   const ACT = {
     'zoom-in': () => view.camera.step({ zoom: ZOOM }),
