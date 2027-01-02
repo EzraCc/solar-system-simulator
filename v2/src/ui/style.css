@@ -19,7 +19,7 @@
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  --hud-h: calc(56px + var(--sat));
+  --hud-h: calc(60px + var(--sat));
   --tab-h: calc(60px + var(--sab));
   --rail-w: calc(76px + var(--sal));
   --peek-h: 200px;
@@ -182,7 +182,7 @@ a { color: var(--accent); }
 
 /* ---------- Landscape phone: viewer full, sheet as a side drawer ---------- */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1199px) {
-  :root { --hud-h: calc(52px + var(--sat)); --rail-w: calc(68px + var(--sal)); }
+  :root { --hud-h: calc(58px + var(--sat)); --rail-w: calc(68px + var(--sal)); }
   #hud { left: var(--rail-w); padding-left: 8px; }
   #viewer, #app[data-viewer="mini"] #viewer { left: var(--rail-w); top: var(--hud-h); bottom: 0; height: auto; }
   #tabs { top: 0; bottom: 0; right: auto; width: var(--rail-w); height: auto; border-top: 0; border-right: 1px solid var(--line); padding: var(--sat) 0 var(--sab) var(--sal); }
@@ -490,7 +490,7 @@ a { color: var(--accent); }
 /* F1/F1b: the date chip is the only date; the active count rides on it. */
 #hud-date { position: relative; }
 .d-count {
-  position: absolute; top: -5px; right: -4px; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 9px;
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--accent-2); color: #241a00; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -614,9 +614,15 @@ a { color: var(--accent); }
 .chap-name { flex-shrink: 0; max-width: 60%; }
 @media (max-width: 400px) {
   .hud-scope.locked .sc-lock { display: none; } /* the amber chip still marks the lock; aria-label says it */
-  .chip.hud-chip.hud-select { font-size: 13px; padding-right: 18px !important; background-position: right 2px center; }
+  .chip.hud-chip.hud-select { padding-right: 18px !important; background-position: right 2px center; }
 }
 @media (max-width: 440px) { .hud-scope.locked .sc-lock { display: none; } .hud-scope .caret { display: none; } }
+
+/* iPhone Safari zooms the whole page when a field with text under 16px is
+   tapped, and leaves it zoomed: the HUD's ends are then off the screen. */
+@media (max-width: 899px), (max-height: 560px) { .chip.hud-chip.hud-select { font-size: 16px; } }
+
+@media (max-width: 340px) { #hud { gap: 3px; } .chip.hud-chip, .chip.hud-chip.hud-select { padding-left: 3px !important; } .chip.hud-chip:not(.hud-select) { padding-right: 3px !important; } }
 
 /* Hint arrow (points at the ringed control) and a steady outline under the pulse. */
 .hint::after {

@@ -6,6 +6,9 @@ published package), so entries are dated instead.
 
 ## 2027-01-01
 
+- **The top bar stays on the screen.** Its speed menu had small text, at which an iPhone
+  zooms the whole page; the settings button and the mission count then slid off the edges.
+  The bar also has more room above its buttons.
 - **Center on the Sun or the planet.** A new button in the 3D view. It zooms out as far as
   needed to keep what you follow in sight, so you can see where Voyager 2's path leads.
 - **Events keep you close.** In a planet's view, tapping another planet's event opens that
