@@ -187,6 +187,7 @@ html.launch-skip :is(#launch-title, #launch .bt-about, #launch .bt-go) { display
 <link rel="modulepreload" href="src/ui/sheet.js">
 <link rel="modulepreload" href="src/ui/panel.js">
 <link rel="modulepreload" href="src/ui/camctl.js">
+<link rel="modulepreload" href="src/ui/orient.js">
 <link rel="modulepreload" href="src/ui/help.js">
 <link rel="modulepreload" href="src/ui/viewer.js">
 <link rel="modulepreload" href="src/ui/now.js">
@@ -307,6 +308,16 @@ html.launch-skip :is(#launch-title, #launch .bt-about, #launch .bt-go) { display
         <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11 2h2v3.5h-2zm0 16.5h2V22h-2zM2 11h3.5v2H2zm16.5 0H22v2h-3.5zM4.2 5.6l1.4-1.4L8.1 6.7 6.7 8.1zm11.7 11.7 1.4-1.4 2.5 2.5-1.4 1.4zM4.2 18.4l2.5-2.5 1.4 1.4-2.5 2.5zM15.9 6.7l2.5-2.5 1.4 1.4-2.5 2.5z"/></svg>
         <svg class="i-planet" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.2" transform="rotate(-20 12 12)" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
       </button>
+      <button type="button" class="icon-btn cam-toggle cam-orient" id="cam-orient" aria-expanded="false" aria-controls="cam-views" aria-label="Turn the view: top, front, side" title="Turn the view: top, front, side">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="8"/><path d="M12 12V8"/><circle cx="12" cy="8" r="2.4"/></svg>
+      </button>
+      </div>
+      <div class="cam-views" id="cam-views" role="group" aria-label="Turn the view" hidden>
+        <button type="button" class="chip" data-view="top">Top</button>
+        <button type="button" class="chip" data-view="front">Front</button>
+        <button type="button" class="chip" data-view="side">Side</button>
+        <button type="button" class="chip" data-view="bottom">Bottom</button>
+        <button type="button" class="chip" data-view="tilted">Tilted</button>
       </div>
       <div class="cam-pad" id="cam-pad" role="group" aria-label="Camera" hidden>
         <button type="button" class="icon-btn" data-cam="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v2H5z"/></svg></button>
@@ -476,6 +487,7 @@ html.launch-skip :is(#launch-title, #launch .bt-about, #launch .bt-go) { display
       <ul class="help-list">
         <li><b>Drag</b> to rotate the view; <b>pinch</b> or scroll to zoom; <b>two fingers</b> (or right-drag) to pan.</li>
         <li>The <b>Sun button</b> in the view centers on the Sun; in a planet’s view it is a planet and centers on that planet.</li>
+        <li>The <b>tilt button</b> shows how the view is turned: the ring is the planets’ plane (a planet’s equator in its own view), the pin is north. It opens <b>Top</b>, <b>Front</b>, <b>Side</b>, <b>Bottom</b>, and <b>Tilted</b>.</li>
         <li>The <b>camera button</b> in the view opens on-screen buttons: zoom, rotate, slide, center, and reset. With the view focused: arrow keys rotate, Shift+arrows pan, + and − zoom, 0 resets.</li>
         <li><b>Space</b> plays and pauses.</li>
         <li><b>Tap a spacecraft</b> (or a row in Now) to follow its journey phase by phase; tap the <b>date</b> to time-travel; the <b>scope</b> chip switches to a planet's system or the heliosphere.</li>

@@ -620,7 +620,7 @@ a { color: var(--accent); }
 
 /* iPhone Safari zooms the whole page when a field with text under 16px is
    tapped, and leaves it zoomed: the HUD's ends are then off the screen. */
-@media (max-width: 899px), (max-height: 560px) { .chip.hud-chip.hud-select { font-size: 16px; } }
+@media (max-width: 899px), (max-height: 560px) { .chip.hud-chip.hud-select { font-size: 16px; field-sizing: content; } } /* as wide as the chosen speed, not the longest one */
 
 @media (max-width: 340px) { #hud { gap: 3px; } .chip.hud-chip, .chip.hud-chip.hud-select { padding-left: 3px !important; } .chip.hud-chip:not(.hud-select) { padding-right: 3px !important; } }
 
@@ -673,6 +673,12 @@ a { color: var(--accent); }
 .cam-toggle { background: rgba(18, 24, 41, .85); border: 1px solid var(--line); }
 .cam-row { display: flex; flex-direction: row-reverse; gap: 6px; }
 .cam-home[data-home="planet"] .i-sun, .cam-home[data-home="sun"] .i-planet { display: none; }
+.cam-orient svg { fill: none; stroke: currentColor; stroke-width: 1.5; overflow: visible; }
+.cam-orient path, .cam-orient circle { stroke: var(--accent-2); }
+.cam-orient[data-north="near"] circle { fill: var(--accent-2); }
+.cam-views { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(18, 24, 41, .85); border: 1px solid var(--line); }
+.cam-views .chip { min-width: 44px; padding: 0 8px; border-radius: 8px; justify-content: center; font-size: 14px; }
+.cam-views .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .cam-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 .cam-pad { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; padding: 4px; border-radius: 12px; background: rgba(18, 24, 41, .85); border: 1px solid var(--line); }
 .cam-pad[hidden] { display: none; }
@@ -701,6 +707,7 @@ a { color: var(--accent); }
 }
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1199px) {
   .camctl { top: 8px; flex-direction: row-reverse; align-items: flex-start; }
+  .cam-views { flex-direction: column; }
   #app[data-sheet="half"] .camctl, #app[data-sheet="full"] .camctl { display: flex; }
 }
 @media (min-width: 900px) and (min-height: 561px), (min-width: 1200px) {

@@ -127,6 +127,8 @@ user-visible text says "phase(s)" (F12).
   full-screen panel's × returns to the 3D view. Swipe left on the drawer/dock closes it. The drawer/dock width has a
   drag handle on its right edge (`role="separator"`, arrow keys ±16 px, Shift ±64, Home/End), clamped per layout and
   remembered in `localStorage['v2.panelW']`.
+- **Orientation buttons (`orient.js`).** The tilt button draws how the view is turned now (plane and north) and opens Top,
+  Front, Side, Bottom, and Tilted. They are measured from the ecliptic, or from the planet's equator in its own view.
 - **Camera controls (F17, `camctl.js`).** A camera button in the view opens a 3×3 pad (zoom +/−, arrows, recentre,
   reset, and a toggle between rotating and sliding with the arrows: the active mode's icon is large, the other small in the corner). The focused 3D view (`#viewer`, tabindex 0) takes arrows (rotate),
   Shift+arrows (pan), +/− and 0. Space plays and pauses anywhere (`hud.js`), except in a field or on a control reached by keyboard. A polite live region (`#cam-live`) says the scope, the width across, what is

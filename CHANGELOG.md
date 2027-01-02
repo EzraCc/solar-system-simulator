@@ -6,6 +6,9 @@ published package), so entries are dated instead.
 
 ## 2027-01-01
 
+- **Top, front, side.** A new button in the 3D view shows which way is up, and turns the
+  view to top, front, side, bottom, or tilted, as in CAD programs. In a planet's view they
+  follow its equator, where its rings and most of its moons are.
 - **The top bar stays on the screen.** Its speed menu had small text, at which an iPhone
   zooms the whole page; the settings button and the mission count then slid off the edges.
   The bar also has more room above its buttons.
