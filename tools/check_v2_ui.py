@@ -197,6 +197,20 @@ def run_viewport(p, base, vp, ctx_opts, kind, index, ck, boot_report):
     page.screenshot(path=os.path.join(SHOTS, f"ui-{vp}-boot.png"))
     small = touch_target_audit(page)
     ck.check(vp, "touch targets >= 44px (boot)", not small, ", ".join(small))
+    bar = page.evaluate("""() => {
+      const bad = [];
+      for (const e of document.querySelectorAll('#hud button, #hud select, #hud-count')) {
+        const r = e.getBoundingClientRect();
+        if (r.width && (r.top < 3 || r.left < 3 || r.right > innerWidth - 3)) bad.push(e.id);
+      }
+      return bad;
+    }""")
+    ck.check(vp, "top bar keeps a margin to the screen's edges", not bar, ", ".join(bar))
+    if kind != "desktop":  # iPhone Safari zooms the page, and leaves it so, at a field with smaller text
+        tiny = page.evaluate("""() => [...document.querySelectorAll('input, select, textarea')]
+          .filter((e) => !['checkbox', 'radio', 'range'].includes(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16)
+          .map((e) => e.id || e.className)""")
+        ck.check(vp, "text fields >= 16px (iPhone zooms at smaller ones)", not tiny, ", ".join(tiny))
     run_f_checks(page, base, vp, kind, ck)
 
     # Layout specifics.
