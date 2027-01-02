@@ -736,6 +736,7 @@ a { color: var(--accent); }
 .key-line { flex: none; width: 28px; height: 0; margin-top: 9px; border-top: 3px solid #f06595; border-radius: 2px; }
 .key-line.solid { border-top-color: #4dabf7; }
 .key-line.dashed { border-top: 2px dashed #ff922b; }
+.key-line.stay { border-top: 0; height: 3px; background: repeating-linear-gradient(90deg, #c9b79c 0 11px, transparent 11px 15px); }
 .key-line.dotted { border-top: 3px dotted #4dabf7; opacity: 0.75; }
 .key-diamond { flex: none; width: 9px; height: 9px; margin: 5px 3px 0; transform: rotate(45deg); background: #9fb4d8; }
 .key-diamond.ts { background: #e0a050; }

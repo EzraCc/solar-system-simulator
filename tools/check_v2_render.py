@@ -600,6 +600,20 @@ def orbit_checks(b, base, check):
           return [...new Set(segs.filter((s) => s.length > 1).map((s) => s.level))];
         }""", key)
         check(set(got) == want, f"{name}: strengths {sorted(want)} drawn (got {got})")
+    # A stay at a body between two stretches of flight is drawn along the body's orbit, joined to the path at both ends.
+    for key, body, date in (("dawn", "vesta", "2013-06-01"), ("hayabusa", "itokawa", "2007-08-01"), ("hayabusa2", "ryugu", "2020-03-01"), ("osiris_rex", "bennu", "2022-01-01")):
+        page.goto(f"{base}/v2/dev/render-test.html?flight={key}&date={date}")
+        page.wait_for_function("window.__RT__ && window.__RT__.ready", timeout=120000)
+        page.evaluate("window.__RT__.settle()")
+        page.wait_for_timeout(300); page.evaluate("window.__RT__.settle()")
+        got = page.evaluate("""(key) => {
+          const segs = __RT__.view.renderedPaths.filter((p) => p.flightKey === key).flatMap((p) => p.segments).filter((s) => s && s.length > 1);
+          const stays = segs.filter((s) => s.stay), path = segs.filter((s) => !s.stay).flatMap((s) => [s[0], s[s.length - 1]]);
+          const gap = (p) => Math.min(...path.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+          return { bodies: [...new Set(stays.map((s) => s.stay))], own: stays.every((s) => s.color !== __RT__.engine.flightColor(key)),
+                   gap: stays.length ? Math.max(gap(stays[0][0]), gap(stays[stays.length - 1].slice(-1)[0])) : null };
+        }""", key)
+        check(got["bodies"] == [body] and got["own"] and got["gap"] is not None and got["gap"] < 1.5, f"{key}: its stay at {body} is drawn in the body's color and leaves no gap ({got})")
     check(not errs, f"no page errors ({errs[:3]})")
     page.close()
 
